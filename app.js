@@ -693,9 +693,11 @@
       });
 
       const objects = Array.isArray(item?.objects) ? item.objects.map(object => ({
-        id: String(object?.id || uid()), notebookEntryId: String(object?.notebookEntryId || ""),
+        id: String(object?.id || uid()), notebookEntryId: String(object?.notebookEntryId || ""), imageId: String(object?.imageId || ""),
         relationship: ["symbol","standard","relic","rank","uniform","document","currency","secret","other"].includes(object?.relationship) ? object.relationship : "other",
-        notes: String(object?.notes || "").slice(0, 2000)
+        memberIds: Array.isArray(object?.memberIds) ? [...new Set(object.memberIds.map(String).filter(id => memberIds.has(id)))].slice(0, 200) : [],
+        purpose: String(object?.purpose || "").slice(0, 3000), finding: String(object?.finding || "").slice(0, 3000),
+        notes: String(object?.notes || "").slice(0, 3000)
       })) : [];
 
       return {
@@ -971,7 +973,7 @@
       allowEarlyDiscovery: raw.allowEarlyDiscovery !== false, appearRequirements: normaliseRequirementList(raw.appearRequirements), continueRequirements: normaliseRequirementList(raw.continueRequirements), completeRequirements: normaliseRequirementList(raw.completeRequirements),
       appearMode: raw.appearMode === "any" ? "any" : "all", continueMode: raw.continueMode === "any" ? "any" : "all", completeMode: raw.completeMode === "any" ? "any" : "all",
       milestones: Array.isArray(raw.milestones) ? raw.milestones.map(normaliseMilestone) : [],
-      entryId: String(raw.entryId || ""), atlasSceneIds: normaliseRequirementList(raw.atlasSceneIds), atlasMarkerIds: normaliseRequirementList(raw.atlasMarkerIds), historyEventIds: normaliseRequirementList(raw.historyEventIds),
+      entryId: String(raw.entryId || ""), atlasSceneIds: normaliseRequirementList(raw.atlasSceneIds), atlasMarkerIds: normaliseRequirementList(raw.atlasMarkerIds), historyEventIds: normaliseRequirementList(raw.historyEventIds), objectEntryIds: normaliseRequirementList(raw.objectEntryIds),
       reward: String(raw.reward || "").slice(0, 4000), notes: String(raw.notes || "").slice(0, 8000), createdAt: raw.createdAt || now(), updatedAt: raw.updatedAt || now()
     };
   }

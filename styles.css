@@ -3734,3 +3734,48 @@ select,input:not([type="checkbox"]):not([type="radio"]):not([type="range"]){min-
  .world-hierarchy-level__members{justify-content:flex-start}
  .world-org-object-list{grid-template-columns:1fr}
 }
+
+
+/* v2.14.3 — Organizaciones: scroll fiable y objetos enriquecidos */
+#worldOrganisationsSection{min-height:0;overflow:hidden}
+#worldOrganisationsSection .world-detail{height:100%;min-height:0;max-height:100%;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-gutter:stable}
+#worldOrganisationsSection .world-sheet--organisation{height:auto!important;min-height:100%!important}
+#worldOrganisationsSection .world-organisation-layout{height:auto!important;min-height:100%!important;align-items:start}
+#worldOrganisationsSection .world-organisation-main{min-height:0;overflow:visible}
+#worldOrganisationsSection .world-organisation-panel{overflow:visible!important;min-height:0}
+#worldOrganisationsSection .world-hierarchy--levels{overflow-x:auto;overflow-y:visible}
+.world-org-object-dialog{width:min(880px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+.world-org-object-editor-grid{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start}
+.world-org-object-photo{max-width:150px}.world-org-object-photo>img,.world-org-object-photo>div:first-of-type{aspect-ratio:1/1;object-fit:contain;background:rgba(255,255,255,.025)}
+.world-org-object-editor-main{display:grid;gap:8px;min-width:0}
+.world-org-object-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.world-org-object-members,.world-org-object-missions{margin-top:8px;border:1px solid var(--line-soft);border-radius:6px;background:rgba(255,255,255,.012)}
+.world-org-object-members>summary,.world-org-object-missions>summary{padding:7px 9px;font-size:10px;font-weight:800;color:var(--accent-2);cursor:pointer}
+.world-org-object-members>.world-member-dependency-list{border:0;border-top:1px solid var(--line-soft);border-radius:0;margin:0;max-height:220px}
+.world-org-object-related-missions{display:flex;flex-wrap:wrap;gap:4px;padding:7px 8px 2px;border-top:1px solid var(--line-soft)}
+.world-org-object-related-missions button,.world-org-object-card__missions button{border:1px solid var(--line-soft);border-radius:999px;background:transparent;color:var(--text);padding:3px 7px;font-size:9px;cursor:pointer}
+.world-org-object-related-missions button:hover,.world-org-object-card__missions button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.world-org-object-missions>.panel__hint{padding:2px 8px 7px;margin:0;font-size:9px}
+.world-org-object-list{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.world-org-object-card{grid-template-columns:76px minmax(0,1fr) auto;gap:9px;padding:9px;align-items:start}
+.world-org-object-card__image{width:76px;height:76px;border-radius:7px;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.035);color:var(--accent-2);font-size:22px}
+.world-org-object-card__image img{width:100%;height:100%;object-fit:contain;background:transparent}
+.world-org-object-card__description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap!important;color:var(--text)!important}
+.world-org-object-card__field{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px;margin-top:6px;font-size:9.5px;line-height:1.35}
+.world-org-object-card__field b{color:var(--accent-2);font-size:8.5px;text-transform:uppercase;letter-spacing:.04em}
+.world-org-object-card__field span{color:var(--muted);white-space:pre-wrap}
+.world-org-object-card__tags{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:7px}.world-org-object-card__tags b{color:var(--accent-2)}.world-org-object-card__tags span{padding:2px 5px;border-radius:999px;background:rgba(255,255,255,.045);font-size:8.5px;color:var(--muted)}
+.world-org-object-card__missions{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:7px}.world-org-object-card__missions>b{font-size:8.5px;color:var(--accent-2);margin-right:2px}
+.world-org-object-card__notes{border-top:1px dashed var(--line-soft);padding-top:6px!important}
+@media(max-width:760px){
+ #worldOrganisationsSection{overflow:auto}
+ #worldOrganisationsSection .world-detail{height:auto;max-height:none;overflow:visible!important}
+ .world-org-object-editor-grid{grid-template-columns:1fr}.world-org-object-photo{max-width:130px}.world-org-object-fields{grid-template-columns:1fr}.world-org-object-list{grid-template-columns:1fr}.world-org-object-card{grid-template-columns:64px minmax(0,1fr) auto}.world-org-object-card__image{width:64px;height:64px}
+}
+#worldOrganisationsSection{height:auto!important;flex:1 1 auto!important}
+
+/* v2.14.4 — niebla de guerra con nubes y opacidad regulable */
+.atlas-fog-opacity-control{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:10px;color:var(--muted)}
+.atlas-fog-opacity-control input[type="range"]{width:82px;accent-color:var(--accent)}
+.atlas-fog-opacity-control output{min-width:32px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+@media (max-width:900px){.atlas-fog-opacity-control input[type="range"]{width:64px}}

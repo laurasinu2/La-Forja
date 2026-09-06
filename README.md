@@ -1,4 +1,4 @@
-# La Forja del Narrador · v2.14.2
+# La Forja del Narrador · v2.14.3
 
 Versión de consolidación basada en v2.13.0.
 
@@ -46,10 +46,16 @@ Versión de consolidación basada en v2.13.0.
 - Editor de marcadores conserva asociación/creación de fichas del Cuaderno de forma visible.
 
 
-## v2.14.2 — jerarquías por niveles y objetos de organización
+## v2.14.3 — jerarquías por niveles y objetos de organización
 
 - Organizaciones con filas/niveles reales y varios personajes en la misma fila.
 - Dependencia de toda la fila superior o de personas concretas de niveles superiores.
 - Nombres opcionales, orden y gestión de niveles.
 - Nueva pestaña Objetos con fichas de Elementos del Cuaderno reutilizables.
 - Migración automática de jerarquías antiguas sin perder personajes ni cargos.
+
+
+## v2.14.3
+- Corrige el desplazamiento vertical de Mundo → Organizaciones.
+- Objetos de organización con imagen, descripción, utilidad, forma de encontrarlo, miembros asociados y notas.
+- Las misiones pueden vincular objetos de organizaciones desde Referencias de campaña; la relación se muestra automáticamente en el objeto.

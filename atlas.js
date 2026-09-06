@@ -38,7 +38,7 @@
     changePasswordForm: $("#changePasswordForm"), currentDmPassword: $("#currentDmPassword"), newDmPassword: $("#newDmPassword"), newDmPasswordConfirm: $("#newDmPasswordConfirm"), passwordChangeError: $("#passwordChangeError"), logoutDm: $("#logoutDm"),
     atlasView: $("#atlasView"), atlasBackBtn: $("#atlasBackBtn"), atlasBreadcrumbs: $("#atlasBreadcrumbs"), atlasSceneTitle: $("#atlasSceneTitle"),
     atlasUploadImage: $("#atlasUploadImage"), atlasRotateLeft: $("#atlasRotateLeft"), atlasRotateRight: $("#atlasRotateRight"), atlasEditDungeon: $("#atlasEditDungeon"), atlasEmptyUpload: $("#atlasEmptyUpload"), atlasEmptyCreateMap: $("#atlasEmptyCreateMap"), atlasImageInput: $("#atlasImageInput"), atlasNewScene: $("#atlasNewScene"),
-    atlasShowScene: $("#atlasShowScene"), atlasOpenProjection: $("#atlasOpenProjection"), atlasWorldRefBtn: $("#atlasWorldRefBtn"), atlasDmSheetBtn: $("#atlasDmSheetBtn"), atlasTools: $("#atlasTools"), atlasZoomOut: $("#atlasZoomOut"), atlasZoomReset: $("#atlasZoomReset"), atlasZoomIn: $("#atlasZoomIn"), atlasBrushSize: $("#atlasBrushSize"), atlasBrushValue: $("#atlasBrushValue"),
+    atlasShowScene: $("#atlasShowScene"), atlasOpenProjection: $("#atlasOpenProjection"), atlasWorldRefBtn: $("#atlasWorldRefBtn"), atlasDmSheetBtn: $("#atlasDmSheetBtn"), atlasTools: $("#atlasTools"), atlasZoomOut: $("#atlasZoomOut"), atlasZoomReset: $("#atlasZoomReset"), atlasZoomIn: $("#atlasZoomIn"), atlasBrushSize: $("#atlasBrushSize"), atlasBrushValue: $("#atlasBrushValue"), atlasFogOpacity: $("#atlasFogOpacity"), atlasFogOpacityValue: $("#atlasFogOpacityValue"),
     atlasResetFog: $("#atlasResetFog"), atlasRevealAllFog: $("#atlasRevealAllFog"), atlasPlayerMode: $("#atlasPlayerMode"), atlasBattleBtn: $("#atlasBattleBtn"), atlasCloseMerchant: $("#atlasCloseMerchant"), atlasSceneTree: $("#atlasSceneTree"), atlasSceneMenu: $("#atlasSceneMenu"), atlasCustomCategory: $("#atlasCustomCategory"),
     atlasLayout: $("#atlasLayout"), atlasScenesResize: $("#atlasScenesResize"), atlasLayersResize: $("#atlasLayersResize"), atlasBattlePanel: $("#atlasBattlePanel"), atlasBattleCards: $("#atlasBattleCards"), atlasBattleEdit: $("#atlasBattleEdit"), atlasBattleClose: $("#atlasBattleClose"),
     atlasMapViewport: $("#atlasMapViewport"), atlasEmptyMap: $("#atlasEmptyMap"), atlasMapStage: $("#atlasMapStage"), atlasBackground: $("#atlasBackground"),
@@ -122,7 +122,7 @@
       const rootId = app.uid();
       campaign.atlas = {
         currentSceneId: rootId, projectionSceneId: rootId, playerNavigationMode: "follow", publicMerchantEntryId: "", battle: { active: false, sceneId: "", markerIds: [] }, customCategories: [],
-        scenes: [{ id: rootId, name: "Mundo", parentSceneId: "", imageId: "", imageName: "", imageType: "", imageWidth: 1600, imageHeight: 900, rotationQuarterTurns: 0, sourceType: "image", mapProject: null, discovered: true, unlockEventId: "", markers: [], objects: [], fogBase: "covered", fogStrokes: [], fogZones: [], createdAt: app.now(), updatedAt: app.now() }]
+        scenes: [{ id: rootId, name: "Mundo", parentSceneId: "", imageId: "", imageName: "", imageType: "", imageWidth: 1600, imageHeight: 900, rotationQuarterTurns: 0, sourceType: "image", mapProject: null, discovered: true, unlockEventId: "", markers: [], objects: [], fogBase: "covered", fogOpacity: 1, fogStrokes: [], fogZones: [], createdAt: app.now(), updatedAt: app.now() }]
       };
     }
     if (!Array.isArray(campaign.atlas.markerSheets)) campaign.atlas.markerSheets = [];
@@ -137,6 +137,7 @@
       scene.rotationQuarterTurns = ((Math.round(Number(scene.rotationQuarterTurns) || 0) % 4) + 4) % 4;
       if (!Object.prototype.hasOwnProperty.call(scene, "mapProject")) scene.mapProject = null;
       scene.fogBase = scene.fogBase === "revealed" ? "revealed" : "covered";
+      scene.fogOpacity = Number.isFinite(Number(scene.fogOpacity)) ? clamp(Number(scene.fogOpacity), 0, 1) : 1;
       if (!Array.isArray(scene.fogStrokes)) scene.fogStrokes = [];
       if (!Array.isArray(scene.fogZones)) scene.fogZones = [];
       if (!Object.prototype.hasOwnProperty.call(scene, "dmEntryId")) scene.dmEntryId = "";
@@ -1187,6 +1188,8 @@
     els.atlasSceneTitle.textContent = scene.name;
     els.atlasBackBtn.disabled = !scene.parentSceneId;
     els.atlasPlayerMode.value = data.playerNavigationMode;
+    if (els.atlasFogOpacity) els.atlasFogOpacity.value = String(Math.round((scene.fogOpacity ?? 1) * 100));
+    if (els.atlasFogOpacityValue) els.atlasFogOpacityValue.textContent = `${Math.round((scene.fogOpacity ?? 1) * 100)}%`;
     els.atlasCloseMerchant.hidden = !data.publicMerchantEntryId;
     if (els.atlasWorldRefBtn) { const valid = worldReferenceValid(scene.worldRefType, scene.worldRefId); els.atlasWorldRefBtn.hidden = !valid; els.atlasWorldRefBtn.textContent = valid ? `◈ ${worldReferenceLabel(scene.worldRefType, scene.worldRefId)}` : "◈ Mundo"; }
     if (els.atlasEditDungeon) els.atlasEditDungeon.hidden = !(scene.mapProject || scene.sourceType === "dungeon");
@@ -1508,19 +1511,70 @@
     return mask;
   }
 
+  const fogTextureCache = new Map();
+  function fogSeed(text = "") {
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i += 1) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    return hash >>> 0;
+  }
+  function fogRandom(seedRef) {
+    seedRef.value = (Math.imul(seedRef.value, 1664525) + 1013904223) >>> 0;
+    return seedRef.value / 4294967296;
+  }
+  function createCloudFogTexture(scene, width, height) {
+    const key = `${scene?.id || "fog"}:${width}x${height}`;
+    const cached = fogTextureCache.get(key);
+    if (cached) return cached;
+    const cloud = document.createElement("canvas");
+    cloud.width = Math.max(1, Math.round(width)); cloud.height = Math.max(1, Math.round(height));
+    const c = cloud.getContext("2d");
+    c.fillStyle = "#d7dde1"; c.fillRect(0, 0, cloud.width, cloud.height);
+    const seed = { value: fogSeed(String(scene?.id || "forja-fog")) || 1 };
+    const size = Math.min(cloud.width, cloud.height);
+    const blobs = Math.max(38, Math.min(95, Math.round((cloud.width * cloud.height) / 18000)));
+    for (let i = 0; i < blobs; i += 1) {
+      const x = fogRandom(seed) * cloud.width;
+      const y = fogRandom(seed) * cloud.height;
+      const r = size * (.07 + fogRandom(seed) * .20);
+      const light = fogRandom(seed) > .42;
+      const g = c.createRadialGradient(x, y, r * .05, x, y, r);
+      if (light) {
+        g.addColorStop(0, `rgba(255,255,255,${.30 + fogRandom(seed) * .28})`);
+        g.addColorStop(.48, `rgba(246,249,250,${.14 + fogRandom(seed) * .18})`);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+      } else {
+        g.addColorStop(0, `rgba(115,128,138,${.10 + fogRandom(seed) * .13})`);
+        g.addColorStop(.55, `rgba(145,157,166,${.06 + fogRandom(seed) * .08})`);
+        g.addColorStop(1, "rgba(130,140,150,0)");
+      }
+      c.fillStyle = g; c.fillRect(x-r, y-r, r*2, r*2);
+    }
+    c.fillStyle = "rgba(255,255,255,.07)"; c.fillRect(0,0,cloud.width,cloud.height);
+    fogTextureCache.set(key, cloud);
+    if (fogTextureCache.size > 10) fogTextureCache.delete(fogTextureCache.keys().next().value);
+    return cloud;
+  }
+
   function renderFog(scene, canvas, dmPreview = false) {
     const ctx = canvas.getContext("2d");
     const { width, height } = canvas;
     ctx.clearRect(0, 0, width, height);
 
-    // La máscara se calcula siempre con negro totalmente opaco. Después se
-    // dibuja de una sola vez con una opacidad fija para el DM. Así, repasar
-    // una zona al ocultarla nunca acumula capas ni crea círculos más oscuros.
+    // La máscara define qué está cubierto. Sobre ella aplicamos una textura
+    // de nubes opaca; la transparencia final la decide cada escena.
     const mask = createFogMask(scene, width, height);
+    const cloud = createCloudFogTexture(scene, width, height);
+    const texturedFog = document.createElement("canvas");
+    texturedFog.width = width; texturedFog.height = height;
+    const fogCtx = texturedFog.getContext("2d");
+    fogCtx.drawImage(cloud, 0, 0, width, height);
+    fogCtx.globalCompositeOperation = "destination-in";
+    fogCtx.drawImage(mask, 0, 0);
+    const opacity = clamp(scene?.fogOpacity ?? 1, 0, 1);
     ctx.save();
     ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = dmPreview ? 0.62 : 1;
-    ctx.drawImage(mask, 0, 0);
+    ctx.globalAlpha = opacity * (dmPreview ? 0.62 : 1);
+    ctx.drawImage(texturedFog, 0, 0);
     ctx.restore();
   }
 
@@ -2187,7 +2241,7 @@
     if (scene) {
       scene.name = name; scene.parentSceneId = els.atlasSceneParent.value; scene.discovered = els.atlasSceneDiscovered.checked; scene.unlockEventId = unlockEventId; scene.worldRefType = String(els.atlasSceneWorldRefType?.value || ""); scene.worldRefId = String(els.atlasSceneWorldRefId?.value || ""); scene.updatedAt = app.now();
     } else {
-      scene = { id: app.uid(), name, parentSceneId: els.atlasSceneParent.value, imageId: "", imageName: "", imageType: "", imageWidth: 1600, imageHeight: 900, rotationQuarterTurns: 0, sourceType: source === "dungeon" ? "dungeon" : "image", mapProject: null, discovered: els.atlasSceneDiscovered.checked, unlockEventId, worldRefType: String(els.atlasSceneWorldRefType?.value || ""), worldRefId: String(els.atlasSceneWorldRefId?.value || ""), markers: [], objects: [], fogBase: "covered", fogStrokes: [], fogZones: [], createdAt: app.now(), updatedAt: app.now() };
+      scene = { id: app.uid(), name, parentSceneId: els.atlasSceneParent.value, imageId: "", imageName: "", imageType: "", imageWidth: 1600, imageHeight: 900, rotationQuarterTurns: 0, sourceType: source === "dungeon" ? "dungeon" : "image", mapProject: null, discovered: els.atlasSceneDiscovered.checked, unlockEventId, worldRefType: String(els.atlasSceneWorldRefType?.value || ""), worldRefId: String(els.atlasSceneWorldRefId?.value || ""), markers: [], objects: [], fogBase: "covered", fogOpacity: 1, fogStrokes: [], fogZones: [], createdAt: app.now(), updatedAt: app.now() };
       atlas().scenes.push(scene);
     }
     atlas().currentSceneId = sceneIsUnlocked(scene) ? scene.id : (scene.parentSceneId && sceneIsUnlocked(sceneById(scene.parentSceneId)) ? scene.parentSceneId : previousCurrentId);
@@ -2696,7 +2750,7 @@
     if (!hasWorldReference && supported && requestedMode === "notebook" && !relatedEntryIds.length && !createNotebook) { alert("Elige al menos una ficha del Cuaderno o marca «Crear además una ficha en el Cuaderno»."); return; }
     let targetSceneId = els.atlasMarkerTargetScene.value;
     if (targetSceneId === "__new__") {
-      const child = { id: app.uid(), name: els.atlasMarkerName.value.trim() || els.atlasMarkerAlias?.value.trim() || "Nueva escena", parentSceneId: scene.id, imageId: "", imageName: "", imageType: "", imageWidth: 1600, imageHeight: 900, rotationQuarterTurns: 0, sourceType: "image", mapProject: null, discovered: els.atlasMarkerVisibility.value === "discovered", unlockEventId: "", worldRefType: "", worldRefId: "", markers: [], objects: [], fogBase: "covered", fogStrokes: [], fogZones: [], createdAt: app.now(), updatedAt: app.now() };
+      const child = { id: app.uid(), name: els.atlasMarkerName.value.trim() || els.atlasMarkerAlias?.value.trim() || "Nueva escena", parentSceneId: scene.id, imageId: "", imageName: "", imageType: "", imageWidth: 1600, imageHeight: 900, rotationQuarterTurns: 0, sourceType: "image", mapProject: null, discovered: els.atlasMarkerVisibility.value === "discovered", unlockEventId: "", worldRefType: "", worldRefId: "", markers: [], objects: [], fogBase: "covered", fogOpacity: 1, fogStrokes: [], fogZones: [], createdAt: app.now(), updatedAt: app.now() };
       atlas().scenes.push(child); targetSceneId = child.id;
     }
     const requestedName = els.atlasMarkerName.value.trim();
@@ -3210,7 +3264,7 @@
           id: marker.id, x: marker.x, y: marker.y, name: marker.category === "npc" ? "" : marker.name, alias: marker.alias || "", disposition: marker.disposition || "neutral", category: marker.category, icon: marker.icon, visibility: marker.visibility, targetSceneId: marker.targetSceneId, mapSize: marker.mapSize || 1,
           relatedEntryIds: marker.relatedEntryIds.filter(id => salesEntries.some(entry => entry.id === id))
         })),
-        objects: scene.objects.filter(object => object.visibleToPlayers), fogBase: scene.fogBase, fogStrokes: scene.fogStrokes, fogZones: scene.fogZones.map(zone => ({ ...zone }))
+        objects: scene.objects.filter(object => object.visibleToPlayers), fogBase: scene.fogBase, fogOpacity: scene.fogOpacity ?? 1, fogStrokes: scene.fogStrokes, fogZones: scene.fogZones.map(zone => ({ ...zone }))
       }))
     };
   }
@@ -3557,6 +3611,7 @@
       ...(campaign.world?.creatures?.map(item => item.imageId).filter(Boolean) || []),
       ...(campaign.world?.characters?.map(item => item.imageId).filter(Boolean) || []),
       ...(campaign.world?.organisations?.map(item => item.imageId).filter(Boolean) || []),
+      ...(campaign.world?.organisations?.flatMap(item => (item.objects || []).map(object => object.imageId).filter(Boolean)) || []),
       ...(campaign.world?.creatureCategories?.map(item => item.imageId).filter(Boolean) || [])
     ]));
     const records = (await getAllImages()).filter(record => ids.has(record.id));
@@ -3897,6 +3952,8 @@
     els.atlasPlayerMode.addEventListener("change", () => { atlas().playerNavigationMode = els.atlasPlayerMode.value; save({ publish: true }); });
     els.atlasCloseMerchant.addEventListener("click", () => { atlas().publicMerchantEntryId = ""; save({ publish: true, render: true }); });
     els.atlasBrushSize.addEventListener("input", () => { els.atlasBrushValue.textContent = `${els.atlasBrushSize.value}%`; });
+    els.atlasFogOpacity?.addEventListener("input", () => { const scene = currentScene(); if (!scene) return; scene.fogOpacity = clamp(Number(els.atlasFogOpacity.value) / 100, 0, 1); if (els.atlasFogOpacityValue) els.atlasFogOpacityValue.textContent = `${els.atlasFogOpacity.value}%`; renderFog(scene, els.atlasFogCanvas, true); publishProjection(); });
+    els.atlasFogOpacity?.addEventListener("change", () => save({ publish: true, immediate: true }));
     els.atlasResetFog.addEventListener("click", resetCurrentSceneFog);
     els.atlasRevealAllFog.addEventListener("click", revealCurrentSceneFog);
     els.atlasTools.addEventListener("click", event => { const button = event.target.closest("[data-atlas-tool]"); if (button) selectTool(button.dataset.atlasTool); });

@@ -18,6 +18,7 @@
     completed: { icon: "✓", label: "Completada", cls: "completed" },
     failed: { icon: "×", label: "Fallida", cls: "failed" }
   };
+  const OBJECT_RELATION_LABELS={symbol:"Símbolo / insignia",standard:"Equipo estándar",relic:"Reliquia",rank:"Objeto de rango",uniform:"Uniforme / vestimenta",document:"Documento",currency:"Moneda / ficha",secret:"Objeto secreto",other:"Otro"};
   let editingMissionId = "";
   let editingMilestoneId = "";
   let editingMilestoneMissionId = "";
@@ -27,7 +28,7 @@
   const els = {
     historySection: $("#diaryHistorySection"), missionsSection: $("#diaryMissionsSection"), tabs: $$(".diary-tab"),
     chapterFilter: $("#missionChapterFilter"), typeFilter: $("#missionTypeFilter"), statusFilter: $("#missionStatusFilter"), list: $("#missionList"), detail: $("#missionDetail"), newBtn: $("#missionNewBtn"), templateBtn: $("#missionTemplateBtn"),
-    dialog: $("#missionDialog"), form: $("#missionForm"), dialogTitle: $("#missionDialogTitle"), title: $("#missionTitle"), type: $("#missionType"), chapter: $("#missionChapter"), description: $("#missionDescription"), infoText: $("#missionInfoText"), allowEarly: $("#missionAllowEarly"), appearMode: $("#missionAppearMode"), continueMode: $("#missionContinueMode"), completeMode: $("#missionCompleteMode"), appearReq: $("#missionAppearRequirements"), continueReq: $("#missionContinueRequirements"), completeReq: $("#missionCompleteRequirements"), sceneRefs: $("#missionSceneRefs"), markerRefs: $("#missionMarkerRefs"), historyRefs: $("#missionHistoryRefs"), reward: $("#missionReward"), notes: $("#missionNotes"), deleteBtn: $("#missionDeleteBtn"), duplicateBtn: $("#missionDuplicateBtn"),
+    dialog: $("#missionDialog"), form: $("#missionForm"), dialogTitle: $("#missionDialogTitle"), title: $("#missionTitle"), type: $("#missionType"), chapter: $("#missionChapter"), description: $("#missionDescription"), infoText: $("#missionInfoText"), allowEarly: $("#missionAllowEarly"), appearMode: $("#missionAppearMode"), continueMode: $("#missionContinueMode"), completeMode: $("#missionCompleteMode"), appearReq: $("#missionAppearRequirements"), continueReq: $("#missionContinueRequirements"), completeReq: $("#missionCompleteRequirements"), sceneRefs: $("#missionSceneRefs"), markerRefs: $("#missionMarkerRefs"), historyRefs: $("#missionHistoryRefs"), objectRefs: $("#missionObjectRefs"), reward: $("#missionReward"), notes: $("#missionNotes"), deleteBtn: $("#missionDeleteBtn"), duplicateBtn: $("#missionDuplicateBtn"),
     milestoneDialog: $("#milestoneDialog"), milestoneForm: $("#milestoneForm"), milestoneDialogTitle: $("#milestoneDialogTitle"), milestoneTitle: $("#milestoneTitle"), milestoneDescription: $("#milestoneDescription"), milestoneOptional: $("#milestoneOptional"), milestoneSecret: $("#milestoneSecret"), milestoneReqMode: $("#milestoneRequirementMode"), milestoneReq: $("#milestoneRequirements"), milestoneScene: $("#milestoneScene"), milestoneMarker: $("#milestoneMarker"), milestoneHistory: $("#milestoneHistory"), milestoneInfoText: $("#milestoneInfoText"), milestoneDeleteBtn: $("#milestoneDeleteBtn"),
     templateDialog: $("#missionTemplateDialog")
   };
@@ -47,6 +48,17 @@
   function sceneById(id) { return allAtlasScenes().find(s => s.id === id) || null; }
   function markerById(id) { for (const scene of allAtlasScenes()) { const marker = (scene.markers || []).find(m => m.id === id); if (marker) return { marker, scene }; } return null; }
   function historyEventById(id) { return state().history?.events?.find(e => e.id === id) || null; }
+  function notebookEntryById(id) { return state().entries?.find(e => e.id === id) || null; }
+  function organisationObjectRefs() {
+    const refs=[];
+    (state().world?.organisations||[]).forEach(org=>{
+      (org.objects||[]).forEach(object=>{
+        const entry=notebookEntryById(object.notebookEntryId);
+        if(entry) refs.push({org,object,entry});
+      });
+    });
+    return refs;
+  }
   function save(renderAfter=true) { app.saveState(true); if (renderAfter) render(); document.dispatchEvent(new CustomEvent("forja:diarychange")); }
   function now() { return app.now(); }
 
@@ -212,6 +224,7 @@
     (m.atlasSceneIds||[]).forEach(id=>{const s=sceneById(id);if(s)refs.push(`<button type="button" data-open-scene="${esc(id)}">⌖ ${esc(s.name)}</button>`);});
     (m.atlasMarkerIds||[]).forEach(id=>{const x=markerById(id);if(x)refs.push(`<button type="button" data-open-marker="${esc(id)}" data-scene="${esc(x.scene.id)}">📍 ${esc(x.marker.name||x.marker.alias||"Marcador")}</button>`);});
     (m.historyEventIds||[]).forEach(id=>{const e=historyEventById(id);if(e)refs.push(`<button type="button" data-open-history="${esc(id)}">⌁ ${esc(e.title)}</button>`);});
+    (m.objectEntryIds||[]).forEach(id=>{const entry=notebookEntryById(id);if(entry)refs.push(`<button type="button" data-open-object-entry="${esc(id)}">♦ ${esc(entry.name)}</button>`);});
     return refs.length?`<section class="mission-links"><div class="mission-section-heading"><div><small>REFERENCIAS</small><h3>Campaña relacionada</h3></div></div><div class="mission-link-chips">${refs.join("")}</div></section>`:"";
   }
   function milestoneEffectiveStatus(h) {
@@ -242,6 +255,7 @@
     root.querySelectorAll('[data-open-scene]').forEach(b=>b.addEventListener('click',()=>{app.setView('atlas');window.ForjaAtlas?.setScene?.(b.dataset.openScene);}));
     root.querySelectorAll('[data-open-marker]').forEach(b=>b.addEventListener('click',()=>{app.setView('atlas');window.ForjaAtlas?.setScene?.(b.dataset.scene);setTimeout(()=>window.ForjaAtlas?.openMarkerDialog?.(b.dataset.scene,b.dataset.openMarker),0);}));
     root.querySelectorAll('[data-open-history]').forEach(b=>b.addEventListener('click',()=>openHistoryEvent(b.dataset.openHistory)));
+    root.querySelectorAll('[data-open-object-entry]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.openObjectEntry;if(!notebookEntryById(id))return;app.setView('notebook');app.selectEntryForPanel?.(id);}));
     root.querySelectorAll('[data-edit-milestone]').forEach(b=>b.addEventListener('click',()=>openMilestoneEditor(m.id,b.dataset.editMilestone)));
     root.querySelectorAll('[data-mission-action]').forEach(b=>b.addEventListener('click',()=>missionAction(m,b.dataset.missionAction)));
     root.querySelectorAll('[data-milestone-action]').forEach(b=>b.addEventListener('click',()=>milestoneAction(m,b.dataset.milestoneId,b.dataset.milestoneAction)));
@@ -268,7 +282,7 @@
     const set=new Set(selected||[]);host.replaceChildren();const choices=allRequirementChoices(excludeMissionId,excludeMilestoneId);if(!choices.length){host.innerHTML='<p class="panel__hint">Todavía no hay otras misiones, hitos o sucesos.</p>';return;}
     const groups=new Map();choices.forEach(x=>{if(!groups.has(x.group))groups.set(x.group,[]);groups.get(x.group).push(x);});groups.forEach((items,name)=>{const details=document.createElement('details');details.className='mission-req-group';const summary=document.createElement('summary');summary.textContent=name;details.append(summary);const body=document.createElement('div');items.forEach(x=>{const label=document.createElement('label');label.className='mission-req-choice';label.innerHTML=`<input type="checkbox" value="${esc(x.key)}" ${set.has(x.key)?"checked":""}/><span>${esc(x.label)}</span>`;body.append(label);});details.append(body);host.append(details);});
   }
-  function checkedValues(host){return $$('input[type="checkbox"]:checked',host).map(i=>i.value);}
+  function checkedValues(host){return [...new Set($$('input[type="checkbox"]:checked',host).map(i=>i.value))];}
 
   function missionRefChoice(id,label,selectedSet,subtitle="") {
     const row=document.createElement('label');row.className='mission-ref-choice';
@@ -289,11 +303,25 @@
   function renderHistoryReferenceTree(host,selectedSet){
     const events=state().history?.events||[];if(!events.length)return false;chapters().forEach(chapter=>{const items=events.filter(e=>e.chapterId===chapter.id);if(!items.length)return;const ids=new Set(items.map(e=>e.id));const children=new Map();items.forEach(event=>{const parent=(event.requirementIds||[]).find(id=>ids.has(id))||'';if(!children.has(parent))children.set(parent,[]);children.get(parent).push(event);});const chapterGroup=missionRefGroup(`⌁ ${chapter.title}`,items.length);const walk=(event,depth=0)=>{const kids=(children.get(event.id)||[]).filter(x=>x.id!==event.id);if(!kids.length){const row=missionRefChoice(event.id,event.title,selectedSet,event.status||'');row.style.marginLeft=`${depth*9}px`;return row;}const group=missionRefGroup(event.title,kids.length);group.details.classList.add('mission-ref-tree-branch');group.body.append(missionRefChoice(event.id,'Este suceso',selectedSet,event.status||''));kids.forEach(child=>group.body.append(walk(child,depth+1)));return group.details;};(children.get('')||[]).forEach(root=>chapterGroup.body.append(walk(root)));host.append(chapterGroup.details);});return host.childElementCount>0;
   }
+  function renderObjectReferenceTree(host,selectedSet){
+    const refs=organisationObjectRefs(); const seen=new Set();
+    const byOrg=new Map(); refs.forEach(ref=>{if(!byOrg.has(ref.org.id))byOrg.set(ref.org.id,{org:ref.org,items:[]});byOrg.get(ref.org.id).items.push(ref);seen.add(ref.entry.id);});
+    [...byOrg.values()].sort((a,b)=>a.org.name.localeCompare(b.org.name,'es')).forEach(({org,items})=>{
+      const unique=new Map();items.forEach(ref=>{if(!unique.has(ref.entry.id))unique.set(ref.entry.id,ref);});
+      const group=missionRefGroup(`⚑ ${org.name}`,unique.size);
+      [...unique.values()].sort((a,b)=>a.entry.name.localeCompare(b.entry.name,'es')).forEach(ref=>group.body.append(missionRefChoice(ref.entry.id,ref.entry.name,selectedSet,OBJECT_RELATION_LABELS[ref.object.relationship]||'Otro')));
+      host.append(group.details);
+    });
+    const orphan=[...selectedSet].filter(id=>!seen.has(id)).map(id=>notebookEntryById(id)).filter(Boolean);
+    if(orphan.length){const group=missionRefGroup('♦ Otros objetos vinculados',orphan.length);orphan.sort((a,b)=>a.name.localeCompare(b.name,'es')).forEach(entry=>group.body.append(missionRefChoice(entry.id,entry.name,selectedSet,'Ya no está vinculado a una organización')));host.append(group.details);}
+    return host.childElementCount>0;
+  }
   function renderReferenceChecklist(host,items,selected,emptyText){
     const set=new Set(selected||[]);host.replaceChildren();let rendered=false;
     if(host===els.sceneRefs)rendered=renderSceneReferenceTree(host,set);
     else if(host===els.markerRefs)rendered=renderMarkerReferenceTree(host,set);
     else if(host===els.historyRefs)rendered=renderHistoryReferenceTree(host,set);
+    else if(host===els.objectRefs)rendered=renderObjectReferenceTree(host,set);
     else if(items?.length){items.forEach(x=>host.append(missionRefChoice(x.id,x.label,set)));rendered=true;}
     if(!rendered)host.innerHTML=`<p class="mission-ref-tree-empty">${esc(emptyText)}</p>`;
   }
@@ -301,12 +329,12 @@
   function atlasMarkerOptions(){return allAtlasScenes().flatMap(s=>(s.markers||[]).map(m=>({id:m.id,label:`${s.name} → ${m.name||m.alias||"Marcador"}`})));}
   function historyOptions(){return (state().history?.events||[]).map(e=>({id:e.id,label:`${chapterName(e.chapterId)} → ${e.title}`}));}
 
-  function blankMission(){const chapter=diary().chapterFilter!=="all"&&diary().chapterFilter!=="none"?diary().chapterFilter:(chapters()[0]?.id||"");return {id:app.uid(),title:"Nueva misión",type:"secondary",chapterId:chapter,status:"undiscovered",description:"",playerText:"",infoText:"No tienes suficiente información para entenderlo todavía.",allowEarlyDiscovery:true,appearRequirements:[],continueRequirements:[],completeRequirements:[],appearMode:"all",continueMode:"all",completeMode:"all",milestones:[],entryId:"",atlasSceneIds:[],atlasMarkerIds:[],historyEventIds:[],reward:"",notes:"",createdAt:now(),updatedAt:now()};}
-  function openMissionEditor(id="",template=null){editingMissionId=id;missionDraft=id?app.clone(missionById(id)):blankMission();if(!missionDraft)return;if(template)Object.assign(missionDraft,template);els.dialogTitle.textContent=id?"Editar misión":"Nueva misión";els.title.value=missionDraft.title;els.type.value=missionDraft.type;els.chapter.innerHTML='<option value="">Sin capítulo</option>'+chapters().map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');els.chapter.value=missionDraft.chapterId||'';els.description.value=missionDraft.description||'';els.infoText.value=missionDraft.infoText||'';els.allowEarly.checked=missionDraft.allowEarlyDiscovery!==false;els.appearMode.value=missionDraft.appearMode||'all';els.continueMode.value=missionDraft.continueMode||'all';els.completeMode.value=missionDraft.completeMode||'all';els.reward.value=missionDraft.reward||'';els.notes.value=missionDraft.notes||'';renderReqPicker(els.appearReq,missionDraft.appearRequirements,id);renderReqPicker(els.continueReq,missionDraft.continueRequirements,id);renderReqPicker(els.completeReq,missionDraft.completeRequirements,id);renderReferenceChecklist(els.sceneRefs,atlasSceneOptions(),missionDraft.atlasSceneIds,'No hay escenas.');renderReferenceChecklist(els.markerRefs,atlasMarkerOptions(),missionDraft.atlasMarkerIds,'No hay marcadores.');renderReferenceChecklist(els.historyRefs,historyOptions(),missionDraft.historyEventIds,'No hay sucesos.');els.deleteBtn.hidden=!id;els.duplicateBtn.hidden=!id;els.dialog.showModal();setTimeout(()=>els.title.focus(),0);}
-  function saveMissionFromForm(){if(!missionDraft)return;missionDraft.title=els.title.value.trim().slice(0,180)||'Misión';missionDraft.type=els.type.value;missionDraft.chapterId=els.chapter.value||'';missionDraft.description=els.description.value.slice(0,12000);missionDraft.infoText=els.infoText.value.slice(0,3000)||'No tienes suficiente información para entenderlo todavía.';missionDraft.allowEarlyDiscovery=els.allowEarly.checked;missionDraft.appearMode=els.appearMode.value;missionDraft.continueMode=els.continueMode.value;missionDraft.completeMode=els.completeMode.value;missionDraft.appearRequirements=checkedValues(els.appearReq);missionDraft.continueRequirements=checkedValues(els.continueReq);missionDraft.completeRequirements=checkedValues(els.completeReq);missionDraft.atlasSceneIds=checkedValues(els.sceneRefs);missionDraft.atlasMarkerIds=checkedValues(els.markerRefs);missionDraft.historyEventIds=checkedValues(els.historyRefs);missionDraft.reward=els.reward.value.slice(0,4000);missionDraft.notes=els.notes.value.slice(0,8000);missionDraft.updatedAt=now();const d=diary(),idx=d.missions.findIndex(m=>m.id===editingMissionId);if(idx>=0)d.missions[idx]=missionDraft;else d.missions.push(missionDraft);d.selectedMissionId=missionDraft.id;syncMissionEntry(missionDraft);syncAtlasReferencesForMission(missionDraft);editingMissionId='';missionDraft=null;els.dialog.close();save();app.render?.();}
+  function blankMission(){const chapter=diary().chapterFilter!=="all"&&diary().chapterFilter!=="none"?diary().chapterFilter:(chapters()[0]?.id||"");return {id:app.uid(),title:"Nueva misión",type:"secondary",chapterId:chapter,status:"undiscovered",description:"",playerText:"",infoText:"No tienes suficiente información para entenderlo todavía.",allowEarlyDiscovery:true,appearRequirements:[],continueRequirements:[],completeRequirements:[],appearMode:"all",continueMode:"all",completeMode:"all",milestones:[],entryId:"",atlasSceneIds:[],atlasMarkerIds:[],historyEventIds:[],objectEntryIds:[],reward:"",notes:"",createdAt:now(),updatedAt:now()};}
+  function openMissionEditor(id="",template=null){editingMissionId=id;missionDraft=id?app.clone(missionById(id)):blankMission();if(!missionDraft)return;if(template)Object.assign(missionDraft,template);els.dialogTitle.textContent=id?"Editar misión":"Nueva misión";els.title.value=missionDraft.title;els.type.value=missionDraft.type;els.chapter.innerHTML='<option value="">Sin capítulo</option>'+chapters().map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');els.chapter.value=missionDraft.chapterId||'';els.description.value=missionDraft.description||'';els.infoText.value=missionDraft.infoText||'';els.allowEarly.checked=missionDraft.allowEarlyDiscovery!==false;els.appearMode.value=missionDraft.appearMode||'all';els.continueMode.value=missionDraft.continueMode||'all';els.completeMode.value=missionDraft.completeMode||'all';els.reward.value=missionDraft.reward||'';els.notes.value=missionDraft.notes||'';renderReqPicker(els.appearReq,missionDraft.appearRequirements,id);renderReqPicker(els.continueReq,missionDraft.continueRequirements,id);renderReqPicker(els.completeReq,missionDraft.completeRequirements,id);renderReferenceChecklist(els.sceneRefs,atlasSceneOptions(),missionDraft.atlasSceneIds,'No hay escenas.');renderReferenceChecklist(els.markerRefs,atlasMarkerOptions(),missionDraft.atlasMarkerIds,'No hay marcadores.');renderReferenceChecklist(els.historyRefs,historyOptions(),missionDraft.historyEventIds,'No hay sucesos.');renderReferenceChecklist(els.objectRefs,[],missionDraft.objectEntryIds,'No hay objetos vinculados a organizaciones.');els.deleteBtn.hidden=!id;els.duplicateBtn.hidden=!id;els.dialog.showModal();setTimeout(()=>els.title.focus(),0);}
+  function saveMissionFromForm(){if(!missionDraft)return;missionDraft.title=els.title.value.trim().slice(0,180)||'Misión';missionDraft.type=els.type.value;missionDraft.chapterId=els.chapter.value||'';missionDraft.description=els.description.value.slice(0,12000);missionDraft.infoText=els.infoText.value.slice(0,3000)||'No tienes suficiente información para entenderlo todavía.';missionDraft.allowEarlyDiscovery=els.allowEarly.checked;missionDraft.appearMode=els.appearMode.value;missionDraft.continueMode=els.continueMode.value;missionDraft.completeMode=els.completeMode.value;missionDraft.appearRequirements=checkedValues(els.appearReq);missionDraft.continueRequirements=checkedValues(els.continueReq);missionDraft.completeRequirements=checkedValues(els.completeReq);missionDraft.atlasSceneIds=checkedValues(els.sceneRefs);missionDraft.atlasMarkerIds=checkedValues(els.markerRefs);missionDraft.historyEventIds=checkedValues(els.historyRefs);missionDraft.objectEntryIds=checkedValues(els.objectRefs);missionDraft.reward=els.reward.value.slice(0,4000);missionDraft.notes=els.notes.value.slice(0,8000);missionDraft.updatedAt=now();const d=diary(),idx=d.missions.findIndex(m=>m.id===editingMissionId);if(idx>=0)d.missions[idx]=missionDraft;else d.missions.push(missionDraft);d.selectedMissionId=missionDraft.id;syncMissionEntry(missionDraft);syncAtlasReferencesForMission(missionDraft);editingMissionId='';missionDraft=null;els.dialog.close();save();app.render?.();}
   function duplicateMission(id){
     const source=missionById(id); if(!source)return;
-    const copy=app.clone(source); const oldMissionId=source.id; copy.id=app.uid(); copy.title=`${source.title} (copia)`; copy.status='undiscovered'; copy.entryId=''; copy.atlasSceneIds=[]; copy.atlasMarkerIds=[]; copy.historyEventIds=[];
+    const copy=app.clone(source); const oldMissionId=source.id; copy.id=app.uid(); copy.title=`${source.title} (copia)`; copy.status='undiscovered'; copy.entryId=''; copy.atlasSceneIds=[]; copy.atlasMarkerIds=[]; copy.historyEventIds=[]; copy.objectEntryIds=[];
     const milestoneIdMap=new Map();
     copy.milestones=(copy.milestones||[]).map(h=>{const old=h.id,next=app.uid();milestoneIdMap.set(old,next);return {...h,id:next,status:'pending',atlasSceneId:'',atlasMarkerId:'',historyEventId:'',createdAt:now(),updatedAt:now()};});
     const remapReq=r=>{if(r===`m:${oldMissionId}`)return `m:${copy.id}`;if(r.startsWith(`h:${oldMissionId}:`)){const oldH=r.split(':')[2];return `h:${copy.id}:${milestoneIdMap.get(oldH)||oldH}`;}return r;};

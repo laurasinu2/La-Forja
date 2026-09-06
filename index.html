@@ -8,7 +8,7 @@
   <title>La Forja del Narrador</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=2.14.2" />
+  <link rel="stylesheet" href="styles.css?v=2.14.4" />
 </head>
 <body>
   <section id="accessGate" class="access-gate" hidden aria-labelledby="accessGateTitle">
@@ -707,6 +707,7 @@
             <button id="atlasZoomIn" class="button button--quiet" type="button" title="Acercar">+</button>
           </div>
           <label class="atlas-brush-control">Radio <input id="atlasBrushSize" type="range" min="1" max="30" value="8" /><output id="atlasBrushValue">8%</output></label>
+          <label class="atlas-fog-opacity-control" title="Transparencia de la niebla para los jugadores. 100% oculta completamente el mapa bajo las nubes.">Niebla <input id="atlasFogOpacity" type="range" min="0" max="100" value="100" /><output id="atlasFogOpacityValue">100%</output></label>
           <button id="atlasResetFog" class="button button--quiet atlas-reset-fog" type="button" title="Volver a cubrir por completo esta escena">⬛ Tapar todo</button>
           <button id="atlasRevealAllFog" class="button button--quiet atlas-reset-fog" type="button" title="Revelar por completo esta escena">◻ Revelar todo</button>
           <label class="atlas-mode-control">Vista de jugadores<select id="atlasPlayerMode"><option value="follow">Seguir al DM</option><option value="free">Exploración libre</option></select></label>
@@ -1383,7 +1384,7 @@
         <details><summary>◐ Requisitos para continuar</summary><div><label>Condición<select id="missionContinueMode"><option value="all">Todos</option><option value="any">Cualquiera</option></select></label><div id="missionContinueRequirements" class="mission-requirement-picker"></div></div></details>
         <details><summary>✓ Requisitos para completar</summary><div><label>Condición<select id="missionCompleteMode"><option value="all">Todos</option><option value="any">Cualquiera</option></select></label><div id="missionCompleteRequirements" class="mission-requirement-picker"></div></div></details>
       </div>
-      <details class="mission-editor-references"><summary>⌖ Referencias de campaña</summary><div class="mission-reference-editor"><section class="mission-reference-row"><strong>⌖ Escenas del Atlas</strong><div id="missionSceneRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>📍 Marcadores del Atlas</strong><div id="missionMarkerRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>⌁ Sucesos de Historia</strong><div id="missionHistoryRefs" class="mission-ref-checklist"></div></section></div></details>
+      <details class="mission-editor-references"><summary>⌖ Referencias de campaña</summary><div class="mission-reference-editor"><section class="mission-reference-row"><strong>⌖ Escenas del Atlas</strong><div id="missionSceneRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>📍 Marcadores del Atlas</strong><div id="missionMarkerRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>⌁ Sucesos de Historia</strong><div id="missionHistoryRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>♦ Objetos de organizaciones</strong><div id="missionObjectRefs" class="mission-ref-checklist"></div></section></div></details>
       <div class="form-grid"><label>Recompensa / resultado<textarea id="missionReward" rows="3" maxlength="4000"></textarea></label><label>Notas DM<textarea id="missionNotes" rows="3" maxlength="8000"></textarea></label></div>
       <div class="dialog-actions"><button id="missionDeleteBtn" type="button" class="button button--danger" hidden>Eliminar</button><button id="missionDuplicateBtn" type="button" class="button button--quiet" hidden>⧉ Duplicar</button><span class="spacer"></span><button type="button" class="button button--quiet mission-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar</button></div>
     </form>
@@ -1495,15 +1496,29 @@
   </dialog>
 
   <dialog id="worldOrganisationObjectDialog">
-    <form id="worldOrganisationObjectForm" class="dialog-card world-member-dialog">
-      <div class="dialog-card__header"><div><h2>Objeto característico</h2><p class="dialog-intro">Vincula una ficha de Elementos del Cuaderno o crea una nueva.</p></div><button type="button" class="icon-button world-org-object-close" aria-label="Cerrar">×</button></div>
-      <label>Ficha del Cuaderno<select id="worldOrganisationObjectEntry"><option value="__new">+ Crear objeto nuevo</option></select></label>
-      <div id="worldOrganisationObjectNewFields">
-        <label>Nombre del nuevo objeto<input id="worldOrganisationObjectNewName" maxlength="100" placeholder="Ej.: Medallón del Eclipse" /></label>
-        <label>Capítulo<select id="worldOrganisationObjectChapter"></select></label>
+    <form id="worldOrganisationObjectForm" class="dialog-card world-org-object-dialog">
+      <div class="dialog-card__header"><div><h2>Objeto característico</h2><p class="dialog-intro">Ficha del objeto y relación específica con esta organización.</p></div><button type="button" class="icon-button world-org-object-close" aria-label="Cerrar">×</button></div>
+      <div class="world-org-object-editor-grid">
+        <div class="world-editor-photo world-org-object-photo"><img id="worldOrganisationObjectPhotoPreview" alt="" hidden /><div id="worldOrganisationObjectPhotoEmpty">Sin imagen</div><input id="worldOrganisationObjectPhotoInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /><div><button id="worldOrganisationObjectPhotoChoose" class="button button--quiet" type="button">Elegir imagen</button><button id="worldOrganisationObjectPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div></div>
+        <div class="world-org-object-editor-main">
+          <label>Ficha del Cuaderno<select id="worldOrganisationObjectEntry"><option value="__new">+ Crear objeto nuevo</option></select></label>
+          <div id="worldOrganisationObjectNewFields" class="form-grid">
+            <label>Nombre del nuevo objeto<input id="worldOrganisationObjectNewName" maxlength="100" placeholder="Ej.: Medallón del Eclipse" /></label>
+            <label>Capítulo<select id="worldOrganisationObjectChapter"></select></label>
+          </div>
+          <label>Descripción del objeto<textarea id="worldOrganisationObjectDescription" rows="4" maxlength="8000" placeholder="Aspecto, materiales, detalles visibles…"></textarea></label>
+        </div>
       </div>
-      <label>Relación con la organización<select id="worldOrganisationObjectRelation"><option value="symbol">Símbolo / insignia</option><option value="standard">Equipo estándar</option><option value="relic">Reliquia</option><option value="rank">Objeto de rango</option><option value="uniform">Uniforme / vestimenta</option><option value="document">Documento</option><option value="currency">Moneda / ficha</option><option value="secret">Objeto secreto</option><option value="other">Otro</option></select></label>
-      <label>Notas<textarea id="worldOrganisationObjectNotes" rows="4" maxlength="2000" placeholder="Quién lo usa, qué significa, cómo reconocerlo…"></textarea></label>
+      <div class="form-grid">
+        <label>Relación con la organización<select id="worldOrganisationObjectRelation"><option value="symbol">Símbolo / insignia</option><option value="standard">Equipo estándar</option><option value="relic">Reliquia</option><option value="rank">Objeto de rango</option><option value="uniform">Uniforme / vestimenta</option><option value="document">Documento</option><option value="currency">Moneda / ficha</option><option value="secret">Objeto secreto</option><option value="other">Otro</option></select></label>
+      </div>
+      <div class="world-org-object-fields">
+        <label>Para qué sirve<textarea id="worldOrganisationObjectPurpose" rows="3" maxlength="3000" placeholder="Función, poder, utilidad, significado práctico…"></textarea></label>
+        <label>Cómo encontrarlo<textarea id="worldOrganisationObjectFinding" rows="3" maxlength="3000" placeholder="Dónde aparece, quién lo entrega, pistas para encontrarlo…"></textarea></label>
+      </div>
+      <details class="world-org-object-members"><summary>♙ Personas asociadas dentro de la organización</summary><div id="worldOrganisationObjectMembers" class="world-member-dependency-list"></div></details>
+      <details class="world-org-object-missions"><summary>⚑ Misiones relacionadas</summary><div id="worldOrganisationObjectMissions" class="world-org-object-related-missions"></div><p class="panel__hint">Las relaciones con misiones se editan desde Diario → Misiones → Referencias de campaña.</p></details>
+      <label>Notas DM<textarea id="worldOrganisationObjectNotes" rows="4" maxlength="3000" placeholder="Quién lo usa, qué significa, secretos o detalles adicionales…"></textarea></label>
       <div class="dialog-actions"><button id="worldOrganisationObjectRemove" type="button" class="button button--danger" hidden>Quitar de organización</button><span class="spacer"></span><button type="button" class="button button--quiet world-org-object-cancel">Cancelar</button><button class="button" type="submit">Guardar</button></div>
     </form>
   </dialog>
@@ -1551,12 +1566,12 @@
     <article class="dialog-card world-character-view-card"><div class="dialog-card__header"><div><h2 id="worldCharacterViewTitle">Personaje</h2><p id="worldCharacterViewSubtitle" class="dialog-intro"></p></div><div class="world-view-dialog-actions"><button id="worldCharacterViewEdit" class="icon-button" type="button" title="Editar" aria-label="Editar">✎</button><button type="button" class="icon-button world-character-view-close" aria-label="Cerrar">×</button></div></div><div id="worldCharacterViewBody"></div></article>
   </dialog>
 
-  <script src="app.js?v=2.14.2" defer></script>
-  <script src="history.js?v=2.14.2" defer></script>
-  <script src="diary.js?v=2.14.2" defer></script>
-  <script src="workspace.js?v=2.14.2" defer></script>
-  <script src="world.js?v=2.14.2" defer></script>
-  <script src="atlas.js?v=2.14.2" defer></script>
-  <script src="dungeon.js?v=2.14.2" defer></script>
+  <script src="app.js?v=2.14.4" defer></script>
+  <script src="history.js?v=2.14.4" defer></script>
+  <script src="diary.js?v=2.14.4" defer></script>
+  <script src="workspace.js?v=2.14.3" defer></script>
+  <script src="world.js?v=2.14.4" defer></script>
+  <script src="atlas.js?v=2.14.4" defer></script>
+  <script src="dungeon.js?v=2.14.4" defer></script>
 </body>
 </html>
