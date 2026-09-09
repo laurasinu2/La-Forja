@@ -1,4 +1,4 @@
-# La Forja del Narrador · v2.15.1
+# La Forja del Narrador · v2.15.5
 
 Versión de consolidación basada en v2.13.0.
 
@@ -74,3 +74,11 @@ Versión de consolidación basada en v2.13.0.
 - Corrige el editor responsive de jugadores y la banda de Batalla en la proyección.
 - Mostrar imagen prioriza la escena actual y organiza el resto en Archivo plegable.
 - Una instalación sin datos comienza vacía y abre el creador de campaña, sin campaña demo.
+
+
+## v2.15.5 — encuadre de jugadores
+
+- Vista previa de jugador en formato retrato.
+- Modos de imagen Completa y Rellenar marco.
+- En Rellenar marco, la imagen se puede arrastrar para elegir el encuadre.
+- El encuadre se guarda por jugador y se reutiliza en la banda de Batalla.

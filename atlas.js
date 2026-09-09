@@ -15,6 +15,7 @@
   const LAN_POLL_MS = 700;
   let editingCampaignPlayerId = "";
   let campaignPlayerDraft = null;
+  let campaignPlayerPhotoDrag = null;
   let selectedPresentationKey = "";
   let channel = null;
   try { if ("BroadcastChannel" in window) channel = new BroadcastChannel("forja-narrador-projection"); } catch { channel = null; }
@@ -35,7 +36,7 @@
     backToRoles: $("#backToRoles"), dmAuthTitle: $("#dmAuthTitle"), dmAuthHint: $("#dmAuthHint"), dmPassword: $("#dmPassword"),
     dmPasswordConfirm: $("#dmPasswordConfirm"), dmPasswordConfirmLabel: $("#dmPasswordConfirmLabel"), rememberDmDevice: $("#rememberDmDevice"), dmAuthError: $("#dmAuthError"),
     settingsBtn: $("#settingsBtn"), settingsDrawer: $("#settingsDrawer"), drawerBackdrop: $("#drawerBackdrop"), closeSettingsDrawer: $("#closeSettingsDrawer"),
-    drawerCampaignName: $("#drawerCampaignName"), drawerExportJson: $("#drawerExportJson"), drawerExportZip: $("#drawerExportZip"), drawerImport: $("#drawerImport"), drawerImportFile: $("#drawerImportFile"), drawerBackupStatus: $("#drawerBackupStatus"), campaignPlayerAdd: $("#campaignPlayerAdd"), campaignPlayerList: $("#campaignPlayerList"), campaignPlayerDialog: $("#campaignPlayerDialog"), campaignPlayerForm: $("#campaignPlayerForm"), campaignPlayerDialogTitle: $("#campaignPlayerDialogTitle"), campaignPlayerName: $("#campaignPlayerName"), campaignPlayerRole: $("#campaignPlayerRole"), campaignPlayerNotes: $("#campaignPlayerNotes"), campaignPlayerPhotoPreview: $("#campaignPlayerPhotoPreview"), campaignPlayerPhotoEmpty: $("#campaignPlayerPhotoEmpty"), campaignPlayerPhotoInput: $("#campaignPlayerPhotoInput"), campaignPlayerPhotoChoose: $("#campaignPlayerPhotoChoose"), campaignPlayerPhotoRemove: $("#campaignPlayerPhotoRemove"), campaignPlayerDelete: $("#campaignPlayerDelete"),
+    drawerCampaignName: $("#drawerCampaignName"), drawerExportJson: $("#drawerExportJson"), drawerExportZip: $("#drawerExportZip"), drawerImport: $("#drawerImport"), drawerImportFile: $("#drawerImportFile"), drawerBackupStatus: $("#drawerBackupStatus"), campaignPlayerAdd: $("#campaignPlayerAdd"), campaignPlayerList: $("#campaignPlayerList"), campaignPlayerDialog: $("#campaignPlayerDialog"), campaignPlayerForm: $("#campaignPlayerForm"), campaignPlayerDialogTitle: $("#campaignPlayerDialogTitle"), campaignPlayerName: $("#campaignPlayerName"), campaignPlayerRole: $("#campaignPlayerRole"), campaignPlayerNotes: $("#campaignPlayerNotes"), campaignPlayerPhotoFrame: $("#campaignPlayerPhotoFrame"), campaignPlayerPhotoPreview: $("#campaignPlayerPhotoPreview"), campaignPlayerPhotoEmpty: $("#campaignPlayerPhotoEmpty"), campaignPlayerPhotoInput: $("#campaignPlayerPhotoInput"), campaignPlayerPhotoChoose: $("#campaignPlayerPhotoChoose"), campaignPlayerPhotoRemove: $("#campaignPlayerPhotoRemove"), campaignPlayerPhotoFit: $("#campaignPlayerPhotoFit"), campaignPlayerPhotoCenter: $("#campaignPlayerPhotoCenter"), campaignPlayerFraming: $("#campaignPlayerFraming"), campaignPlayerFramingHint: $("#campaignPlayerFramingHint"), campaignPlayerDelete: $("#campaignPlayerDelete"),
     folderSyncSection: $("#folderSyncSection"), folderSyncDot: $("#folderSyncDot"), folderSyncStatus: $("#folderSyncStatus"), folderSyncHint: $("#folderSyncHint"), folderSyncPath: $("#folderSyncPath"), folderSyncChoose: $("#folderSyncChoose"), folderSyncNow: $("#folderSyncNow"), folderSyncRestore: $("#folderSyncRestore"), folderSyncDisconnect: $("#folderSyncDisconnect"),
     lanHostSection: $("#lanHostSection"), lanHostDot: $("#lanHostDot"), lanHostStatus: $("#lanHostStatus"), lanHostHint: $("#lanHostHint"), lanHostUrlWrap: $("#lanHostUrlWrap"), lanHostUrl: $("#lanHostUrl"), lanHostStart: $("#lanHostStart"), lanHostStop: $("#lanHostStop"), lanHostCopy: $("#lanHostCopy"),
     changePasswordForm: $("#changePasswordForm"), currentDmPassword: $("#currentDmPassword"), newDmPassword: $("#newDmPassword"), newDmPasswordConfirm: $("#newDmPasswordConfirm"), passwordChangeError: $("#passwordChangeError"), logoutDm: $("#logoutDm"),
@@ -581,7 +582,7 @@
     if(!els.atlasBattlePlayerList)return; const players=campaignPlayers(); const battle=battleState(); const selected=new Set(battle.playerIds||[]);
     els.atlasBattlePlayerList.replaceChildren();
     if(!players.length){const p=document.createElement("p");p.className="dialog-intro";p.innerHTML='No hay jugadores configurados. Añádelos en <strong>☰ → Jugadores de la campaña</strong>.';els.atlasBattlePlayerList.append(p);return;}
-    players.forEach(player=>{const label=document.createElement("label");label.className="atlas-battle-choice atlas-battle-choice--player";const input=document.createElement("input");input.type="checkbox";input.value=player.id;input.checked=selected.has(player.id)||(battle.active===false&&player.active!==false);const thumb=document.createElement("span");thumb.className="atlas-battle-choice__thumb";thumb.textContent="♟";const text=document.createElement("span");text.className="atlas-battle-choice__text";text.innerHTML=`<strong>${app.escapeHtml(player.name||"Jugador")}</strong><small>${app.escapeHtml(player.role||"Jugador")}</small>`;label.append(input,thumb,text);els.atlasBattlePlayerList.append(label);if(player.imageId)imageUrl(player.imageId).then(url=>{if(!url||!thumb.isConnected)return;thumb.replaceChildren();const img=document.createElement("img");img.src=url;img.alt="";thumb.append(img);}).catch(()=>{});});
+    players.forEach(player=>{const label=document.createElement("label");label.className="atlas-battle-choice atlas-battle-choice--player";const input=document.createElement("input");input.type="checkbox";input.value=player.id;input.checked=selected.has(player.id)||(battle.active===false&&player.active!==false);const thumb=document.createElement("span");thumb.className="atlas-battle-choice__thumb";thumb.textContent="♟";const text=document.createElement("span");text.className="atlas-battle-choice__text";text.innerHTML=`<strong>${app.escapeHtml(player.name||"Jugador")}</strong><small>${app.escapeHtml(player.role||"Jugador")}</small>`;label.append(input,thumb,text);els.atlasBattlePlayerList.append(label);if(player.imageId)imageUrl(player.imageId).then(url=>{if(!url||!thumb.isConnected)return;thumb.replaceChildren();const img=document.createElement("img");img.src=url;img.alt="";applyPlayerImageFraming(img,player);thumb.append(img);}).catch(()=>{});});
   }
 
   function renderBattleMarkerList(scene = currentScene()) {
@@ -1173,7 +1174,41 @@
   function campaignPlayerById(id) { return campaignPlayers().find(player => player.id === id) || null; }
 
   function blankCampaignPlayer() {
-    return { id: app.uid(), name: "Nuevo jugador", characterName: "", role: "", imageId: "", stats: { level:"", hp:"", maxhp:"", ac:"", speed:"", initiative:"", str:"", dex:"", con:"", int:"", wis:"", cha:"" }, notes: "", active: true, createdAt: app.now(), updatedAt: app.now() };
+    return { id: app.uid(), name: "Nuevo jugador", characterName: "", role: "", imageId: "", imageFit: "contain", imageFocusX: 50, imageFocusY: 50, stats: { level:"", hp:"", maxhp:"", ac:"", speed:"", initiative:"", str:"", dex:"", con:"", int:"", wis:"", cha:"" }, notes: "", active: true, createdAt: app.now(), updatedAt: app.now() };
+  }
+
+  function playerImageFit(player) { return player?.imageFit === "cover" ? "cover" : "contain"; }
+  function playerImageFocus(player) { return { x: Math.max(0, Math.min(100, Number(player?.imageFocusX ?? 50))), y: Math.max(0, Math.min(100, Number(player?.imageFocusY ?? 50))) }; }
+  function applyPlayerImageFraming(img, player) { if (!img) return; const focus=playerImageFocus(player); img.style.objectFit=playerImageFit(player); img.style.objectPosition=`${focus.x}% ${focus.y}%`; }
+
+  function updateCampaignPlayerFramingPreview() {
+    if (!campaignPlayerDraft || !els.campaignPlayerPhotoPreview) return;
+    campaignPlayerDraft.imageFit = els.campaignPlayerPhotoFit?.value === "cover" ? "cover" : "contain";
+    const focus=playerImageFocus(campaignPlayerDraft); campaignPlayerDraft.imageFocusX=focus.x; campaignPlayerDraft.imageFocusY=focus.y;
+    applyPlayerImageFraming(els.campaignPlayerPhotoPreview,campaignPlayerDraft);
+    const canDrag=Boolean(campaignPlayerDraft.imageId && campaignPlayerDraft.imageFit === "cover");
+    els.campaignPlayerPhotoFrame?.classList.toggle("is-draggable",canDrag);
+    if (els.campaignPlayerFramingHint) els.campaignPlayerFramingHint.textContent = canDrag ? "Arrastra la foto dentro del marco para elegir qué parte se ve." : "Completa muestra toda la imagen.";
+  }
+
+  function resetCampaignPlayerPhotoFocus() { if(!campaignPlayerDraft)return; campaignPlayerDraft.imageFocusX=50;campaignPlayerDraft.imageFocusY=50;updateCampaignPlayerFramingPreview(); }
+
+  function startCampaignPlayerPhotoDrag(event) {
+    if(!campaignPlayerDraft?.imageId || playerImageFit(campaignPlayerDraft)!=="cover" || event.button!==0)return;
+    const focus=playerImageFocus(campaignPlayerDraft); campaignPlayerPhotoDrag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,focusX:focus.x,focusY:focus.y};
+    els.campaignPlayerPhotoFrame?.setPointerCapture?.(event.pointerId); els.campaignPlayerPhotoFrame?.classList.add("is-dragging"); event.preventDefault();
+  }
+  function moveCampaignPlayerPhotoDrag(event) {
+    if(!campaignPlayerPhotoDrag || campaignPlayerPhotoDrag.pointerId!==event.pointerId || !campaignPlayerDraft)return;
+    const rect=els.campaignPlayerPhotoFrame?.getBoundingClientRect(); if(!rect?.width||!rect?.height)return;
+    campaignPlayerDraft.imageFocusX=Math.max(0,Math.min(100,campaignPlayerPhotoDrag.focusX-(event.clientX-campaignPlayerPhotoDrag.startX)/rect.width*100));
+    campaignPlayerDraft.imageFocusY=Math.max(0,Math.min(100,campaignPlayerPhotoDrag.focusY-(event.clientY-campaignPlayerPhotoDrag.startY)/rect.height*100));
+    updateCampaignPlayerFramingPreview(); event.preventDefault();
+  }
+  function endCampaignPlayerPhotoDrag(event) {
+    if(!campaignPlayerPhotoDrag || campaignPlayerPhotoDrag.pointerId!==event.pointerId)return;
+    try{if(els.campaignPlayerPhotoFrame?.hasPointerCapture?.(event.pointerId))els.campaignPlayerPhotoFrame.releasePointerCapture(event.pointerId);}catch(_){}
+    campaignPlayerPhotoDrag=null; els.campaignPlayerPhotoFrame?.classList.remove("is-dragging");
   }
 
   function renderCampaignPlayerList() {
@@ -1187,7 +1222,7 @@
       const copy=document.createElement("span"); copy.className="campaign-player-row__copy"; copy.innerHTML=`<strong>${app.escapeHtml(player.name || "Jugador")}</strong><small>${app.escapeHtml(player.role || "Sin clase / función")}</small>`;
       const edit=document.createElement("span"); edit.className="campaign-player-row__edit"; edit.textContent="✎";
       row.append(avatar,copy,edit); row.addEventListener("click",()=>openCampaignPlayerEditor(player.id)); els.campaignPlayerList.append(row);
-      if(player.imageId) imageUrl(player.imageId).then(url=>{if(!url||!avatar.isConnected)return;avatar.replaceChildren();const img=document.createElement("img");img.src=url;img.alt="";avatar.append(img);}).catch(()=>{});
+      if(player.imageId) imageUrl(player.imageId).then(url=>{if(!url||!avatar.isConnected)return;avatar.replaceChildren();const img=document.createElement("img");img.src=url;img.alt="";applyPlayerImageFraming(img,player);avatar.append(img);}).catch(()=>{});
     });
   }
 
@@ -1195,23 +1230,24 @@
     if (!els.campaignPlayerPhotoPreview || !els.campaignPlayerPhotoEmpty) return;
     const id=campaignPlayerDraft?.imageId || "";
     els.campaignPlayerPhotoRemove.hidden=!id;
-    if(!id){els.campaignPlayerPhotoPreview.hidden=true;els.campaignPlayerPhotoPreview.removeAttribute("src");els.campaignPlayerPhotoEmpty.hidden=false;return;}
+    if(!id){els.campaignPlayerPhotoPreview.hidden=true;els.campaignPlayerPhotoPreview.removeAttribute("src");els.campaignPlayerPhotoEmpty.hidden=false;updateCampaignPlayerFramingPreview();return;}
     const url=await imageUrl(id).catch(()=>"");
     if(!url){els.campaignPlayerPhotoPreview.hidden=true;els.campaignPlayerPhotoEmpty.hidden=false;return;}
-    els.campaignPlayerPhotoPreview.src=url; els.campaignPlayerPhotoPreview.alt=campaignPlayerDraft?.name||"Jugador"; els.campaignPlayerPhotoPreview.hidden=false; els.campaignPlayerPhotoEmpty.hidden=true;
+    els.campaignPlayerPhotoPreview.src=url; els.campaignPlayerPhotoPreview.alt=campaignPlayerDraft?.name||"Jugador"; els.campaignPlayerPhotoPreview.hidden=false; els.campaignPlayerPhotoEmpty.hidden=true; updateCampaignPlayerFramingPreview();
   }
 
   function openCampaignPlayerEditor(id="") {
     editingCampaignPlayerId=id; campaignPlayerDraft=id?app.clone(campaignPlayerById(id)):blankCampaignPlayer(); if(!campaignPlayerDraft)return;
     els.campaignPlayerDialogTitle.textContent=id?"Editar jugador":"Nuevo jugador";
     els.campaignPlayerName.value=campaignPlayerDraft.name||""; els.campaignPlayerRole.value=campaignPlayerDraft.role||""; els.campaignPlayerNotes.value=campaignPlayerDraft.notes||"";
+    campaignPlayerDraft.imageFit=playerImageFit(campaignPlayerDraft); const playerFocus=playerImageFocus(campaignPlayerDraft); campaignPlayerDraft.imageFocusX=playerFocus.x; campaignPlayerDraft.imageFocusY=playerFocus.y; if(els.campaignPlayerPhotoFit)els.campaignPlayerPhotoFit.value=campaignPlayerDraft.imageFit;
     $$('[data-campaign-player-stat]',els.campaignPlayerForm).forEach(input=>{input.value=campaignPlayerDraft.stats?.[input.dataset.campaignPlayerStat]??"";});
     els.campaignPlayerDelete.hidden=!id; renderCampaignPlayerDraftPhoto(); els.campaignPlayerDialog.showModal(); setTimeout(()=>els.campaignPlayerName.focus(),0);
   }
 
   function saveCampaignPlayer(event) {
     event.preventDefault(); if(!campaignPlayerDraft)return; const name=els.campaignPlayerName.value.trim(); if(!name){els.campaignPlayerName.focus();return;}
-    campaignPlayerDraft.name=name.slice(0,100); campaignPlayerDraft.characterName=campaignPlayerDraft.name; campaignPlayerDraft.role=els.campaignPlayerRole.value.trim().slice(0,120); campaignPlayerDraft.notes=els.campaignPlayerNotes.value.slice(0,5000); campaignPlayerDraft.stats ||= {};
+    campaignPlayerDraft.name=name.slice(0,100); campaignPlayerDraft.characterName=campaignPlayerDraft.name; campaignPlayerDraft.role=els.campaignPlayerRole.value.trim().slice(0,120); campaignPlayerDraft.notes=els.campaignPlayerNotes.value.slice(0,5000); campaignPlayerDraft.imageFit=els.campaignPlayerPhotoFit?.value==="cover"?"cover":"contain"; const savedFocus=playerImageFocus(campaignPlayerDraft); campaignPlayerDraft.imageFocusX=savedFocus.x; campaignPlayerDraft.imageFocusY=savedFocus.y; campaignPlayerDraft.stats ||= {};
     $$('[data-campaign-player-stat]',els.campaignPlayerForm).forEach(input=>{const raw=input.value; campaignPlayerDraft.stats[input.dataset.campaignPlayerStat]=raw===""?"":Number(raw);});
     campaignPlayerDraft.updatedAt=app.now(); const players=campaignPlayers(); const index=players.findIndex(player=>player.id===editingCampaignPlayerId); if(index>=0)players[index]=campaignPlayerDraft;else players.push(campaignPlayerDraft);
     editingCampaignPlayerId=""; campaignPlayerDraft=null; els.campaignPlayerDialog.close(); save({publish:true,render:false,immediate:true}); renderCampaignPlayerList();
@@ -3462,7 +3498,7 @@
     const activeBattle = battleState();
     const battleScene = activeBattle.active ? sceneById(activeBattle.sceneId) : null;
     const battleCards = battleScene ? battleCardsForScene(battleScene, { publicNames: true }).map(card => ({ markerId: card.markerId, name: card.name, imageId: card.imageId })) : [];
-    const battlePlayerCards = activeBattle.active ? battlePlayers().map(player => ({ id: player.id, name: player.name, imageId: player.imageId })) : [];
+    const battlePlayerCards = activeBattle.active ? battlePlayers().map(player => ({ id: player.id, name: player.name, imageId: player.imageId, imageFit: playerImageFit(player), imageFocusX: playerImageFocus(player).x, imageFocusY: playerImageFocus(player).y })) : [];
     const publicBattle = { active: Boolean(activeBattle.active && battleScene && battleCards.length), sceneId: battleScene?.id || "", players: battlePlayerCards, cards: battleCards };
     const presentation = presentationState();
     const publicPresentation = presentation.active ? { active:true,imageId:presentation.imageId,title:presentation.title } : { active:false,imageId:"",title:"" };
@@ -3538,7 +3574,7 @@
     if(!host)return; const figure=document.createElement("figure"); figure.className=`player-battle-card player-battle-card--${kind}`;
     const image=document.createElement("div"); image.className="player-battle-card__image"; image.textContent=kind==="player"?"♟":"◆";
     const caption=document.createElement("figcaption"); caption.textContent=card.name || (kind==="player"?"Jugador":"Enemigo"); figure.append(image,caption);host.append(figure);
-    if(card.imageId)imageUrl(card.imageId).then(url=>{if(!url||!image.isConnected)return;image.replaceChildren();const img=document.createElement("img");img.src=url;img.alt=card.name||"";image.append(img);}).catch(()=>{});
+    if(card.imageId)imageUrl(card.imageId).then(url=>{if(!url||!image.isConnected)return;image.replaceChildren();const img=document.createElement("img");img.src=url;img.alt=card.name||"";if(kind==="player")applyPlayerImageFraming(img,card);image.append(img);}).catch(()=>{});
   }
 
   function renderPlayerBattle(scene) {
@@ -4136,9 +4172,15 @@
     els.campaignPlayerForm?.addEventListener("submit",saveCampaignPlayer);
     $$(".campaign-player-dialog-close,.campaign-player-dialog-cancel").forEach(button=>button.addEventListener("click",()=>els.campaignPlayerDialog?.close?.()));
     els.campaignPlayerDelete?.addEventListener("click",deleteCampaignPlayer);
-    els.campaignPlayerPhotoChoose?.addEventListener("click",()=>els.campaignPlayerPhotoInput?.click());
-    els.campaignPlayerPhotoInput?.addEventListener("change",async()=>{const file=els.campaignPlayerPhotoInput.files?.[0];if(!file||!campaignPlayerDraft)return;try{const id=app.uid();await putImage({id,blob:file,name:file.name||"Jugador",type:file.type||"image/png",createdAt:app.now()});campaignPlayerDraft.imageId=id;await renderCampaignPlayerDraftPhoto();}catch(error){alert(`No se pudo guardar la foto: ${error.message}`);}finally{els.campaignPlayerPhotoInput.value="";}});
-    els.campaignPlayerPhotoRemove?.addEventListener("click",()=>{if(!campaignPlayerDraft)return;campaignPlayerDraft.imageId="";renderCampaignPlayerDraftPhoto();});
+    els.campaignPlayerPhotoFit?.addEventListener("change",()=>{if(!campaignPlayerDraft)return;campaignPlayerDraft.imageFit=els.campaignPlayerPhotoFit.value==="cover"?"cover":"contain";updateCampaignPlayerFramingPreview();});
+    els.campaignPlayerPhotoCenter?.addEventListener("click",resetCampaignPlayerPhotoFocus);
+    els.campaignPlayerPhotoFrame?.addEventListener("pointerdown",startCampaignPlayerPhotoDrag);
+    els.campaignPlayerPhotoFrame?.addEventListener("pointermove",moveCampaignPlayerPhotoDrag);
+    els.campaignPlayerPhotoFrame?.addEventListener("pointerup",endCampaignPlayerPhotoDrag);
+    els.campaignPlayerPhotoFrame?.addEventListener("pointercancel",endCampaignPlayerPhotoDrag);
+        els.campaignPlayerPhotoChoose?.addEventListener("click",()=>els.campaignPlayerPhotoInput?.click());
+    els.campaignPlayerPhotoInput?.addEventListener("change",async()=>{const file=els.campaignPlayerPhotoInput.files?.[0];if(!file||!campaignPlayerDraft)return;try{const id=app.uid();await putImage({id,blob:file,name:file.name||"Jugador",type:file.type||"image/png",createdAt:app.now()});campaignPlayerDraft.imageId=id;campaignPlayerDraft.imageFocusX=50;campaignPlayerDraft.imageFocusY=50;await renderCampaignPlayerDraftPhoto();}catch(error){alert(`No se pudo guardar la foto: ${error.message}`);}finally{els.campaignPlayerPhotoInput.value="";}});
+    els.campaignPlayerPhotoRemove?.addEventListener("click",()=>{if(!campaignPlayerDraft)return;campaignPlayerDraft.imageId="";campaignPlayerDraft.imageFocusX=50;campaignPlayerDraft.imageFocusY=50;renderCampaignPlayerDraftPhoto();});
     els.drawerExportJson.addEventListener("click", exportJson); els.drawerExportZip.addEventListener("click", exportZip); els.drawerImport.addEventListener("click", () => els.drawerImportFile.click()); els.drawerImportFile.addEventListener("change", () => importBackup(els.drawerImportFile.files?.[0]));
     els.lanHostStart?.addEventListener("click", startLanHost);
     els.lanHostStop?.addEventListener("click", stopLanHost);
