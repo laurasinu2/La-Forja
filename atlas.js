@@ -13,6 +13,9 @@
   const TRUST_KEY_PREFIX = "forja-trusted-dm-v1:";
   const LAN_PLAYER_MODE = new URLSearchParams(location.search).get("lan") === "1";
   const LAN_POLL_MS = 700;
+  let editingCampaignPlayerId = "";
+  let campaignPlayerDraft = null;
+  let selectedPresentationKey = "";
   let channel = null;
   try { if ("BroadcastChannel" in window) channel = new BroadcastChannel("forja-narrador-projection"); } catch { channel = null; }
 
@@ -32,14 +35,14 @@
     backToRoles: $("#backToRoles"), dmAuthTitle: $("#dmAuthTitle"), dmAuthHint: $("#dmAuthHint"), dmPassword: $("#dmPassword"),
     dmPasswordConfirm: $("#dmPasswordConfirm"), dmPasswordConfirmLabel: $("#dmPasswordConfirmLabel"), rememberDmDevice: $("#rememberDmDevice"), dmAuthError: $("#dmAuthError"),
     settingsBtn: $("#settingsBtn"), settingsDrawer: $("#settingsDrawer"), drawerBackdrop: $("#drawerBackdrop"), closeSettingsDrawer: $("#closeSettingsDrawer"),
-    drawerCampaignName: $("#drawerCampaignName"), drawerExportJson: $("#drawerExportJson"), drawerExportZip: $("#drawerExportZip"), drawerImport: $("#drawerImport"), drawerImportFile: $("#drawerImportFile"), drawerBackupStatus: $("#drawerBackupStatus"),
+    drawerCampaignName: $("#drawerCampaignName"), drawerExportJson: $("#drawerExportJson"), drawerExportZip: $("#drawerExportZip"), drawerImport: $("#drawerImport"), drawerImportFile: $("#drawerImportFile"), drawerBackupStatus: $("#drawerBackupStatus"), campaignPlayerAdd: $("#campaignPlayerAdd"), campaignPlayerList: $("#campaignPlayerList"), campaignPlayerDialog: $("#campaignPlayerDialog"), campaignPlayerForm: $("#campaignPlayerForm"), campaignPlayerDialogTitle: $("#campaignPlayerDialogTitle"), campaignPlayerName: $("#campaignPlayerName"), campaignPlayerRole: $("#campaignPlayerRole"), campaignPlayerNotes: $("#campaignPlayerNotes"), campaignPlayerPhotoPreview: $("#campaignPlayerPhotoPreview"), campaignPlayerPhotoEmpty: $("#campaignPlayerPhotoEmpty"), campaignPlayerPhotoInput: $("#campaignPlayerPhotoInput"), campaignPlayerPhotoChoose: $("#campaignPlayerPhotoChoose"), campaignPlayerPhotoRemove: $("#campaignPlayerPhotoRemove"), campaignPlayerDelete: $("#campaignPlayerDelete"),
     folderSyncSection: $("#folderSyncSection"), folderSyncDot: $("#folderSyncDot"), folderSyncStatus: $("#folderSyncStatus"), folderSyncHint: $("#folderSyncHint"), folderSyncPath: $("#folderSyncPath"), folderSyncChoose: $("#folderSyncChoose"), folderSyncNow: $("#folderSyncNow"), folderSyncRestore: $("#folderSyncRestore"), folderSyncDisconnect: $("#folderSyncDisconnect"),
     lanHostSection: $("#lanHostSection"), lanHostDot: $("#lanHostDot"), lanHostStatus: $("#lanHostStatus"), lanHostHint: $("#lanHostHint"), lanHostUrlWrap: $("#lanHostUrlWrap"), lanHostUrl: $("#lanHostUrl"), lanHostStart: $("#lanHostStart"), lanHostStop: $("#lanHostStop"), lanHostCopy: $("#lanHostCopy"),
     changePasswordForm: $("#changePasswordForm"), currentDmPassword: $("#currentDmPassword"), newDmPassword: $("#newDmPassword"), newDmPasswordConfirm: $("#newDmPasswordConfirm"), passwordChangeError: $("#passwordChangeError"), logoutDm: $("#logoutDm"),
     atlasView: $("#atlasView"), atlasBackBtn: $("#atlasBackBtn"), atlasBreadcrumbs: $("#atlasBreadcrumbs"), atlasSceneTitle: $("#atlasSceneTitle"),
     atlasUploadImage: $("#atlasUploadImage"), atlasRotateLeft: $("#atlasRotateLeft"), atlasRotateRight: $("#atlasRotateRight"), atlasEditDungeon: $("#atlasEditDungeon"), atlasEmptyUpload: $("#atlasEmptyUpload"), atlasEmptyCreateMap: $("#atlasEmptyCreateMap"), atlasImageInput: $("#atlasImageInput"), atlasNewScene: $("#atlasNewScene"),
     atlasShowScene: $("#atlasShowScene"), atlasOpenProjection: $("#atlasOpenProjection"), atlasWorldRefBtn: $("#atlasWorldRefBtn"), atlasDmSheetBtn: $("#atlasDmSheetBtn"), atlasTools: $("#atlasTools"), atlasZoomOut: $("#atlasZoomOut"), atlasZoomReset: $("#atlasZoomReset"), atlasZoomIn: $("#atlasZoomIn"), atlasBrushSize: $("#atlasBrushSize"), atlasBrushValue: $("#atlasBrushValue"), atlasFogOpacity: $("#atlasFogOpacity"), atlasFogOpacityValue: $("#atlasFogOpacityValue"),
-    atlasResetFog: $("#atlasResetFog"), atlasRevealAllFog: $("#atlasRevealAllFog"), atlasPlayerMode: $("#atlasPlayerMode"), atlasBattleBtn: $("#atlasBattleBtn"), atlasCloseMerchant: $("#atlasCloseMerchant"), atlasSceneTree: $("#atlasSceneTree"), atlasSceneMenu: $("#atlasSceneMenu"), atlasCustomCategory: $("#atlasCustomCategory"),
+    atlasResetFog: $("#atlasResetFog"), atlasRevealAllFog: $("#atlasRevealAllFog"), atlasPlayerMode: $("#atlasPlayerMode"), atlasBattleBtn: $("#atlasBattleBtn"), atlasPresentationBtn: $("#atlasPresentationBtn"), atlasCloseMerchant: $("#atlasCloseMerchant"), atlasSceneTree: $("#atlasSceneTree"), atlasSceneMenu: $("#atlasSceneMenu"), atlasCustomCategory: $("#atlasCustomCategory"),
     atlasLayout: $("#atlasLayout"), atlasScenesResize: $("#atlasScenesResize"), atlasLayersResize: $("#atlasLayersResize"), atlasBattlePanel: $("#atlasBattlePanel"), atlasBattleCards: $("#atlasBattleCards"), atlasBattleEdit: $("#atlasBattleEdit"), atlasBattleClose: $("#atlasBattleClose"),
     atlasMapViewport: $("#atlasMapViewport"), atlasEmptyMap: $("#atlasEmptyMap"), atlasMapStage: $("#atlasMapStage"), atlasBackground: $("#atlasBackground"),
     atlasObjectLayer: $("#atlasObjectLayer"), atlasMarkerLayer: $("#atlasMarkerLayer"), atlasFogCanvas: $("#atlasFogCanvas"), atlasDmZoneLayer: $("#atlasDmZoneLayer"), atlasDraft: $("#atlasDraft"),
@@ -51,8 +54,8 @@
     atlasNotebookCreateDialog: $("#atlasNotebookCreateDialog"), atlasNotebookCreateForm: $("#atlasNotebookCreateForm"), atlasNotebookCreateName: $("#atlasNotebookCreateName"), atlasNotebookCreateType: $("#atlasNotebookCreateType"), atlasNotebookCreateSubtype: $("#atlasNotebookCreateSubtype"), atlasNotebookCreateChapter: $("#atlasNotebookCreateChapter"), atlasNotebookCreateParent: $("#atlasNotebookCreateParent"),
     atlasTextDialog: $("#atlasTextDialog"), atlasTextForm: $("#atlasTextForm"), atlasTextValue: $("#atlasTextValue"), atlasTextVisible: $("#atlasTextVisible"),
     atlasCategoryDialog: $("#atlasCategoryDialog"), atlasCategoryForm: $("#atlasCategoryForm"), atlasCategoryName: $("#atlasCategoryName"), atlasCategoryIcon: $("#atlasCategoryIcon"),
-    atlasBattleDialog: $("#atlasBattleDialog"), atlasBattleForm: $("#atlasBattleForm"), atlasBattleMarkerList: $("#atlasBattleMarkerList"), atlasBattleEnd: $("#atlasBattleEnd"),
-    playerWaiting: $("#playerWaiting"), playerAtlas: $("#playerAtlas"), playerModeBadge: $("#playerModeBadge"), playerBreadcrumbs: $("#playerBreadcrumbs"), playerMapViewport: $("#playerMapViewport"), playerMapStage: $("#playerMapStage"), playerBattlePanel: $("#playerBattlePanel"), playerBattleCards: $("#playerBattleCards"), playerMerchantPanel: $("#playerMerchantPanel"), leavePlayerMode: $("#leavePlayerMode"), playerZoomOut: $("#playerZoomOut"), playerZoomReset: $("#playerZoomReset"), playerZoomIn: $("#playerZoomIn")
+    atlasBattleDialog: $("#atlasBattleDialog"), atlasBattleForm: $("#atlasBattleForm"), atlasBattlePlayerList: $("#atlasBattlePlayerList"), atlasBattleMarkerList: $("#atlasBattleMarkerList"), atlasBattleEnd: $("#atlasBattleEnd"), atlasPresentationDialog: $("#atlasPresentationDialog"), atlasPresentationForm: $("#atlasPresentationForm"), atlasPresentationList: $("#atlasPresentationList"), atlasPresentationHide: $("#atlasPresentationHide"), dmImageLightbox: $("#dmImageLightbox"), dmImageLightboxImage: $("#dmImageLightboxImage"), dmImageLightboxTitle: $("#dmImageLightboxTitle"), dmImageLightboxClose: $("#dmImageLightboxClose"),
+    playerWaiting: $("#playerWaiting"), playerAtlas: $("#playerAtlas"), playerModeBadge: $("#playerModeBadge"), playerBreadcrumbs: $("#playerBreadcrumbs"), playerMapViewport: $("#playerMapViewport"), playerMapStage: $("#playerMapStage"), playerBattlePanel: $("#playerBattlePanel"), playerBattlePlayers: $("#playerBattlePlayers"), playerBattleCards: $("#playerBattleCards"), playerPresentation: $("#playerPresentation"), playerPresentationImage: $("#playerPresentationImage"), playerPresentationTitle: $("#playerPresentationTitle"), playerMerchantPanel: $("#playerMerchantPanel"), leavePlayerMode: $("#leavePlayerMode"), playerZoomOut: $("#playerZoomOut"), playerZoomReset: $("#playerZoomReset"), playerZoomIn: $("#playerZoomIn")
   };
 
   let dbPromise = null;
@@ -466,7 +469,7 @@
       });
     }
     const imageHost = els.atlasDmDetailHost.querySelector("[data-atlas-world-image]");
-    if (!worldInstanceEditMode && displayItem.imageId && imageHost) imageUrl(displayItem.imageId).then(url => { if (!url || !imageHost.isConnected) return; imageHost.replaceChildren(); const img=document.createElement("img"); img.src=url; img.alt=displayName; imageHost.append(img); }).catch(()=>{});
+    if (!worldInstanceEditMode && displayItem.imageId && imageHost) imageUrl(displayItem.imageId).then(url => { if (!url || !imageHost.isConnected) return; imageHost.replaceChildren(); const img=document.createElement("img"); img.src=url; img.alt=displayName; imageHost.append(img); imageHost.classList.add("is-clickable"); imageHost.title="Ver imagen en grande (sólo DM)"; imageHost.addEventListener("click",()=>openDmImageLightbox(displayItem.imageId,displayName)); }).catch(()=>{});
     requestAnimationFrame(() => els.atlasDmDetailHost.scrollTo?.({ top: 0, behavior: "instant" }));
     return true;
   }
@@ -512,11 +515,13 @@
 
   function battleState() {
     const data = atlas();
-    if (!data.battle || typeof data.battle !== "object") data.battle = { active: false, sceneId: "", markerIds: [] };
+    if (!data.battle || typeof data.battle !== "object") data.battle = { active: false, sceneId: "", markerIds: [], playerIds: [] };
     const scene = sceneById(data.battle.sceneId);
-    if (!scene) { data.battle = { active: false, sceneId: "", markerIds: [] }; return data.battle; }
+    if (!scene) { data.battle = { active: false, sceneId: "", markerIds: [], playerIds: [] }; return data.battle; }
     const valid = new Set(scene.markers.map(marker => marker.id));
     data.battle.markerIds = [...new Set((data.battle.markerIds || []).filter(id => valid.has(id)))];
+    const validPlayers = new Set(campaignPlayers().map(player => player.id));
+    data.battle.playerIds = [...new Set((data.battle.playerIds || []).filter(id => validPlayers.has(id)))];
     if (!data.battle.markerIds.length) data.battle.active = false;
     return data.battle;
   }
@@ -544,6 +549,11 @@
     return battle.markerIds.map(id => battleMarkerPresentation(scene.markers.find(marker => marker.id === id), { publicName: publicNames })).filter(Boolean);
   }
 
+  function battlePlayers() {
+    const battle=battleState();
+    return (battle.playerIds||[]).map(campaignPlayerById).filter(Boolean).map(player=>({ id:player.id, name:player.name||"Jugador", imageId:player.imageId||"" }));
+  }
+
   function renderBattleCardHost(host, cards, classPrefix) {
     if (!host) return;
     host.replaceChildren();
@@ -552,7 +562,7 @@
       const image=document.createElement("div"); image.className=`${classPrefix}-card__image`; image.textContent="◆";
       const caption=document.createElement("figcaption"); caption.textContent=card.name;
       figure.append(image,caption); host.append(figure);
-      if (card.imageId) imageUrl(card.imageId).then(url=>{if(!url||!image.isConnected)return;image.replaceChildren();const img=document.createElement("img");img.src=url;img.alt=card.name;image.append(img);}).catch(()=>{});
+      if (card.imageId) imageUrl(card.imageId).then(url=>{if(!url||!image.isConnected)return;image.replaceChildren();const img=document.createElement("img");img.src=url;img.alt=card.name;image.append(img);image.classList.add("is-clickable");image.title="Ver imagen en grande (sólo DM)";image.addEventListener("click",()=>openDmImageLightbox(card.imageId,card.name));}).catch(()=>{});
     });
   }
 
@@ -565,6 +575,13 @@
     if (els.atlasBattleBtn) els.atlasBattleBtn.textContent = visible ? `⚔ Batalla · ${cards.length}` : "⚔ Batalla";
     if (visible) renderBattleCardHost(els.atlasBattleCards, cards, "atlas-battle");
     requestAnimationFrame(() => { if (scene?.imageId && state().view === "atlas") { fitAtlasStage(scene); resizeFogCanvas(scene); renderSceneOverlays(scene); } });
+  }
+
+  function renderBattlePlayerList() {
+    if(!els.atlasBattlePlayerList)return; const players=campaignPlayers(); const battle=battleState(); const selected=new Set(battle.playerIds||[]);
+    els.atlasBattlePlayerList.replaceChildren();
+    if(!players.length){const p=document.createElement("p");p.className="dialog-intro";p.innerHTML='No hay jugadores configurados. Añádelos en <strong>☰ → Jugadores de la campaña</strong>.';els.atlasBattlePlayerList.append(p);return;}
+    players.forEach(player=>{const label=document.createElement("label");label.className="atlas-battle-choice atlas-battle-choice--player";const input=document.createElement("input");input.type="checkbox";input.value=player.id;input.checked=selected.has(player.id)||(battle.active===false&&player.active!==false);const thumb=document.createElement("span");thumb.className="atlas-battle-choice__thumb";thumb.textContent="♟";const text=document.createElement("span");text.className="atlas-battle-choice__text";text.innerHTML=`<strong>${app.escapeHtml(player.name||"Jugador")}</strong><small>${app.escapeHtml(player.role||"Jugador")}</small>`;label.append(input,thumb,text);els.atlasBattlePlayerList.append(label);if(player.imageId)imageUrl(player.imageId).then(url=>{if(!url||!thumb.isConnected)return;thumb.replaceChildren();const img=document.createElement("img");img.src=url;img.alt="";thumb.append(img);}).catch(()=>{});});
   }
 
   function renderBattleMarkerList(scene = currentScene()) {
@@ -586,21 +603,23 @@
 
   function openBattleDialog() {
     const scene=currentScene(); if(!scene||!els.atlasBattleDialog)return;
+    renderBattlePlayerList();
     renderBattleMarkerList(scene);
     const battle=battleState(); if(els.atlasBattleEnd) els.atlasBattleEnd.hidden=!(battle.active && battle.sceneId===scene.id);
     els.atlasBattleDialog.showModal();
   }
 
   function endBattle() {
-    const data=atlas(); data.battle={active:false,sceneId:"",markerIds:[]};
+    const data=atlas(); data.battle={active:false,sceneId:"",markerIds:[],playerIds:[]};
     els.atlasBattleDialog?.close?.(); save({publish:true,render:true,immediate:true});
   }
 
   function saveBattleDialog(event) {
     event.preventDefault(); const scene=currentScene(); if(!scene)return;
     const ids=$$('input[type="checkbox"]:checked',els.atlasBattleMarkerList).map(input=>input.value).filter(id=>scene.markers.some(marker=>marker.id===id));
+    const playerIds=els.atlasBattlePlayerList?$$('input[type="checkbox"]:checked',els.atlasBattlePlayerList).map(input=>input.value).filter(id=>campaignPlayerById(id)):[];
     if(!ids.length){ alert("Selecciona al menos un marcador para la batalla."); return; }
-    atlas().battle={active:true,sceneId:scene.id,markerIds:ids}; els.atlasBattleDialog?.close?.(); save({publish:true,render:true,immediate:true});
+    scene.discovered=true; atlas().projectionSceneId=scene.id; atlas().battle={active:true,sceneId:scene.id,markerIds:ids,playerIds}; els.atlasBattleDialog?.close?.(); save({publish:true,render:true,immediate:true});
   }
 
   function historyEventById(id) { return state().history?.events?.find(event => event.id === id) || null; }
@@ -1065,7 +1084,9 @@
       await plugin.setSnapshot({ json: JSON.stringify(snapshot) });
       const imageIds = [...new Set([
         ...snapshot.scenes.map(scene => scene.imageId).filter(Boolean),
-        ...(snapshot.battle?.cards || []).map(card => card.imageId).filter(Boolean)
+        ...(snapshot.battle?.cards || []).map(card => card.imageId).filter(Boolean),
+        ...(snapshot.battle?.players || []).map(card => card.imageId).filter(Boolean),
+        snapshot.presentation?.imageId || ""
       ])];
       await Promise.all(imageIds.map(id => syncLanImage(id)));
     } catch (error) {
@@ -1143,8 +1164,68 @@
     }
   }
 
+  function campaignPlayers() {
+    const campaign = state();
+    if (!Array.isArray(campaign.players)) campaign.players = [];
+    return campaign.players;
+  }
+
+  function campaignPlayerById(id) { return campaignPlayers().find(player => player.id === id) || null; }
+
+  function blankCampaignPlayer() {
+    return { id: app.uid(), name: "Nuevo jugador", characterName: "", role: "", imageId: "", stats: { level:"", hp:"", maxhp:"", ac:"", speed:"", initiative:"", str:"", dex:"", con:"", int:"", wis:"", cha:"" }, notes: "", active: true, createdAt: app.now(), updatedAt: app.now() };
+  }
+
+  function renderCampaignPlayerList() {
+    if (!els.campaignPlayerList) return;
+    const players = campaignPlayers();
+    els.campaignPlayerList.replaceChildren();
+    if (!players.length) { const p=document.createElement("p"); p.className="panel__hint"; p.textContent="Aún no has definido jugadores para esta campaña."; els.campaignPlayerList.append(p); return; }
+    players.forEach(player => {
+      const row=document.createElement("button"); row.type="button"; row.className="campaign-player-row";
+      const avatar=document.createElement("span"); avatar.className="campaign-player-row__avatar"; avatar.textContent="♟";
+      const copy=document.createElement("span"); copy.className="campaign-player-row__copy"; copy.innerHTML=`<strong>${app.escapeHtml(player.name || "Jugador")}</strong><small>${app.escapeHtml(player.role || "Sin clase / función")}</small>`;
+      const edit=document.createElement("span"); edit.className="campaign-player-row__edit"; edit.textContent="✎";
+      row.append(avatar,copy,edit); row.addEventListener("click",()=>openCampaignPlayerEditor(player.id)); els.campaignPlayerList.append(row);
+      if(player.imageId) imageUrl(player.imageId).then(url=>{if(!url||!avatar.isConnected)return;avatar.replaceChildren();const img=document.createElement("img");img.src=url;img.alt="";avatar.append(img);}).catch(()=>{});
+    });
+  }
+
+  async function renderCampaignPlayerDraftPhoto() {
+    if (!els.campaignPlayerPhotoPreview || !els.campaignPlayerPhotoEmpty) return;
+    const id=campaignPlayerDraft?.imageId || "";
+    els.campaignPlayerPhotoRemove.hidden=!id;
+    if(!id){els.campaignPlayerPhotoPreview.hidden=true;els.campaignPlayerPhotoPreview.removeAttribute("src");els.campaignPlayerPhotoEmpty.hidden=false;return;}
+    const url=await imageUrl(id).catch(()=>"");
+    if(!url){els.campaignPlayerPhotoPreview.hidden=true;els.campaignPlayerPhotoEmpty.hidden=false;return;}
+    els.campaignPlayerPhotoPreview.src=url; els.campaignPlayerPhotoPreview.alt=campaignPlayerDraft?.name||"Jugador"; els.campaignPlayerPhotoPreview.hidden=false; els.campaignPlayerPhotoEmpty.hidden=true;
+  }
+
+  function openCampaignPlayerEditor(id="") {
+    editingCampaignPlayerId=id; campaignPlayerDraft=id?app.clone(campaignPlayerById(id)):blankCampaignPlayer(); if(!campaignPlayerDraft)return;
+    els.campaignPlayerDialogTitle.textContent=id?"Editar jugador":"Nuevo jugador";
+    els.campaignPlayerName.value=campaignPlayerDraft.name||""; els.campaignPlayerRole.value=campaignPlayerDraft.role||""; els.campaignPlayerNotes.value=campaignPlayerDraft.notes||"";
+    $$('[data-campaign-player-stat]',els.campaignPlayerForm).forEach(input=>{input.value=campaignPlayerDraft.stats?.[input.dataset.campaignPlayerStat]??"";});
+    els.campaignPlayerDelete.hidden=!id; renderCampaignPlayerDraftPhoto(); els.campaignPlayerDialog.showModal(); setTimeout(()=>els.campaignPlayerName.focus(),0);
+  }
+
+  function saveCampaignPlayer(event) {
+    event.preventDefault(); if(!campaignPlayerDraft)return; const name=els.campaignPlayerName.value.trim(); if(!name){els.campaignPlayerName.focus();return;}
+    campaignPlayerDraft.name=name.slice(0,100); campaignPlayerDraft.characterName=campaignPlayerDraft.name; campaignPlayerDraft.role=els.campaignPlayerRole.value.trim().slice(0,120); campaignPlayerDraft.notes=els.campaignPlayerNotes.value.slice(0,5000); campaignPlayerDraft.stats ||= {};
+    $$('[data-campaign-player-stat]',els.campaignPlayerForm).forEach(input=>{const raw=input.value; campaignPlayerDraft.stats[input.dataset.campaignPlayerStat]=raw===""?"":Number(raw);});
+    campaignPlayerDraft.updatedAt=app.now(); const players=campaignPlayers(); const index=players.findIndex(player=>player.id===editingCampaignPlayerId); if(index>=0)players[index]=campaignPlayerDraft;else players.push(campaignPlayerDraft);
+    editingCampaignPlayerId=""; campaignPlayerDraft=null; els.campaignPlayerDialog.close(); save({publish:true,render:false,immediate:true}); renderCampaignPlayerList();
+  }
+
+  function deleteCampaignPlayer() {
+    const player=campaignPlayerById(editingCampaignPlayerId); if(!player||!confirm(`¿Eliminar a “${player.name}” de los jugadores de esta campaña?`))return;
+    state().players=campaignPlayers().filter(item=>item.id!==player.id); const battle=battleState(); battle.playerIds=(battle.playerIds||[]).filter(id=>id!==player.id);
+    editingCampaignPlayerId=""; campaignPlayerDraft=null; els.campaignPlayerDialog.close(); save({publish:true,render:false,immediate:true}); renderCampaignPlayerList();
+  }
+
   function openDrawer() {
     els.drawerCampaignName.textContent = state().campaignName;
+    renderCampaignPlayerList();
     refreshLanHostStatus();
     els.settingsDrawer.classList.add("is-open");
     els.settingsDrawer.setAttribute("aria-hidden", "false");
@@ -1207,6 +1288,7 @@
     renderSceneImage(scene, token);
     renderLayers(scene);
     renderBattlePanel(scene);
+    updatePresentationButton();
   }
 
   function renderBreadcrumbs(scene) {
@@ -3241,6 +3323,133 @@
     }
   }
 
+  function presentationState() {
+    const data=atlas();
+    if(!data.presentation||typeof data.presentation!=="object")data.presentation={active:false,imageId:"",title:"",sourceType:"",sourceId:""};
+    if(!data.presentation.imageId)data.presentation.active=false;
+    return data.presentation;
+  }
+
+  function scenePresentationCandidates(scene = currentScene()) {
+    if (!scene) return [];
+    const out = [];
+    scene.markers.filter(markerIsUnlocked).forEach(marker => {
+      const data = battleMarkerPresentation(marker, { publicName: true });
+      if (!data?.imageId) return;
+      out.push({
+        key: `sceneMarker:${marker.id}`,
+        sourceType: "sceneMarker",
+        sourceId: marker.id,
+        title: String(data.name || marker.alias || marker.name || "Marcador"),
+        imageId: String(data.imageId),
+        group: "En esta escena",
+        meta: String(data.sourceLabel || categoryMeta(marker.category, marker.icon).label || "Marcador")
+      });
+    });
+    return out.sort((a,b)=>a.title.localeCompare(b.title,"es"));
+  }
+
+  function presentationCandidates() {
+    const out=[]; const seen=new Set();
+    const push=(sourceType,sourceId,title,imageId,group,meta="")=>{if(!imageId)return;const key=`${sourceType}:${sourceId}`;if(seen.has(key))return;seen.add(key);out.push({key,sourceType,sourceId,title:String(title||"Imagen"),imageId:String(imageId),group,meta:String(meta||group)});};
+    campaignPlayers().forEach(player=>push("player",player.id,player.name,player.imageId,"Jugadores",player.role||"Jugador"));
+    (state().world?.creatures||[]).forEach(item=>push("worldCreature",item.id,item.name,item.imageId,"Criaturas",item.type||"Criatura"));
+    (state().world?.characters||[]).forEach(item=>push("worldCharacter",item.id,item.name,item.imageId,"Personajes",item.type||"Personaje"));
+    (state().world?.organisations||[]).forEach(org=>{
+      push("worldOrganisation",org.id,org.name,org.imageId,"Organizaciones",org.headquarters||"Organización");
+      (org.objects||[]).forEach(object=>{const entry=entryById(object.notebookEntryId);push("organisationObject",object.id,entry?.name||"Objeto",object.imageId,"Objetos de organizaciones",org.name);});
+    });
+    (atlas().markerSheets||[]).forEach(sheet=>push("markerSheet",sheet.id,sheet.name||"Ficha del Atlas",sheet.imageId,"Fichas del Atlas",sheet.category||"Ficha interna"));
+    return out.sort((a,b)=>a.group.localeCompare(b.group,"es")||a.title.localeCompare(b.title,"es"));
+  }
+
+  function allPresentationCandidates() {
+    return [...scenePresentationCandidates(), ...presentationCandidates()];
+  }
+
+  function appendPresentationChoice(host, item) {
+    const current=presentationState();
+    const selectedPresentationKey=current.active ? `${current.sourceType}:${current.sourceId}` : "";
+    const label=document.createElement("label"); label.className="atlas-presentation-choice";
+    const input=document.createElement("input"); input.type="radio"; input.name="atlasPresentationChoice"; input.value=item.key; input.checked=item.key===selectedPresentationKey;
+    const thumb=document.createElement("span"); thumb.className="atlas-presentation-choice__thumb"; thumb.textContent="▣";
+    const copy=document.createElement("span"); copy.className="atlas-presentation-choice__copy";
+    copy.innerHTML=`<strong>${app.escapeHtml(item.title)}</strong><small>${app.escapeHtml(item.meta||item.group||"")}</small>`;
+    label.append(input,thumb,copy); host.append(label);
+    if(item.imageId)imageUrl(item.imageId).then(url=>{if(!url||!thumb.isConnected)return;thumb.replaceChildren();const img=document.createElement("img");img.src=url;img.alt="";thumb.append(img);}).catch(()=>{});
+  }
+
+  function presentationDetails(title, count, className="") {
+    const details=document.createElement("details"); details.className=`atlas-presentation-tree ${className}`.trim();
+    const summary=document.createElement("summary"); summary.innerHTML=`<span>${app.escapeHtml(title)}</span><small>${count}</small>`;
+    const body=document.createElement("div"); body.className="atlas-presentation-tree__body";
+    details.append(summary,body); return {details,body};
+  }
+
+  function renderCreatureArchive(host, creatures) {
+    const categories=state().world?.creatureCategories||[];
+    const byCategory=new Map();
+    creatures.forEach(item=>{const key=item.categoryId||"__none";if(!byCategory.has(key))byCategory.set(key,[]);byCategory.get(key).push(item);});
+    const groups=[];
+    categories.forEach(cat=>{const items=byCategory.get(cat.id)||[];if(items.length)groups.push({name:cat.name,items});});
+    const uncategorised=byCategory.get("__none")||[]; if(uncategorised.length)groups.push({name:"Sin categoría",items:uncategorised});
+    groups.forEach(group=>{const block=presentationDetails(group.name,group.items.length,"is-nested"); block.body.classList.add("atlas-presentation-grid"); group.items.forEach(item=>appendPresentationChoice(block.body,item)); host.append(block.details);});
+  }
+
+  function renderOrganisationArchive(host, candidates) {
+    const chars=state().world?.characters||[]; const charCandidate=new Map(candidates.filter(i=>i.sourceType==="worldCharacter").map(i=>[i.sourceId,i]));
+    const orgCandidate=new Map(candidates.filter(i=>i.sourceType==="worldOrganisation").map(i=>[i.sourceId,i]));
+    const objCandidate=new Map(candidates.filter(i=>i.sourceType==="organisationObject").map(i=>[i.sourceId,i]));
+    const attached=new Set();
+    (state().world?.organisations||[]).forEach(org=>{
+      const memberIds=[...new Set((org.members||[]).map(m=>m.characterId).filter(Boolean))]; memberIds.forEach(id=>attached.add(id));
+      const choices=[]; const own=orgCandidate.get(org.id); if(own)choices.push(own);
+      memberIds.forEach(id=>{const item=charCandidate.get(id);if(item)choices.push(item);});
+      (org.objects||[]).forEach(obj=>{const item=objCandidate.get(obj.id);if(item)choices.push(item);});
+      if(!choices.length)return;
+      const block=presentationDetails(org.name,choices.length,"is-nested"); block.body.classList.add("atlas-presentation-grid"); choices.forEach(item=>appendPresentationChoice(block.body,item)); host.append(block.details);
+    });
+    const free=chars.filter(ch=>!attached.has(ch.id)).map(ch=>charCandidate.get(ch.id)).filter(Boolean);
+    if(free.length){const block=presentationDetails("Personajes sin organización",free.length,"is-nested");block.body.classList.add("atlas-presentation-grid");free.forEach(item=>appendPresentationChoice(block.body,item));host.append(block.details);}
+  }
+
+  function renderPresentationList() {
+    if(!els.atlasPresentationList)return;
+    const sceneItems=scenePresentationCandidates(); const archive=presentationCandidates();
+    els.atlasPresentationList.replaceChildren();
+
+    const sceneSection=document.createElement("section"); sceneSection.className="atlas-presentation-scene";
+    const h=document.createElement("div"); h.className="atlas-presentation-section-title"; h.innerHTML=`<strong>En esta escena</strong><small>${sceneItems.length ? `${sceneItems.length} con imagen` : "Sin fichas con imagen"}</small>`; sceneSection.append(h);
+    const sceneGrid=document.createElement("div"); sceneGrid.className="atlas-presentation-grid"; sceneSection.append(sceneGrid);
+    if(sceneItems.length) sceneItems.forEach(item=>appendPresentationChoice(sceneGrid,item));
+    else {const p=document.createElement("p");p.className="dialog-intro";p.textContent="Los marcadores de esta escena que tengan una ficha con imagen aparecerán aquí.";sceneGrid.append(p);}
+    els.atlasPresentationList.append(sceneSection);
+
+    const archiveBlock=presentationDetails("Archivo",archive.length,"atlas-presentation-archive");
+    const byType={players:archive.filter(i=>i.sourceType==="player"),creatures:archive.filter(i=>i.sourceType==="worldCreature"),organisations:archive.filter(i=>["worldOrganisation","worldCharacter","organisationObject"].includes(i.sourceType)),atlas:archive.filter(i=>i.sourceType==="markerSheet")};
+    if(byType.players.length){const b=presentationDetails("Jugadores",byType.players.length,"is-nested");b.body.classList.add("atlas-presentation-grid");byType.players.forEach(i=>appendPresentationChoice(b.body,i));archiveBlock.body.append(b.details);}
+    if(byType.creatures.length){const b=presentationDetails("Criaturas",byType.creatures.length,"is-nested");renderCreatureArchive(b.body,byType.creatures);archiveBlock.body.append(b.details);}
+    if(byType.organisations.length){const b=presentationDetails("Organizaciones y personajes",byType.organisations.length,"is-nested");renderOrganisationArchive(b.body,byType.organisations);archiveBlock.body.append(b.details);}
+    if(byType.atlas.length){const b=presentationDetails("Fichas internas del Atlas",byType.atlas.length,"is-nested");b.body.classList.add("atlas-presentation-grid");byType.atlas.forEach(i=>appendPresentationChoice(b.body,i));archiveBlock.body.append(b.details);}
+    if(!archive.length){const p=document.createElement("p");p.className="dialog-intro";p.textContent="El archivo todavía no contiene fichas con imagen.";archiveBlock.body.append(p);}
+    els.atlasPresentationList.append(archiveBlock.details);
+  }
+
+  function openPresentationDialog() {
+    if(!els.atlasPresentationDialog)return;renderPresentationList();els.atlasPresentationHide.hidden=!presentationState().active;els.atlasPresentationDialog.showModal();
+  }
+
+  function savePresentationDialog(event) {
+    event.preventDefault(); const input=$('input[name="atlasPresentationChoice"]:checked',els.atlasPresentationList); if(!input){alert("Elige una imagen para mostrar.");return;} const item=allPresentationCandidates().find(candidate=>candidate.key===input.value); if(!item)return; atlas().presentation={active:true,imageId:item.imageId,title:item.title,sourceType:item.sourceType,sourceId:item.sourceId}; els.atlasPresentationDialog.close(); save({publish:true,render:false,immediate:true}); updatePresentationButton();
+  }
+
+  function hidePresentation() { atlas().presentation={active:false,imageId:"",title:"",sourceType:"",sourceId:""}; els.atlasPresentationDialog?.close?.(); save({publish:true,render:false,immediate:true}); updatePresentationButton(); }
+  function updatePresentationButton(){if(!els.atlasPresentationBtn)return;const active=presentationState().active;els.atlasPresentationBtn.textContent=active?"▣ Imagen activa":"▣ Mostrar imagen";els.atlasPresentationBtn.classList.toggle("is-active",active);}
+
+  async function openDmImageLightbox(imageId,title="Imagen") {
+    if(!imageId||!els.dmImageLightbox||!els.dmImageLightboxImage)return;const url=await imageUrl(imageId).catch(()=>"");if(!url)return;els.dmImageLightboxImage.src=url;els.dmImageLightboxImage.alt=title;els.dmImageLightboxTitle.textContent=title||"Imagen";if(!els.dmImageLightbox.open)els.dmImageLightbox.showModal();
+  }
+
   function publicSnapshot() {
     const data = atlas();
     const notebookSalesEntries = state().entries.filter(entry => (entry.type === "creatures" && entry.subtype === "vendor") || (entry.type === "locations" && entry.subtype === "shop")).map(entry => ({
@@ -3253,15 +3462,18 @@
     const activeBattle = battleState();
     const battleScene = activeBattle.active ? sceneById(activeBattle.sceneId) : null;
     const battleCards = battleScene ? battleCardsForScene(battleScene, { publicNames: true }).map(card => ({ markerId: card.markerId, name: card.name, imageId: card.imageId })) : [];
-    const publicBattle = { active: Boolean(activeBattle.active && battleScene && battleCards.length), sceneId: battleScene?.id || "", cards: battleCards };
+    const battlePlayerCards = activeBattle.active ? battlePlayers().map(player => ({ id: player.id, name: player.name, imageId: player.imageId })) : [];
+    const publicBattle = { active: Boolean(activeBattle.active && battleScene && battleCards.length), sceneId: battleScene?.id || "", players: battlePlayerCards, cards: battleCards };
+    const presentation = presentationState();
+    const publicPresentation = presentation.active ? { active:true,imageId:presentation.imageId,title:presentation.title } : { active:false,imageId:"",title:"" };
     return {
       version: 3, campaignId: state().id, campaignName: state().campaignName, updatedAt: Date.now(),
-      projectionSceneId: data.projectionSceneId, playerNavigationMode: data.playerNavigationMode, publicMerchantEntryId: data.publicMerchantEntryId, battle: publicBattle,
+      projectionSceneId: data.projectionSceneId, playerNavigationMode: data.playerNavigationMode, publicMerchantEntryId: data.publicMerchantEntryId, battle: publicBattle, presentation: publicPresentation,
       entries: salesEntries,
       scenes: data.scenes.filter(scene => scene.discovered && sceneIsUnlocked(scene)).map(scene => ({
         id: scene.id, name: scene.name, parentSceneId: scene.parentSceneId, imageId: scene.imageId, imageWidth: scene.imageWidth, imageHeight: scene.imageHeight, discovered: scene.discovered, mapWidthUnits: sceneUnitWidth(scene),
-        markers: scene.markers.filter(marker => markerIsUnlocked(marker) && marker.visibility !== "dm").map(marker => ({
-          id: marker.id, x: marker.x, y: marker.y, name: marker.category === "npc" ? "" : marker.name, alias: marker.alias || "", disposition: marker.disposition || "neutral", category: marker.category, icon: marker.icon, visibility: marker.visibility, targetSceneId: marker.targetSceneId, mapSize: marker.mapSize || 1,
+        markers: scene.markers.filter(marker => markerIsUnlocked(marker) && (marker.visibility !== "dm" || (activeBattle.active && activeBattle.sceneId === scene.id && activeBattle.markerIds.includes(marker.id)))).map(marker => ({
+          id: marker.id, x: marker.x, y: marker.y, name: (activeBattle.active && activeBattle.sceneId === scene.id && activeBattle.markerIds.includes(marker.id)) ? (marker.alias || marker.name || "") : (marker.category === "npc" ? "" : marker.name), alias: marker.alias || "", disposition: marker.disposition || "neutral", category: marker.category, icon: marker.icon, visibility: marker.visibility, battleActive: Boolean(activeBattle.active && activeBattle.sceneId === scene.id && activeBattle.markerIds.includes(marker.id)), targetSceneId: marker.targetSceneId, mapSize: marker.mapSize || 1,
           relatedEntryIds: marker.relatedEntryIds.filter(id => salesEntries.some(entry => entry.id === id))
         })),
         objects: scene.objects.filter(object => object.visibleToPlayers), fogBase: scene.fogBase, fogOpacity: scene.fogOpacity ?? 1, fogStrokes: scene.fogStrokes, fogZones: scene.fogZones.map(zone => ({ ...zone }))
@@ -3292,15 +3504,16 @@
   async function renderPlayer() {
     if (currentRole !== "player") return;
     if (!playerSnapshot?.scenes?.length || !playerSnapshot.projectionSceneId) {
-      els.playerWaiting.hidden = false; els.playerAtlas.hidden = true; els.playerAtlas?.classList.remove("has-battle-panel"); if (els.playerBattlePanel) els.playerBattlePanel.hidden = true; return;
+      els.playerWaiting.hidden = false; els.playerAtlas.hidden = true; els.playerAtlas?.classList.remove("has-battle-panel"); if (els.playerBattlePanel) els.playerBattlePanel.hidden = true; if(els.playerPresentation) els.playerPresentation.hidden=true; return;
     }
     els.playerWaiting.hidden = true; els.playerAtlas.hidden = false;
     if (playerSnapshot.playerNavigationMode === "follow" || !playerSnapshot.scenes.some(scene => scene.id === playerSceneId && scene.discovered)) playerSceneId = playerSnapshot.projectionSceneId;
     const scene = playerSnapshot.scenes.find(item => item.id === playerSceneId) || playerSnapshot.scenes.find(item => item.id === playerSnapshot.projectionSceneId);
-    if (!scene) { els.playerWaiting.hidden = false; els.playerAtlas.hidden = true; els.playerAtlas?.classList.remove("has-battle-panel"); if (els.playerBattlePanel) els.playerBattlePanel.hidden = true; return; }
+    if (!scene) { els.playerWaiting.hidden = false; els.playerAtlas.hidden = true; els.playerAtlas?.classList.remove("has-battle-panel"); if (els.playerBattlePanel) els.playerBattlePanel.hidden = true; if(els.playerPresentation) els.playerPresentation.hidden=true; return; }
     els.playerModeBadge.textContent = playerSnapshot.playerNavigationMode === "free" ? "Exploración libre" : "Siguiendo al DM";
     renderPlayerBreadcrumbs(scene);
     renderPlayerBattle(scene);
+    renderPlayerPresentation();
     await renderPlayerMap(scene);
     renderPlayerMerchant();
   }
@@ -3321,22 +3534,30 @@
     });
   }
 
+  function appendPlayerBattleCard(host, card, kind = "enemy") {
+    if(!host)return; const figure=document.createElement("figure"); figure.className=`player-battle-card player-battle-card--${kind}`;
+    const image=document.createElement("div"); image.className="player-battle-card__image"; image.textContent=kind==="player"?"♟":"◆";
+    const caption=document.createElement("figcaption"); caption.textContent=card.name || (kind==="player"?"Jugador":"Enemigo"); figure.append(image,caption);host.append(figure);
+    if(card.imageId)imageUrl(card.imageId).then(url=>{if(!url||!image.isConnected)return;image.replaceChildren();const img=document.createElement("img");img.src=url;img.alt=card.name||"";image.append(img);}).catch(()=>{});
+  }
+
   function renderPlayerBattle(scene) {
-    if (!els.playerBattlePanel || !els.playerBattleCards || !els.playerAtlas) return;
+    if (!els.playerBattlePanel || !els.playerBattleCards || !els.playerBattlePlayers || !els.playerAtlas) return;
     const battle = playerSnapshot?.battle;
     const cards = battle?.active && battle.sceneId === scene?.id && Array.isArray(battle.cards) ? battle.cards : [];
+    const players = battle?.active && battle.sceneId === scene?.id && Array.isArray(battle.players) ? battle.players : [];
     const visible = cards.length > 0;
     els.playerBattlePanel.hidden = !visible;
+    els.playerBattlePanel.classList.toggle("has-players", players.length > 0);
     els.playerAtlas.classList.toggle("has-battle-panel", visible);
-    els.playerBattleCards.replaceChildren();
+    els.playerBattleCards.replaceChildren(); els.playerBattlePlayers.replaceChildren();
     if (!visible) return;
-    cards.forEach(card => {
-      const figure=document.createElement("figure"); figure.className="player-battle-card";
-      const image=document.createElement("div"); image.className="player-battle-card__image"; image.textContent="◆";
-      const caption=document.createElement("figcaption"); caption.textContent=card.name || "Enemigo";
-      figure.append(image,caption); els.playerBattleCards.append(figure);
-      if(card.imageId) imageUrl(card.imageId).then(url=>{if(!url||!image.isConnected)return;image.replaceChildren();const img=document.createElement("img");img.src=url;img.alt=card.name||"";image.append(img);}).catch(()=>{});
-    });
+    players.forEach(card=>appendPlayerBattleCard(els.playerBattlePlayers,card,"player"));
+    cards.forEach(card=>appendPlayerBattleCard(els.playerBattleCards,card,"enemy"));
+  }
+
+  async function renderPlayerPresentation() {
+    if(!els.playerPresentation||!els.playerPresentationImage||!els.playerPresentationTitle)return; const presentation=playerSnapshot?.presentation; const visible=Boolean(presentation?.active&&presentation.imageId); els.playerPresentation.hidden=!visible; if(!visible){els.playerPresentationImage.removeAttribute("src");els.playerPresentationTitle.textContent="";return;} const url=await imageUrl(presentation.imageId).catch(()=>""); if(!url||!els.playerPresentation.isConnected)return; els.playerPresentationImage.src=url;els.playerPresentationImage.alt=presentation.title||"Imagen";els.playerPresentationTitle.textContent=presentation.title||"";
   }
 
   function applyPlayerTransform() {
@@ -3501,12 +3722,13 @@
       svg.append(node);
     });
     const markers = document.createElement("div"); markers.className = "player-marker-layer";
+    const battleMarkers = document.createElement("div"); battleMarkers.className = "player-battle-marker-layer";
     scene.markers.forEach(marker => {
       const meta = categoryMeta(marker.category, marker.icon);
       const visual = markerVisual(marker);
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `player-marker player-marker--${marker.visibility} marker-tone--${visual.tone}${visual.npc ? " player-marker--npc" : ""}`;
+      button.className = `player-marker player-marker--${marker.visibility} marker-tone--${visual.tone}${visual.npc ? " player-marker--npc" : ""}${marker.battleActive ? " player-marker--battle" : ""}`;
       button.style.left = `${marker.x * 100}%`;
       button.style.top = `${marker.y * 100}%`;
       const unitWidth = Math.max(1, Number(scene.mapWidthUnits) || 40);
@@ -3517,13 +3739,13 @@
       button.innerHTML = `${iconHtml}${label ? `<small>${app.escapeHtml(label)}</small>` : ""}`;
       button.setAttribute("aria-label", label || meta.label);
       const target = playerSceneById(marker.targetSceneId);
-      const navigable = playerSnapshot.playerNavigationMode === "free" && marker.visibility === "discovered" && target?.discovered;
+      const navigable = !marker.battleActive && playerSnapshot.playerNavigationMode === "free" && marker.visibility === "discovered" && target?.discovered;
       button.disabled = !navigable;
       if (navigable) button.addEventListener("click", () => { playerSceneId = target.id; playerTransformSceneId = ""; renderPlayer(); });
-      markers.append(button);
+      (marker.battleActive ? battleMarkers : markers).append(button);
     });
     const fog = document.createElement("canvas"); fog.className = "player-fog-canvas";
-    els.playerMapStage.append(image, svg, markers, fog);
+    els.playerMapStage.append(image, svg, markers, fog, battleMarkers);
     requestAnimationFrame(() => { fog.width = Math.max(1, Math.round(els.playerMapStage.offsetWidth)); fog.height = Math.max(1, Math.round(els.playerMapStage.offsetHeight)); renderFog(scene, fog, false); });
   }
 
@@ -3612,7 +3834,9 @@
       ...(campaign.world?.characters?.map(item => item.imageId).filter(Boolean) || []),
       ...(campaign.world?.organisations?.map(item => item.imageId).filter(Boolean) || []),
       ...(campaign.world?.organisations?.flatMap(item => (item.objects || []).map(object => object.imageId).filter(Boolean)) || []),
-      ...(campaign.world?.creatureCategories?.map(item => item.imageId).filter(Boolean) || [])
+      ...(campaign.world?.creatureCategories?.map(item => item.imageId).filter(Boolean) || []),
+      ...(campaign.players?.map(item => item.imageId).filter(Boolean) || []),
+      campaign.atlas?.presentation?.imageId || ""
     ]));
     const records = (await getAllImages()).filter(record => ids.has(record.id));
     const index = records.map(record => ({ id: record.id, name: record.name, type: record.type, path: `media/${record.id}` }));
@@ -3908,6 +4132,13 @@
     els.leavePlayerMode.addEventListener("click", leavePlayer);
 
     els.settingsBtn.addEventListener("click", openDrawer); els.closeSettingsDrawer.addEventListener("click", closeDrawer); els.drawerBackdrop.addEventListener("click", closeDrawer);
+    els.campaignPlayerAdd?.addEventListener("click",()=>openCampaignPlayerEditor());
+    els.campaignPlayerForm?.addEventListener("submit",saveCampaignPlayer);
+    $$(".campaign-player-dialog-close,.campaign-player-dialog-cancel").forEach(button=>button.addEventListener("click",()=>els.campaignPlayerDialog?.close?.()));
+    els.campaignPlayerDelete?.addEventListener("click",deleteCampaignPlayer);
+    els.campaignPlayerPhotoChoose?.addEventListener("click",()=>els.campaignPlayerPhotoInput?.click());
+    els.campaignPlayerPhotoInput?.addEventListener("change",async()=>{const file=els.campaignPlayerPhotoInput.files?.[0];if(!file||!campaignPlayerDraft)return;try{const id=app.uid();await putImage({id,blob:file,name:file.name||"Jugador",type:file.type||"image/png",createdAt:app.now()});campaignPlayerDraft.imageId=id;await renderCampaignPlayerDraftPhoto();}catch(error){alert(`No se pudo guardar la foto: ${error.message}`);}finally{els.campaignPlayerPhotoInput.value="";}});
+    els.campaignPlayerPhotoRemove?.addEventListener("click",()=>{if(!campaignPlayerDraft)return;campaignPlayerDraft.imageId="";renderCampaignPlayerDraftPhoto();});
     els.drawerExportJson.addEventListener("click", exportJson); els.drawerExportZip.addEventListener("click", exportZip); els.drawerImport.addEventListener("click", () => els.drawerImportFile.click()); els.drawerImportFile.addEventListener("change", () => importBackup(els.drawerImportFile.files?.[0]));
     els.lanHostStart?.addEventListener("click", startLanHost);
     els.lanHostStop?.addEventListener("click", stopLanHost);
@@ -3961,6 +4192,20 @@
     els.atlasBattleBtn?.addEventListener("click", openBattleDialog);
     els.atlasBattleEdit?.addEventListener("click", openBattleDialog);
     els.atlasBattleClose?.addEventListener("click", endBattle);
+    els.atlasPresentationBtn?.addEventListener("click",openPresentationDialog);
+    els.atlasPresentationDialog?.addEventListener("wheel", event => {
+      if (!els.atlasPresentationDialog?.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      els.atlasPresentationDialog.scrollTop += event.deltaY;
+    }, { passive: false });
+    els.atlasPresentationDialog?.addEventListener("touchmove", event => { event.stopPropagation(); }, { passive: true });
+    els.atlasPresentationForm?.addEventListener("submit",savePresentationDialog);
+    els.atlasPresentationHide?.addEventListener("click",hidePresentation);
+    $$(".atlas-presentation-dialog-close,.atlas-presentation-dialog-cancel").forEach(button=>button.addEventListener("click",()=>els.atlasPresentationDialog?.close?.()));
+    els.dmImageLightboxClose?.addEventListener("click",()=>els.dmImageLightbox?.close?.());
+    els.dmImageLightbox?.addEventListener("click",event=>{if(event.target===els.dmImageLightbox)els.dmImageLightbox.close();});
+    els.atlasSheetPhotoPreview?.addEventListener("click",()=>{if(internalSheetDraft?.imageId)openDmImageLightbox(internalSheetDraft.imageId,internalSheetDraft.name||"Imagen");});
 
     els.atlasMapStage.addEventListener("pointerdown", startStageAction); els.atlasMapStage.addEventListener("pointermove", moveStageAction); els.atlasMapStage.addEventListener("pointerup", stopStageAction); els.atlasMapStage.addEventListener("pointercancel", stopStageAction);
     els.atlasMapViewport.addEventListener("wheel", zoomAtlas, { passive: false });
@@ -4081,7 +4326,7 @@
   applyAtlasSidebarWidths();
   applyStoredDmSheetWidth();
 
-  window.ForjaAtlas = { render: renderAtlas, publish: publishProjection, getScene: sceneById, currentScene, sceneIsUnlocked, markerIsUnlocked, setScene, openSceneDialog, openMarkerDialog: (sceneId, markerId) => openMarkerDialog(markerId, null, sceneId), setSceneImageFromBlob, imageUrl, openDmSheet, closeDmSheet, openDiaryPanel, refreshDiaryPanel };
+  window.ForjaAtlas = { render: renderAtlas, publish: publishProjection, getScene: sceneById, currentScene, sceneIsUnlocked, markerIsUnlocked, setScene, openSceneDialog, openMarkerDialog: (sceneId, markerId) => openMarkerDialog(markerId, null, sceneId), setSceneImageFromBlob, imageUrl, openDmSheet, closeDmSheet, openDiaryPanel, refreshDiaryPanel, openImageLightbox: openDmImageLightbox };
   renderLanHostState({ running: false });
   bind();
   refreshFolderSyncState();

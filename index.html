@@ -8,7 +8,7 @@
   <title>La Forja del Narrador</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=2.14.4" />
+  <link rel="stylesheet" href="styles.css?v=2.15.4" />
 </head>
 <body>
   <section id="accessGate" class="access-gate" hidden aria-labelledby="accessGateTitle">
@@ -76,7 +76,8 @@
           <button id="playerZoomIn" type="button" aria-label="Acercar">+</button>
         </div>
       </div>
-      <aside id="playerBattlePanel" class="player-battle-panel" hidden aria-label="Enemigos de la batalla"><h2 class="player-battle-panel__heading">Batalla</h2><div id="playerBattleCards" class="player-battle-cards"></div></aside>
+      <aside id="playerBattlePanel" class="player-battle-panel" hidden aria-label="Participantes de la batalla"><div id="playerBattlePlayers" class="player-battle-side player-battle-side--players"></div><div class="player-battle-versus" aria-hidden="true">⚔</div><div id="playerBattleCards" class="player-battle-side player-battle-side--enemies"></div></aside>
+      <section id="playerPresentation" class="player-presentation" hidden aria-live="polite"><div class="player-presentation__card"><img id="playerPresentationImage" alt="" /><strong id="playerPresentationTitle"></strong></div></section>
       <section id="playerMerchantPanel" class="player-merchant-panel" hidden></section>
     </main>
   </section>
@@ -711,7 +712,8 @@
           <button id="atlasResetFog" class="button button--quiet atlas-reset-fog" type="button" title="Volver a cubrir por completo esta escena">⬛ Tapar todo</button>
           <button id="atlasRevealAllFog" class="button button--quiet atlas-reset-fog" type="button" title="Revelar por completo esta escena">◻ Revelar todo</button>
           <label class="atlas-mode-control">Vista de jugadores<select id="atlasPlayerMode"><option value="follow">Seguir al DM</option><option value="free">Exploración libre</option></select></label>
-          <button id="atlasBattleBtn" class="button button--quiet" type="button" title="Elegir marcadores para mostrar en el panel de batalla">⚔ Batalla</button>
+          <button id="atlasBattleBtn" class="button button--quiet" type="button" title="Elegir participantes de batalla">⚔ Batalla</button>
+          <button id="atlasPresentationBtn" class="button button--quiet" type="button" title="Mostrar una imagen a los jugadores">▣ Mostrar imagen</button>
           <button id="atlasCloseMerchant" class="button button--quiet" type="button" hidden>Cerrar tienda proyectada</button>
         </div>
 
@@ -992,6 +994,7 @@
     <section id="accessSecuritySection"><h3>Código de acceso de la aplicación</h3><p>El código inicial es <strong>2917</strong>. Este bloqueo es local al dispositivo y no sustituye a un sistema de cuentas.</p>
       <form id="changeAccessCodeForm" class="access-code-settings"><label>Nuevo código<input id="newAccessCode" type="password" inputmode="numeric" minlength="4" maxlength="12" required /></label><label>Repite el código<input id="newAccessCodeConfirm" type="password" inputmode="numeric" minlength="4" maxlength="12" required /></label><p id="accessCodeChangeError" class="form-error" hidden></p><button class="button button--quiet" type="submit">Cambiar código</button></form>
     </section>
+    <section id="campaignPlayersSection" class="campaign-players-section"><div class="drawer-section-heading"><div><h3>Jugadores de la campaña</h3><p>Perfiles para la Mesa y la presentación de Batalla. Las estadísticas son privadas del DM.</p></div><button id="campaignPlayerAdd" class="button button--quiet" type="button">+ Jugador</button></div><div id="campaignPlayerList" class="campaign-player-list"></div></section>
     <section id="lanHostSection" class="lan-host-section"><h3>Proyección por Wi‑Fi</h3><p>Comparte únicamente la vista de jugadores del Atlas. La tablet actúa como host dentro de la misma red Wi‑Fi; las fichas DM y los datos privados no se publican.</p>
       <div class="lan-host-card">
         <div class="lan-host-card__status"><span id="lanHostDot" class="lan-host-dot"></span><div><strong id="lanHostStatus">Disponible al ejecutar la APK</strong><small id="lanHostHint">En navegador normal esta función permanece desactivada.</small></div></div>
@@ -1195,11 +1198,35 @@
   </dialog>
 
   <dialog id="atlasBattleDialog">
-    <form id="atlasBattleForm" class="dialog-card atlas-dialog-card">
-      <div class="dialog-card__header"><div><h2>Batalla</h2><p class="dialog-intro">Elige los marcadores que aparecerán en el panel. Durante la batalla sólo se mostrará su foto y su nombre.</p></div><button type="button" class="icon-button atlas-battle-dialog-close" aria-label="Cerrar">×</button></div>
-      <div id="atlasBattleMarkerList" class="atlas-battle-marker-list"></div>
+    <form id="atlasBattleForm" class="dialog-card atlas-dialog-card atlas-battle-dialog-card">
+      <div class="dialog-card__header"><div><h2>Batalla</h2><p class="dialog-intro">Elige jugadores y marcadores. En la pantalla de jugadores sólo aparecerán sus imágenes completas y nombres.</p></div><button type="button" class="icon-button atlas-battle-dialog-close" aria-label="Cerrar">×</button></div>
+      <section class="atlas-battle-dialog-section"><div class="atlas-battle-dialog-section__heading"><h3>Jugadores</h3><small>Se configuran en ☰ → Jugadores de la campaña.</small></div><div id="atlasBattlePlayerList" class="atlas-battle-marker-list atlas-battle-player-list"></div></section>
+      <section class="atlas-battle-dialog-section"><div class="atlas-battle-dialog-section__heading"><h3>Enemigos / NPC</h3><small>Los marcadores seleccionados serán visibles temporalmente mientras dure la batalla.</small></div><div id="atlasBattleMarkerList" class="atlas-battle-marker-list"></div></section>
       <div class="dialog-actions dialog-actions--split"><button id="atlasBattleEnd" type="button" class="button button--danger">Terminar batalla</button><span></span><button type="button" class="button button--quiet atlas-battle-dialog-cancel">Cancelar</button><button class="button" type="submit">Mostrar batalla</button></div>
     </form>
+  </dialog>
+
+  <dialog id="atlasPresentationDialog">
+    <form id="atlasPresentationForm" class="dialog-card atlas-dialog-card atlas-presentation-dialog-card">
+      <div class="dialog-card__header"><div><h2>Mostrar imagen a jugadores</h2><p class="dialog-intro">Primero aparecen las fichas con imagen de la escena actual. El resto está organizado dentro de Archivo.</p></div><button type="button" class="icon-button atlas-presentation-dialog-close" aria-label="Cerrar">×</button></div>
+      <div id="atlasPresentationList" class="atlas-presentation-list"></div>
+      <div class="dialog-actions dialog-actions--split"><button id="atlasPresentationHide" type="button" class="button button--danger">Ocultar imagen actual</button><span></span><button type="button" class="button button--quiet atlas-presentation-dialog-cancel">Cancelar</button><button class="button" type="submit">Mostrar a jugadores</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="campaignPlayerDialog">
+    <form id="campaignPlayerForm" class="dialog-card campaign-player-dialog-card">
+      <div class="dialog-card__header"><div><h2 id="campaignPlayerDialogTitle">Jugador</h2><p class="dialog-intro">La foto se usa en Batalla; las estadísticas quedan sólo para el DM.</p></div><button type="button" class="icon-button campaign-player-dialog-close" aria-label="Cerrar">×</button></div>
+      <div class="campaign-player-editor">
+        <div class="campaign-player-photo"><div class="campaign-player-photo__preview"><img id="campaignPlayerPhotoPreview" alt="" hidden /><span id="campaignPlayerPhotoEmpty">Sin foto</span></div><input id="campaignPlayerPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden /><div><button id="campaignPlayerPhotoChoose" class="button button--quiet" type="button">Elegir foto</button><button id="campaignPlayerPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div></div>
+        <div class="campaign-player-editor__fields"><div class="form-grid"><label>Jugador / personaje<input id="campaignPlayerName" maxlength="100" required /></label><label>Clase / función<input id="campaignPlayerRole" maxlength="120" /></label></div><div class="campaign-player-stat-grid"><label>Nivel<input data-campaign-player-stat="level" type="number" /></label><label>PG<input data-campaign-player-stat="hp" type="number" /></label><label>PG máx.<input data-campaign-player-stat="maxhp" type="number" /></label><label>CA<input data-campaign-player-stat="ac" type="number" /></label><label>Vel.<input data-campaign-player-stat="speed" type="number" /></label><label>Inic.<input data-campaign-player-stat="initiative" type="number" /></label></div><div class="campaign-player-stat-grid campaign-player-stat-grid--abilities"><label>FUE<input data-campaign-player-stat="str" type="number" /></label><label>DES<input data-campaign-player-stat="dex" type="number" /></label><label>CON<input data-campaign-player-stat="con" type="number" /></label><label>INT<input data-campaign-player-stat="int" type="number" /></label><label>SAB<input data-campaign-player-stat="wis" type="number" /></label><label>CAR<input data-campaign-player-stat="cha" type="number" /></label></div><label>Notas DM<textarea id="campaignPlayerNotes" rows="4" maxlength="5000"></textarea></label></div>
+      </div>
+      <div class="dialog-actions dialog-actions--split"><button id="campaignPlayerDelete" class="button button--danger" type="button">Eliminar</button><span></span><button type="button" class="button button--quiet campaign-player-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar jugador</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dmImageLightbox" class="dm-image-lightbox">
+    <div class="dm-image-lightbox__card"><header><strong id="dmImageLightboxTitle"></strong><button id="dmImageLightboxClose" class="icon-button" type="button" aria-label="Cerrar">×</button></header><div class="dm-image-lightbox__stage"><img id="dmImageLightboxImage" alt="" /></div></div>
   </dialog>
 
   <dialog id="atlasTextDialog"><form id="atlasTextForm" class="dialog-card"><div class="dialog-card__header"><h2>Texto del mapa</h2><button type="button" class="icon-button atlas-text-dialog-close">×</button></div><label>Texto<textarea id="atlasTextValue" rows="4" maxlength="300" required></textarea></label><label class="check-row"><input id="atlasTextVisible" type="checkbox" /> Visible para los jugadores</label><div class="dialog-actions"><button type="button" class="button button--quiet atlas-text-dialog-cancel">Cancelar</button><button class="button" type="submit">Añadir</button></div></form></dialog>
@@ -1566,12 +1593,12 @@
     <article class="dialog-card world-character-view-card"><div class="dialog-card__header"><div><h2 id="worldCharacterViewTitle">Personaje</h2><p id="worldCharacterViewSubtitle" class="dialog-intro"></p></div><div class="world-view-dialog-actions"><button id="worldCharacterViewEdit" class="icon-button" type="button" title="Editar" aria-label="Editar">✎</button><button type="button" class="icon-button world-character-view-close" aria-label="Cerrar">×</button></div></div><div id="worldCharacterViewBody"></div></article>
   </dialog>
 
-  <script src="app.js?v=2.14.4" defer></script>
-  <script src="history.js?v=2.14.4" defer></script>
-  <script src="diary.js?v=2.14.4" defer></script>
-  <script src="workspace.js?v=2.14.3" defer></script>
-  <script src="world.js?v=2.14.4" defer></script>
-  <script src="atlas.js?v=2.14.4" defer></script>
-  <script src="dungeon.js?v=2.14.4" defer></script>
+  <script src="app.js?v=2.15.4" defer></script>
+  <script src="history.js?v=2.15.4" defer></script>
+  <script src="diary.js?v=2.15.4" defer></script>
+  <script src="workspace.js?v=2.15.4" defer></script>
+  <script src="world.js?v=2.15.4" defer></script>
+  <script src="atlas.js?v=2.15.4" defer></script>
+  <script src="dungeon.js?v=2.15.4" defer></script>
 </body>
 </html>

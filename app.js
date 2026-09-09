@@ -727,7 +727,8 @@
       projectionSceneId: rootId,
       playerNavigationMode: "follow",
       publicMerchantEntryId: "",
-      battle: { active: false, sceneId: "", markerIds: [] },
+      battle: { active: false, sceneId: "", markerIds: [], playerIds: [] },
+      presentation: { active: false, imageId: "", title: "", sourceType: "", sourceId: "" },
       customCategories: [],
       markerSheets: [],
       scenes: [{
@@ -872,8 +873,10 @@
         const scene = scenes.find(item => item.id === sceneId);
         const validMarkerIds = new Set(scene?.markers?.map(marker => marker.id) || []);
         const markerIds = Array.isArray(raw.battle?.markerIds) ? [...new Set(raw.battle.markerIds.map(String).filter(id => validMarkerIds.has(id)))] : [];
-        return { active: Boolean(raw.battle?.active && sceneId && markerIds.length), sceneId, markerIds };
+        const playerIds = Array.isArray(raw.battle?.playerIds) ? [...new Set(raw.battle.playerIds.map(String).filter(Boolean))].slice(0,30) : [];
+        return { active: Boolean(raw.battle?.active && sceneId && markerIds.length), sceneId, markerIds, playerIds };
       })(),
+      presentation: { active: Boolean(raw.presentation?.active && raw.presentation?.imageId), imageId: String(raw.presentation?.imageId || ""), title: String(raw.presentation?.title || "").slice(0,180), sourceType: String(raw.presentation?.sourceType || "").slice(0,40), sourceId: String(raw.presentation?.sourceId || "").slice(0,120) },
       customCategories: Array.isArray(raw.customCategories) ? raw.customCategories.map(category => ({
         id: String(category?.id || uid()),
         label: String(category?.label || "Personalizada").slice(0, 50),
@@ -983,11 +986,34 @@
     return { ...base, ...raw, selectedSection: raw.selectedSection === "missions" ? "missions" : "history", selectedMissionId: String(raw.selectedMissionId || ""), chapterFilter: String(raw.chapterFilter || "all"), typeFilter: ["all","main","secondary","task"].includes(raw.typeFilter) ? raw.typeFilter : "all", statusFilter: ["all","open","completed","info"].includes(raw.statusFilter) ? raw.statusFilter : "open", missions: Array.isArray(raw.missions) ? raw.missions.map(normaliseMission) : [] };
   }
 
+
+  function normaliseCampaignPlayer(raw = {}) {
+    const num = value => value === "" || value === null || value === undefined || !Number.isFinite(Number(value)) ? "" : Number(value);
+    const stats = {};
+    ["level","hp","maxhp","ac","speed","initiative","str","dex","con","int","wis","cha"].forEach(key => { stats[key] = num(raw.stats?.[key]); });
+    return {
+      id: String(raw.id || uid()),
+      name: String(raw.name || "Jugador").slice(0, 100),
+      characterName: String(raw.characterName || raw.name || "").slice(0, 100),
+      role: String(raw.role || "").slice(0, 120),
+      imageId: String(raw.imageId || ""),
+      stats,
+      notes: String(raw.notes || "").slice(0, 5000),
+      active: raw.active !== false,
+      createdAt: raw.createdAt || now(),
+      updatedAt: raw.updatedAt || now()
+    };
+  }
+
+  function normaliseCampaignPlayers(value) {
+    return Array.isArray(value) ? value.map(normaliseCampaignPlayer).filter(item => item.id && item.name.trim()).slice(0, 30) : [];
+  }
+
   function blankCampaign(name = "Nueva campaña") {
     return {
-      id: uid(), version: 7, campaignName: name,
+      id: uid(), version: 8, campaignName: name, setupPlaceholder: false,
       view: "notebook", selectedId: null, search: "", notebookChapterFilter: "all",
-      gameCalendar: defaultGameCalendar(), calendarEvents: [], entries: [], history: defaultHistoryState(), diary: defaultDiaryState(), session: defaultSessionState(), trash: defaultTrashState(),
+      gameCalendar: defaultGameCalendar(), calendarEvents: [], entries: [], players: [], history: defaultHistoryState(), diary: defaultDiaryState(), session: defaultSessionState(), trash: defaultTrashState(),
       mindmapLocationFilter: "", mindmapLayoutVersion: MINDMAP_LAYOUT_VERSION, mindmapLayouts: {}, dice: defaultDiceState(),
       atlas: defaultAtlasState(), world: defaultWorldState(), auth: { passwordHash: "", passwordSalt: "", updatedAt: "" }, entriesCreated: 0,
       createdAt: now(), updatedAt: now()
@@ -1205,8 +1231,9 @@
 
     return {
       id: raw.id || uid(),
-      version: 7,
+      version: 8,
       campaignName: String(raw.campaignName || fallbackName),
+      setupPlaceholder: Boolean(raw.setupPlaceholder),
       view: ["notebook", "history", "world", "calendar", "mindmap", "dice", "atlas", "session"].includes(raw.view) ? raw.view : (raw.view === "dungeon" ? "atlas" : "notebook"),
       selectedId: ids.has(raw.selectedId) ? raw.selectedId : entries[0]?.id || null,
       search: String(raw.search || ""),
@@ -1222,6 +1249,7 @@
       dice: normaliseDiceState(raw.dice),
       history,
       diary,
+      players: normaliseCampaignPlayers(raw.players),
       session: { ...defaultSessionState(), ...(raw.session && typeof raw.session === "object" ? raw.session : {}) },
       trash: Array.isArray(raw.trash) ? raw.trash.slice(-40).map(item => ({ ...item, id: item.id || uid(), kind: String(item.kind || "unknown"), label: String(item.label || "Elemento eliminado"), deletedAt: item.deletedAt || now() })) : [],
       world: normaliseWorldState(raw.world),
@@ -1238,7 +1266,11 @@
   }
 
   function seedProfile() {
-    const campaign = demoCampaign();
+    // Instalación nueva: nunca sembramos contenido de ejemplo. Mantenemos un
+    // contenedor vacío temporal para que la interfaz pueda arrancar y abrimos
+    // inmediatamente el gestor de campañas para que el DM cree la suya.
+    const campaign = blankCampaign("Sin campaña");
+    campaign.setupPlaceholder = true;
     return { version: 5, theme: "dark", activeCampaignId: campaign.id, campaigns: [campaign] };
   }
 
@@ -1257,6 +1289,7 @@
   }
 
   let profileLoadedFromLocalStorage = false;
+  let profileLoadedFromIndexedDb = false;
   let profileDbPromise = null;
   let profileSaveChain = Promise.resolve();
 
@@ -1441,6 +1474,7 @@
     try {
       const stored = await readProfileFromIndexedDb();
       if (!stored?.profile) return;
+      profileLoadedFromIndexedDb = true;
       const candidate = normaliseProfile(stored.profile);
       const shouldUseIndexedDb = !profileLoadedFromLocalStorage || profileFreshness(candidate) >= profileFreshness(profile);
       if (!shouldUseIndexedDb) return;
@@ -1550,7 +1584,14 @@
 
   function renderCampaignManager() {
     els.campaignList.replaceChildren();
-    profile.campaigns.forEach(campaign => {
+    const realCampaigns = profile.campaigns.filter(campaign => !campaign.setupPlaceholder);
+    if (!realCampaigns.length) {
+      const empty = document.createElement("div");
+      empty.className = "campaign-first-run";
+      empty.innerHTML = '<strong>No hay ninguna campaña creada todavía.</strong><span>Escribe un nombre arriba y pulsa «Crear campaña». Empezará completamente vacía.</span>';
+      els.campaignList.append(empty);
+    }
+    realCampaigns.forEach(campaign => {
       const row = document.createElement("article");
       row.className = `campaign-row${campaign.id === state.id ? " is-active" : ""}`;
       const main = document.createElement("div");
@@ -1582,7 +1623,7 @@
       remove.className = "mini-action mini-action--danger";
       remove.title = "Eliminar campaña";
       remove.textContent = "×";
-      remove.disabled = profile.campaigns.length === 1;
+      remove.disabled = realCampaigns.length === 1;
 
       input.addEventListener("input", () => {
         campaign.campaignName = input.value.trimStart() || "Campaña sin nombre";
@@ -1617,7 +1658,9 @@
 
   function createCampaign(name) {
     const campaign = blankCampaign(name.trim() || "Nueva campaña");
-    profile.campaigns.push(campaign);
+    const replacingPlaceholder = profile.campaigns.length === 1 && Boolean(state?.setupPlaceholder);
+    if (replacingPlaceholder) profile.campaigns = [campaign];
+    else profile.campaigns.push(campaign);
     profile.activeCampaignId = campaign.id;
     state = campaign;
     activeCollectionType = "locations";
@@ -4283,6 +4326,7 @@
       if (error) error.hidden = true;
       if (input) input.value = "";
       setAccessGateVisible(false);
+      document.dispatchEvent(new CustomEvent("forja:accessunlocked"));
     });
 
     const changeForm = document.getElementById("changeAccessCodeForm");
@@ -4460,7 +4504,24 @@
   initAccessGate();
   bindEvents();
   render();
-  hydrateProfileFromIndexedDb().finally(() => saveState(true));
+  function maybeOpenFirstRunCampaignManager() {
+    if (!state?.setupPlaceholder || publicProjectionMode()) return;
+    const gate = document.getElementById("accessGate");
+    if (gate && !gate.hidden) {
+      document.addEventListener("forja:accessunlocked", maybeOpenFirstRunCampaignManager, { once: true });
+      return;
+    }
+    renderCampaignManager();
+    if (!els.campaignDialog.open) els.campaignDialog.showModal();
+    setTimeout(() => els.newCampaignName.focus(), 0);
+  }
+
+  hydrateProfileFromIndexedDb().finally(() => {
+    saveState(true);
+    // Si no existe ninguna campaña real (instalación nueva o almacenamiento
+    // vacío), llevamos al DM directamente al creador en vez de cargar una demo.
+    maybeOpenFirstRunCampaignManager();
+  });
 
   window.addEventListener("pagehide", () => saveState(true));
 

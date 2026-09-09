@@ -1,4 +1,4 @@
-# La Forja del Narrador · v2.14.3
+# La Forja del Narrador · v2.15.1
 
 Versión de consolidación basada en v2.13.0.
 
@@ -59,3 +59,18 @@ Versión de consolidación basada en v2.13.0.
 - Corrige el desplazamiento vertical de Mundo → Organizaciones.
 - Objetos de organización con imagen, descripción, utilidad, forma de encontrarlo, miembros asociados y notas.
 - Las misiones pueden vincular objetos de organizaciones desde Referencias de campaña; la relación se muestra automáticamente en el objeto.
+
+
+## v2.15.0 — Batalla y presentación de jugadores
+- Perfiles de jugadores por campaña con foto y estadísticas privadas del DM.
+- Batalla proyectada como banda horizontal sobre el mapa: jugadores a la izquierda y marcadores seleccionados a la derecha.
+- Las imágenes de batalla se muestran completas, sin recorte.
+- Los marcadores seleccionados para batalla se hacen visibles temporalmente durante el combate.
+- Nueva función «Mostrar imagen» para proyectar una imagen de una ficha en grande y retirarla cuando quiera el DM.
+- Visor local de imágenes en grande para el DM al pulsar fotografías en Atlas/Mundo.
+
+
+## v2.15.1
+- Corrige el editor responsive de jugadores y la banda de Batalla en la proyección.
+- Mostrar imagen prioriza la escena actual y organiza el resto en Archivo plegable.
+- Una instalación sin datos comienza vacía y abre el creador de campaña, sin campaña demo.
