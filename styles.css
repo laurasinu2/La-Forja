@@ -4106,3 +4106,27 @@ dialog .dialog-actions{
 .campaign-player-framing small{grid-column:1/-1;color:var(--muted);font-size:9px;line-height:1.35}
 .player-battle-card--player .player-battle-card__image{height:124px!important}
 @media(max-width:700px){.campaign-player-photo__preview{min-height:180px;max-height:240px}.player-battle-card--player .player-battle-card__image{height:100px!important}}
+
+
+/* v2.15.6 — encuadre cuadrado al importar fotos de jugadores */
+.campaign-player-photo__preview{aspect-ratio:1/1!important;min-height:0!important;max-height:none!important;width:100%;max-width:180px;position:relative;overflow:hidden}
+.campaign-player-photo__preview img{width:100%!important;height:100%!important;object-fit:cover!important;background:transparent!important}
+.campaign-player-photo__hint{display:block;color:var(--muted);font-size:9px;line-height:1.35;max-width:180px}
+.campaign-player-framing{display:none!important}
+.campaign-player-crop-dialog{width:min(560px,calc(100vw - 24px));max-width:none}
+.campaign-player-crop-card{width:100%;max-width:none;box-sizing:border-box;overflow:hidden}
+.campaign-player-crop-workspace{display:grid;justify-items:center;gap:10px;padding:4px 0 8px}
+.campaign-player-crop-frame{width:min(420px,76vw);aspect-ratio:1/1;position:relative;overflow:hidden;border:2px solid var(--accent);border-radius:10px;background:#070a0c;cursor:grab;touch-action:none;user-select:none;box-shadow:0 0 0 1px rgba(255,255,255,.07),0 12px 30px rgba(0,0,0,.35)}
+.campaign-player-crop-frame.is-dragging{cursor:grabbing}
+.campaign-player-crop-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;pointer-events:none}
+.campaign-player-crop-frame::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.campaign-player-crop-tools{width:min(420px,76vw);display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:10px}
+.campaign-player-crop-tools span{min-width:0;text-align:right}
+.player-battle-card__image{width:112px!important;height:112px!important;aspect-ratio:1/1!important}
+.player-battle-card--player .player-battle-card__image{height:112px!important}
+.player-battle-card--player .player-battle-card__image img{object-fit:cover!important}
+@media(max-width:700px){
+  .campaign-player-photo__preview{max-width:150px}
+  .campaign-player-crop-frame,.campaign-player-crop-tools{width:min(330px,82vw)}
+  .player-battle-card__image,.player-battle-card--player .player-battle-card__image{width:96px!important;height:96px!important}
+}

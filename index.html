@@ -8,7 +8,7 @@
   <title>La Forja del Narrador</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=2.15.5" />
+  <link rel="stylesheet" href="styles.css?v=2.15.6" />
 </head>
 <body>
   <section id="accessGate" class="access-gate" hidden aria-labelledby="accessGateTitle">
@@ -1218,10 +1218,21 @@
     <form id="campaignPlayerForm" class="dialog-card campaign-player-dialog-card">
       <div class="dialog-card__header"><div><h2 id="campaignPlayerDialogTitle">Jugador</h2><p class="dialog-intro">La foto se usa en Batalla; las estadísticas quedan sólo para el DM.</p></div><button type="button" class="icon-button campaign-player-dialog-close" aria-label="Cerrar">×</button></div>
       <div class="campaign-player-editor">
-        <div class="campaign-player-photo"><div id="campaignPlayerPhotoFrame" class="campaign-player-photo__preview" title="En modo Rellenar marco, arrastra la imagen para cambiar el encuadre"><img id="campaignPlayerPhotoPreview" alt="" hidden /><span id="campaignPlayerPhotoEmpty">Sin foto</span></div><input id="campaignPlayerPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden /><div class="campaign-player-photo__buttons"><button id="campaignPlayerPhotoChoose" class="button button--quiet" type="button">Elegir foto</button><button id="campaignPlayerPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div><div id="campaignPlayerFraming" class="campaign-player-framing"><label>Encuadre<select id="campaignPlayerPhotoFit"><option value="contain">Completa</option><option value="cover">Rellenar marco</option></select></label><button id="campaignPlayerPhotoCenter" class="button button--quiet" type="button">Centrar</button><small id="campaignPlayerFramingHint">Completa muestra toda la imagen.</small></div></div>
+        <div class="campaign-player-photo"><div id="campaignPlayerPhotoFrame" class="campaign-player-photo__preview"><img id="campaignPlayerPhotoPreview" alt="" hidden /><span id="campaignPlayerPhotoEmpty">Sin foto</span></div><input id="campaignPlayerPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden /><div class="campaign-player-photo__buttons"><button id="campaignPlayerPhotoChoose" class="button button--quiet" type="button">Elegir foto</button><button id="campaignPlayerPhotoReframe" class="button button--quiet" type="button" hidden>Encuadrar</button><button id="campaignPlayerPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div><small class="campaign-player-photo__hint">La foto se mostrará en un marco cuadrado. Al importarla podrás elegir el encuadre.</small></div>
         <div class="campaign-player-editor__fields"><div class="form-grid"><label>Jugador / personaje<input id="campaignPlayerName" maxlength="100" required /></label><label>Clase / función<input id="campaignPlayerRole" maxlength="120" /></label></div><div class="campaign-player-stat-grid"><label>Nivel<input data-campaign-player-stat="level" type="number" /></label><label>PG<input data-campaign-player-stat="hp" type="number" /></label><label>PG máx.<input data-campaign-player-stat="maxhp" type="number" /></label><label>CA<input data-campaign-player-stat="ac" type="number" /></label><label>Vel.<input data-campaign-player-stat="speed" type="number" /></label><label>Inic.<input data-campaign-player-stat="initiative" type="number" /></label></div><div class="campaign-player-stat-grid campaign-player-stat-grid--abilities"><label>FUE<input data-campaign-player-stat="str" type="number" /></label><label>DES<input data-campaign-player-stat="dex" type="number" /></label><label>CON<input data-campaign-player-stat="con" type="number" /></label><label>INT<input data-campaign-player-stat="int" type="number" /></label><label>SAB<input data-campaign-player-stat="wis" type="number" /></label><label>CAR<input data-campaign-player-stat="cha" type="number" /></label></div><label>Notas DM<textarea id="campaignPlayerNotes" rows="4" maxlength="5000"></textarea></label></div>
       </div>
       <div class="dialog-actions dialog-actions--split"><button id="campaignPlayerDelete" class="button button--danger" type="button">Eliminar</button><span></span><button type="button" class="button button--quiet campaign-player-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar jugador</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="campaignPlayerCropDialog" class="campaign-player-crop-dialog">
+    <form id="campaignPlayerCropForm" class="dialog-card campaign-player-crop-card">
+      <div class="dialog-card__header"><div><h2>Encuadrar foto</h2><p class="dialog-intro">Arrastra la imagen hasta dejar dentro del cuadrado la parte que quieres usar.</p></div><button id="campaignPlayerCropClose" type="button" class="icon-button" aria-label="Cerrar">×</button></div>
+      <div class="campaign-player-crop-workspace">
+        <div id="campaignPlayerCropFrame" class="campaign-player-crop-frame"><img id="campaignPlayerCropImage" alt="Vista previa del encuadre" /></div>
+        <div class="campaign-player-crop-tools"><button id="campaignPlayerCropCenter" class="button button--quiet" type="button">Centrar</button><span>Arrastra directamente sobre la imagen.</span></div>
+      </div>
+      <div class="dialog-actions"><button id="campaignPlayerCropCancel" type="button" class="button button--quiet">Cancelar</button><button class="button" type="submit">Usar este encuadre</button></div>
     </form>
   </dialog>
 
@@ -1593,12 +1604,12 @@
     <article class="dialog-card world-character-view-card"><div class="dialog-card__header"><div><h2 id="worldCharacterViewTitle">Personaje</h2><p id="worldCharacterViewSubtitle" class="dialog-intro"></p></div><div class="world-view-dialog-actions"><button id="worldCharacterViewEdit" class="icon-button" type="button" title="Editar" aria-label="Editar">✎</button><button type="button" class="icon-button world-character-view-close" aria-label="Cerrar">×</button></div></div><div id="worldCharacterViewBody"></div></article>
   </dialog>
 
-  <script src="app.js?v=2.15.5" defer></script>
-  <script src="history.js?v=2.15.5" defer></script>
-  <script src="diary.js?v=2.15.5" defer></script>
-  <script src="workspace.js?v=2.15.5" defer></script>
-  <script src="world.js?v=2.15.5" defer></script>
-  <script src="atlas.js?v=2.15.5" defer></script>
-  <script src="dungeon.js?v=2.15.5" defer></script>
+  <script src="app.js?v=2.15.6" defer></script>
+  <script src="history.js?v=2.15.6" defer></script>
+  <script src="diary.js?v=2.15.6" defer></script>
+  <script src="workspace.js?v=2.15.6" defer></script>
+  <script src="world.js?v=2.15.6" defer></script>
+  <script src="atlas.js?v=2.15.6" defer></script>
+  <script src="dungeon.js?v=2.15.6" defer></script>
 </body>
 </html>
