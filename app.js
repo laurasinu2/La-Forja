@@ -773,7 +773,7 @@
     };
   }
 
-  function normaliseAtlasState(raw = {}, entryIds = new Set(), historyEventIds = new Set()) {
+  function normaliseAtlasState(raw = {}, entryIds = new Set(), historyEventIds = new Set(), diaryState = null) {
     const fallback = defaultAtlasState();
     const scenes = Array.isArray(raw.scenes) && raw.scenes.length
       ? raw.scenes.map((scene, index) => ({
@@ -804,6 +804,9 @@
             visibility: ["dm", "visible", "discovered"].includes(marker?.visibility) ? marker.visibility : "dm",
             unlockEventId: historyEventIds.has(String(marker?.unlockEventId || "")) ? String(marker.unlockEventId) : "",
             targetSceneId: String(marker?.targetSceneId || ""),
+            diaryRefs: Array.isArray(marker?.diaryRefs)
+              ? marker.diaryRefs.map(ref => ({ missionId: String(ref?.missionId || ""), milestoneId: String(ref?.milestoneId || "") })).filter(ref => ref.missionId)
+              : [],
             relatedEntryIds: Array.isArray(marker?.relatedEntryIds)
               ? marker.relatedEntryIds.map(String).filter(id => entryIds.has(id))
               : [],
@@ -861,6 +864,38 @@
         if (marker.category === "npc" && !["enemy", "ally", "neutral"].includes(marker.disposition)) marker.disposition = "neutral";
       });
     });
+    // Repara y fusiona relaciones Atlas ↔ Diario. Algunas versiones anteriores
+    // conservaban atlasMarkerIds en la misión pero descartaban marker.diaryRefs al cargar.
+    if (diaryState?.missions?.length) {
+      const markerById = new Map();
+      scenes.forEach(scene => (scene.markers || []).forEach(marker => markerById.set(marker.id, marker)));
+      const validMissionIds = new Set(diaryState.missions.map(mission => String(mission.id || "")));
+      markerById.forEach(marker => {
+        const seen = new Set();
+        marker.diaryRefs = (Array.isArray(marker.diaryRefs) ? marker.diaryRefs : [])
+          .map(ref => ({ missionId: String(ref?.missionId || ""), milestoneId: String(ref?.milestoneId || "") }))
+          .filter(ref => {
+            if (!ref.missionId || !validMissionIds.has(ref.missionId)) return false;
+            const key = `${ref.missionId}::${ref.milestoneId || ""}`;
+            if (seen.has(key)) return false;
+            seen.add(key); return true;
+          });
+      });
+      diaryState.missions.forEach(mission => {
+        const missionId = String(mission.id || "");
+        (mission.atlasMarkerIds || []).map(String).forEach(markerId => {
+          const marker = markerById.get(markerId); if (!marker) return;
+          if (!marker.diaryRefs.some(ref => ref.missionId === missionId && !ref.milestoneId)) marker.diaryRefs.push({ missionId, milestoneId: "" });
+        });
+        (mission.milestones || []).forEach(milestone => {
+          const markerId = String(milestone.atlasMarkerId || "");
+          const milestoneId = String(milestone.id || "");
+          const marker = markerById.get(markerId); if (!marker || !milestoneId) return;
+          if (!marker.diaryRefs.some(ref => ref.missionId === missionId && ref.milestoneId === milestoneId)) marker.diaryRefs.push({ missionId, milestoneId });
+        });
+      });
+    }
+
     const currentSceneId = sceneIds.has(raw.currentSceneId) ? raw.currentSceneId : scenes[0].id;
     const projectionSceneId = sceneIds.has(raw.projectionSceneId) ? raw.projectionSceneId : currentSceneId;
     return {
@@ -1256,7 +1291,7 @@
       session: { ...defaultSessionState(), ...(raw.session && typeof raw.session === "object" ? raw.session : {}) },
       trash: Array.isArray(raw.trash) ? raw.trash.slice(-40).map(item => ({ ...item, id: item.id || uid(), kind: String(item.kind || "unknown"), label: String(item.label || "Elemento eliminado"), deletedAt: item.deletedAt || now() })) : [],
       world: normaliseWorldState(raw.world),
-      atlas: normaliseAtlasState(raw.atlas, ids, historyEventIds),
+      atlas: normaliseAtlasState(raw.atlas, ids, historyEventIds, diary),
       auth: {
         passwordHash: String(raw.auth?.passwordHash || ""),
         passwordSalt: String(raw.auth?.passwordSalt || ""),
