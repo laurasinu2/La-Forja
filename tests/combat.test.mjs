@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {planCombat,combatFor,ordered} from '../src/combat.mjs';
+import {defaultClock,addEvent,acknowledge} from '../src/campaign-clock.mjs';
+const base=()=>({id:'c',gameCalendar:{currentDay:1},atlas:{scenes:[{id:'s'}]},forjaAtlas:{tokens:[{id:'t',sceneId:'s'}]}});
+const p=(id,initiative,tokenId=null)=>({id,name:id,initiative,tokenId,maxHp:10,hp:10,condition:''});
+const start=(c=base())=>planCombat(c,{type:'start',sceneId:'s',participants:[p('a',1),p('b',10,'t')]});
+test('initiative sorted and input unchanged',()=>{const c=base(),v=start(c);assert.equal(combatFor(v).currentId,'b');assert.equal(c.forjaCombat,undefined);});
+test('only full round advances six seconds',()=>{const v=start(),n=planCombat(v,{type:'next'});assert.equal(n.forjaTime,undefined);const r=planCombat(n,{type:'next'});assert.equal(r.forjaTime.seconds,defaultClock(v).seconds+6);assert.equal(r.forjaCombat.round,2);});
+test('reforcements join next round',()=>{let v=planCombat(start(),{type:'add',participant:p('z',20)});v=planCombat(v,{type:'next'});assert.equal(v.forjaCombat.currentId,'a');v=planCombat(v,{type:'next'});assert.equal(v.forjaCombat.currentId,'z');});
+test('blocked round resumes remaining time',()=>{let c=base();c.forjaTime=defaultClock(c);c.forjaTime=addEvent(c.forjaTime,{id:'trap',title:'Trampa',description:'',at:c.forjaTime.seconds+2,repeatDays:0,blocking:true});let v=start(c);v=planCombat(v,{type:'next'});v=planCombat(v,{type:'next'});assert.equal(v.forjaCombat.remaining,4);assert.throws(()=>planCombat(v,{type:'next'}));v.forjaTime=acknowledge(v.forjaTime,v.forjaTime.pending[0].key);v=planCombat(v,{type:'next'});assert.equal(v.forjaTime.seconds,c.forjaTime.seconds+6);assert.equal(v.forjaCombat.round,2);});
+test('PV validated and saved',()=>{const v=planCombat(start(),{type:'update',id:'a',hp:4,condition:'herido'});assert.equal(v.forjaCombat.participants[0].hp,4);assert.throws(()=>planCombat(v,{type:'update',id:'a',hp:-1}));});
+test('cannot remove current participant',()=>assert.throws(()=>planCombat(start(),{type:'remove',id:'b'})));
+test('finish frees combat',()=>assert.equal(planCombat(start(),{type:'finish'}).forjaCombat.active,false));
+test('duplicate tokens rejected',()=>assert.throws(()=>planCombat(start(),{type:'add',participant:p('x',3,'t')})));

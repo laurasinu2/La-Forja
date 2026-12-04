@@ -77,6 +77,7 @@ export function planAtlas(campaign,registry,entities,op){
   const old=find(doc.tokens,t.id);check(!old||old.sceneId===scene.id,'Token belongs to other scene');
   if(old)Object.assign(old,t);else doc.tokens.push(t);c.forjaAtlas=validateAtlas(c,doc);
  }else if(op.type==='removeToken'){
+  check(!c.forjaCombat?.active||!c.forjaCombat.participants.some(p=>p.tokenId===op.id),'Remove participant from combat first');
   const doc=atlasDocument(c);check(find(doc.tokens,op.id)?.sceneId===scene.id,'Unknown token');const old=find(doc.tokens,op.id);doc.tokens=doc.tokens.filter(t=>t.id!==op.id);c.forjaAtlas=validateAtlas(c,doc);
   if(scene.forjaLighting){for(const l of scene.forjaLighting.lights||[])if(l.tokenId===old.id){l.tokenId=null;l.x=old.x;l.y=old.y;l.enabled=false;}scene.forjaLighting.darkvision=(scene.forjaLighting.darkvision||[]).filter(v=>v.tokenId!==old.id);}
  }else throw Error('Unknown Atlas operation');
