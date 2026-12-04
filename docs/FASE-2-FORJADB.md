@@ -46,3 +46,6 @@ La prueba usa un servidor local y un navegador desechable. Contempla fallos de t
 ## Puerta de activación
 
 El código candidato está preparado para ensayos; la prueba en navegador no se considera aprobada mientras no se ejecute. No activar ni sustituir el almacenamiento existente hasta verificar el roundtrip real en IndexedDB, las cuotas, fallos de cierre y el importador/exportador de la aplicación principal. El ZIP anterior no contiene necesariamente datos de las bases auxiliares (biblioteca de objetos, permisos de carpeta, preferencias de dispositivo o imágenes que el exportador omitió); esos datos requieren una copia aparte desde el dispositivo original. Conservar todas las bases antiguas. No se ha implementado una sustitución automática de la instalación. La migración validada en Node no certifica por sí sola el comportamiento en navegador.
+
+## Cierre de desarrollo candidato
+Se continúa con fase 3 sobre esta infraestructura, sin activar la migración en la app original. La reconstrucción del ZIP real en Node y comparación de fase 1 se completaron sin diferencias en el contenido exportado. La prueba de navegador continúa bloqueada por la política del entorno; no se declara superada ni se elimina la puerta de activación. Los datos auxiliares exclusivos de la instalación no se pueden recuperar desde un ZIP que no los incluye.

@@ -212,3 +212,29 @@ export function createSaveQueue(db,initialRevision,writer=updateRecord){
  }
  return {save,async flush(){await tail;if(failure)throw failure;return revision;},status(){return {revision,pending,error:failure?.message||null};}};
 }
+
+// Campaign extensions live inside the candidate profile, so standard export preserves them.
+// Compare-and-swap is shared with record edits; the original snapshot is immutable.
+export async function writeEntityExtensions(db,campaignId,expectedRevision,document){
+ const value=copy(document);
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const revision=head.revision+1;
+  campaigns.put({...before,value:{...before.value,forjaEntities:value}});
+  history.add({revision,kind:'entityExtensions',campaignId,before,at:Date.now()});
+  meta.put({...head,revision});return revision;
+ });
+}
+export async function undoEntityExtensions(db,campaignId,expectedRevision){
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),campaigns=tx.objectStore('campaigns');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));
+  insist(last?.kind==='entityExtensions'&&last.campaignId===campaignId,'No latest entity edit for this campaign');
+  const revision=head.revision+1;
+  campaigns.put(last.before);history.add({revision,kind:'undoEntityExtensions',campaignId,undoes:last.revision,at:Date.now()});
+  meta.put({...head,revision});return revision;
+ });
+}
