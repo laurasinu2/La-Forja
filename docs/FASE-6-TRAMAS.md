@@ -1,0 +1,13 @@
+# Fase 6 · Tramas (candidata)
+
+Entrada: forja-boards.html, accesible desde la navegación de DM Desarrollador. Importar previamente una copia privada a ForjaDB candidata. No activar la base ni modificar la app antigua.
+
+- Varios tableros independientes por campaña; cada uno conserva nombre, nodos, coordenadas, leyenda, notas, aristas y viewport (scroll/zoom).
+- Biblioteca de fichas existentes por tipo y búsqueda; arrastrar desde escritorio o añadir mediante botón, sin duplicar registros. Movimiento de tarjetas mediante puntero y flechas; el lienzo se desplaza por scroll o arrastrando fondo. Las tarjetas tienen dimensiones fijas de 216 × 104 unidades; se busca una posición libre al colocar o mover. Ordenación opcional en cuadrícula, con confirmación.
+- Colores personalizados con leyenda, asignación por nodo y notas privadas de tablero. Eliminar grupo desasigna sus tarjetas. Quitar nodo elimina solo sus conexiones locales.
+- Conexiones nombradas, dirigidas/bidireccionales, descripción y referencia opcional a una regla existente. Se puede publicar una relación central en la misma transacción; si ya existe una relación idéntica, se reutiliza. Importar relaciones existentes entre nodos ya presentes. Una relación eliminada en otro editor puede quedar como anotación local; quitar una conexión no elimina automáticamente la relación central.
+- Consulta de ficha original, incluidas las fichas del Atlas, Historia y Diario. No se crean fichas duplicadas ni se ejecutan reglas al conectar. Posiciones del mapa mental anterior permanecen intactas; no hay migración automática de sus disposiciones.
+- Guardado explícito transaccional con revisión esperada, historial y deshacer último guardado de Tramas de esa campaña; exportación candidata incluye los tableros. Los nuevos datos no deben importarse en la aplicación antigua que podría descartarlos.
+- Límite inicial: 100 tableros por campaña, 500 tarjetas y 3000 conexiones por tablero, 100 grupos. El lienzo tiene coordenadas positivas hasta 20000 unidades y zoom de 25 a 200 %. Pendiente comprobar rendimiento a escala, disposición táctil y accesibilidad completa.
+
+Pruebas: node --test tests/boards.test.mjs. Lógica pura, sin datos reales. Pendiente integración y validación real de navegador/IndexedDB, colisiones y legibilidad de líneas y etiquetas en tableros densos, editor avanzado de condiciones desde Tramas, migración explícita de disposiciones antiguas y conexión automática de apariciones con Atlas (fases 7–8). No IA.

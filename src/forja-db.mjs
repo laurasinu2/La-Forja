@@ -302,3 +302,25 @@ export async function undoNarrative(db,campaignId,expectedRevision){
   history.add({revision,kind:'undoNarrative',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
+
+// Boards and newly published relations are committed together, with a reversible revision.
+export async function writeBoards(db,campaignId,expectedRevision,document,entities){
+ const boards=copy(document),links=copy(entities);
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const value={...before.value,forjaBoards:boards};
+  if(links!==null)value.forjaEntities=links;
+  const revision=head.revision+1;campaigns.put({...before,value});
+  history.add({revision,kind:'boards',campaignId,before,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+export async function undoBoards(db,campaignId,expectedRevision){
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));insist(last?.kind==='boards'&&last.campaignId===campaignId,'No latest board edit for this campaign');
+  const revision=head.revision+1;tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoBoards',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
