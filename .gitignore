@@ -1,0 +1,10 @@
+# Copias e informes de campaña: nunca deben publicarse.
+*.zip
+profile.json
+media-index.json
+perfil-la-forja*.json
+*auditoria*.json
+*auditoría*.json
+.forja-private/
+__pycache__/
+*.py[cod]
