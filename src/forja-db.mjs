@@ -1,0 +1,196 @@
+/* ForjaDB candidate v1. Never opens or writes legacy storage. */
+export const DB_NAME = 'forja-db-candidate-v1';
+export const DB_VERSION = 1;
+const GROUPS = [
+ ['entries','entries'], ['scenes','atlas.scenes'], ['markerSheets','atlas.markerSheets'],
+ ['missions','diary.missions'], ['chapters','history.chapters'], ['historyEvents','history.events'],
+ ['creatures','world.creatures'], ['creatureCategories','world.creatureCategories'],
+ ['characters','world.characters'], ['organisations','world.organisations'],
+ ['players','players'], ['calendarEvents','calendarEvents'], ['trash','trash']
+];
+const STORES = ['meta','originals','profiles','campaigns','records','media','revisions'];
+const copy = v => structuredClone(v);
+const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+function insist(ok,message){if(!ok)throw new Error(message);}
+function pathGet(o,path){return path.split('.').reduce((a,k)=>a?.[k],o);}
+function pathSet(o,path,value){const keys=path.split('.');const last=keys.pop();for(const k of keys)o=o[k];o[last]=value;}
+export function equal(a,b){
+ if(Object.is(a,b))return true;
+ if(typeof a!==typeof b || !a || !b || typeof a!=='object' || Array.isArray(a)!==Array.isArray(b))return false;
+ if(Array.isArray(a))return a.length===b.length && a.every((v,i)=>equal(v,b[i]));
+ const keys=Object.keys(a);return keys.length===Object.keys(b).length && keys.every(k=>own(b,k)&&equal(a[k],b[k]));
+}
+function splitCollection(data,kind,campaignId,records,owner=''){
+ insist(Array.isArray(data),'Invalid collection '+kind);
+ const seen=new Set();
+ return data.map((item,position)=>{
+  insist(object(item)&&typeof item.id==='string'&&item.id.length>0,'Missing ID in '+kind);
+  insist(!seen.has(item.id),'Duplicate ID in '+kind);seen.add(item.id);
+  const value=copy(item);
+  const children={};
+  if(kind==='scenes' && own(value,'markers')){children.markers=splitCollection(value.markers,'markers',campaignId,records,item.id);delete value.markers;}
+  if(kind==='missions' && own(value,'milestones')){children.milestones=splitCollection(value.milestones,'milestones',campaignId,records,item.id);delete value.milestones;}
+  if(kind==='organisations')for(const field of ['members','hierarchyLevels','objects'])if(own(value,field)){children[field]=splitCollection(value[field],'organisation.'+field,campaignId,records,item.id);delete value[field];}
+  const key=[campaignId,kind,owner,item.id];
+  records.push({key,campaignId,kind,owner,id:item.id,position,value,children});
+  return item.id;
+ });
+}
+export function splitProfile(profile){
+ insist(object(profile)&&Array.isArray(profile.campaigns)&&profile.campaigns.length,'Invalid profile');
+ const root=copy(profile);delete root.campaigns;
+ const campaigns=[],records=[],ids=new Set();
+ for(const c of profile.campaigns){
+  insist(object(c)&&typeof c.id==='string'&&c.id.length&&!ids.has(c.id),'Invalid campaign ID');ids.add(c.id);
+  const value=copy(c),collections={};
+  for(const [kind,path] of GROUPS){
+   const parts=path.split('.'); const key=parts.pop();const parent=parts.length?pathGet(value,parts.join('.')):value;
+   if(object(parent)&&own(parent,key)){collections[path]=splitCollection(parent[key],kind,c.id,records);delete parent[key];}
+  }
+  campaigns.push({id:c.id,value,collections});
+ }
+ insist(ids.has(profile.activeCampaignId),'Invalid active campaign');
+ return {root,campaignIds:[...ids],campaigns,records};
+}
+export function joinProfile(parts){
+ const byCampaign=new Map(parts.campaigns.map(c=>[c.id,c]));
+ const byRecord=new Map(parts.records.map(r=>[JSON.stringify(r.key),r]));
+ const used=new Set();
+ function restore(ids,cid,kind,owner=''){
+  return ids.map(id=>{
+   const key=JSON.stringify([cid,kind,owner,id]),r=byRecord.get(key);
+   insist(r&&!used.has(key),'Missing or duplicate record '+kind);used.add(key);
+   const v=copy(r.value);
+   for(const [field,children] of Object.entries(r.children||{})){
+    const childKind=kind==='organisations'?'organisation.'+field:field;
+    v[field]=restore(children,cid,childKind,id);
+   }
+   return v;
+  });
+ }
+ const result=copy(parts.root);
+ result.campaigns=parts.campaignIds.map(id=>{
+  const c=byCampaign.get(id);insist(c,'Missing campaign');
+  const v=copy(c.value);
+  for(const [kind,path] of GROUPS)if(own(c.collections,path))pathSet(v,path,restore(c.collections[path],id,kind));
+  return v;
+ });
+ insist(used.size===parts.records.length&&byCampaign.size===parts.campaignIds.length,'Unreferenced database records');
+ return result;
+}
+export function imageRefs(profile){
+ const result=new Set(),stack=[profile];
+ while(stack.length){const v=stack.pop();if(v&&typeof v==='object'){
+  for(const [k,item] of Object.entries(v)){if(k==='imageId'&&typeof item==='string'&&item)result.add(item);else if(item&&typeof item==='object')stack.push(item);}
+ }}
+ return result;
+}
+export async function hashBlob(blob){
+ insist(blob instanceof Blob,'Invalid binary');
+ // One image at a time; no concatenation of the entire archive.
+ const bytes=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}
+function req(r){return new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+function done(tx){return new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error||new Error('Transaction aborted'));tx.onerror=()=>{};});}
+async function run(db,names,mode,fn){
+ const tx=db.transaction(names,mode),completion=done(tx);
+ try{const value=await fn(tx);await completion;return value;}
+ catch(e){try{tx.abort();}catch{}await completion.catch(()=>{});throw e;}
+}
+export async function openForjaDB(name=DB_NAME){
+ insist(typeof name==='string'&&name.startsWith('forja-db-candidate-'),'Refusing non-candidate DB name');
+ return new Promise((ok,no)=>{
+  const r=indexedDB.open(name,DB_VERSION);
+  r.onupgradeneeded=()=>{
+   const db=r.result;
+   for(const [store,keyPath] of [['meta','key'],['originals','id'],['profiles','key'],['campaigns','id'],['records','key'],['media','id'],['revisions','revision']]){
+    if(db.objectStoreNames.contains(store))continue;
+    const s=db.createObjectStore(store,{keyPath});
+    if(store==='records'){s.createIndex('byCampaign','campaignId');s.createIndex('byKind',['campaignId','kind']);s.createIndex('byOwner',['campaignId','kind','owner']);}
+   }
+  };
+  r.onerror=()=>no(r.error);
+  r.onblocked=()=>no(new Error('Candidate database blocked'));
+  r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result);};
+ });
+}
+async function prepareMedia(profile,media){
+ const result=[],ids=new Set();
+ for(const item of media){
+  insist(object(item)&&typeof item.id==='string'&&item.id&&!ids.has(item.id),'Invalid or duplicate media ID');
+  insist(item.blob instanceof Blob,'Missing media blob');ids.add(item.id);
+  const sha256=await hashBlob(item.blob);
+  if(item.sha256)insist(sha256===item.sha256,'Media digest mismatch');
+  result.push({...copy(item),sha256});
+ }
+ for(const id of imageRefs(profile))insist(ids.has(id),'Missing referenced image: '+id);
+ return result;
+}
+// Migration is explicit and one-shot. Original payload and all supplied media are retained.
+export async function migrateCandidate(db,profile,media){
+ const source=copy(profile),parts=splitProfile(source);
+ insist(equal(source,joinProfile(parts)),'Profile roundtrip failed');
+ const binaries=await prepareMedia(source,media);
+ return run(db,STORES,'readwrite',async tx=>{
+  const s=n=>tx.objectStore(n);
+  insist(!(await req(s('meta').get('head'))),'Candidate already initialized');
+  s('originals').add({id:'source',profile:source,mediaIds:binaries.map(m=>m.id),createdAt:Date.now()});
+  s('profiles').add({key:'main',root:parts.root,campaignIds:parts.campaignIds});
+  for(const c of parts.campaigns)s('campaigns').add(c);
+  for(const r of parts.records)s('records').add(r);
+  for(const m of binaries)s('media').add(m);
+  s('revisions').add({revision:1,kind:'migration',at:Date.now()});
+  s('meta').add({key:'head',revision:1,schema:DB_VERSION,activated:false});
+  return {revision:1,campaigns:parts.campaigns.length,records:parts.records.length,media:binaries.length};
+ });
+}
+export async function readCandidate(db){
+ return run(db,['meta','profiles','campaigns','records','media'],'readonly',async tx=>{
+  const s=n=>tx.objectStore(n);
+  const [head,p,campaigns,records,media]=await Promise.all(['meta','profiles','campaigns','records','media'].map(n=>n==='meta'?req(s(n).get('head')):n==='profiles'?req(s(n).get('main')):req(s(n).getAll())));
+  insist(head&&p,'Candidate not initialized');
+  return {revision:head.revision,profile:joinProfile({...p,campaigns,records}),media};
+ });
+}
+export async function readOriginal(db){
+ return run(db,['originals','media'],'readonly',async tx=>{
+  const source=await req(tx.objectStore('originals').get('source'));insist(source,'No original');
+  const media=await Promise.all(source.mediaIds.map(id=>req(tx.objectStore('media').get(id))));
+  insist(media.every(Boolean),'Original media missing');return {profile:source.profile,media};
+ });
+}
+export async function listRecords(db,campaignId,kind){
+ return run(db,['records'],'readonly',tx=>req(tx.objectStore('records').index('byKind').getAll([campaignId,kind])));
+}
+// Optimistic revision check prevents stale tabs from silently overwriting.
+// Only existing records can be edited in phase 2; structural operations belong to phase 3.
+export async function updateRecord(db,key,expectedRevision,value){
+ insist(object(value)&&Array.isArray(key)&&key.length===4&&value.id===key[3],'Record identity cannot change');
+ const next=copy(value);
+ return run(db,['meta','records','revisions','media'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const before=await req(records.get(key));insist(before,'Unknown record');
+  // Child collection membership is separately managed.
+  insist(!Object.keys(before.children||{}).some(k=>own(next,k)),'Child collections cannot be overwritten');
+  for(const id of imageRefs(next))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing referenced image');
+  const revision=head.revision+1;
+  records.put({...before,value:next});
+  history.add({revision,kind:'edit',campaignId:before.campaignId,key,before,at:Date.now()});
+  meta.put({...head,revision});return revision;
+ });
+}
+// Revert latest edit only; append a new revision, never delete history.
+export async function undoLatest(db,campaignId,expectedRevision){
+ return run(db,['meta','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),records=tx.objectStore('records');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));
+  insist(last?.kind==='edit'&&last.campaignId===campaignId,'No latest edit for this campaign');
+  const revision=head.revision+1;
+  records.put(last.before);history.add({revision,kind:'undo',campaignId,undoes:last.revision,at:Date.now()});
+  meta.put({...head,revision});return revision;
+ });
+}
