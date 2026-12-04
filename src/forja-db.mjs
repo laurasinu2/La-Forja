@@ -238,3 +238,31 @@ export async function undoEntityExtensions(db,campaignId,expectedRevision){
   meta.put({...head,revision});return revision;
  });
 }
+
+// Clock saves update the legacy calendar day and candidate temporal state atomically.
+export async function readCandidateProfile(db){
+ return run(db,['meta','profiles','campaigns','records'],'readonly',async tx=>{
+  const [head,p,campaigns,records]=await Promise.all([req(tx.objectStore('meta').get('head')),req(tx.objectStore('profiles').get('main')),req(tx.objectStore('campaigns').getAll()),req(tx.objectStore('records').getAll())]);
+  insist(head&&p,'Candidate not initialized');return {revision:head.revision,profile:joinProfile({...p,campaigns,records})};
+ });
+}
+export async function writeCampaignClock(db,campaignId,expectedRevision,document,calendarPatch){
+ const value=copy(document),patch=copy(calendarPatch);
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const revision=head.revision+1;
+  const playState={...before.playState,gameCalendar:{...(before.playState?.gameCalendar||{}),...patch}};
+  campaigns.put({...before,value:{...before.value,forjaTime:value},playState});
+  history.add({revision,kind:'clock',campaignId,before,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+export async function undoCampaignClock(db,campaignId,expectedRevision){
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));insist(last?.kind==='clock'&&last.campaignId===campaignId,'No latest clock edit for this campaign');
+  const revision=head.revision+1;campaigns.put(last.before);history.add({revision,kind:'undoClock',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}

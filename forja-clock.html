@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Forja · Reloj de campaña</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17191b;color:#eee;font:15px system-ui}header,main{max-width:1050px;margin:auto;padding:1rem}a,h1,h2{color:#d4b479}section{background:#242629;border-radius:8px;padding:1rem;margin-bottom:1rem}button,input,select,textarea{font:inherit;background:#303238;color:inherit;border:1px solid #555;border-radius:5px;padding:.55rem;max-width:100%}button{cursor:pointer;margin:.25rem}button:disabled{opacity:.5;cursor:default}label{display:block;margin:.4rem 0}label input,label select,label textarea{display:block;width:100%}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}#clock{font-size:2rem;font-variant-numeric:tabular-nums}#bar{position:relative;height:12px;border-radius:8px;margin:1.5rem 5px 0;background:linear-gradient(90deg,#292e59,#d38f73 25%,#ebdba6 50%,#d18b52 80%,#292e59)}#pointer{position:absolute;height:22px;width:4px;background:white;top:-5px;left:0}#ticks{display:flex;justify-content:space-between;font-size:.8rem;margin-top:.5rem}article{border-top:1px solid #555;padding:.6rem 0;overflow-wrap:anywhere}#status{white-space:pre-wrap}#log{max-height:250px;overflow:auto}#pending article{border-left:3px solid #d4b479;padding-left:.6rem}#start{background:#79653d}small{color:#bbb}textarea{min-height:60px}
+</style>
+<header><h1>Reloj de campaña</h1><p>Laboratorio de fase 4 · <a href="./forja-db-lab.html">Migración</a> · <a href="./forja-entities.html">Entidades</a></p><label>Campaña<select id="campaign"></select></label><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save">Guardar ahora</button><button id="reload">Recargar</button><button id="undo">Deshacer último guardado temporal</button></header>
+<main id="main" hidden>
+<section><div id="clock"></div><div id="date"></div><div id="bar"><span id="pointer"></span></div><div id="ticks"></div><p id="rhythm"></p>
+<button id="start">Iniciar reloj</button><button id="pause">Pausar</button>
+<label>Actividad<select id="activity"><option value="conversation">Conversación</option><option value="interior">Interior</option><option value="exploration">Exploración exterior</option><option value="travel">Viaje</option><option value="fastTravel">Viaje rápido</option></select></label>
+<div><button data-seconds="900">+15 min</button><button data-seconds="3600">+1 hora / descanso corto</button><button data-seconds="28800">+8 h / descanso largo</button><button id="dawn">Esperar al amanecer</button><button id="dusk">Esperar al anochecer</button><button id="round">Avanzar una ronda (prueba)</button></div>
+<label>Salto personalizado (minutos)<input id="jump" type="number" min="1" max="525600" value="60"></label><button id="jumpBtn">Avanzar tiempo</button><p id="jumpResult"></p><small>El avance automático se pausa si ocultas la pestaña. No se recupera tiempo real transcurrido fuera de la aplicación.</small></section>
+<section><h2>Acontecimientos pendientes</h2><div id="pending"></div></section>
+<section><h2>Ajustes de tiempo</h2><form id="settings"><div class="grid" id="speeds"></div><div class="grid"><label>Días por mes<input id="monthDays" type="number" min="1" max="366" required></label><label>Mes inicial (1–12)<input id="startMonth" type="number" min="1" max="12" required></label><label>Hora del amanecer<input id="dawnHour" type="number" min="0" max="23" required></label><label>Hora del anochecer<input id="duskHour" type="number" min="1" max="24" required></label><label>Segundos por ronda<input id="roundSeconds" type="number" min="1" max="600" required></label></div><button>Aplicar ajustes</button></form></section>
+<section><h2>Programación</h2><form id="event"><label>Título<input id="eventTitle" required></label><label>Descripción<textarea id="eventText"></textarea></label><div class="grid"><label>Día de campaña<input id="eventDay" type="number" min="1" required></label><label>Hora<input id="eventHour" type="number" min="0" max="23" required value="12"></label><label>Minuto<input id="eventMinute" type="number" min="0" max="59" required value="0"></label><label>Repetir cada N días (0 = único)<input id="repeat" type="number" min="0" max="1000000" required value="0"></label></div><label><input id="blocking" type="checkbox" style="width:auto;display:inline"> Pausar el reloj al llegar</label><button>Programar</button></form><div id="events"></div></section>
+<section><h2>Calendario anterior</h2><small>Se conservan todos los eventos originales. Los futuros con hora pueden incorporarse explícitamente; no se inventan horarios ni se ejecutan eventos pasados.</small><div id="legacy"></div></section>
+<section><h2>Historial temporal</h2><div id="log"></div></section></main>
+<script type="module">
+import {openForjaDB,readCandidateProfile,undoCampaignClock} from './src/forja-db.mjs';
+import {SPEEDS,clockForCampaign,clockDate,configureClock,setActivity,advanceClock,advanceRound,waitUntil,timestamp,addEvent,disableEvent,acknowledge,legacyReminders,importReminder,daySeconds} from './src/campaign-clock.mjs';
+import {saveClock} from './src/clock-service.mjs';
+const $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0');
+let db,snapshot,campaign,clock,running=false,dirty=false,saving=false,blocked=false,last=0,fraction=0,lastSaved=0;
+const names={conversation:'Conversación',interior:'Interior',exploration:'Exploración',travel:'Viaje',fastTravel:'Viaje rápido'};
+const status=s=>$('status').textContent=s;
+function pause(){running=false;fraction=0;last=0;}
+function dateAt(at){const d=clockDate({...clock,seconds:at});return 'Día '+d.day+' · '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);}
+function line(host,txt,label,fn){const a=document.createElement('article');a.append(document.createTextNode(txt));if(fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>act(fn);a.append(b);}host.append(a);}
+function paint(full=false){
+ if(!clock)return;const d=clockDate(clock);
+ $('clock').textContent=pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second)+(d.night?' ☾':' ☀');
+ $('date').textContent='Día '+d.day+' de campaña · '+d.dayOfMonth+'/'+d.month+' · Año '+d.year;
+ $('pointer').style.left=(d.fraction*100)+'%';
+ $('bar').style.background='linear-gradient(90deg,#292e59 0%,#292e59 '+clock.settings.dawnHour/clock.settings.hoursPerDay*100+'%,#ebdba6 '+(clock.settings.dawnHour+clock.settings.duskHour)/2/clock.settings.hoursPerDay*100+'%,#d38f73 '+clock.settings.duskHour/clock.settings.hoursPerDay*100+'%,#292e59 100%)';
+ $('rhythm').textContent=(running?'En marcha':'Pausado')+' · '+names[clock.activity]+' ×'+clock.settings.speeds[clock.activity]+(dirty?' · Cambios pendientes':' · Guardado');
+ $('start').disabled=running||blocked||clock.pending.some(p=>p.blocking)||document.hidden;
+ $('save').disabled=saving||!dirty||blocked;
+ if(!full)return;
+ $('activity').value=clock.activity;
+ for(const key of ['pending','events','legacy','log'])$(key).replaceChildren();
+ for(const p of clock.pending)line($('pending'),dateAt(p.at)+' · '+p.title+' · '+p.description+(p.blocking?' · REQUIERE DM':''),'Confirmar aviso',()=>{clock=acknowledge(clock,p.key);changed();});
+ if(!clock.pending.length)$('pending').textContent='No hay avisos pendientes.';
+ for(const e of clock.events)line($('events'),e.title+' · '+(e.enabled?(e.nextAt===null?'Finalizado':dateAt(e.nextAt)):'Desactivado')+(e.repeatDays?' · cada '+e.repeatDays+' días':''),e.enabled&&e.nextAt!==null?'Desactivar':null,e.enabled&&e.nextAt!==null?()=>{clock=disableEvent(clock,e.id);changed();}:null);
+ for(const r of legacyReminders(campaign,clock)){const can=r.at!==null&&r.at>=clock.seconds&&!clock.events.some(e=>e.id==='calendar:'+r.id);line($('legacy'),'Día '+r.day+' · '+(r.time||'Sin hora')+' · '+r.title,can?'Programar':null,can?()=>{clock=importReminder(clock,r);changed();}:null);}
+ for(const h of clock.history.slice(-60).reverse())line($('log'),dateAt(h.at)+' · '+h.kind+(h.reason?' · '+h.reason:'')+(h.eventId?' · '+h.eventId:''));
+}
+function changed(){dirty=true;paint(true);}
+function act(fn){if(!clock||blocked||saving)return;try{fn();}catch(e){pause();paint();status('Error: '+e.message);}}
+function apply(result){clock=result.clock;if(result.stopped)pause();if(result.advanced||result.stopped||result.clock.pending.length)changed();$('jumpResult').textContent=result.remaining?'Avance detenido: quedan '+result.remaining+' segundos de campaña.':'';}
+function step(seconds,reason){apply(advanceClock(clock,seconds,reason));}
+function populateSettings(){
+ $('speeds').replaceChildren();for(const [key,value] of Object.entries(clock.settings.speeds)){if(!Object.hasOwn(SPEEDS,key))continue;const l=document.createElement('label'),i=document.createElement('input');l.textContent=names[key]+' ×';i.id='speed-'+key;i.type='number';i.min=0;i.max=10000;i.step='any';i.required=true;i.value=value;l.append(i);$('speeds').append(l);}
+ $('monthDays').value=clock.settings.daysPerMonth;$('startMonth').value=clock.settings.startMonth+1;$('dawnHour').value=clock.settings.dawnHour;$('duskHour').value=clock.settings.duskHour;$('roundSeconds').value=clock.settings.roundSeconds;
+ $('eventDay').value=clockDate(clock).day;
+ $('eventHour').max=clock.settings.hoursPerDay-1;$('dawnHour').max=clock.settings.hoursPerDay-1;$('duskHour').max=clock.settings.hoursPerDay;
+ $('ticks').replaceChildren();for(let i=0;i<=4;i++){const span=document.createElement('span');span.textContent=pad(Math.floor(clock.settings.hoursPerDay*i/4)%clock.settings.hoursPerDay)+':00';$('ticks').append(span);}
+}
+async function load(id){
+ pause();snapshot=await readCandidateProfile(db);
+ campaign=snapshot.profile.campaigns.find(c=>c.id===(id||snapshot.profile.activeCampaignId));if(!campaign)throw Error('Campaña inexistente');
+ $('campaign').replaceChildren();for(const c of snapshot.profile.campaigns){const o=document.createElement('option');o.value=c.id;o.textContent=c.campaignName||c.id;$('campaign').append(o);}
+ $('campaign').value=campaign.id;clock=clockForCampaign(campaign);dirty=false;blocked=false;lastSaved=performance.now();populateSettings();$('main').hidden=false;status('Revisión '+snapshot.revision+' · reloj cargado en pausa.');paint(true);
+}
+async function persist(){
+ if(!dirty||saving||blocked)return;saving=true;$('save').disabled=true;const captured=structuredClone(clock);
+ try{snapshot.revision=await saveClock(db,campaign.id,snapshot.revision,captured);dirty=false;lastSaved=performance.now();status('Guardado confirmado · revisión '+snapshot.revision);}
+ catch(e){pause();blocked=true;status('Guardado no confirmado: '+e.message+'. Recarga para resolver el conflicto; conserva los cambios pendientes.');}
+ finally{saving=false;paint();}
+}
+async function reload(id){if(saving)return;pause();if(dirty&&!confirm('Descartar cambios pendientes?')){$('campaign').value=campaign.id;paint();return;}try{await load(id);}catch(e){status('Error: '+e.message);}}
+ $('campaign').onchange=()=>{if(saving){$('campaign').value=campaign.id;return;}reload($('campaign').value);};
+ $('reload').onclick=()=>reload(campaign?.id);
+ $('save').onclick=persist;
+ $('undo').onclick=async()=>{if(!clock||dirty||saving||blocked)return;pause();if(!confirm('Deshacer el último guardado temporal de esta campaña?'))return;try{await undoCampaignClock(db,campaign.id,snapshot.revision);await load(campaign.id);}catch(e){status('Error: '+e.message);}};
+ $('start').onclick=()=>act(()=>{if(clock.pending.some(p=>p.blocking))return;running=true;last=performance.now();paint();});
+ $('pause').onclick=()=>{pause();paint();persist();};
+ $('activity').onchange=()=>act(()=>{clock=setActivity(clock,$('activity').value);fraction=0;changed();});
+ document.querySelectorAll('[data-seconds]').forEach(b=>b.onclick=()=>act(()=>{pause();step(Number(b.dataset.seconds),'manual');}));
+ $('jumpBtn').onclick=()=>act(()=>{const n=Number($('jump').value);if(!Number.isSafeInteger(n)||n<1||n>525600)throw Error('Minutos inválidos');pause();step(n*60,'jump');});
+ $('dawn').onclick=()=>act(()=>{pause();apply(waitUntil(clock,clock.settings.dawnHour));});
+ $('dusk').onclick=()=>act(()=>{pause();apply(waitUntil(clock,clock.settings.duskHour%clock.settings.hoursPerDay));});
+ $('round').onclick=()=>act(()=>{pause();apply(advanceRound(clock));});
+ $('settings').onsubmit=e=>{e.preventDefault();act(()=>{pause();clock=configureClock(clock,{daysPerMonth:Number($('monthDays').value),startMonth:Number($('startMonth').value)-1,dawnHour:Number($('dawnHour').value),duskHour:Number($('duskHour').value),roundSeconds:Number($('roundSeconds').value),speeds:Object.fromEntries(Object.keys(SPEEDS).map(k=>[k,Number($('speed-'+k).value)]))});changed();});};
+ $('event').onsubmit=e=>{e.preventDefault();act(()=>{clock=addEvent(clock,{id:crypto.randomUUID(),title:$('eventTitle').value,description:$('eventText').value,at:timestamp(clock.settings,Number($('eventDay').value),Number($('eventHour').value),Number($('eventMinute').value)),repeatDays:Number($('repeat').value),blocking:$('blocking').checked});changed();$('eventTitle').value='';$('eventText').value='';});};
+ setInterval(()=>{
+  if(!clock||blocked||saving)return;
+  if(running){const now=performance.now(),dt=Math.min((now-last)/1000,2);last=now;fraction+=dt*clock.settings.speeds[clock.activity];const whole=Math.floor(fraction);fraction-=whole;if(whole)act(()=>step(whole,'auto'));}
+  if(dirty&&performance.now()-lastSaved>=5000)persist().finally(()=>{if(running)last=performance.now();});
+ },250);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();paint();persist();}});
+ window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue='';}});
+ try{db=await openForjaDB();await load();}catch(e){status('Error: '+e.message+'. Importa primero una copia en el laboratorio de migración.');}
+</script></html>
