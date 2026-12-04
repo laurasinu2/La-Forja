@@ -1,11 +1,15 @@
 /* Private DM preview: pure read-only selectors, never used for player projection. */
 const find=(items,id)=>Array.isArray(items)?items.find(x=>x.id===id):undefined;
-export function markerRequirements(campaign,marker){
+export function markerRequirements(campaign,marker,sceneId){
  const result=[],seen=new Set(),events=campaign.history?.events||[],scenes=campaign.atlas?.scenes||[];
  function add(id){if(!id||seen.has(id))return;seen.add(id);const e=find(events,id);if(e?.status!=='occurred')result.push({id,title:e?.title||'Suceso no encontrado',status:e?.status||'missing'});}
- add(marker.unlockEventId);
+ const overrides=campaign.forjaNarrative?.unlocks||[];
+ function forced(kind,id,owner=''){return overrides.find(u=>u.ref?.campaignId===campaign.id&&u.ref.kind===kind&&u.ref.id===id&&(u.ref.owner||'')===owner)?.value;}
+ const ownOverride=sceneId?forced('markers',marker.id,sceneId):undefined;
+ if(ownOverride===false)result.push({id:'manual:'+marker.id,title:'Bloqueo manual del marcador',status:'manual'});
+ else if(ownOverride!==true)add(marker.unlockEventId);
  let scene=find(scenes,marker.targetSceneId),visited=new Set();
- while(scene&&!visited.has(scene.id)){visited.add(scene.id);add(scene.unlockEventId);scene=find(scenes,scene.parentSceneId);}
+ while(scene&&!visited.has(scene.id)){visited.add(scene.id);const override=forced('scenes',scene.id);if(override===false)result.push({id:'manual:'+scene.id,title:'Bloqueo manual de '+(scene.name||'escena'),status:'manual'});else if(override!==true)add(scene.unlockEventId);scene=find(scenes,scene.parentSceneId);}
  return result;
 }
 export function markerCards(campaign,marker){

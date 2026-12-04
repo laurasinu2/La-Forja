@@ -259,11 +259,11 @@ export async function writeCampaignClock(db,campaignId,expectedRevision,document
  });
 }
 export async function undoCampaignClock(db,campaignId,expectedRevision){
- return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+ return run(db,['meta','campaigns','revisions','records'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const last=await req(history.get(head.revision));insist(last?.kind==='clock'&&last.campaignId===campaignId,'No latest clock edit for this campaign');
-  const revision=head.revision+1;campaigns.put(last.before);history.add({revision,kind:'undoClock',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+  const revision=head.revision+1;campaigns.put(last.before);for(const r of last.beforeRecords||[])tx.objectStore('records').put(r);history.add({revision,kind:'undoClock',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
 
@@ -271,4 +271,34 @@ export async function undoCampaignClock(db,campaignId,expectedRevision){
 export async function readCandidateMedia(db,id){
  insist(typeof id==='string'&&id,'Media ID required');
  return run(db,['media'],'readonly',tx=>req(tx.objectStore('media').get(id)));
+}
+
+// Save rule effects and campaign extensions in one transaction. No structural changes here.
+export async function writeNarrativeCampaign(db,campaignId,expectedRevision,campaign,kind='narrative'){
+ insist(campaign.id===campaignId&&['narrative','clock'].includes(kind),'Invalid narrative write');
+ const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
+ return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before&&equal(before.collections,next.collections),'Structural change not allowed');
+  const existing=await req(records.index('byCampaign').getAll(campaignId));
+  const map=new Map(existing.map(r=>[JSON.stringify(r.key),r])),beforeRecords=[];
+  insist(existing.length===parts.records.length,'Structural change not allowed');
+  for(const r of parts.records){
+   const old=map.get(JSON.stringify(r.key));insist(old&&equal(old.children,r.children)&&old.position===r.position,'Structural change not allowed');
+   insist(Object.keys(old.value).every(k=>own(r.value,k)),'Existing fields cannot be omitted');
+   if(!equal(old,r)){beforeRecords.push(old);records.put(r);}
+  }
+  const revision=head.revision+1;
+  campaigns.put(next);history.add({revision,kind,campaignId,before,beforeRecords,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+export async function undoNarrative(db,campaignId,expectedRevision){
+ return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));insist(last?.kind==='narrative'&&last.campaignId===campaignId,'No latest narrative edit for this campaign');
+  const revision=head.revision+1;tx.objectStore('campaigns').put(last.before);for(const r of last.beforeRecords||[])tx.objectStore('records').put(r);
+  history.add({revision,kind:'undoNarrative',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+ });
 }

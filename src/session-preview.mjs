@@ -11,12 +11,12 @@ function section(title,data){const e=document.createElement('details'),s=documen
 function select(marker){
  selected=marker.id;$('sheet').hidden=false;$('workspace').dataset.sheet='open';$('sheet-title').textContent=marker.name||marker.alias||'Marcador';
  $('sheet-meta').textContent=[marker.category,marker.visibility].filter(Boolean).join(' · ');
- $('requirements').replaceChildren();for(const r of markerRequirements(campaign,marker)){const p=document.createElement('p');p.textContent='Bloqueado: '+r.title+' ('+r.status+')';$('requirements').append(p);}
+ $('requirements').replaceChildren();for(const r of markerRequirements(campaign,marker,scene?.id)){const p=document.createElement('p');p.textContent='Bloqueado: '+r.title+' ('+r.status+')';$('requirements').append(p);}
  const cards=markerCards(campaign,marker);$('cards').replaceChildren();$('cards').hidden=true;
  $('cards').append(section('Datos del marcador',marker));for(const c of cards)$('cards').append(section(c.kind+' · '+(c.data.name||c.data.title||c.id),c.data));
  for(const b of $('markers').children)b.setAttribute('aria-pressed',String(b.dataset.markerId===selected));
 }
-function markerButton(m,positioned){const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;const locked=markerRequirements(campaign,m).length>0;const name=m.name||m.alias||'Marcador';b.title=name+(locked?' · Bloqueado':'');b.setAttribute('aria-label',b.title);if(positioned){b.className='f-marker';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';b.textContent=locked?'🔒':String(m.icon||'●').slice(0,8);b.setAttribute('aria-pressed','false');}else b.textContent=(locked?'🔒 ':'')+name;b.onclick=()=>select(m);return b;}
+function markerButton(m,positioned){const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;const locked=markerRequirements(campaign,m,scene?.id).length>0;const name=m.name||m.alias||'Marcador';b.title=name+(locked?' · Bloqueado':'');b.setAttribute('aria-label',b.title);if(positioned){b.className='f-marker';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';b.textContent=locked?'🔒':String(m.icon||'●').slice(0,8);b.setAttribute('aria-pressed','false');}else b.textContent=(locked?'🔒 ':'')+name;b.onclick=()=>select(m);return b;}
 async function renderScene(id){
  const token=++request;scene=chooseScene(campaign,id);close();release();$('stage').hidden=true;$('map-empty').hidden=false;$('markers').replaceChildren();$('marker-list').replaceChildren();
  if(!scene){$('map-empty').textContent='Campaña sin escenas.';return;}
