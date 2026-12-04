@@ -275,7 +275,7 @@ export async function readCandidateMedia(db,id){
 
 // Save rule effects and campaign extensions in one transaction. No structural changes here.
 export async function writeNarrativeCampaign(db,campaignId,expectedRevision,campaign,kind='narrative'){
- insist(campaign.id===campaignId&&['narrative','clock'].includes(kind),'Invalid narrative write');
+ insist(campaign.id===campaignId&&['narrative','clock','agenda'].includes(kind),'Invalid narrative write');
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
@@ -322,5 +322,15 @@ export async function undoBoards(db,campaignId,expectedRevision){
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const last=await req(history.get(head.revision));insist(last?.kind==='boards'&&last.campaignId===campaignId,'No latest board edit for this campaign');
   const revision=head.revision+1;tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoBoards',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+
+export async function undoAgenda(db,campaignId,expectedRevision){
+ return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));insist(last?.kind==='agenda'&&last.campaignId===campaignId,'No latest agenda edit for this campaign');
+  const revision=head.revision+1;tx.objectStore('campaigns').put(last.before);for(const r of last.beforeRecords||[])tx.objectStore('records').put(r);
+  history.add({revision,kind:'undoAgenda',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
