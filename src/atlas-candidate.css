@@ -13,3 +13,11 @@ body[data-page=session] .f-map-stage img{width:100%;height:auto;max-height:none;
 #breadcrumbs button{padding:4px 8px;min-height:30px;font-size:.86rem}
 #markerActions{margin:8px 0}
 #cluster-list:not(:empty){border:1px solid var(--gold);border-radius:8px;padding:8px;margin-bottom:8px}
+
+#lightingCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#markers{z-index:3}
+#stage[data-vision-preview=true] #markers{visibility:hidden}
+#lightingPanel summary{cursor:pointer;color:var(--gold);font-weight:600}
+#lightingPanel label{min-width:120px}
+#lightingPanel article{border-top:1px solid var(--line);padding:.5rem 0}
+#lightingPanel .f-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}

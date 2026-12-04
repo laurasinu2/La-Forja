@@ -1,0 +1,61 @@
+/* Per-scene lighting, independent of stored map pixels and legacy fog. */
+
+import {clockForCampaign,clockDate} from './campaign-clock.mjs';
+import {evaluateCondition,narrativeFor} from './narrative-engine.mjs';
+const copy=v=>structuredClone(v),check=(v,m)=>{if(!v)throw Error(m);};
+const range=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
+const validPosition=p=>p&&range(p.x,0,1)&&range(p.y,0,1);
+const id=v=>typeof v==='string'&&v.length>0&&v.length<=200;
+export function defaultLighting(){return {version:1,enabled:false,mode:'clock',dayDarkness:0,nightDarkness:.94,dmDarkness:.45,applyFog:true,lights:[],walls:[],darkvision:[]};}
+export function lightingFor(scene){return copy(scene.forjaLighting??defaultLighting());}
+export function validateLighting(c,scene,doc){
+ check(doc?.version===1&&typeof doc.enabled==='boolean'&&['clock','day','night','cave'].includes(doc.mode)&&[doc.dayDarkness,doc.nightDarkness,doc.dmDarkness].every(v=>range(v,0,1))&&typeof doc.applyFog==='boolean','Invalid lighting settings');
+ for(const [key,max] of [['lights',64],['walls',256],['darkvision',32]]){check(Array.isArray(doc[key])&&doc[key].length<=max,'Lighting limit: '+key);const seen=new Set();for(const item of doc[key]){check(id(item.id)&&!seen.has(item.id),'Duplicate lighting ID');seen.add(item.id);}}
+ const tokenExists=t=>c.forjaAtlas?.tokens?.some(x=>x.id===t&&x.sceneId===scene.id);
+ for(const l of doc.lights){
+  check(id(l.name)&&validPosition(l)&&range(l.radius,.005,2)&&range(l.intensity,0,1)&&/^#[0-9a-f]{6}$/i.test(l.color)&&typeof l.enabled==='boolean'&&typeof l.flicker==='boolean'&&['always','night','day'].includes(l.when),'Invalid light');
+  check(l.tokenId===null||tokenExists(l.tokenId),'Unknown light token');
+  if(l.condition)evaluateCondition(c,narrativeFor(c),l.condition);
+ }
+ for(const w of doc.walls)check(validPosition(w.a)&&validPosition(w.b)&&(w.a.x!==w.b.x||w.a.y!==w.b.y)&&['wall','door','window','secret'].includes(w.kind)&&typeof w.open==='boolean','Invalid barrier');
+ for(const v of doc.darkvision)check(tokenExists(v.tokenId)&&range(v.radius,.005,2)&&!doc.darkvision.some(x=>x!==v&&x.tokenId===v.tokenId),'Invalid darkvision');
+ return copy(doc);
+}
+export function ambient(c,doc){
+ const night=doc.mode==='cave'||doc.mode==='night'||doc.mode==='clock'&&clockDate(clockForCampaign(c)).night;
+ return {night,darkness:doc.enabled?(night?doc.nightDarkness:doc.dayDarkness):0};
+}
+export function resolvedLights(c,scene,doc){
+ const {night}=ambient(c,doc),tokens=c.forjaAtlas?.tokens||[];
+ if(!doc.enabled)return [];
+ return doc.lights.flatMap(l=>{
+  if(!l.enabled||l.when==='night'&&!night||l.when==='day'&&night)return [];
+  try{if(l.condition&&!evaluateCondition(c,narrativeFor(c),l.condition))return [];}catch{return [];}
+  if(l.tokenId!==null){const t=tokens.find(x=>x.id===l.tokenId&&x.sceneId===scene.id);return t?[{...l,x:t.x,y:t.y}]:[];}
+  return [l];
+ });
+}
+export function blockingWalls(doc){return doc.walls.filter(w=>w.kind==='wall'||w.kind!=='window'&&!w.open);}
+const cross=(ax,ay,bx,by)=>ax*by-ay*bx;
+// Ray segments calculated in aspect-correct pixel units, not normalized squares.
+export function rayDistance(origin,dx,dy,walls,radius){
+ let nearest=radius;
+ for(const {a,b} of walls){
+  const sx=b.x-a.x,sy=b.y-a.y,den=cross(dx,dy,sx,sy);
+  if(Math.abs(den)<1e-10)continue;
+  const qx=a.x-origin.x,qy=a.y-origin.y,t=cross(qx,qy,sx,sy)/den,u=cross(qx,qy,dx,dy)/den;
+  if(t>1e-6&&t<nearest&&u>=-1e-8&&u<=1+1e-8)nearest=t;
+ }
+ return nearest;
+}
+export function lightPolygon(source,walls,width,height,radius){
+ const origin={x:source.x*width,y:source.y*height},scaled=walls.map(w=>({a:{x:w.a.x*width,y:w.a.y*height},b:{x:w.b.x*width,y:w.b.y*height}}));
+ const angles=Array.from({length:96},(_,i)=>i*Math.PI/48);
+ for(const w of scaled)for(const p of [w.a,w.b]){const a=Math.atan2(p.y-origin.y,p.x-origin.x);angles.push(a-1e-5,a,a+1e-5);}
+ const tau=Math.PI*2;
+ return angles.map(a=>(a+tau)%tau).sort((a,b)=>a-b).map(a=>{const dx=Math.cos(a),dy=Math.sin(a),d=rayDistance(origin,dx,dy,scaled,radius);return {x:origin.x+dx*d,y:origin.y+dy*d};});
+}
+export function planLighting(campaign,sceneId,doc){
+ const c=copy(campaign),scene=c.atlas?.scenes?.find(s=>s.id===sceneId);check(scene,'Unknown scene');
+ scene.forjaLighting=validateLighting(c,scene,doc);return c;
+}

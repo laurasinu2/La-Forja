@@ -2,6 +2,7 @@
 import {entityKey,entityRef} from './entities.mjs';
 import {narrativeFor,validateNarrative} from './narrative-engine.mjs';
 import {validateRoutine} from './agenda.mjs';
+import {planLighting} from './lighting.mjs';
 const clone=v=>structuredClone(v),check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
 export function scenePath(c,id){
@@ -49,6 +50,7 @@ export function validateAtlas(c,doc){
 }
 export function planAtlas(campaign,registry,entities,op){
  const c=clone(campaign),scene=find(c.atlas?.scenes,op.sceneId);check(scene,'Unknown scene');
+ if(op.type==='lighting')return planLighting(c,scene.id,op.document);
  if(op.type==='navigate')c.atlas.currentSceneId=scene.id;
  else if(op.type==='discover'){check(typeof op.value==='boolean','Invalid discovery');scene.discovered=op.value;}
  else if(op.type==='unlock'){
@@ -75,7 +77,8 @@ export function planAtlas(campaign,registry,entities,op){
   const old=find(doc.tokens,t.id);check(!old||old.sceneId===scene.id,'Token belongs to other scene');
   if(old)Object.assign(old,t);else doc.tokens.push(t);c.forjaAtlas=validateAtlas(c,doc);
  }else if(op.type==='removeToken'){
-  const doc=atlasDocument(c);check(find(doc.tokens,op.id)?.sceneId===scene.id,'Unknown token');doc.tokens=doc.tokens.filter(t=>t.id!==op.id);c.forjaAtlas=validateAtlas(c,doc);
+  const doc=atlasDocument(c);check(find(doc.tokens,op.id)?.sceneId===scene.id,'Unknown token');const old=find(doc.tokens,op.id);doc.tokens=doc.tokens.filter(t=>t.id!==op.id);c.forjaAtlas=validateAtlas(c,doc);
+  if(scene.forjaLighting){for(const l of scene.forjaLighting.lights||[])if(l.tokenId===old.id){l.tokenId=null;l.x=old.x;l.y=old.y;l.enabled=false;}scene.forjaLighting.darkvision=(scene.forjaLighting.darkvision||[]).filter(v=>v.tokenId!==old.id);}
  }else throw Error('Unknown Atlas operation');
  return c;
 }

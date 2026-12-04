@@ -6,8 +6,10 @@ import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument} from './atlas-model.mjs';
 import {saveAtlas} from './atlas-service.mjs';
+import {lightingFor} from './lighting.mjs';
+import {renderLighting} from './lighting-render.mjs';
 const $=id=>document.getElementById(id);
-let db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
+let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
 const viewport=$('mapViewport'),stage=$('stage'),img=$('map');
 const status=s=>$('status').textContent=s;
 const views=new Map(),viewKey=()=>JSON.stringify([campaign?.id,scene?.id]);
@@ -51,9 +53,10 @@ function markerButton(m,positioned){
  else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
  b.onclick=()=>{if(!busy&&!placing)select(m);};return b;
 }
+function paintLight(){if(scene&&lighting&&!stage.hidden)renderLighting($('lightingCanvas'),campaign,scene,lighting,$('visionPreview').checked,performance.now(),$('observer').value||null);}
 function drawMarkers(){
  const host=$('markers');host.replaceChildren();if(stage.hidden)return;
- const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;
+ const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
  const groups=$('groupMarkers').checked?groupMarkers(visible,rect.width,rect.height):visible.map(m=>({x:m.x,y:m.y,items:[m]}));
  for(const g of groups){
   if(g.items.length===1){host.append(markerButton(g.items[0],true));continue;}
@@ -80,8 +83,8 @@ function sceneTools(){
 async function renderScene(id,keepSelected=null){
  const token=++request;scene=chooseScene(campaign,id);cancelPlace();close();release();stage.hidden=true;$('map-empty').hidden=false;
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
- if(!scene){$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
- $('scene').value=scene.id;sceneTools();$('map-empty').textContent='Cargando mapa…';
+ if(!scene){lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
+ $('scene').value=scene.id;sceneTools();loadLighting();$('map-empty').textContent='Cargando mapa…';
  const view=views.get(viewKey());zoom=view?.zoom||1;
  let dynamic=[];
  try{if(agendaState)dynamic=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).map(m=>({...m,name:agendaState.registry.get(entityKey(m.appearanceRef))?.label||'Aparición'}));}catch(e){status('Apariciones no disponibles: '+e.message);}
@@ -115,8 +118,8 @@ async function load(id,sceneId,keepSelected){
  status('Revisión '+snapshot.revision+' · Atlas privado de DM.');
 }
 async function locked(fn){
- if(busy)return;busy=true;$('workspace').inert=true;$('atlasTools').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
- try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('workspace').inert=false;$('atlasTools').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;}
+ if(busy)return;busy=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
+ try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;}
 }
 async function operate(op){
  if(!scene||busy)return;const id=campaign.id,sid=scene.id,selection=selected;rememberView();
@@ -140,7 +143,7 @@ $('tokenNew').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de l
 $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
  if(busy||stage.hidden||e.button!==0||e.target.closest('button')||e.target===viewport)return;
- if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;cancelPlace();if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
+ if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='lightPoint'){cancelPlace();changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==op.light.id);d.lights.push({...op.light,...position});});return;}if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture(e.pointerId);viewport.dataset.pan='true';
 };
 viewport.onpointermove=e=>{if(pan?.id===e.pointerId){viewport.scrollLeft=pan.left-(e.clientX-pan.x);viewport.scrollTop=pan.top-(e.clientY-pan.y);}};
@@ -151,4 +154,58 @@ let lastWidth=0,lastHeight=0;
 new ResizeObserver(()=>{if(viewport.clientWidth===lastWidth&&viewport.clientHeight===lastHeight)return;lastWidth=viewport.clientWidth;lastHeight=viewport.clientHeight;if(!stage.hidden)resizeMap(true);}).observe(viewport);
 window.addEventListener('pagehide',()=>{rememberView();release();});
 window.addEventListener('pageshow',e=>{if(e.persisted)locked(()=>load(campaign?.id,scene?.id));});
+
+function changeLighting(fn){if(!lighting||busy)return;const d=structuredClone(lighting);fn(d);return operate({type:'lighting',document:d});}
+function loadLighting(){
+ lighting=lightingFor(scene);
+ $('lightEnabled').checked=lighting.enabled;$('lightMode').value=lighting.mode;$('dayDark').value=lighting.dayDarkness;$('nightDark').value=lighting.nightDarkness;$('dmDark').value=lighting.dmDarkness;$('lightFog').checked=lighting.applyFog;
+ const observers=$('observer'),previous=observers.value;observers.replaceChildren(new Option('Sin visión especial',''));
+ const ts=(campaign.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===scene.id);
+ for(const t of ts)observers.add(new Option(t.name,t.id));if(ts.some(t=>t.id===previous))observers.value=previous;
+ $('lightingStatus').textContent=lighting.enabled?'Iluminación activa en esta escena. Radios en porcentaje del lado menor del mapa.':'Iluminación desactivada. Actívala y guarda el ambiente.';
+ for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();
+ for(const l of lighting.lights){
+  const row=document.createElement('article');text(row,l.name+' · '+Math.round(l.radius*100)+'% · '+(l.tokenId?'Vinculada a ficha':'Fija')+' · '+(l.enabled?'Encendida':'Apagada'));
+  button(row,l.enabled?'Apagar':'Encender',()=>changeLighting(d=>{d.lights.find(x=>x.id===l.id).enabled=!l.enabled;}));
+  button(row,'Editar',()=>editLight(l));
+  if(!l.tokenId)button(row,'Mover',()=>beginPlace({type:'lightPoint',light:l},l.name));
+  button(row,'Quitar',()=>changeLighting(d=>{d.lights=d.lights.filter(x=>x.id!==l.id);}));
+  $('lightList').append(row);
+ }
+ for(const w of lighting.walls){
+  const row=document.createElement('article');text(row,({wall:'Pared',door:'Puerta',window:'Ventana',secret:'Puerta secreta'}[w.kind])+(w.kind==='door'||w.kind==='secret'?(w.open?' abierta':' cerrada'):''));
+  if(w.kind==='door'||w.kind==='secret')button(row,w.open?'Cerrar':'Abrir',()=>changeLighting(d=>{d.walls.find(x=>x.id===w.id).open=!w.open;}));
+  button(row,'Quitar',()=>changeLighting(d=>{d.walls=d.walls.filter(x=>x.id!==w.id);}));$('wallList').append(row);
+ }
+ for(const v of lighting.darkvision){
+  const row=document.createElement('article');text(row,(ts.find(t=>t.id===v.tokenId)?.name||'Ficha')+' · '+Math.round(v.radius*100)+'%');
+  button(row,'Quitar',()=>changeLighting(d=>{d.darkvision=d.darkvision.filter(x=>x.id!==v.id);}));$('visionList').append(row);
+ }
+}
+function askNumber(message,initial,min,max){const a=prompt(message,String(initial));if(a===null)return null;const n=Number(a);if(!a.trim()||!Number.isFinite(n)||n<min||n>max)throw Error('Valor fuera de rango');return n;}
+function editLight(old=null){
+ if(!scene||busy)return;
+ try{
+  const name=prompt('Nombre de la luz',old?.name||'Antorcha');if(!name?.trim())return;
+  const radius=askNumber('Radio (% del lado menor del mapa)',Math.round((old?.radius??.12)*100),.5,200);if(radius===null)return;
+  const intensity=askNumber('Intensidad (0–100)',Math.round((old?.intensity??1)*100),0,100);if(intensity===null)return;
+  const color=prompt('Color hexadecimal',old?.color||'#ffc66d');if(color===null)return;if(!/^#[0-9a-f]{6}$/i.test(color))throw Error('Color hexadecimal inválido');
+  const when=prompt('Cuándo: always (siempre), night (noche), day (día)',old?.when||'always');if(when===null)return;if(!['always','night','day'].includes(when))throw Error('Horario inválido');
+  const ts=(campaign.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===scene.id);
+  let tokenId=null;
+  if(ts.length){const value=prompt('Vincular a ficha móvil: 0 = fija; '+ts.map((t,i)=>(i+1)+' = '+t.name).join('; '),String(old?.tokenId?ts.findIndex(t=>t.id===old.tokenId)+1:0));if(value===null)return;const i=Number(value);if(!Number.isInteger(i)||i<0||i>ts.length)throw Error('Ficha inválida');tokenId=i?ts[i-1].id:null;}
+  const light={...old,id:old?.id||crypto.randomUUID(),name:name.trim(),radius:radius/100,intensity:intensity/100,color,when,enabled:old?.enabled??true,flicker:confirm('¿Parpadeo suave de la luz?'),tokenId,x:old?.x??.5,y:old?.y??.5};
+  if(tokenId||old){changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==light.id);d.lights.push(light);});}
+  else beginPlace({type:'lightPoint',light},light.name);
+ }catch(e){status('Error: '+e.message);}
+}
+$('lightingToggle').onclick=()=>{$('lightingPanel').open=!$('lightingPanel').open;};
+$('lightingPanel').ontoggle=()=>{$('lightingToggle').setAttribute('aria-expanded',String($('lightingPanel').open));};
+$('lightSave').onclick=()=>changeLighting(d=>Object.assign(d,{enabled:$('lightEnabled').checked,mode:$('lightMode').value,dayDarkness:Number($('dayDark').value),nightDarkness:Number($('nightDark').value),dmDarkness:Number($('dmDark').value),applyFog:$('lightFog').checked}));
+$('lightNew').onclick=()=>editLight();
+$('wallNew').onclick=()=>{if(!scene||busy)return;const kind=prompt('Tipo: wall (pared), door (puerta), window (ventana), secret (secreta)','wall');if(kind===null)return;if(!['wall','door','window','secret'].includes(kind)){status('Tipo de obstáculo inválido');return;}beginPlace({type:'wallPoint',wall:{id:crypto.randomUUID(),kind,open:false}},'primer extremo del obstáculo');};
+$('darkvisionNew').onclick=()=>{if(!scene||busy)return;const tokenId=$('observer').value;if(!tokenId){status('Selecciona una ficha móvil como observador.');return;}try{const radius=askNumber('Radio de visión (% del lado menor)',15,.5,200);if(radius===null)return;changeLighting(d=>{d.darkvision=d.darkvision.filter(v=>v.tokenId!==tokenId);d.darkvision.push({id:crypto.randomUUID(),tokenId,radius:radius/100});});}catch(e){status(e.message);}};
+$('visionPreview').onchange=()=>{stage.dataset.visionPreview=String($('visionPreview').checked);paintLight();};
+$('observer').onchange=paintLight;
+setInterval(()=>{if(!document.hidden&&!busy&&lighting?.enabled&&lighting.lights.some(l=>l.enabled&&l.flicker))paintLight();},250);
 await locked(()=>load());
