@@ -1,0 +1,81 @@
+/* Phase 8: non-destructive Atlas operations and coordinate helpers. */
+import {entityKey,entityRef} from './entities.mjs';
+import {narrativeFor,validateNarrative} from './narrative-engine.mjs';
+import {validateRoutine} from './agenda.mjs';
+const clone=v=>structuredClone(v),check=(ok,msg)=>{if(!ok)throw Error(msg);};
+const find=(a,id)=>(a||[]).find(x=>x.id===id);
+export function scenePath(c,id){
+ const path=[],seen=new Set();let s=find(c.atlas?.scenes,id);
+ while(s&&!seen.has(s.id)){seen.add(s.id);path.unshift(s);s=find(c.atlas?.scenes,s.parentSceneId);}
+ return path;
+}
+export function sceneRequirements(c,id){
+ const s=find(c.atlas?.scenes,id);if(!s)return [{id,title:'Escena no encontrada',status:'missing'}];
+ const results=[],seen=new Set();let current=s;
+ const overrides=c.forjaNarrative?.unlocks||[];
+ while(current){
+  if(seen.has(current.id)){results.push({id:current.id,title:'Ciclo de escenas',status:'invalid'});break;}seen.add(current.id);
+  const forced=overrides.find(x=>entityKey(x.ref)===entityKey(entityRef(c.id,'scenes',current.id)))?.value;
+  const e=find(c.history?.events,current.unlockEventId);
+  if(forced===false)results.push({id:current.id,title:current.name||'Escena',status:'manual'});
+  else if(forced!==true&&current.unlockEventId&&e?.status!=='occurred')results.push({id:current.unlockEventId,title:e?.title||'Suceso no encontrado',status:e?.status||'missing'});
+  if(!current.parentSceneId)break;
+  const parent=find(c.atlas?.scenes,current.parentSceneId);
+  if(!parent){results.push({id:current.parentSceneId,title:'Escena superior no encontrada',status:'missing'});break;}current=parent;
+ }
+ return results;
+}
+export function normalPoint(rect,x,y){
+ check(rect.width>0&&rect.height>0&&Number.isFinite(x)&&Number.isFinite(y),'Invalid map coordinates');
+ return {x:Math.max(0,Math.min(1,(x-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(y-rect.top)/rect.height))};
+}
+export function validPosition(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;}
+export function groupMarkers(markers,width,height,radius=35){
+ check(width>0&&height>0&&radius>0,'Invalid map size');
+ const groups=[];
+ for(const m of markers){
+  if(!validPosition(m))continue;
+  const group=groups.find(g=>Math.hypot((g.x-m.x)*width,(g.y-m.y)*height)<=radius);
+  if(group)group.items.push(m);else groups.push({x:m.x,y:m.y,items:[m]});
+ }
+ return groups;
+}
+export function atlasDocument(c){return clone(c.forjaAtlas??{version:1,tokens:[]});}
+export function validateAtlas(c,doc){
+ check(doc?.version===1&&Array.isArray(doc.tokens)&&doc.tokens.length<=1000,'Invalid Atlas document');
+ const seen=new Set();
+ for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);}
+ return clone(doc);
+}
+export function planAtlas(campaign,registry,entities,op){
+ const c=clone(campaign),scene=find(c.atlas?.scenes,op.sceneId);check(scene,'Unknown scene');
+ if(op.type==='navigate')c.atlas.currentSceneId=scene.id;
+ else if(op.type==='discover'){check(typeof op.value==='boolean','Invalid discovery');scene.discovered=op.value;}
+ else if(op.type==='unlock'){
+  const ref=op.markerId?entityRef(c.id,'markers',op.markerId,scene.id):entityRef(c.id,'scenes',scene.id);
+  check(!op.markerId||find(scene.markers,op.markerId),'Unknown marker');
+  check(op.value===null||typeof op.value==='boolean','Invalid override');
+  const d=narrativeFor(c),key=entityKey(ref);
+  d.unlocks=d.unlocks.filter(x=>entityKey(x.ref)!==key);
+  if(op.value!==null)d.unlocks.push({ref,value:op.value});
+  d.history.push({kind:'atlasOverride',title:'Intervención DM',ref,value:op.value,at:c.forjaTime?.seconds??null});
+  c.forjaNarrative=validateNarrative(c,d);
+ }else if(op.type==='place'){
+  check(validPosition(op.position),'Invalid position');
+  if(op.appearanceId){
+   const doc=clone(entities),a=find(doc.appearances,op.appearanceId);
+   check(a&&a.scene.id===scene.id&&!a.legacyMarker,'Unknown or legacy appearance');
+   a.position={x:op.position.x,y:op.position.y};validateRoutine(c,registry,a);c.forjaEntities=doc;
+  }else{
+   const m=find(scene.markers,op.markerId);check(m,'Unknown marker');m.x=op.position.x;m.y=op.position.y;
+   if(c.forjaEntities)for(const a of c.forjaEntities.appearances||[])if(a.legacyMarker?.owner===scene.id&&a.legacyMarker.id===m.id)a.position={x:op.position.x,y:op.position.y};
+  }
+ }else if(op.type==='token'){
+  const doc=atlasDocument(c),t=clone(op.token);check(t.sceneId===scene.id,'Wrong token scene');
+  const old=find(doc.tokens,t.id);check(!old||old.sceneId===scene.id,'Token belongs to other scene');
+  if(old)Object.assign(old,t);else doc.tokens.push(t);c.forjaAtlas=validateAtlas(c,doc);
+ }else if(op.type==='removeToken'){
+  const doc=atlasDocument(c);check(find(doc.tokens,op.id)?.sceneId===scene.id,'Unknown token');doc.tokens=doc.tokens.filter(t=>t.id!==op.id);c.forjaAtlas=validateAtlas(c,doc);
+ }else throw Error('Unknown Atlas operation');
+ return c;
+}

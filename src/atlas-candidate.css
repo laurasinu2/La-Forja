@@ -1,0 +1,15 @@
+
+body[data-page=session] .f-map-viewport{display:block;position:relative;height:65vh;min-height:300px;overflow:auto;touch-action:none;overscroll-behavior:contain}
+body[data-page=session] .f-map-stage{max-width:none;margin:auto;position:relative;line-height:0}
+body[data-page=session] .f-map-stage img{width:100%;height:auto;max-height:none;user-select:none;-webkit-user-drag:none}
+#markers{position:absolute;inset:0;pointer-events:none}
+#markers button{pointer-events:auto}
+#markers .f-marker{position:absolute;transform:translate(-50%,-50%);min-height:30px}
+#markers .a-cluster{background:var(--raised);border:2px solid var(--gold);color:var(--text);font-weight:bold;width:36px;height:36px}
+#markers .a-token{background:var(--token-color,#668e82);border-radius:8px;color:#fff;text-shadow:0 1px 3px #000;cursor:pointer}
+#mapViewport[data-place=true]{cursor:crosshair;outline:2px solid var(--gold)}
+#mapViewport[data-place=true] #markers button{pointer-events:none}
+#mapViewport[data-pan=true]{cursor:grabbing}
+#breadcrumbs button{padding:4px 8px;min-height:30px;font-size:.86rem}
+#markerActions{margin:8px 0}
+#cluster-list:not(:empty){border:1px solid var(--gold);border-radius:8px;padding:8px;margin-bottom:8px}
