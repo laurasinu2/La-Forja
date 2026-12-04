@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {entityRef,buildRegistry} from '../src/entities.mjs';
+import {searchLibrary,overview,editFields,patchRecord} from '../src/developer-model.mjs';
+const a={id:'a',entries:[{id:'one',name:'Poción azul',description:'En el templo',stats:{value:5}},{id:'two',name:'Templo',description:'Poción guardada'}],world:{characters:[{id:'p',name:'Álvaro',description:'Mercader',tags:['Ciudad']}]},forjaNarrative:{rules:[{}],pending:[{}]},forjaBoards:{boards:[{}]}};
+const b={id:'b',entries:[{id:'one',name:'Poción azul'}]};
+const registry=buildRegistry({activeCampaignId:'a',campaigns:[a,b]});
+test('search ignores accents and case',()=>assert.equal(searchLibrary(registry,'a','ALVARO')[0].ref.id,'p'));
+test('campaign isolation and name ranked above description',()=>{const r=searchLibrary(registry,'a','pocion');assert.equal(r.length,2);assert.equal(r[0].ref.id,'one');assert.ok(r.every(x=>x.ref.campaignId==='a'));});
+test('multi-term and kind filter',()=>{assert.equal(searchLibrary(registry,'a','alvaro ciudad','characters').length,1);assert.equal(searchLibrary(registry,'a','alvaro','entries').length,0);});
+test('search returns summaries, not private record contents',()=>assert.equal(searchLibrary(registry,'a','')[0].data,undefined));
+test('overview counts local entities and approvals',()=>{const o=overview(a,registry);assert.equal(o.counts.entries,2);assert.equal(o.counts.characters,1);assert.equal(o.approvals,1);assert.equal(o.boards,1);});
+test('edit does not change ID, nested fields or source',()=>{const source=a.entries[0],n=patchRecord(source,{name:'Renombrada',description:'Nuevo texto'});assert.equal(n.id,source.id);assert.deepEqual(n.stats,source.stats);assert.equal(source.name,'Poción azul');});
+test('rich text not editable in basic editor',()=>{const item={id:'x',name:'Carta',description:'a',descriptionHtml:'<p>a</p>'};assert.equal(editFields(item).description,null);assert.throws(()=>patchRecord(item,{description:'b'}));assert.equal(patchRecord(item,{name:'b'}).descriptionHtml,item.descriptionHtml);});
+test('arbitrary field changes denied',()=>{assert.throws(()=>patchRecord(a.entries[0],{id:'bad'}));assert.throws(()=>patchRecord(a.entries[0],{name:' '}));});

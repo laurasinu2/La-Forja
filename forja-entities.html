@@ -2,10 +2,10 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>La Forja · Entidades</title>
 <link rel="stylesheet" href="./src/forja-ui.css"><script type="module" src="./src/forja-theme.mjs"></script></head><body data-page="entities"><div class="f-shell"><div class="f-shell-inner"><a class="f-brand" href="./forja.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a><nav class="f-modes" aria-label="Modos"><a href="./forja.html" aria-current="page">DM Desarrollador</a><a href="./forja-session.html">DM Partida</a><a href="./forja-player-preview.html">Jugador</a></nav><button type="button" class="f-theme" data-forja-theme-toggle>Tema claro</button></div><nav class="f-nav" aria-label="Herramientas de desarrollo"><a href="./forja.html">Inicio</a><a href="./forja-db-lab.html">Datos y copias</a><a href="./forja-entities.html" aria-current="page">Entidades</a><a href="./forja-clock.html">Tiempo</a><a href="./forja-narrative.html">Reglas</a><a href="./forja-boards.html">Tramas</a><a href="./forja-agenda.html">Agendas</a></nav><p class="f-notice">Entorno candidato · Usar una copia de seguridad. La instalación original no se modifica.</p></div>
-<header><h1>Registro central de entidades</h1><p>Laboratorio de fase 3 · Solo ForjaDB candidata. <a href="./forja-db-lab.html">Migración y copias</a></p><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save" disabled>Guardar cambios</button><button id="reload">Recargar candidata</button><button id="undo">Deshacer última edición de entidades</button></header>
+<header><h1>Registro central de entidades</h1><p>Editor central · Solo ForjaDB candidata. <a href="./forja-db-lab.html">Migración y copias</a></p><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save" disabled>Guardar cambios</button><button id="reload">Recargar candidata</button><button id="undo">Deshacer última edición de entidades</button></header>
 <main><aside><h2>Biblioteca</h2><label>Campaña<select id="campaign"></select></label><label>Tipo<select id="kind"></select></label><label>Buscar<input id="search" type="search"></label><label>Entidades<select id="list" size="15"></select></label><p id="count" class="muted"></p><details><summary>Biblioteca multimedia (solo consulta)</summary><div id="media"></div></details></aside>
 <section><h2 id="title">Selecciona una ficha</h2><div id="panel" hidden>
-<details><summary>Datos de la ficha original (solo lectura)</summary><pre id="raw"></pre></details>
+<form id="basicForm"><h2>Ficha</h2><label id="basicNameRow">Nombre / título<input id="basicName" maxlength="500"></label><label id="basicDescriptionRow">Descripción de texto<textarea id="basicDescription" maxlength="100000"></textarea></label><p class="muted" id="basicHint"></p><button id="basicSave" type="submit">Guardar ficha</button><button type="button" id="basicDiscard">Descartar edición de ficha</button><button type="button" id="basicUndo">Deshacer último guardado de ficha</button></form><details><summary>Datos de la ficha original (solo lectura)</summary><pre id="raw"></pre></details>
 <h2>Relaciones</h2><div id="relations"></div>
 <form id="relationForm"><label>Entidad relacionada<select id="target" required></select></label><div class="fields"><label>Tipo de relación<input id="relationType" required placeholder="Conoce, pertenece a, protege…"></label><label>Dirección<select id="direction"><option value="directed">Dirigida</option><option value="bidirectional">Bidireccional</option></select></label></div><label>Descripción<textarea id="relationText"></textarea></label><label>Visibilidad<select id="relationVisibility"><option value="dm">Solo DM</option><option value="public">Pública propuesta</option></select></label><button>Añadir relación</button></form>
 <h2>Apariciones</h2><div id="appearances"></div><form id="appearanceForm"><label>Escena<select id="scene" required></select></label><label>Modo<select id="mode"><option value="manual">Manual</option><option value="always">Permanente</option><option value="scheduled">Programada</option><option value="conditional">Condicionada</option><option value="random">Aleatoria</option></select></label><label>Visibilidad<select id="appearanceVisibility"><option value="dm">DM</option><option value="public">Pública propuesta</option><option value="discovered">Descubierta</option></select></label><div class="fields"><label>X (0–1, opcional)<input id="x" type="number" step="any" min="0" max="1"></label><label>Y (0–1, opcional)<input id="y" type="number" step="any" min="0" max="1"></label></div><button>Añadir aparición</button></form>
@@ -15,14 +15,17 @@
 import {openForjaDB,readCandidate,undoEntityExtensions} from './src/forja-db.mjs';
 import {ENTITY_KINDS,entityKey,resolveEntity,searchEntities,validateRelation,validateAppearance} from './src/entities.mjs';
 import {campaignDocument,saveCampaignDocument,relationsFor,appearancesFor,upsertDetail,mediaLibrary} from './src/entity-service.mjs';
+import {editFields} from './src/developer-model.mjs';
+import {saveBasicFicha} from './src/developer-service.mjs';
+import {undoLatest} from './src/forja-db.mjs';
 const $=id=>document.getElementById(id);
-let db,snapshot,registry,doc,selected,dirty=false,busy=false;
+let db,snapshot,registry,doc,selected,dirty=false,busy=false,basicDirty=false;
 const labels={entries:'Cuaderno',scenes:'Escenas',markers:'Marcadores',markerSheets:'Fichas internas',missions:'Misiones',milestones:'Hitos',chapters:'Capítulos',historyEvents:'Historia',creatures:'Bestiario',creatureCategories:'Categorías',characters:'PNJ',organisations:'Organizaciones','organisation.members':'Miembros','organisation.hierarchyLevels':'Niveles','organisation.objects':'Objetos de organización',players:'Jugadores',calendarEvents:'Calendario'};
 function opt(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
 function setStatus(s){$('status').textContent=s;}
-function mark(){dirty=true;$('save').disabled=busy;setStatus('Cambios sin guardar. Revisión '+snapshot.revision);}
+function mark(){dirty=true;$('basicForm').inert=true;$('save').disabled=busy;setStatus('Cambios sin guardar. Revisión '+snapshot.revision);}
 function text(el,s){el.textContent=s;}
-function row(host,description,remove){const a=document.createElement('article');a.append(document.createTextNode(description+' '));if(remove){const b=document.createElement('button');b.type='button';b.textContent='Quitar';b.onclick=()=>{if(busy)return;remove();mark();render();};a.append(b);}host.append(a);}
+function row(host,description,remove){const a=document.createElement('article');a.append(document.createTextNode(description+' '));if(remove){const b=document.createElement('button');b.type='button';b.textContent='Quitar';b.onclick=()=>{if(busy||basicDirty){setStatus('Guarda primero la ficha.');return;}remove();mark();render();};a.append(b);}host.append(a);}
 function name(ref){return resolveEntity(registry,ref)?.label||'(sin ficha)';}
 function options(select,items,blank){select.replaceChildren();if(blank)opt(select,'',blank);for(const item of items)opt(select,entityKey(item.ref),item.label+' · '+(labels[item.ref.kind]||item.ref.kind));}
 function all(){return searchEntities(registry,{campaignId:$('campaign').value});}
@@ -33,7 +36,9 @@ function populate(){
  $('list').value=selected||'';render();
 }
 function render(){
+ basicDirty=false;$('basicForm').inert=dirty;
  const e=selected&&registry.get(selected);$('panel').hidden=!e;text($('title'),e?e.label:'Selecciona una ficha');if(!e)return;
+ const f=editFields(e.data);$('basicNameRow').hidden=!f.name;$('basicDescriptionRow').hidden=!f.description;$('basicName').value=f.name?e.data[f.name]:'';$('basicDescription').value=f.description?e.data[f.description]:'';$('basicSave').disabled=!f.name&&!f.description;$('basicHint').textContent=f.description?'Se modifica únicamente el texto de la ficha.':'Descripción enriquecida o no editable: se conserva intacta.';
  text($('raw'),JSON.stringify(e.data,null,2));
  for(const k of ['relations','appearances','details'])$(k).replaceChildren();
  for(const r of relationsFor(doc,e.ref))row($('relations'),name(r.from)+' → '+name(r.to)+' · '+r.type+' · '+r.description+' ['+r.visibility+']',()=>doc.relations=doc.relations.filter(x=>x.id!==r.id));
@@ -49,24 +54,29 @@ function chooseCampaign(){
  setStatus('Revisión '+snapshot.revision+' · '+doc.relations.length+' relaciones · '+doc.appearances.length+' apariciones · '+result.warnings.length+' avisos de referencias antiguas.');
  populate();
 }
-async function load(campaignId){
+async function load(campaignId,preferred){
  snapshot=await readCandidate(db);$('campaign').replaceChildren();for(const c of snapshot.profile.campaigns)opt($('campaign'),c.id,c.campaignName||c.id);
- $('campaign').value=campaignId||snapshot.profile.activeCampaignId;
- $('campaign').dataset.previous=$('campaign').value;chooseCampaign();
+ $('campaign').value=snapshot.profile.campaigns.some(c=>c.id===campaignId)?campaignId:snapshot.profile.activeCampaignId;
+ $('campaign').dataset.previous=$('campaign').value;chooseCampaign();if(preferred&&registry.get(preferred)?.ref.campaignId===$('campaign').value){$('kind').value='';$('search').value='';selected=preferred;populate();}
  $('media').replaceChildren();for(const m of mediaLibrary(snapshot.media))row($('media'),m.name+' · '+m.type+' · '+Math.round(m.size/1024)+' KB');
 }
-async function action(fn){if(busy)return;busy=true;$('save').disabled=true;try{await fn();}catch(e){setStatus('Error: '+e.message);}finally{busy=false;$('save').disabled=!dirty;}}
-$('campaign').onchange=()=>{if(busy||(dirty&&!confirm('Descartar cambios sin guardar?'))){$('campaign').value=$('campaign').dataset.previous;return;}$('campaign').dataset.previous=$('campaign').value;chooseCampaign();};
-$('kind').onchange=populate;$('search').oninput=populate;$('list').onchange=()=>{selected=$('list').value;render();};
-$('save').onclick=()=>action(async()=>{const campaignId=$('campaign').value;await saveCampaignDocument(db,campaignId,snapshot.revision,doc);await load(campaignId);});
-$('reload').onclick=()=>{if(!dirty||confirm('Descartar cambios sin guardar?'))action(()=>load($('campaign').value));};
-$('undo').onclick=()=>{if(!dirty&&confirm('Deshacer la última edición de entidades de esta campaña?'))action(async()=>{await undoEntityExtensions(db,$('campaign').value,snapshot.revision);await load($('campaign').value);});};
-function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();if(busy)return;try{fn();mark();render();e.target.reset();}catch(err){setStatus('Error: '+err.message);}};}
+async function action(fn){if(busy)return;busy=true;document.querySelector('main').inert=true;$('save').disabled=true;try{await fn();}catch(e){setStatus('Error: '+e.message);}finally{busy=false;document.querySelector('main').inert=false;$('save').disabled=!dirty;}}
+$('campaign').onchange=()=>{if(busy||((dirty||basicDirty)&&!confirm('Descartar cambios sin guardar?'))){$('campaign').value=$('campaign').dataset.previous;return;}$('campaign').dataset.previous=$('campaign').value;chooseCampaign();};
+$('kind').onchange=()=>{if(!basicDirty||confirm('Descartar edición de ficha?'))populate();};$('search').onchange=()=>{if(!basicDirty||confirm('Descartar edición de ficha?'))populate();};$('list').onchange=()=>{if(basicDirty&&!confirm('Descartar edición de ficha?')){$('list').value=selected;return;}selected=$('list').value;render();};
+$('save').onclick=()=>{if(basicDirty){setStatus('Guarda o descarta primero la ficha.');return;}return action(async()=>{const campaignId=$('campaign').value;await saveCampaignDocument(db,campaignId,snapshot.revision,doc);await load(campaignId,selected);});};
+$('reload').onclick=()=>{if((!dirty&&!basicDirty)||confirm('Descartar cambios sin guardar?'))action(()=>load($('campaign').value));};
+$('undo').onclick=()=>{if(!dirty&&!basicDirty&&confirm('Deshacer la última edición de entidades de esta campaña?'))action(async()=>{await undoEntityExtensions(db,$('campaign').value,snapshot.revision);await load($('campaign').value);});};
+function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();if(busy||basicDirty){setStatus('Guarda primero la ficha.');return;}try{fn();mark();render();e.target.reset();}catch(err){setStatus('Error: '+err.message);}};}
 const ref=()=>registry.get(selected).ref;
 form('relationForm',()=>{doc.relations.push(validateRelation(registry,{id:crypto.randomUUID(),from:ref(),to:registry.get($('target').value)?.ref,type:$('relationType').value,description:$('relationText').value,direction:$('direction').value,visibility:$('relationVisibility').value}));});
 form('appearanceForm',()=>{const x=$('x').value,y=$('y').value;if((x==='')!==(y===''))throw Error('Indica las dos coordenadas o ninguna');doc.appearances.push(validateAppearance(registry,{id:crypto.randomUUID(),entity:ref(),scene:registry.get($('scene').value)?.ref,mode:$('mode').value,visibility:$('appearanceVisibility').value,position:x===''?null:{x:Number(x),y:Number(y)}}));});
 form('detailForm',()=>{const item={id:crypto.randomUUID(),text:$('detailText').value};if($('detailTarget').value)item.ref=registry.get($('detailTarget').value).ref;doc=upsertDetail(doc,ref(),$('field').value,item);});
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||basicDirty||busy){e.preventDefault();e.returnValue='';}});
 opt($('kind'),'','Todas');for(const kind of ENTITY_KINDS)opt($('kind'),kind,labels[kind]||kind);
-action(async()=>{db=await openForjaDB();await load();});
+$('basicForm').oninput=()=>{basicDirty=true;};
+$('basicDiscard').onclick=()=>{if(!busy&&confirm('Descartar edición de ficha?'))render();};
+$('basicForm').onsubmit=e=>{e.preventDefault();if(busy||!selected)return;if(dirty){setStatus('Guarda primero las relaciones y detalles pendientes.');return;}const item=registry.get(selected),f=editFields(item.data),patch={};if(f.name)patch[f.name]=$('basicName').value;if(f.description)patch[f.description]=$('basicDescription').value;const key=selected,id=$('campaign').value;action(async()=>{await saveBasicFicha(db,item.ref,snapshot.revision,patch);await load(id,key);setStatus('Ficha guardada · revisión '+snapshot.revision);});};
+$('basicUndo').onclick=()=>{if(dirty||basicDirty||busy)return;if(confirm('Deshacer último guardado de ficha?'))action(async()=>{await undoLatest(db,$('campaign').value,snapshot.revision);await load($('campaign').value,selected);});};
+const params=new URLSearchParams(location.search);
+action(async()=>{db=await openForjaDB();await load(params.get('campaign'),params.get('entity'));});
 </script></body></html>

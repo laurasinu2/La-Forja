@@ -208,4 +208,5 @@ $('darkvisionNew').onclick=()=>{if(!scene||busy)return;const tokenId=$('observer
 $('visionPreview').onchange=()=>{stage.dataset.visionPreview=String($('visionPreview').checked);paintLight();};
 $('observer').onchange=paintLight;
 setInterval(()=>{if(!document.hidden&&!busy&&lighting?.enabled&&lighting.lights.some(l=>l.enabled&&l.flicker))paintLight();},250);
-await locked(()=>load());
+const initialParams=new URLSearchParams(location.search);
+await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene')));
