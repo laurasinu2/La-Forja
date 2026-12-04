@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ForjaDB · Migración segura</title>
+<style>body{background:#17191b;color:#eee;font:16px system-ui;max-width:760px;margin:3rem auto;padding:1rem}button,input{font:inherit;margin:.5rem 0;padding:.6rem}button{background:#b49a63;color:#161616;border:0;border-radius:5px}button:disabled{opacity:.5}pre{white-space:pre-wrap;background:#25282a;padding:1rem}small{color:#ccc}</style>
+<h1>ForjaDB · Laboratorio de migración</h1><p>Importa una copia ZIP nativa en una base candidata independiente. No modifica ni activa el almacenamiento original de La Forja. Solo funciona en contexto seguro (HTTPS o localhost).</p>
+<label>Selecciona una copia de seguridad <input id="file" type="file" accept=".zip"></label><br>
+<button id="import">Crear candidata</button> <button id="verify">Verificar conservación</button><br>
+<button id="export">Exportar candidata</button> <button id="original">Recuperar ZIP original</button>
+<pre id="status" role="status" aria-live="polite">Preparado. No se ha iniciado ninguna migración.</pre>
+<small>La copia contiene únicamente lo que exportó la instalación anterior. Conserva tu ZIP original fuera del navegador. La verificación de referencias de fase 1 se ejecuta también sobre el ZIP exportado.</small>
+<script type="module">
+import {openForjaDB,readOriginal} from './src/forja-db.mjs';
+import {importBackup,verifyCandidate,exportBackup} from './src/backup-zip.mjs';
+const $=id=>document.getElementById(id);let db;
+async function perform(fn){document.querySelectorAll('button').forEach(b=>b.disabled=true);$('status').textContent='Procesando…';try{db??=await openForjaDB();$('status').textContent=await fn();}catch(e){$('status').textContent='Error: '+e.message;}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+$('import').onclick=()=>perform(async()=>{const f=$('file').files[0];if(!f)throw Error('Selecciona un ZIP');const r=await importBackup(db,f);return 'Migración confirmada y verificada. '+JSON.stringify(r);});
+$('verify').onclick=()=>perform(async()=>JSON.stringify(await verifyCandidate(db),null,2));
+$('export').onclick=()=>perform(async()=>{download(await exportBackup(db),'forja-candidata.zip');return 'ZIP candidato preparado.';});
+$('original').onclick=()=>perform(async()=>{const {originalZip}=await readOriginal(db);if(!originalZip)throw Error('No hay ZIP original archivado');download(originalZip,'forja-original.zip');return 'ZIP original preparado.';});
+</script></html>

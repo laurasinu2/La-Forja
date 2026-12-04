@@ -8,6 +8,8 @@ const GROUPS = [
  ['characters','world.characters'], ['organisations','world.organisations'],
  ['players','players'], ['calendarEvents','calendarEvents'], ['trash','trash']
 ];
+const PREFERENCES = ['view','selectedId','search','notebookChapterFilter','mindmapLocationFilter','mindmapLayouts','mindmapLayoutVersion'];
+const PLAY_STATE = ['gameCalendar','dice','session'];
 const STORES = ['meta','originals','profiles','campaigns','records','media','revisions'];
 const copy = v => structuredClone(v);
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -48,7 +50,9 @@ export function splitProfile(profile){
    const parts=path.split('.'); const key=parts.pop();const parent=parts.length?pathGet(value,parts.join('.')):value;
    if(object(parent)&&own(parent,key)){collections[path]=splitCollection(parent[key],kind,c.id,records);delete parent[key];}
   }
-  campaigns.push({id:c.id,value,collections});
+  const preferences={},playState={};
+  for(const [keys,section] of [[PREFERENCES,preferences],[PLAY_STATE,playState]])for(const key of keys)if(own(value,key)){section[key]=value[key];delete value[key];}
+  campaigns.push({id:c.id,value,collections,preferences,playState});
  }
  insist(ids.has(profile.activeCampaignId),'Invalid active campaign');
  return {root,campaignIds:[...ids],campaigns,records};
@@ -73,6 +77,7 @@ export function joinProfile(parts){
  result.campaigns=parts.campaignIds.map(id=>{
   const c=byCampaign.get(id);insist(c,'Missing campaign');
   const v=copy(c.value);
+  for(const section of [c.preferences||{},c.playState||{}])for(const [key,value] of Object.entries(section)){insist(!own(v,key),'Duplicate campaign field');v[key]=copy(value);}
   for(const [kind,path] of GROUPS)if(own(c.collections,path))pathSet(v,path,restore(c.collections[path],id,kind));
   return v;
  });
@@ -129,14 +134,14 @@ async function prepareMedia(profile,media){
  return result;
 }
 // Migration is explicit and one-shot. Original payload and all supplied media are retained.
-export async function migrateCandidate(db,profile,media){
+export async function migrateCandidate(db,profile,media,originalZip=null){
  const source=copy(profile),parts=splitProfile(source);
  insist(equal(source,joinProfile(parts)),'Profile roundtrip failed');
  const binaries=await prepareMedia(source,media);
  return run(db,STORES,'readwrite',async tx=>{
   const s=n=>tx.objectStore(n);
   insist(!(await req(s('meta').get('head'))),'Candidate already initialized');
-  s('originals').add({id:'source',profile:source,mediaIds:binaries.map(m=>m.id),createdAt:Date.now()});
+  s('originals').add({id:'source',profile:source,mediaIds:binaries.map(m=>m.id),originalZip,createdAt:Date.now()});
   s('profiles').add({key:'main',root:parts.root,campaignIds:parts.campaignIds});
   for(const c of parts.campaigns)s('campaigns').add(c);
   for(const r of parts.records)s('records').add(r);
@@ -158,7 +163,7 @@ export async function readOriginal(db){
  return run(db,['originals','media'],'readonly',async tx=>{
   const source=await req(tx.objectStore('originals').get('source'));insist(source,'No original');
   const media=await Promise.all(source.mediaIds.map(id=>req(tx.objectStore('media').get(id))));
-  insist(media.every(Boolean),'Original media missing');return {profile:source.profile,media};
+  insist(media.every(Boolean),'Original media missing');return {profile:source.profile,media,originalZip:source.originalZip??null};
  });
 }
 export async function listRecords(db,campaignId,kind){
@@ -175,6 +180,7 @@ export async function updateRecord(db,key,expectedRevision,value){
   const before=await req(records.get(key));insist(before,'Unknown record');
   // Child collection membership is separately managed.
   insist(!Object.keys(before.children||{}).some(k=>own(next,k)),'Child collections cannot be overwritten');
+  insist(Object.keys(before.value).every(k=>own(next,k)),'Existing fields cannot be omitted');
   for(const id of imageRefs(next))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing referenced image');
   const revision=head.revision+1;
   records.put({...before,value:next});
@@ -193,4 +199,16 @@ export async function undoLatest(db,campaignId,expectedRevision){
   records.put(last.before);history.add({revision,kind:'undo',campaignId,undoes:last.revision,at:Date.now()});
   meta.put({...head,revision});return revision;
  });
+}
+
+// Serial candidate saves. Consumers show success only after the transaction resolves.
+// A conflict stops the queue until an explicit reload/new queue is created.
+export function createSaveQueue(db,initialRevision,writer=updateRecord){
+ let revision=initialRevision,tail=Promise.resolve(),failure=null,pending=0;
+ function save(key,value){
+  const k=copy(key),v=copy(value);pending++;
+  const task=tail.then(async()=>{if(failure)throw failure;try{revision=await writer(db,k,revision,v);return revision;}catch(e){failure=e;throw e;}}).finally(()=>{pending--;});
+  tail=task.catch(()=>{});return task;
+ }
+ return {save,async flush(){await tail;if(failure)throw failure;return revision;},status(){return {revision,pending,error:failure?.message||null};}};
 }

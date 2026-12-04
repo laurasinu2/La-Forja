@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {openAsBlob,createWriteStream} from 'node:fs';
+import {pipeline} from 'node:stream/promises';
+import {Readable} from 'node:stream';
+import {splitProfile,joinProfile,equal,imageRefs,createSaveQueue} from '../src/forja-db.mjs';
+import {parseBackup,readZip,writeZip} from '../src/backup-zip.mjs';
+const profile={activeCampaignId:'a',campaigns:[{id:'a',view:'atlas',session:{note:'keep'},entries:[{id:'e',name:'test',imageId:'im',extra:{n:2}}],atlas:{scenes:[{id:'s',markers:[{id:'m'}]}]}},{id:'b',entries:[{id:'e',name:'other'}]}]};
+const index=[{id:'im',path:'media/im',name:'fixture.png',type:'image/png',extra:'keep'}];
+const fixture=new Map([['profile.json',new Blob([JSON.stringify(profile)])],['media-index.json',new Blob([JSON.stringify(index)])],['media/im',new Blob(['fixture-image'])]]);
+const zip=await writeZip(fixture),parsed=await parseBackup(zip);
+assert.ok(equal(profile,joinProfile(splitProfile(parsed.profile))));
+assert.deepEqual(parsed.media[0].index,index[0]);
+assert.equal(imageRefs(profile).size,1);
+const bytes=new Uint8Array(await zip.arrayBuffer());bytes[45]^=1;
+await assert.rejects(()=>readZip(new Blob([bytes])));
+await assert.rejects(async()=>parseBackup(await writeZip(new Map([...fixture].slice(0,2)))));
+assert.throws(()=>splitProfile({...profile,activeCampaignId:'missing'}));
+assert.throws(()=>splitProfile({activeCampaignId:'a',campaigns:[{id:'a',entries:[{id:'e'},{id:'e'}]}]}));
+const separated=splitProfile(profile);assert.equal(separated.campaigns[0].preferences.view,'atlas');assert.equal(separated.campaigns[0].playState.session.note,'keep');
+const revisions=[];const queue=createSaveQueue(null,1,async(_db,_key,rev)=>{revisions.push(rev);return rev+1;});
+await Promise.all([queue.save(['a'],{}),queue.save(['b'],{})]);assert.deepEqual(revisions,[1,2]);assert.equal(await queue.flush(),3);
+const failed=createSaveQueue(null,1,async()=>{throw Error('conflict');});await assert.rejects(()=>failed.save(['a'],{}));await assert.rejects(()=>failed.save(['b'],{}));await assert.rejects(()=>failed.flush());
+console.log('14 synthetic checks passed (no IndexedDB).');
+if(process.argv[2]){
+ const source=await openAsBlob(process.argv[2]),{profile,media}=await parseBackup(source),parts=splitProfile(profile),restored=joinProfile(parts);
+ assert.ok(equal(profile,restored));
+ const files=new Map([['profile.json',new Blob([JSON.stringify(restored,null,2)])],['media-index.json',new Blob([JSON.stringify(media.map(m=>m.index),null,2)])],...media.map(m=>[m.index.path,m.blob])]);
+ const candidate=await writeZip(files);await pipeline(Readable.fromWeb(candidate.stream()),createWriteStream(process.argv[3]));
+ console.log(JSON.stringify({campaigns:parts.campaigns.length,records:parts.records.length,images:media.length,bytes:candidate.size}));
+}
