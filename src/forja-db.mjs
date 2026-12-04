@@ -266,3 +266,9 @@ export async function undoCampaignClock(db,campaignId,expectedRevision){
   const revision=head.revision+1;campaigns.put(last.before);history.add({revision,kind:'undoClock',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
+
+// Read one candidate image, without loading every multimedia record.
+export async function readCandidateMedia(db,id){
+ insist(typeof id==='string'&&id,'Media ID required');
+ return run(db,['media'],'readonly',tx=>req(tx.objectStore('media').get(id)));
+}

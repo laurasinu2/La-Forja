@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {markerRequirements,markerCards,positionedMarkers,chooseScene} from '../src/session-model.mjs';
+const marker={id:'m',name:'PNJ',x:.4,y:.6,unlockEventId:'e',targetSceneId:'child',primaryEntryId:'p',relatedEntryIds:['p'],worldRefType:'character',worldRefId:'npc',internalSheetId:'sheet'};
+const c={atlas:{currentSceneId:'root',scenes:[{id:'root',unlockEventId:'e',markers:[marker,{id:'bad',x:3,y:.1}]},{id:'child',parentSceneId:'root',unlockEventId:'f'}],markerSheets:[{id:'sheet',name:'Ficha'}]},history:{events:[{id:'e',title:'Robo',status:'locked'},{id:'f',title:'Llave',status:'occurred'}]},entries:[{id:'p',name:'Carta'}],world:{characters:[{id:'npc',name:'N'}]}};
+test('scene selection falls back to current scene',()=>assert.equal(chooseScene(c,'missing').id,'root'));
+test('valid requested scene selected',()=>assert.equal(chooseScene(c,'child').id,'child'));
+test('empty campaign has no scene',()=>assert.equal(chooseScene({}),null));
+test('invalid marker coordinate excluded only from map',()=>assert.equal(positionedMarkers(c.atlas.scenes[0]).length,1));
+test('locked ancestor deduplicated and completed event ignored',()=>assert.deepEqual(markerRequirements(c,marker),[{id:'e',title:'Robo',status:'locked'}]));
+test('unknown event is locked',()=>assert.equal(markerRequirements(c,{unlockEventId:'missing'})[0].status,'missing'));
+test('linked cards use existing data and avoid duplicate notebook refs',()=>assert.equal(markerCards(c,marker).length,3));
+test('cards copied, source untouched',()=>{const cards=markerCards(c,marker);cards[0].data.name='changed';assert.equal(c.atlas.markerSheets[0].name,'Ficha');});
