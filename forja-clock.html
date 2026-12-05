@@ -88,5 +88,5 @@ async function reload(id){if(saving)return;pause();if(dirty&&!confirm('Descartar
  },250);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();paint();persist();}});
  window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue='';}});
- try{db=await openForjaDB();await load();}catch(e){status('Error: '+e.message+'. Importa primero una copia en el laboratorio de migración.');}
+ try{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));}catch(e){status('Error: '+e.message+'. Importa primero una copia en el laboratorio de migración.');}
 </script></body></html>

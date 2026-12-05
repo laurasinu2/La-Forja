@@ -275,7 +275,7 @@ export async function readCandidateMedia(db,id){
 
 // Save rule effects and campaign extensions in one transaction. No structural changes here.
 export async function writeNarrativeCampaign(db,campaignId,expectedRevision,campaign,kind='narrative'){
- insist(campaign.id===campaignId&&['narrative','clock','agenda','atlas','combat'].includes(kind),'Invalid narrative write');
+ insist(campaign.id===campaignId&&['narrative','clock','agenda','atlas','combat','session'].includes(kind),'Invalid narrative write');
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');

@@ -21,3 +21,22 @@ body[data-page=session] .f-map-stage img{width:100%;height:auto;max-height:none;
 #lightingPanel label{min-width:120px}
 #lightingPanel article{border-top:1px solid var(--line);padding:.5rem 0}
 #lightingPanel .f-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+
+#playControls label{margin:0}#playControls button{margin:0}#playControls select{margin:0}
+#playPanel .f-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+#playPanel section{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+#playPanel article{padding:.5rem 0}#playPanel h3{color:var(--gold)}
+#playCombat .current{border:1px solid var(--gold);border-radius:7px;padding:8px}
+#markers .a-token[data-turn=true]{outline:3px solid #e4c487;outline-offset:3px;box-shadow:0 0 15px #e4c487}
+#playDice input{width:76px}#playLog{max-height:240px;overflow:auto}
+body[data-immersive=true] .f-shell,body[data-immersive=true] .f-session-tools,body[data-immersive=true] #atlasTools,body[data-immersive=true] #sceneState{display:none}
+body[data-immersive=true] .f-session{max-width:none;padding:8px}body[data-immersive=true] #mapViewport{height:78vh}
+
+#workspace{position:relative}#quickCard{position:absolute;top:14px;left:14px;z-index:6;max-width:min(300px,85%);box-shadow:var(--shadow)}#quickCard p{margin:4px 0}#playPanel{scroll-margin-top:100px}
+
+#workspace[data-desk=open]{grid-template-columns:minmax(0,1fr) minmax(270px,340px)}
+#workspace[data-desk=open][data-sheet=open]{grid-template-columns:minmax(0,1fr) minmax(220px,300px) minmax(260px,320px)}
+#playPanel{margin-top:0!important;max-height:75vh;overflow:auto;min-width:0}
+#playPanel .f-grid{grid-template-columns:1fr}
+@media(max-width:1150px){#workspace[data-desk=open][data-sheet=open]{grid-template-columns:minmax(0,1fr) minmax(260px,320px)}#workspace[data-desk=open][data-sheet=open] #playPanel{grid-column:1/-1;max-height:none}#workspace[data-desk=open][data-sheet=open] #playPanel .f-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}}
+@media(max-width:850px){#workspace[data-desk=open],#workspace[data-desk=open][data-sheet=open]{grid-template-columns:1fr}#playPanel{max-height:none}}

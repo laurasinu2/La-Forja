@@ -45,4 +45,4 @@ $('finish').onclick=()=>{if(confirm('Finalizar combate y liberar reloj?'))operat
 $('refresh').onclick=()=>locked(()=>load(c?.id,$('scene').value));
 $('undo').onclick=()=>{if(c&&confirm('Deshacer último guardado de combate?'))locked(async()=>{await undoCombat(db,c.id,snapshot.revision);await load(c.id,$('scene').value);});};
 window.addEventListener('beforeunload',e=>{if(draft.length||busy){e.preventDefault();e.returnValue='';}});
-await locked(async()=>{db=await openForjaDB();await load();});
+await locked(async()=>{db=await openForjaDB();const p=new URLSearchParams(location.search);await load(p.get('campaign'),p.get('scene'));});
