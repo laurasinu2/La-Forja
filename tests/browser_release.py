@@ -287,6 +287,32 @@ try:
         page.wait_for_function("document.querySelector('#expandedFields input').value === 'Puerto'")
         assert not errors, errors
         print("Expanded notebook editor, vendor inventory persistence and undo checked", flush=True)
+        page.locator("#manualPanel summary").click()
+        page.locator("#manualName").fill("Tienda manual")
+        page.locator("#manualSubtype").select_option("shop")
+        page.locator("#manualTarget").select_option("l")
+        page.locator("#manualForm button").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha creada')")
+        assert page.locator("#expandedFields").get_by_label("Nombre", exact=True).input_value() == "Tienda manual"
+        assert page.locator("#locationHint").inner_text() == "Ubicación: Puerto"
+        page.locator("#moveTarget").select_option("")
+        page.locator("#moveFicha button").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha movida')")
+        assert page.locator("#moveTarget").input_value() == ""
+        page.once("dialog", lambda d: d.accept())
+        page.locator("#manualUndo").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Organización restaurada')")
+        assert page.locator("#moveTarget").input_value() == "l"
+        page.once("dialog", lambda d: d.accept("Copia manual"))
+        page.locator("#duplicateFicha").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha creada')")
+        assert page.locator("#expandedFields").get_by_label("Nombre", exact=True).input_value() == "Copia manual"
+        page.once("dialog", lambda d: d.accept())
+        page.locator("#manualUndo").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Organización restaurada')")
+        assert "Copia manual" not in page.locator("#list").inner_text()
+        assert not errors, errors
+        print("Manual notebook create, move, duplicate and undo checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

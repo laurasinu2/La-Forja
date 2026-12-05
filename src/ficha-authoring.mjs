@@ -1,0 +1,73 @@
+/* Manual creation and organization, without copying runtime links. */
+import {buildRegistry,entityRef,entityKey} from './entities.mjs';
+import {legacyExtensions,validateCampaignDocument} from './entity-service.mjs';
+const check=(v,m)=>{if(!v)throw Error(m);};
+export const NOTEBOOK_TYPES={
+ locations:['world','country','region','settlement','building','shop','castle','route','water','landmark','dungeon','other','information','scene'],
+ organisations:['government','faith','education','military','mercenary','criminal','artisan','society','other','information'],
+ creatures:['player','friendly','vendor','neutral','hostile','beast','other','information'],
+ quests:['main','secondary','task','commission','information','historical','scene'],
+ things:['story','information','scene','dialogue','document','item','treasure','tool','weapon','armour','clothing','spell','potion','food','vehicle','mechanic']
+};
+export const MANUAL_KINDS=['entries','characters','creatures','creatureCategories','organisations'];
+const status=t=>t==='quests'?'notStarted':t==='organisations'?'hidden':'notEncountered';
+const stats=()=>Object.fromEntries(['hp','maxhp','ac','speed','initiative','proficiency','str','dex','con','int','wis','cha'].map(k=>[k,'']));
+function name(v){check(typeof v==='string'&&v.trim()&&v.trim().length<=120,'Nombre obligatorio (máximo 120 caracteres)');return v.trim();}
+function collection(c,k){if(k==='entries')return c.entries??=[];c.world??={};return c.world[k]??=[];}
+function parent(c,id,type,child){
+ if(!id)return null;
+ const map=new Map((c.entries||[]).map(e=>[e.id,e])),seen=new Set(child?[child]:[]);let p=id;
+ while(p){check(!seen.has(p),'La jerarquía formaría un ciclo');seen.add(p);const e=map.get(p);check(e&&e.type===type,'La ficha superior debe ser del mismo tipo');p=e.parentId;}
+ return id;
+}
+function order(c,type,p){return Math.max(-1,...(c.entries||[]).filter(e=>e.type===type&&(e.parentId||null)===p).map(e=>Number.isFinite(e.order)?e.order:0))+1;}
+function syncHierarchy(profile,c,ref,replace=false){
+ if(!c.forjaEntities)return;
+ const registry=buildRegistry(profile),derived=legacyExtensions(profile,c.id,registry).document,key=entityKey(ref);
+ const matches=r=>entityKey(r.from)===key&&r.type==='ubicado en'&&r.description==='Jerarquía del Cuaderno'&&r.id.startsWith('["legacy",');
+ if(replace)c.forjaEntities.relations=c.forjaEntities.relations.filter(r=>!matches(r));
+ const ids=new Set(c.forjaEntities.relations.map(r=>r.id));
+ for(const r of derived.relations)if(matches(r)&&!ids.has(r.id))c.forjaEntities.relations.push(r);
+ c.forjaEntities=validateCampaignDocument(registry,c.id,c.forjaEntities);
+}
+const pick=(v,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(v,k)).map(k=>[k,structuredClone(v[k])]));
+function copyRows(rows,id,field){return (Array.isArray(rows)?rows:[]).map((r,i)=>({...structuredClone(r),id:id+':'+field+':'+i,...(field==='obtainableItems'?{relatedId:''}:{})}));}
+export function planManualFicha(profile,campaignId,op,now){
+ const next=structuredClone(profile),c=next.campaigns.find(c=>c.id===campaignId);check(c&&MANUAL_KINDS.includes(op.kind)&&typeof op.id==='string'&&op.id&&typeof now==='string','Invalid new ficha');
+ const list=collection(c,op.kind);check(!list.some(r=>r.id===op.id),'Duplicate ID');
+ const source=op.sourceId?list.find(r=>r.id===op.sourceId):null;check(!op.sourceId||source,'Unknown source');
+ let value;
+ if(op.kind==='entries'){
+  const type=source?.type||op.type,subtype=source?.subtype||op.subtype;
+  check(Object.hasOwn(NOTEBOOK_TYPES,type)&&NOTEBOOK_TYPES[type].includes(subtype),'Tipo o subtipo no válido');
+  const p=parent(c,op.parentId,type,op.id);
+  value={id:op.id,name:name(op.name),type,subtype,parentId:p,chapterId:'',descriptionHtml:'',descriptionMarkdown:'',status:status(type),collapsed:true,order:order(c,type,p),consumables:[],journal:[],connections:[],vendorItems:[],obtainableItems:[],communication:'',personality:{traits:[],fullEnabled:false},thingDetails:type==='things'?{location:[],lore:[],abilities:[]}:null,stats:type==='creatures'?stats():null,createdAt:now,updatedAt:now};
+  if(source){
+   Object.assign(value,pick(source,['description','descriptionHtml','descriptionMarkdown','communication','personality','stats','imageId']));
+   for(const k of ['consumables','vendorItems','obtainableItems'])value[k]=copyRows(source[k],op.id,k);
+   if(type==='things'&&source.thingDetails)for(const k of ['location','lore','abilities'])value.thingDetails[k]=copyRows(source.thingDetails[k],op.id,k);
+  }
+ }else if(op.kind==='organisations'){
+  value={id:op.id,name:name(op.name),imageId:'',description:'',headquarters:'',goals:'',attitude:'',notes:'',members:[],hierarchyLevels:[],objects:[],createdAt:now,updatedAt:now};
+  if(source)Object.assign(value,pick(source,['imageId','description','headquarters','goals','attitude','notes']));
+ }else if(op.kind==='creatureCategories'){
+  value={id:op.id,name:name(op.name),color:'#6b7f8f',imageId:'',createdAt:now,updatedAt:now};
+  if(source)Object.assign(value,pick(source,['color','imageId']));
+ }else{
+  const categoryId=op.categoryId??source?.categoryId??'';
+  check(!categoryId||(c.world?.creatureCategories||[]).some(x=>x.id===categoryId),'Unknown category');
+  value={id:op.id,kind:op.kind==='characters'?'character':'creature',name:name(op.name),imageId:'',type:'',categoryId,tags:'',description:'',disposition:'neutral',communication:'',personality:{traits:[],fullEnabled:false},stats:stats(),modifiers:'',abilities:'',combatStyle:'',nonAggression:'',actions:'',reactions:'',notes:'',loot:[],createdAt:now,updatedAt:now};
+  if(source){Object.assign(value,pick(source,['imageId','type','tags','description','disposition','communication','personality','stats','modifiers','abilities','combatStyle','nonAggression','actions','reactions','notes']));value.loot=copyRows(source.loot,op.id,'loot');}
+ }
+ list.push(value);const ref=entityRef(campaignId,op.kind,op.id);
+ if(op.kind==='entries')syncHierarchy(next,c,ref);
+ return {profile:next,ref};
+}
+export function planMoveFicha(profile,campaignId,ref,target,now){
+ const next=structuredClone(profile),c=next.campaigns.find(c=>c.id===campaignId);
+ check(c&&ref.campaignId===campaignId&&!ref.owner&&['entries','creatures','characters'].includes(ref.kind),'Invalid move');
+ const e=collection(c,ref.kind).find(e=>e.id===ref.id);check(e,'Unknown ficha');
+ if(ref.kind==='entries'){const p=parent(c,target,e.type,e.id);if((e.parentId||null)===p)return next;e.parentId=p;e.order=order(c,e.type,p);syncHierarchy(next,c,ref,true);}
+ else{check(!target||(c.world.creatureCategories||[]).some(x=>x.id===target),'Unknown category');e.categoryId=target||'';}
+ if(Object.hasOwn(e,'updatedAt'))e.updatedAt=now;return next;
+}

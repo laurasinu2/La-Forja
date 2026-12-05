@@ -276,7 +276,7 @@ export async function readCandidateMedia(db,id){
 
 // Save rule effects and campaign extensions in one transaction. No structural changes here.
 export async function writeNarrativeCampaign(db,campaignId,expectedRevision,campaign,kind='narrative'){
- insist(campaign.id===campaignId&&['narrative','clock','agenda','atlas','combat','session'].includes(kind),'Invalid narrative write');
+ insist(campaign.id===campaignId&&['narrative','clock','agenda','atlas','combat','session','fichaMove'].includes(kind),'Invalid narrative write');
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
@@ -358,8 +358,9 @@ export async function undoCombat(db,campaignId,expectedRevision){
 }
 
 // Append-only generation, including atomic batches. No existing records may change.
-export function validateGeneratedAppend(before,old,next,all,newRefs){
- const paths={entries:'entries',characters:'world.characters',creatures:'world.creatures',organisations:'world.organisations',missions:'diary.missions'};
+export function validateGeneratedAppend(before,old,next,all,newRefs,mode='generated'){
+ insist(['generated','manualFicha'].includes(mode),'Invalid append mode');
+ const paths={entries:'entries',characters:'world.characters',creatures:'world.creatures',organisations:'world.organisations',...(mode==='manualFicha'?{creatureCategories:'world.creatureCategories'}:{missions:'diary.missions'})};
  insist(Array.isArray(newRefs)&&newRefs.length>0&&newRefs.length<=50,'Invalid generation batch');
  const map=new Map(all.map(r=>[JSON.stringify(r.key),r])),keys=new Set(newRefs.map(r=>JSON.stringify([r.campaignId,r.kind,r.owner||'',r.id])));
  insist(keys.size===newRefs.length&&all.length===old.length+keys.size&&map.size===all.length,'Unexpected record count');
@@ -377,7 +378,7 @@ export function validateGeneratedAppend(before,old,next,all,newRefs){
  insist(equal(a,b),'Unexpected campaign change');
  return added;
 }
-export async function appendGenerated(db,campaignId,expectedRevision,campaign,newRef){
+export async function appendGenerated(db,campaignId,expectedRevision,campaign,newRef,mode='generated'){
  const refs=Array.isArray(newRef)?newRef:[newRef];
  insist(campaign.id===campaignId&&refs.every(r=>r.campaignId===campaignId),'Wrong campaign');
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
@@ -385,18 +386,19 @@ export async function appendGenerated(db,campaignId,expectedRevision,campaign,ne
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
-  const old=await req(records.index('byCampaign').getAll(campaignId)),added=validateGeneratedAppend(before,old,next,parts.records,refs);
+  const old=await req(records.index('byCampaign').getAll(campaignId)),added=validateGeneratedAppend(before,old,next,parts.records,refs,mode);
   for(const r of added)for(const imageId of imageRefs(r.value))insist(await req(tx.objectStore('media').get(imageId)),'Missing image');
-  const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:'generated',campaignId,before,addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision});return revision;
+  const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:mode,campaignId,before,addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
-export async function undoGenerated(db,campaignId,expectedRevision){
+export async function undoGenerated(db,campaignId,expectedRevision,mode='generated'){
+ insist(['generated','manualFicha'].includes(mode),'Invalid undo mode');
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
-  const last=await req(history.get(head.revision));insist(last?.kind==='generated'&&last.campaignId===campaignId,'No latest generated record for this campaign');
+  const last=await req(history.get(head.revision));insist(last?.kind===mode&&last.campaignId===campaignId,'No latest generated record for this campaign');
   const revision=head.revision+1;for(const key of last.addedKeys??[last.addedKey])tx.objectStore('records').delete(key);
-  tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoGenerated',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+  tx.objectStore('campaigns').put(last.before);history.add({revision,kind:mode==='manualFicha'?'undoManualFicha':'undoGenerated',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
 
@@ -480,5 +482,15 @@ export async function writeAtlasImage(db,campaignId,revision,campaign,sceneId,me
   const existing=await req(images.getAll()),order=existing.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;
   images.add({...media,order});records.put(replacement);const nextRevision=revision+1;
   history.add({revision:nextRevision,kind:'atlas',campaignId,before,beforeRecords:[prior],addedMedia:[media.id],at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
+ });
+}
+
+export async function undoFichaOrganization(db,campaignId,expectedRevision){
+ return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),records=tx.objectStore('records');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));insist(last&&['manualFicha','fichaMove'].includes(last.kind)&&last.campaignId===campaignId,'No latest manual organization change');
+  tx.objectStore('campaigns').put(last.before);for(const r of last.beforeRecords||[])records.put(r);for(const key of last.addedKeys||[])records.delete(key);
+  const revision=head.revision+1;history.add({revision,kind:'undoFichaOrganization',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
