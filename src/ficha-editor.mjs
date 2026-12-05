@@ -11,7 +11,7 @@ function inputFor(f,value,notify){
  }
  let input;
  if(type==='select'){
-  input=element('select');for(const [v,t] of f.options)input.add(new Option(t,v));
+  input=element('select');input.setAttribute('aria-label',f.label);for(const [v,t] of f.options)input.add(new Option(t,v));
   if(value!==undefined&&!f.options.some(([v])=>v===value))input.add(new Option('Valor anterior: '+String(value),String(value)));
   if(value!==undefined)input.value=String(value);
  }else{
