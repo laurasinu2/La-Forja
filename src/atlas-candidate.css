@@ -40,3 +40,5 @@ body[data-immersive=true] .f-session{max-width:none;padding:8px}body[data-immers
 #playPanel .f-grid{grid-template-columns:1fr}
 @media(max-width:1150px){#workspace[data-desk=open][data-sheet=open]{grid-template-columns:minmax(0,1fr) minmax(260px,320px)}#workspace[data-desk=open][data-sheet=open] #playPanel{grid-column:1/-1;max-height:none}#workspace[data-desk=open][data-sheet=open] #playPanel .f-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}}
 @media(max-width:850px){#workspace[data-desk=open],#workspace[data-desk=open][data-sheet=open]{grid-template-columns:1fr}#playPanel{max-height:none}}
+
+#fogCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}#fogPanel summary{cursor:pointer;color:var(--gold);font-weight:600}

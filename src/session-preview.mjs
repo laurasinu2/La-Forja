@@ -7,7 +7,7 @@ import {appearanceMarkers} from './agenda.mjs';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument} from './atlas-model.mjs';
 import {saveAtlas} from './atlas-service.mjs';
 import {lightingFor} from './lighting.mjs';
-import {renderLighting} from './lighting-render.mjs';
+import {renderLighting,fogMask} from './lighting-render.mjs';
 import {createPlayDesk} from './play-desk.mjs';
 import {createProjection} from './projection-controller.mjs';
 const $=id=>document.getElementById(id);
@@ -59,7 +59,15 @@ function markerButton(m,positioned){
  else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
  b.onclick=()=>{if(!busy&&!placing){playDesk?.pause();if(positioned)showQuick(m);else select(m);}};return b;
 }
-function paintLight(){if(scene&&lighting&&!stage.hidden)renderLighting($('lightingCanvas'),campaign,scene,lighting,$('visionPreview').checked,performance.now(),$('observer').value||null);}
+function paintLight(){
+ if(!scene||!lighting||stage.hidden)return;
+ const preview=$('visionPreview').checked;
+ renderLighting($('lightingCanvas'),campaign,scene,{...lighting,applyFog:false},preview,performance.now(),$('observer').value||null);
+ const canvas=$('fogCanvas'),w=$('lightingCanvas').width,h=$('lightingCanvas').height;
+ if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);
+ if(preview?lighting.applyFog:$('fogPanel').open&&$('fogShow').checked){ctx.globalAlpha=preview?1:.45;ctx.drawImage(fogMask(scene,w,h),0,0);ctx.globalAlpha=1;}
+}
 function drawMarkers(){
  const host=$('markers');host.replaceChildren();if(stage.hidden)return;
  const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
@@ -89,8 +97,8 @@ function sceneTools(){
 async function renderScene(id,keepSelected=null){
  const token=++request;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);if(oldScene!==scene?.id)projection?.beforeScene();const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
- if(!scene){lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
- $('scene').value=scene.id;sceneTools();loadLighting();$('map-empty').textContent='Cargando mapa…';
+ if(!scene){$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
+ $('scene').value=scene.id;sceneTools();loadLighting();loadFog();$('map-empty').textContent='Cargando mapa…';
  const view=views.get(viewKey());zoom=view?.zoom||1;
  let dynamic=[];
  try{if(agendaState)dynamic=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).map(m=>({...m,name:agendaState.registry.get(entityKey(m.appearanceRef))?.label||'Aparición'}));}catch(e){status('Apariciones no disponibles: '+e.message);}
@@ -107,7 +115,16 @@ async function renderScene(id,keepSelected=null){
   if(!image?.blob)throw Error('No se encontró la imagen de esta escena');
   url=URL.createObjectURL(image.blob);loadedImageId=scene.imageId;
   img.alt='Mapa de '+scene.name;img.src=url;
-  await img.decode();if(token!==request)return;
+  try{await img.decode();}catch(first){
+   if(token!==request)return;
+   // Some browser storage-backed Blob URLs fail to decode. Rebuild only this
+   // image in memory, without changing its stored bytes or media metadata.
+   const bytes=await image.blob.arrayBuffer();if(token!==request)return;
+   URL.revokeObjectURL(url);
+   url=URL.createObjectURL(new Blob([bytes],{type:image.blob.type||image.index?.type||scene.imageType||'application/octet-stream'}));
+   img.src=url;await img.decode();
+  }
+  if(token!==request)return;
   stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();
  }catch(e){if(token===request){release();stage.hidden=true;$('map-empty').hidden=false;$('map-empty').textContent='No se pudo mostrar la imagen: '+e.message;throw e;}}
 }
@@ -127,8 +144,8 @@ async function load(id,sceneId,keepSelected){
  status('Revisión '+snapshot.revision+' · Atlas privado de DM.');
 }
 async function locked(fn){
- if(busy)return;busy=true;projection?.beforeWrite();$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
- try{await fn();}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
+ if(busy)return;busy=true;projection?.beforeWrite();$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('fogPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
+ try{await fn();}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
 }
 async function operate(op){
  if(!scene||busy)return;playDesk?.pause();const id=campaign.id,sid=scene.id,selection=selected;rememberView();
@@ -152,7 +169,7 @@ $('tokenNew').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de l
 $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
  if(busy||stage.hidden||e.button!==0||e.target.closest('button')||e.target===viewport)return;
- if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='lightPoint'){cancelPlace();changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==op.light.id);d.lights.push({...op.light,...position});});return;}if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
+ if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='fogPoint'){cancelPlace();operate({type:'fog',action:'stroke',position,mode:op.mode,radius:op.radius});return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'){cancelPlace();changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==op.light.id);d.lights.push({...op.light,...position});});return;}if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture(e.pointerId);viewport.dataset.pan='true';
 };
 viewport.onpointermove=e=>{if(pan?.id===e.pointerId){viewport.scrollLeft=pan.left-(e.clientX-pan.x);viewport.scrollTop=pan.top-(e.clientY-pan.y);}};
@@ -164,6 +181,17 @@ new ResizeObserver(()=>{if(viewport.clientWidth===lastWidth&&viewport.clientHeig
 window.addEventListener('pagehide',()=>{rememberView();release();});
 window.addEventListener('pageshow',e=>{if(e.persisted)locked(()=>load(campaign?.id,scene?.id));});
 
+function loadFog(){
+ const host=$('fogZones');host.replaceChildren();
+ $('fogStatus').textContent=(scene.fogBase==='revealed'?'Base revelada':'Base cubierta')+' · '+(scene.fogStrokes||[]).length+' trazos';
+ for(const z of scene.fogZones||[]){const row=document.createElement('article');text(row,(z.name||'Zona')+' · '+(z.revealed?'Revelada':'Cubierta'));button(row,z.revealed?'Cerrar zona':'Revelar zona',()=>operate({type:'fog',action:'toggleZone',id:z.id,revealed:!z.revealed}));button(row,'Quitar zona',()=>{if(confirm('Eliminar esta zona de niebla?'))operate({type:'fog',action:'removeZone',id:z.id});});host.append(row);}
+}
+$('fogToggle').onclick=()=>{$('fogPanel').open=!$('fogPanel').open;};
+$('fogPanel').ontoggle=()=>{if($('fogPanel').open)playDesk?.pause();$('fogToggle').setAttribute('aria-expanded',String($('fogPanel').open));paintLight();};
+$('fogShow').onchange=paintLight;
+for(const [id,mode] of [['fogReveal','reveal'],['fogHide','hide']])$(id).onclick=()=>{if(!scene||busy)return;const radius=Number($('fogRadius').value)/100;if(!Number.isFinite(radius)||radius<.005||radius>1){status('Radio de niebla inválido');return;}beginPlace({type:'fogPoint',mode,radius},mode==='reveal'?'revelar punto':'cubrir punto');};
+$('fogZone').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de la zona','Zona '+((scene.fogZones||[]).length+1));if(!name?.trim())return;beginPlace({type:'fogZonePoint',id:crypto.randomUUID(),name:name.trim()},'primer extremo de la zona');};
+for(const [id,base] of [['fogAll','revealed'],['fogReset','covered']])$(id).onclick=()=>{if(scene&&!busy&&confirm('Cambiar toda la niebla? Se eliminarán los trazos y cambiará el estado de todas las zonas. Puedes deshacer el último guardado.'))operate({type:'fog',action:'reset',base});};
 function changeLighting(fn){if(!lighting||busy)return;const d=structuredClone(lighting);fn(d);return operate({type:'lighting',document:d});}
 function loadLighting(){
  lighting=lightingFor(scene);

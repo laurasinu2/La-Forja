@@ -51,6 +51,7 @@ try:
           s=await dbm.readCandidateProfile(db);await combat.saveCombat(db,'a',s.revision,{type:'next'});s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
           check(cm.clockForCampaign(c).seconds===before+6,'combat round clock');
           await combat.saveCombat(db,'a',s.revision,{type:'finish'});s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          const stored=await dbm.readCandidateMedia(db,'im');check(stored.blob.size===blob.size&&await dbm.hashBlob(stored.blob)===await dbm.hashBlob(blob),'stored PNG bytes match original');
           const image=new Image(),url=URL.createObjectURL(blob);image.src=url;await image.decode();
           const frame=await projection.makeProjection(c,c.atlas.scenes[0],image,{tokens:[],observer:null,names:false});
           const bitmap=await createImageBitmap(frame.frame);ctx.drawImage(bitmap,0,0);bitmap.close();URL.revokeObjectURL(url);
@@ -72,6 +73,13 @@ try:
         # Actual controls, not just module import and page load.
         page.goto(base + "forja-session.html?campaign=a&scene=s")
         wait_map()
+        page.locator("#fogToggle").click()
+        page.wait_for_function("document.querySelector('#fogToggle').getAttribute('aria-expanded') === 'true'")
+        page.locator("#fogReveal").click()
+        page.locator("#map").click(position={"x": 20, "y": 20})
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        assert "1 trazos" in page.locator("#fogStatus").inner_text()
+        page.locator("#fogToggle").click()
         page.locator("#lightingToggle").click()
         page.wait_for_function("document.querySelector('#lightingToggle').getAttribute('aria-expanded') === 'true'")
         assert page.locator("#lightEnabled").is_checked()

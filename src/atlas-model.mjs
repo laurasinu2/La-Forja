@@ -48,8 +48,34 @@ export function validateAtlas(c,doc){
  for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);}
  return clone(doc);
 }
+// Same persisted fog representation as the legacy Atlas.
+export function planFog(campaign,sceneId,op){
+ const c=clone(campaign),scene=find(c.atlas?.scenes,sceneId);check(scene,'Unknown scene');
+ const strokes=scene.fogStrokes??[],zones=scene.fogZones??[];
+ check(Array.isArray(strokes)&&Array.isArray(zones),'Invalid existing fog data');
+ if(op.action==='stroke'){
+  check(validPosition(op.position)&&['reveal','hide'].includes(op.mode)&&Number.isFinite(op.radius)&&op.radius>=.005&&op.radius<=1,'Invalid fog brush');
+  check(strokes.length<8000,'Fog stroke limit reached; reset deliberately instead of dropping old strokes');
+  scene.fogStrokes=[...strokes,{mode:op.mode,x:op.position.x,y:op.position.y,radius:op.radius}];
+ }else if(op.action==='zone'){
+  check(typeof op.id==='string'&&op.id&&!zones.some(z=>z.id===op.id)&&validPosition(op.a)&&validPosition(op.b)&&op.a.x!==op.b.x&&op.a.y!==op.b.y&&zones.length<1000,'Invalid fog zone');
+  check(typeof op.name==='string'&&op.name.trim()&&op.name.length<=100,'Invalid zone name');
+  scene.fogZones=[...zones,{id:op.id,name:op.name,x:Math.min(op.a.x,op.b.x),y:Math.min(op.a.y,op.b.y),width:Math.abs(op.a.x-op.b.x),height:Math.abs(op.a.y-op.b.y),revealed:false}];
+ }else if(op.action==='toggleZone'){
+  const zone=find(zones,op.id);check(zone&&typeof op.revealed==='boolean','Unknown fog zone');zone.revealed=op.revealed;
+ }else if(op.action==='removeZone'){
+  check(find(zones,op.id),'Unknown fog zone');scene.fogZones=zones.filter(z=>z.id!==op.id);
+ }else if(op.action==='reset'){
+  check(['covered','revealed'].includes(op.base),'Invalid fog base');
+  scene.fogBase=op.base;scene.fogStrokes=[];scene.fogZones=zones.map(z=>({...z,revealed:op.base==='revealed'}));
+ }else if(op.action==='opacity'){
+  check(Number.isFinite(op.value)&&op.value>=0&&op.value<=1,'Invalid fog opacity');scene.fogOpacity=op.value;
+ }else throw Error('Unknown fog operation');
+ return c;
+}
 export function planAtlas(campaign,registry,entities,op){
  const c=clone(campaign),scene=find(c.atlas?.scenes,op.sceneId);check(scene,'Unknown scene');
+ if(op.type==='fog')return planFog(c,scene.id,op);
  if(op.type==='lighting')return planLighting(c,scene.id,op.document);
  if(op.type==='navigate')c.atlas.currentSceneId=scene.id;
  else if(op.type==='discover'){check(typeof op.value==='boolean','Invalid discovery');scene.discovered=op.value;}
