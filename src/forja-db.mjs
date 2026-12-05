@@ -596,16 +596,34 @@ export async function writeTrash(db,campaignId,revision,op,now){
   insist(equal(joinProfile(parts),nextProfile),'Trash roundtrip failed');
   const oldMap=new Map(old.map(r=>[JSON.stringify(r.key),r])),nextMap=new Map(parts.records.map(r=>[JSON.stringify(r.key),r]));
   const removed=old.filter(r=>!nextMap.has(JSON.stringify(r.key))),added=parts.records.filter(r=>!oldMap.has(JSON.stringify(r.key)));
-  const targetKey=[campaignId,planned.ref.kind,'',planned.ref.id],trashKey=[campaignId,'trash','',planned.trashId];
-  insist(removed.length===1&&added.length===1&&equal(removed[0].key,op.action==='archive'?targetKey:trashKey)&&equal(added[0].key,op.action==='archive'?trashKey:targetKey),'Unexpected trash structure');
-  for(const id of imageRefs(added[0].value))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing image: '+id);
+  const ref=planned.ref,targetKey=[campaignId,ref.kind,ref.owner||'',ref.id],trashKey=[campaignId,'trash','',planned.trashId];
+  const archiving=op.action==='archive',structure=archiving?removed:added,archive=archiving?added:removed;
+  const root=structure.find(r=>equal(r.key,targetKey));
+  insist(root&&archive.length===1&&equal(archive[0].key,trashKey),'Unexpected trash root');
+  const expected=new Set([JSON.stringify(targetKey)]);
+  for(const [field,ids] of Object.entries(root.children)){
+   const kind=root.kind==='organisations'?'organisation.'+field:field;
+   for(const id of ids)expected.add(JSON.stringify([campaignId,kind,root.id,id]));
+  }
+  insist(structure.length===expected.size&&structure.every(r=>expected.has(JSON.stringify(r.key))),'Unexpected trash children');
+  for(const r of added)for(const id of imageRefs(r.value))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing image: '+id);
+  const parentKind=ref.kind==='markers'?'scenes':ref.kind==='milestones'?'missions':ref.kind.startsWith('organisation.')?'organisations':null;
+  const field=ref.kind.startsWith('organisation.')?ref.kind.split('.')[1]:ref.kind;
   const changed=[];
   for(const r of parts.records){
    const prior=oldMap.get(JSON.stringify(r.key));
-   if(prior&&!equal(prior,r)){insist(equal({...prior,position:r.position},r),'Unexpected record change');changed.push(prior);records.put(r);}
+   if(prior&&!equal(prior,r)){
+    const permitted={...prior,position:r.position};
+    if(parentKind&&r.kind===parentKind&&r.id===ref.owner){
+     const children=copy(prior.children),ids=[...(children[field]||[])];
+     if(archiving){const index=ids.indexOf(ref.id);insist(index>=0,'Missing child');ids.splice(index,1);}else{insist(!ids.includes(ref.id),'Duplicate child');ids.splice(root.position,0,ref.id);}
+     children[field]=ids;permitted.children=children;
+    }
+    insist(equal(permitted,r),'Unexpected record change');changed.push(prior);records.put(r);
+   }
   }
-  records.delete(removed[0].key);records.add(added[0]);campaigns.put(next);
-  const nextRevision=revision+1;history.add({revision:nextRevision,kind:op.action==='archive'?'trashArchive':'trashRestore',campaignId,before,beforeRecords:[...changed,...removed],addedKeys:[added[0].key],at:Date.now()});meta.put({...head,revision:nextRevision});
+  for(const r of removed)records.delete(r.key);for(const r of added)records.add(r);campaigns.put(next);
+  const nextRevision=revision+1;history.add({revision:nextRevision,kind:op.action==='archive'?'trashArchive':'trashRestore',campaignId,before,beforeRecords:[...changed,...removed],addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision:nextRevision});
   return {revision:nextRevision,ref:planned.ref,trashId:planned.trashId};
  });
 }

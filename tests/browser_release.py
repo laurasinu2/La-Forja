@@ -490,6 +490,34 @@ try:
         assert "Papelera libre" in page.locator("#list").inner_text()
         assert not errors, errors
         print("Trash reference protection, ZIP archive, image retention and restore checked", flush=True)
+        # Independently exercise nested records in the real candidate DB writer.
+        nested_trash=page.evaluate("""async () => {
+          const d=await import('./src/forja-db.mjs'),t=await import('./src/trash-service.mjs'),db=await d.openForjaDB('forja-db-candidate-trash-structures-test');
+          const profile={activeCampaignId:'c',campaigns:[{id:'c',entries:[],trash:[],atlas:{scenes:[{id:'scene-root',markers:[{id:'marker-one',name:'One'},{id:'marker-two',name:'Two'}],fogStrokes:[]}]},diary:{missions:[{id:'mission-root',milestones:[{id:'milestone-one',title:'Hito'}]}]},history:{chapters:[{id:'chapter-root'}],events:[{id:'event-one',chapterId:'chapter-root'}]},world:{characters:[{id:'person-one'}],organisations:[{id:'org-root',members:[{id:'member-one',characterId:'person-one',levelId:'rank-one'}],hierarchyLevels:[{id:'rank-one'}],objects:[{id:'object-one',memberIds:['member-one']}]}]}}]};
+          try{
+            await d.migrateCandidate(db,profile,[]);
+            let s=await d.readCandidateProfile(db),count=0;
+            const check=(v,m)=>{if(!v)throw Error(m);};
+            async function round(kind,id,owner=''){
+              const before=s.profile,r=await t.archiveFicha(db,'c',s.revision,{campaignId:'c',kind,id,owner});s=await d.readCandidateProfile(db);
+              const trash=s.profile.campaigns[0].trash.find(x=>x.id===r.trashId);check(trash?.record.id===id,'Missing archive');
+              check(!d.splitProfile(s.profile).records.some(x=>x.kind===kind&&x.id===id&&x.owner===owner),'Live record remains');
+              await t.restoreFicha(db,'c',s.revision,r.trashId);s=await d.readCandidateProfile(db);check(d.equal(s.profile,before),'Nested restore differs: '+kind);count++;
+            }
+            await round('markers','marker-one','scene-root');
+            await round('scenes','scene-root');
+            await round('milestones','milestone-one','mission-root');
+            await round('missions','mission-root');
+            await round('organisation.objects','object-one','org-root');
+            await round('organisations','org-root');
+            await round('historyEvents','event-one');
+            let rejected=false;try{await t.archiveFicha(db,'c',s.revision,{campaignId:'c',kind:'chapters',id:'chapter-root',owner:''});}catch{rejected=true;}
+            check(rejected,'Referenced chapter removal allowed');check(d.equal((await d.readCandidateProfile(db)).profile,profile),'Rejected operation changed data');
+            return count;
+          }finally{db.close();}
+        }""")
+        assert nested_trash == 7
+        print("Nested trash transactions, owner membership and exact restore checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

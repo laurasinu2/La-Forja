@@ -27,6 +27,40 @@ test('restore rejects reused identity and legacy entries without changes',()=>{
  const a=planTrash(source(),archive,'now').campaign;assert.throws(()=>planTrash(a,{action:'restore',trashId:'legacy'},'now'));
  a.entries.push({id:'target-ficha',name:'Replacement'});assert.throws(()=>planTrash(a,{action:'restore',trashId:'archived'},'now'));assert.equal(a.trash.length,2);
 });
-test('organisation with child records cannot be removed by leaf writer',()=>{
- const c=source();c.world.organisations.push({id:'org',members:[{id:'m'}]});assert.throws(()=>planTrash(c,{action:'archive',kind:'organisations',id:'org',trashId:'archived'},'now'));
+
+const structure=()=>({...source(),atlas:{scenes:[{id:'scene-root',markers:[{id:'marker-one',name:'One',imageId:'im'},{id:'marker-two',name:'Two'}],fogStrokes:[{x:.2,y:.4}]}],markerSheets:[]},diary:{missions:[{id:'mission-root',milestones:[{id:'milestone-one',title:'Hito',extra:7}]}]},history:{chapters:[{id:'chapter-root'}],events:[{id:'event-one',chapterId:'chapter-root'}]},world:{characters:[{id:'person-one'}],organisations:[{id:'org-root',members:[{id:'member-one',characterId:'person-one',levelId:'rank-one'}],hierarchyLevels:[{id:'rank-one',order:0}],objects:[{id:'object-one',imageId:'im',memberIds:['member-one']}]}]}});
+function roundtrip(c,kind,id,owner=''){
+ const a=planTrash(c,{action:'archive',kind,id,owner,trashId:'archived'},'now').campaign;
+ const p={activeCampaignId:'c',campaigns:[a]};
+ assert.deepEqual(joinProfile(splitProfile(p)),p);
+ assert.deepEqual(planTrash(a,{action:'restore',trashId:'archived'},'later').campaign,c);
+ return a;
+}
+test('whole scene, mission and organisation preserve complete children',()=>{
+ const c=structure();
+ for(const [kind,id,field,count] of [['scenes','scene-root','markers',2],['missions','mission-root','milestones',1],['organisations','org-root','members',1]]){
+  const a=roundtrip(c,kind,id);assert.equal(a.trash.at(-1).record[field].length,count);
+ }
+});
+test('child record restored to exact owner and position',()=>{
+ const c=structure();
+ for(const [kind,id,owner] of [['markers','marker-one','scene-root'],['milestones','milestone-one','mission-root'],['organisation.objects','object-one','org-root']]){
+  const a=roundtrip(c,kind,id,owner);assert.equal(a.trash.at(-1).owner,owner);assert.ok(restorableTrash(a.trash.at(-1)));
+ }
+});
+test('external child reference blocks whole structure; chapter events block chapter',()=>{
+ const c=structure();c.forjaBoards={ref:{kind:'markers',owner:'scene-root',id:'marker-one'}};
+ assert.throws(()=>planTrash(c,{action:'archive',kind:'scenes',id:'scene-root',trashId:'archived'},'now'));
+ assert.throws(()=>planTrash(c,{action:'archive',kind:'chapters',id:'chapter-root',trashId:'archived'},'now'));
+ assert.throws(()=>planTrash(c,{action:'archive',kind:'organisation.members',owner:'org-root',id:'member-one',trashId:'archived'},'now'));
+ assert.throws(()=>planTrash(c,{action:'archive',kind:'organisation.hierarchyLevels',owner:'org-root',id:'rank-one',trashId:'archived'},'now'));
+});
+test('archived child prevents archiving its owner, restore requires same owner',()=>{
+ const c=structure(),a=planTrash(c,{action:'archive',kind:'markers',owner:'scene-root',id:'marker-one',trashId:'archived'},'now').campaign;
+ assert.throws(()=>planTrash(a,{action:'archive',kind:'scenes',id:'scene-root',trashId:'other'},'now'));
+ a.atlas.scenes=[];assert.throws(()=>planTrash(a,{action:'restore',trashId:'archived'},'now'));
+});
+test('history event can be archived individually, then empty chapter',()=>{
+ const c=structure();roundtrip(c,'historyEvents','event-one');
+ c.history.events=[];roundtrip(c,'chapters','chapter-root');
 });
