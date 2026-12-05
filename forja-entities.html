@@ -5,7 +5,7 @@
 <header><h1>Registro central de entidades</h1><p>Editor central · Solo ForjaDB candidata. <a href="./forja-db-lab.html">Migración y copias</a></p><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save" disabled>Guardar cambios</button><button id="reload">Recargar candidata</button><button id="undo">Deshacer última edición de entidades</button></header>
 <main><aside><h2>Biblioteca</h2><label>Campaña<select id="campaign"></select></label><label>Tipo<select id="kind"></select></label><label>Buscar<input id="search" type="search"></label><label>Entidades<select id="list" size="15"></select></label><p id="count" class="muted"></p><details id="manualPanel"><summary>Crear ficha manual</summary><form id="manualForm"><label>Nombre<input id="manualName" required maxlength="120"></label><label>Biblioteca<select id="manualKind"></select></label><div id="manualEntryFields"><label>Tipo de Cuaderno<select id="manualType"></select></label><label>Subtipo<select id="manualSubtype"></select></label></div><label id="manualTargetRow">Ubicación o categoría<select id="manualTarget"></select></label><button>Crear ficha</button></form></details><details id="storyCreatePanel"><summary>Crear misión, capítulo o suceso</summary><div id="storyCreate"></div></details><button id="manualUndo" type="button">Deshacer última creación, movimiento, jerarquía o Diario</button><details id="trashPanel"><summary>Papelera <span id="trashCount"></span></summary><p class="muted">Recupera fichas, escenas y registros narrativos retirados de esta campaña. Las imágenes se conservan. Las entradas antiguas no compatibles se muestran sin modificarlas.</p><div id="trashList"></div></details><details><summary>Biblioteca multimedia (solo consulta)</summary><button id="mediaLoad" type="button">Consultar archivos</button><div id="media"></div></details></aside>
 <section><h2 id="title">Selecciona una ficha</h2><div id="panel" hidden>
-<section id="archivePanel" hidden><button type="button" id="archiveCheck">Comprobar referencias</button><button type="button" id="archiveFicha">Mover ficha a la papelera</button><p class="muted" id="archiveHint"></p></section><div id="organizationControls"><button id="duplicateFicha" type="button">Duplicar ficha</button><form id="moveFicha"><label id="moveLabel">Mover a<select id="moveTarget"></select></label><button>Mover ficha</button></form><p id="locationHint" class="muted"></p></div><form id="basicForm"><h2>Ficha</h2><label id="basicNameRow">Nombre / título<input id="basicName" maxlength="500"></label><label id="basicDescriptionRow">Descripción de texto<textarea id="basicDescription" maxlength="100000"></textarea></label><p class="muted" id="basicHint"></p><div id="expandedFields"></div><button id="basicSave" type="submit">Guardar ficha</button><button type="button" id="basicDiscard">Descartar edición de ficha</button><button type="button" id="basicUndo">Deshacer último guardado de ficha</button></form><details><summary>Datos de la ficha original (solo lectura)</summary><pre id="raw"></pre></details>
+<section id="archivePanel" hidden><button type="button" id="archiveCheck">Comprobar referencias</button><button type="button" id="archiveFicha">Mover ficha a la papelera</button><p class="muted" id="archiveHint" role="status"></p><div id="archiveReferences"></div></section><div id="organizationControls"><button id="duplicateFicha" type="button">Duplicar ficha</button><form id="moveFicha"><label id="moveLabel">Mover a<select id="moveTarget"></select></label><button>Mover ficha</button></form><p id="locationHint" class="muted"></p></div><form id="basicForm"><h2>Ficha</h2><label id="basicNameRow">Nombre / título<input id="basicName" maxlength="500"></label><label id="basicDescriptionRow">Descripción de texto<textarea id="basicDescription" maxlength="100000"></textarea></label><p class="muted" id="basicHint"></p><div id="expandedFields"></div><button id="basicSave" type="submit">Guardar ficha</button><button type="button" id="basicDiscard">Descartar edición de ficha</button><button type="button" id="basicUndo">Deshacer último guardado de ficha</button></form><details><summary>Datos de la ficha original (solo lectura)</summary><pre id="raw"></pre></details>
 <section id="storyPanel" hidden class="f-panel"></section><section id="fichaImagePanel" hidden class="f-panel"><h2>Imagen de la ficha</h2><img id="fichaImagePreview" alt="Imagen privada de la ficha" hidden style="max-width:100%;max-height:300px;object-fit:contain"><p id="fichaImageHint" class="muted"></p><label>Imagen nueva<input id="fichaImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><button id="fichaImageSave" type="button">Guardar imagen nueva</button><button id="fichaImageList" type="button">Buscar imagen existente</button><label id="fichaImageExistingRow" hidden>Imagen de la biblioteca<select id="fichaImageExisting"></select></label><button id="fichaImageReuse" type="button" hidden>Usar imagen existente</button><button id="fichaImageRemove" type="button">Quitar imagen de la ficha</button></section><section id="orgStructure" hidden></section><h2>Relaciones</h2><div id="relations"></div>
 <form id="relationForm"><label>Entidad relacionada<select id="target" required></select></label><div class="fields"><label>Tipo de relación<input id="relationType" required placeholder="Conoce, pertenece a, protege…"></label><label>Dirección<select id="direction"><option value="directed">Dirigida</option><option value="bidirectional">Bidireccional</option></select></label></div><label>Descripción<textarea id="relationText"></textarea></label><label>Visibilidad<select id="relationVisibility"><option value="dm">Solo DM</option><option value="public">Pública propuesta</option></select></label><button>Añadir relación</button></form>
 <h2>Apariciones</h2><div id="appearances"></div><form id="appearanceForm"><label>Escena<select id="scene" required></select></label><label>Modo<select id="mode"><option value="manual">Manual</option><option value="always">Permanente</option><option value="scheduled">Programada</option><option value="conditional">Condicionada</option><option value="random">Aleatoria</option></select></label><label>Visibilidad<select id="appearanceVisibility"><option value="dm">DM</option><option value="public">Pública propuesta</option><option value="discovered">Descubierta</option></select></label><div class="fields"><label>X (0–1, opcional)<input id="x" type="number" step="any" min="0" max="1"></label><label>Y (0–1, opcional)<input id="y" type="number" step="any" min="0" max="1"></label></div><button>Añadir aparición</button></form>
@@ -26,7 +26,7 @@ import {renderStory,renderStoryCreate} from './src/story-editor.mjs';
 import {saveStory} from './src/story-service.mjs';
 import {STORY_KINDS} from './src/story-model.mjs';
 import {archiveFicha,restoreFicha} from './src/trash-service.mjs';
-import {TRASH_KINDS,restorableTrash,trashReferencePaths} from './src/trash-model.mjs';
+import {TRASH_KINDS,restorableTrash,trashReferenceReport} from './src/trash-model.mjs';
 import {renderExpanded} from './src/ficha-editor.mjs';
 import {saveBasicFicha,saveExpandedFicha} from './src/developer-service.mjs';
 import {undoLatest} from './src/forja-db.mjs';
@@ -168,6 +168,7 @@ async function storySave(op){
 function renderArchive(e){
  $('archivePanel').hidden=!e||!TRASH_KINDS.includes(e.ref.kind);
  $('archiveHint').textContent='La retirada se bloquea si quedan referencias. No se elimina ninguna imagen.';
+ $('archiveReferences').replaceChildren();
 }
 function renderTrash(){
  const entries=campaignNow()?.trash||[],host=$('trashList');host.replaceChildren();$('trashCount').textContent='('+entries.length+')';
@@ -182,7 +183,34 @@ function renderTrash(){
   host.append(card);
  }
 }
-$('archiveCheck').onclick=()=>{if(!canOrganize()||!selected)return;const ref=registry.get(selected).ref;try{const paths=trashReferencePaths(campaignNow(),ref.kind,ref.id,ref.owner||'');$('archiveHint').textContent=paths.length?'Referencias detectadas ('+paths.length+'): '+paths.slice(0,12).join('; '):'No se han detectado referencias externas. Se volverá a comprobar al guardar.';}catch(e){$('archiveHint').textContent=e.message;}};
+$('archiveCheck').onclick=()=>{
+ if(!canOrganize()||!selected)return;
+ const ref=registry.get(selected).ref,host=$('archiveReferences');host.replaceChildren();
+ try{
+  const report=trashReferenceReport(campaignNow(),ref.kind,ref.id,ref.owner||'');
+  $('archiveHint').textContent=report.length?'Referencias detectadas ('+report.length+'). Revisa las fichas de origen antes de retirar esta ficha. Puede haber coincidencias conservadoras.':'No se han detectado referencias externas. Se volverá a comprobar al guardar.';
+  if(!report.length)return;
+  const list=document.createElement('ol');host.append(list);
+  let offset=0;
+  const more=document.createElement('button');more.type='button';
+  const append=()=>{
+   for(const hit of report.slice(offset,offset+50)){
+    const li=document.createElement('li'),path=document.createElement('code');path.textContent=hit.path;path.style.overflowWrap='anywhere';li.append(path);
+    const key=hit.source?entityKey(hit.source):null,source=key&&registry.get(key);
+    if(source){
+     const b=document.createElement('button');b.type='button';b.textContent='Abrir origen: '+source.label;
+     b.onclick=()=>{if(!canOrganize())return;$('kind').value='';$('search').value='';selected=key;populate();};
+     li.append(document.createTextNode(' '),b);
+    }else{
+     const hint=document.createElement('span');hint.textContent=' · Origen no editable desde el registro central';li.append(hint);
+    }
+    list.append(li);
+   }
+   offset=Math.min(offset+50,report.length);more.hidden=offset===report.length;more.textContent='Mostrar más referencias ('+offset+'/'+report.length+')';
+  };
+  more.onclick=append;host.append(more);append();
+ }catch(e){host.replaceChildren();$('archiveHint').textContent=e.message;}
+};
 $('archiveFicha').onclick=()=>{if(!canOrganize()||!selected)return;const item=registry.get(selected);if(!confirm('¿Mover '+item.label+' a la papelera? Se conservarán sus datos, registros internos e imágenes.'))return;const id=$('campaign').value;action(async()=>{await archiveFicha(db,id,snapshot.revision,item.ref);await load(id);$('trashPanel').open=true;setStatus('Ficha en papelera · revisión '+snapshot.revision);});};
 const params=new URLSearchParams(location.search);
 action(async()=>{db=await openForjaDB();await load(params.get('campaign'),params.get('entity'));});

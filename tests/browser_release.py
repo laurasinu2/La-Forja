@@ -466,6 +466,10 @@ try:
         page.goto(entity_url(ids["parent"]))
         page.locator("#archiveCheck").click()
         assert "Referencias detectadas" in page.locator("#archiveHint").inner_text()
+        page.locator("#archiveReferences").get_by_role("button",name="Abrir origen: Papelera ficha",exact=True).first.click()
+        assert page.locator("#title").inner_text()=="Papelera ficha"
+        assert not page.locator("#archiveReferences").inner_text()
+        page.goto(entity_url(ids["parent"]))
         page.once("dialog",lambda d:d.accept())
         page.locator("#archiveFicha").click()
         page.wait_for_function("document.querySelector('#status').textContent.startsWith('Error: Ficha referenciada')")

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planTrash,trashReferencePaths,restorableTrash} from '../src/trash-model.mjs';
+import {planTrash,trashReferencePaths,trashReferenceReport,restorableTrash} from '../src/trash-model.mjs';
 import {splitProfile,joinProfile,imageRefs} from '../src/forja-db.mjs';
 const source=()=>({id:'c',entries:[{id:'one',name:'One'},{id:'target-ficha',name:'Target',imageId:'im',unknown:{secret:7},vendorItems:[{id:'row-001',name:'Rope'}]},{id:'three',name:'Three'}],world:{characters:[],creatures:[],creatureCategories:[],organisations:[]},trash:[{id:'legacy',kind:'old',label:'Old',payload:{keep:7}}]});
 const archive={action:'archive',kind:'entries',id:'target-ficha',trashId:'archived'};
@@ -63,4 +63,26 @@ test('archived child prevents archiving its owner, restore requires same owner',
 test('history event can be archived individually, then empty chapter',()=>{
  const c=structure();roundtrip(c,'historyEvents','event-one');
  c.history.events=[];roundtrip(c,'chapters','chapter-root');
+});
+
+test('reference report navigates to live child, typed extension source and leaves opaque paths read-only',()=>{
+ const c=structure();
+ c.atlas.scenes[0].markers[0].primaryEntryId='target-ficha';
+ c.entries[2].parentId='target-ficha';
+ c.forjaEntities={relations:[{from:{campaignId:'c',kind:'entries',owner:'',id:'one'},to:{campaignId:'c',kind:'entries',owner:'',id:'target-ficha'}}]};
+ c.trash[0].payload.pointer='target-ficha';c.futureMap={'target-ficha':true};
+ const original=structuredClone(c),report=trashReferenceReport(c,'entries','target-ficha');
+ assert.deepEqual(report.map(x=>x.path),trashReferencePaths(c,'entries','target-ficha'));
+ const at=path=>report.find(x=>x.path===path)?.source;
+ assert.deepEqual(at('campaña.atlas.scenes[0].markers[0].primaryEntryId'),{campaignId:'c',kind:'markers',owner:'scene-root',id:'marker-one'});
+ assert.deepEqual(at('campaña.entries[2].parentId'),{campaignId:'c',kind:'entries',owner:'',id:'three'});
+ assert.deepEqual(at('campaña.forjaEntities.relations[0].to.id'),{campaignId:'c',kind:'entries',owner:'',id:'one'});
+ assert.equal(at('campaña.trash[0].payload.pointer'),null);
+ assert.equal(at('campaña.futureMap.target-ficha'),null);
+ assert.deepEqual(c,original);assert.throws(()=>planTrash(c,archive,'now'));
+});
+test('reference report keeps every match and does not navigate archived sources',()=>{
+ const c=source();c.future=Array.from({length:65},()=>({pointer:'target-ficha'}));
+ const report=trashReferenceReport(c,'entries','target-ficha');
+ assert.equal(report.length,65);assert.ok(report.every(x=>x.source===null));
 });

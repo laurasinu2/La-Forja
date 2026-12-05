@@ -19,29 +19,63 @@ function collection(c,kind,owner=''){
  return c.world?.[kind];
 }
 export function restorableTrash(t){return t?.format===FORMAT&&TRASH_KINDS.includes(t.entityKind)&&typeof t.id==='string'&&typeof t.record?.id==='string'&&Number.isSafeInteger(t.position)&&t.position>=0&&(childKind(t.entityKind)?typeof t.owner==='string'&&!!t.owner:!t.owner);}
-export function trashReferencePaths(c,kind,id,owner=''){
+// Locate the nearest editable live record for each conservative match.
+ // The source is only a navigation hint, never permission to erase a field.
+function referenceSources(c){
+ const sources=new WeakMap(),refs=new Map();
+ function add(kind,list,owner=''){
+  if(!Array.isArray(list))return;
+  for(const record of list){
+   if(!record||typeof record!=='object'||typeof record.id!=='string'||!record.id)continue;
+   const ref={campaignId:c.id,kind,owner,id:record.id};
+   sources.set(record,ref);refs.set(JSON.stringify([kind,owner,record.id]),ref);
+   if(kind==='scenes')add('markers',record.markers,record.id);
+   if(kind==='missions')add('milestones',record.milestones,record.id);
+   if(kind==='organisations')for(const field of ['members','hierarchyLevels','objects'])add('organisation.'+field,record[field],record.id);
+  }
+ }
+ for(const kind of TRASH_KINDS)if(!childKind(kind))add(kind,collection(c,kind));
+ add('players',c.players);add('calendarEvents',c.calendarEvents);
+ const doc=c.forjaEntities;
+ for(const [field,endpoint] of [['relations','from'],['appearances','entity'],['details','entity']]){
+  if(!Array.isArray(doc?.[field]))continue;
+  for(const record of doc[field]){
+   const ref=record?.[endpoint];
+   if(!ref||ref.campaignId!==c.id)continue;
+   const source=refs.get(JSON.stringify([ref.kind,ref.owner||'',ref.id]));
+   if(source)sources.set(record,source);
+  }
+ }
+ return sources;
+}
+export function trashReferenceReport(c,kind,id,owner=''){
  check(TRASH_KINDS.includes(kind)&&typeof id==='string'&&id,'Invalid target');
  const list=collection(c,kind,owner);check(Array.isArray(list),'Missing collection');
  const target=list.find(x=>x.id===id);check(target,'Unknown ficha');
- const found=new Set(),ids=new Set([id]),nested=[target],visited=new Set();
+ const found=new Map(),ids=new Set([id]),nested=[target],visited=new Set(),sources=referenceSources(c);
  while(nested.length){const v=nested.pop();if(!v||typeof v!=='object'||visited.has(v))continue;visited.add(v);if(typeof v.id==='string'&&v.id)ids.add(v.id);for(const x of Object.values(v))if(x&&typeof x==='object')nested.push(x);}
  const longIds=[...ids].filter(k=>k.length>=12);
  // Unknown reference-bearing fields are deliberately scanned too. For short IDs,
  // recognize exact values and common compound key delimiters, not word fragments.
  const matches=v=>ids.has(v)||longIds.some(k=>v.includes(k))||v.split(/[:\s"'\[\]{},/|]/).some(k=>ids.has(k));
- const seen=new Set(),stack=[{v:c,p:'campaña'}];
+ const seen=new Set(),stack=[{v:c,p:'campaña',source:null}];
+ const note=(path,source)=>{if(!found.has(path))found.set(path,{path,source:source?{...source}:null});};
  while(stack.length){
-  const {v,p}=stack.pop();
+  const {v,p,source:parentSource}=stack.pop();
   if(v===target)continue;
-  if(typeof v==='string'){if(matches(v))found.add(p);continue;}
+  if(typeof v==='string'){if(matches(v))note(p,parentSource);continue;}
   if(!v||typeof v!=='object'||seen.has(v))continue;seen.add(v);
+  const source=sources.get(v)||parentSource;
   for(const [k,item] of Object.entries(v)){
    const path=Array.isArray(v)?p+'['+k+']':p+'.'+k;
-   if(!Array.isArray(v)&&matches(k))found.add(path);
-   stack.push({v:item,p:path});
+   if(!Array.isArray(v)&&matches(k))note(path,source);
+   stack.push({v:item,p:path,source});
   }
  }
- return [...found].sort();
+ return [...found.keys()].sort().map(path=>found.get(path));
+}
+export function trashReferencePaths(c,kind,id,owner=''){
+ return trashReferenceReport(c,kind,id,owner).map(item=>item.path);
 }
 export function planTrash(campaign,op,now){
  const c=structuredClone(campaign);
