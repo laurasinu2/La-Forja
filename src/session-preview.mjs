@@ -9,11 +9,12 @@ import {saveAtlas} from './atlas-service.mjs';
 import {lightingFor} from './lighting.mjs';
 import {renderLighting} from './lighting-render.mjs';
 import {createPlayDesk} from './play-desk.mjs';
+import {createProjection} from './projection-controller.mjs';
 const $=id=>document.getElementById(id);
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
 const viewport=$('mapViewport'),stage=$('stage'),img=$('map');
 const status=s=>$('status').textContent=s;
-let playDesk,quickMarker=null,loadedImageId=null;
+let projection,playDesk,quickMarker=null,loadedImageId=null;
 const views=new Map(),viewKey=()=>JSON.stringify([campaign?.id,scene?.id]);
 function button(host,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{if(!busy)fn();};host.append(b);return b;}
 function text(host,value){const p=document.createElement('p');p.textContent=value;host.append(p);}
@@ -86,7 +87,7 @@ function sceneTools(){
  $('discover').textContent=scene.discovered?'Marcar no descubierta':'Descubrir escena';
 }
 async function renderScene(id,keepSelected=null){
- const token=++request;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
+ const token=++request;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);if(oldScene!==scene?.id)projection?.beforeScene();const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
  playDesk?.render();if(!scene){lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
  $('scene').value=scene.id;sceneTools();loadLighting();$('map-empty').textContent='Cargando mapa…';
@@ -98,19 +99,20 @@ async function renderScene(id,keepSelected=null){
  tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:'Ficha móvil',visibility:'dm',token:t}));
  for(const m of all)$('marker-list').append(markerButton(m,false));for(const m of tokens)$('token-list').append(markerButton(m,false));
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){select(m);$('cards').hidden=!cardsOpen;}}
- if(!scene.imageId){$('map-empty').textContent='Esta escena no tiene imagen de fondo.';return;}
- if(reuse){stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);return;}
+ if(!scene.imageId){projection?.update();$('map-empty').textContent='Esta escena no tiene imagen de fondo.';return;}
+ if(reuse){stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();return;}
  try{
   const image=await readCandidateMedia(db,scene.imageId);if(token!==request)return;
   if(!image?.blob){$('map-empty').textContent='No se encontró la imagen de esta escena.';return;}
   url=URL.createObjectURL(image.blob);loadedImageId=scene.imageId;
-  img.onload=()=>{if(token!==request)return;stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);};
+  img.onload=()=>{if(token!==request)return;stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();};
   img.onerror=()=>{if(token!==request)return;release();$('map-empty').textContent='No se pudo mostrar la imagen.';};
   img.alt='Mapa de '+scene.name;img.src=url;
  }catch(e){if(token===request)$('map-empty').textContent='Error: '+e.message;}
 }
 function selectCampaign(id,sceneId,keepSelected){
- campaign=snapshot.profile.campaigns.find(c=>c.id===id)||snapshot.profile.campaigns[0];
+ const previousCampaign=campaign?.id;campaign=snapshot.profile.campaigns.find(c=>c.id===id)||snapshot.profile.campaigns[0];
+ if(previousCampaign!==campaign.id)projection?.beforeScene();
  try{agendaState=campaignDocument(snapshot.profile,campaign.id);}catch(e){agendaState=null;console.warn('Appearance data invalid',e);}
  $('campaign').value=campaign.id;const scenes=campaign.atlas?.scenes||[];options($('scene'),scenes,chooseScene(campaign,sceneId)?.id,s=>s.name||s.id);
  try{const d=clockDate(clockForCampaign(campaign));$('session-time').textContent='Día '+d.day+' · '+String(d.hour).padStart(2,'0')+':'+String(d.minute).padStart(2,'0');$('time-pointer').style.left=d.fraction*100+'%';}
@@ -220,5 +222,6 @@ playDesk=createPlayDesk({getState:()=>({db,snapshot,campaign,scene,busy,placing,
  await locked(async()=>{await fn(db,id,snapshot.revision);await load(id,sid,selection);ok=true;});
  return ok;
 },navigate});
+projection=createProjection({getState:()=>({campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
 const initialParams=new URLSearchParams(location.search);
 await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene')));
