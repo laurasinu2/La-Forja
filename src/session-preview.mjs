@@ -6,7 +6,7 @@ import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment} from './atlas-model.mjs';
 import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
-import {MARKER_TYPES,canCreateMarkerSheet} from './atlas-authoring.mjs';
+import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData} from './atlas-authoring.mjs';
 import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs';
 import {lightingFor} from './lighting.mjs';
 import {renderLighting,fogMask} from './lighting-render.mjs';
@@ -243,6 +243,15 @@ function markerEditForm(host,m){
  const sheetRows=[[encode('',''),'Sin ficha principal'],...(campaign.entries||[]).map(e=>[encode('notebook',e.id),'Cuaderno · '+(e.name||e.id)]),...(campaign.atlas?.markerSheets||[]).map(e=>[encode('internal',e.id),'Ficha interna · '+(e.name||e.id)])];
  if(!sheetRows.some(r=>r[0]===sheetInitial))sheetRows.unshift([sheetInitial,'Referencia anterior (conservar)']);
  for(const [v,t] of sheetRows)sheet.add(new Option(t,v));sheet.value=sheetInitial;sheetWrap.append(sheet);form.append(sheetWrap);
+ const worldWrap=document.createElement('label'),world=document.createElement('select');worldWrap.textContent='Referencia de Mundo';world.setAttribute('aria-label','Referencia de Mundo');
+ const worldInitial=encode(m.worldRefType||'',m.worldRefId||''),worldRows=[[encode('',''),'Sin referencia de Mundo']];
+ for(const [type,kind] of Object.entries(WORLD_LINK_KINDS)){
+  const label={character:'PNJ',creature:'Bestiario',organisation:'Organización'}[type];
+  for(const e of campaign.world?.[kind]||[])worldRows.push([encode(type,e.id),label+' · '+(e.name||e.id)]);
+ }
+ if(!worldRows.some(r=>r[0]===worldInitial))worldRows.unshift([worldInitial,'Referencia anterior (conservar)']);
+ for(const [v,t] of worldRows)world.add(new Option(t,v));world.value=worldInitial;worldWrap.append(world);form.append(worldWrap);
+ text(form,'La referencia de Mundo es independiente de las fichas del Cuaderno y las internas. Cambiarla no modifica la ficha original.');
  const relatedWrap=document.createElement('label'),related=document.createElement('select');relatedWrap.textContent='Fichas relacionadas (selección múltiple)';related.multiple=true;related.size=5;
  const priorRelated=Array.isArray(m.relatedEntryIds)?m.relatedEntryIds:[],relatedRows=(campaign.entries||[]).map(e=>[e.id,e.name||e.id]);
  for(const id of priorRelated)if(typeof id==='string'&&id&&!relatedRows.some(r=>r[0]===id))relatedRows.push([id,'Referencia anterior · '+id]);
@@ -253,7 +262,7 @@ function markerEditForm(host,m){
  text(form,'Cambiar la ficha principal no elimina las relacionadas. Puedes desmarcarlas explícitamente; la nueva ficha principal del Cuaderno se añade a la selección. Los registros de origen no se borran.');
  const wrap=document.createElement('label'),size=document.createElement('input');wrap.textContent='Tamaño del símbolo';size.type='number';size.min='.25';size.max='8';size.step='.25';size.value=String(m.mapSize??1);wrap.append(size);form.append(wrap);
  const save=document.createElement('button');save.textContent='Guardar propiedades';form.append(save);
- form.onsubmit=e=>{e.preventDefault();const patch={};for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(size.value!==String(m.mapSize??1))patch.mapSize=size.valueAsNumber;if(sheet.value!==sheetInitial){const [mode,id]=JSON.parse(sheet.value);patch.sheetLink={mode,id};}if(!related.disabled&&JSON.stringify(relatedSelection())!==relatedInitial)patch.relatedEntryIds=relatedSelection();if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
+ form.onsubmit=e=>{e.preventDefault();const patch={};for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(size.value!==String(m.mapSize??1))patch.mapSize=size.valueAsNumber;if(sheet.value!==sheetInitial){const [mode,id]=JSON.parse(sheet.value);patch.sheetLink={mode,id};}if(!related.disabled&&JSON.stringify(relatedSelection())!==relatedInitial)patch.relatedEntryIds=relatedSelection();if(world.value!==worldInitial){const [type,id]=JSON.parse(world.value);const resetOverrides=hasLocalCreatureData(m);if(resetOverrides&&!confirm('¿Cambiar referencia de Mundo y reiniciar los datos locales de la criatura? Puedes deshacer este guardado.'))return;patch.worldLink={type,id,resetOverrides};}if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
 }
 function loadAuthor(){
  if(!campaign)return;

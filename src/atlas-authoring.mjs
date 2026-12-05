@@ -91,10 +91,15 @@ export function renameAtlas(c,op){
  return next;
 }
 
+export const WORLD_LINK_KINDS=Object.freeze({character:'characters',creature:'creatures',organisation:'organisations'});
+export function hasLocalCreatureData(marker){
+ const v=marker.worldCreatureOverrides;
+ return v!=null&&(typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>0);
+}
 export function editMarker(campaign,op){
  const c=structuredClone(campaign),s=find(c.atlas?.scenes,op.sceneId),m=find(s?.markers,op.markerId);check(m,'Unknown marker');
  const p=op.patch||{};
- check(Object.keys(p).every(k=>['category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds'].includes(k)),'Unsupported marker field');
+ check(Object.keys(p).every(k=>['category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds','worldLink'].includes(k)),'Unsupported marker field');
  if(Object.hasOwn(p,'category')){check(Object.hasOwn(MARKER_TYPES,p.category),'Invalid category');if(p.category!==m.category){m.category=p.category;m.icon=MARKER_TYPES[p.category];}}
  if(Object.hasOwn(p,'visibility')){check(['dm','visible','discovered'].includes(p.visibility),'Invalid visibility');m.visibility=p.visibility;}
  if(Object.hasOwn(p,'disposition')){check(['neutral','ally','enemy'].includes(p.disposition),'Invalid disposition');m.disposition=p.disposition;}
@@ -118,17 +123,42 @@ export function editMarker(campaign,op){
   m.relatedEntryIds??=[];check(Array.isArray(m.relatedEntryIds),'Invalid existing related entries');
   if(!m.relatedEntryIds.includes(m.primaryEntryId))m.relatedEntryIds.push(m.primaryEntryId);
  }
+ let worldChanged=false;
+ if(Object.hasOwn(p,'worldLink')){
+  const w=p.worldLink;
+  check(w&&Object.keys(w).every(k=>['type','id','resetOverrides'].includes(k))&&typeof w.id==='string'&&(w.type===''||Object.hasOwn(WORLD_LINK_KINDS,w.type))&&(w.resetOverrides===undefined||typeof w.resetOverrides==='boolean'),'Invalid world link');
+  if(w.type)check(w.id&&find(c.world?.[WORLD_LINK_KINDS[w.type]],w.id),'Unknown world entity');
+  else check(!w.id,'Unexpected world ID');
+  worldChanged=w.type!==(m.worldRefType||'')||w.id!==(m.worldRefId||'');
+  if(worldChanged){
+   check(!c.forjaCombat?.active,'Finaliza el combate antes de cambiar la referencia de Mundo');
+   check(!hasLocalCreatureData(m)||w.resetOverrides===true,'Confirma el reinicio de los datos locales de la criatura');
+   Object.assign(m,{worldRefType:w.type,worldRefId:w.id,worldCreatureOverrides:{}});
+  }
+ }
  if(c.forjaEntities){
   const profile={activeCampaignId:c.id,campaigns:[c]},registry=buildRegistry(profile),derived=legacyExtensions(profile,c.id,registry).document;
   const key=entityKey({campaignId:c.id,kind:'markers',owner:s.id,id:m.id}),d=c.forjaEntities;
   const types=new Set();
   if(Object.hasOwn(p,'targetSceneId'))types.add('acceso');
   if(Object.hasOwn(p,'sheetLink'))for(const type of ['ficha vinculada','ficha interna'])types.add(type);
+  if(worldChanged)types.add('representa');
   if(types.size){
    // Replace only the relevant derived links; independently authored relations survive.
    d.relations=d.relations.filter(r=>!(entityKey(r.from)===key&&types.has(r.type)&&r.id.startsWith('["legacy",'+JSON.stringify(r.type)+',')));
    const ids=new Set(d.relations.map(r=>r.id));
    for(const r of derived.relations)if(entityKey(r.from)===key&&types.has(r.type)&&!ids.has(r.id)){d.relations.push(r);ids.add(r.id);}
+  }
+  if(worldChanged){
+   const canonicalId=JSON.stringify(['legacy-appearance',s.id,m.id]);
+   const linked=d.appearances.filter(a=>a.legacyMarker&&entityKey(a.legacyMarker)===key);
+   const canonicalFields=['id','entity','scene','position','mode','visibility','legacyMarker','unlockEventId'];
+   check(linked.every(a=>a.id===canonicalId&&Object.keys(a).every(k=>canonicalFields.includes(k))),'La aparición vinculada contiene personalizaciones; revisa Entidades antes de cambiarla');
+   d.appearances=d.appearances.filter(a=>!linked.includes(a));
+   for(const a of derived.appearances)if(a.id===canonicalId){
+    check(!d.appearances.some(x=>x.id===a.id),'Appearance ID collision');
+    d.appearances.push(a);
+   }
   }
   for(const a of d.appearances||[])if(a.legacyMarker&&entityKey(a.legacyMarker)===key){
    if(Object.hasOwn(p,'visibility'))a.visibility=m.visibility==='dm'?'dm':m.visibility==='visible'?'public':'discovered';

@@ -90,3 +90,32 @@ test('internal sheet creation supports specialised categories and refuses unsupp
  const p=source(),m=p.campaigns[0].atlas.scenes[0].markers[0],op={type:'createMarkerSheet',sceneId:'s',markerId:'m',id:'inner',name:'Ficha'};
  m.category='city';assert.throws(()=>planAtlasCreate(p,'c',op,'now'));m.category='npc';m.primaryEntryId='e';assert.throws(()=>planAtlasCreate(p,'c',op,'now'));
 });
+
+test('World marker link synchronizes only derived relations and appearances',()=>{
+ const p=source(),c=p.campaigns[0],m=c.atlas.scenes[0].markers[0];
+ c.world={characters:[{id:'p',name:'PNJ'}],creatures:[{id:'wolf',name:'Lobo'}],organisations:[{id:'org',name:'Gremio'}]};
+ m.primaryEntryId='e';m.sheetMode='notebook';m.relatedEntryIds=['e'];
+ c.forjaEntities=campaignDocument(p,'c').document;
+ const marker={campaignId:'c',kind:'markers',owner:'s',id:'m'},person={campaignId:'c',kind:'characters',owner:'',id:'p'},scene={campaignId:'c',kind:'scenes',owner:'',id:'s'};
+ c.forjaEntities.relations.push({id:'manual',from:marker,to:person,type:'representa',description:'Manual',direction:'directed',visibility:'dm'});
+ c.forjaEntities.appearances.push({id:'manual-appearance',entity:person,scene,position:null,mode:'manual',visibility:'dm'});
+ const patch=worldLink=>({sceneId:'s',markerId:'m',patch:{worldLink}});
+ const n=editMarker(c,patch({type:'character',id:'p'})),x=n.atlas.scenes[0].markers[0];
+ assert.equal(x.worldRefId,'p');assert.equal(x.primaryEntryId,'e');assert.deepEqual(n.world,c.world);
+ assert.equal(n.forjaEntities.relations.filter(r=>r.type==='representa').length,2);
+ assert.equal(n.forjaEntities.appearances.find(a=>a.legacyMarker).entity.id,'p');
+ assert.deepEqual(n.forjaEntities.appearances.find(a=>a.legacyMarker).position,{x:m.x,y:m.y});
+ const k=editMarker(n,patch({type:'creature',id:'wolf'}));
+ assert.equal(k.forjaEntities.appearances.find(a=>a.legacyMarker).entity.id,'wolf');
+ const u=editMarker(k,patch({type:'',id:''}));
+ assert.equal(u.forjaEntities.appearances.length,1);assert.equal(u.forjaEntities.appearances[0].id,'manual-appearance');
+ assert.equal(u.forjaEntities.relations.filter(r=>r.type==='representa').length,1);assert.equal(u.forjaEntities.relations.find(r=>r.type==='representa').id,'manual');
+ assert.equal(u.atlas.scenes[0].markers[0].worldRefId,'');assert.equal(m.worldRefId,undefined);
+ assert.throws(()=>editMarker(c,patch({type:'character',id:'missing'})));
+ assert.throws(()=>editMarker(c,patch({type:'__proto__',id:'p'})));
+ k.atlas.scenes[0].markers[0].worldCreatureOverrides={hp:1};
+ assert.throws(()=>editMarker(k,patch({type:'organisation',id:'org'})));
+ assert.deepEqual(editMarker(k,patch({type:'organisation',id:'org',resetOverrides:true})).atlas.scenes[0].markers[0].worldCreatureOverrides,{});
+ k.forjaEntities.appearances.find(a=>a.legacyMarker).routine={priority:2};
+ assert.throws(()=>editMarker(k,patch({type:'',id:'',resetOverrides:true})));
+});

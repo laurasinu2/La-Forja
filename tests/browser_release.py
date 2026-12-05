@@ -609,6 +609,26 @@ try:
         assert page.locator("#expandedFields").get_by_label("Dificultad para desactivar",exact=True).input_value()=="18"
         assert not errors, errors
         print("Specialized internal sheet editors and persistence checked", flush=True)
+        world_id=page.evaluate("""async () => {
+          const d=await import('./src/forja-db.mjs'),f=await import('./src/ficha-authoring-service.mjs'),db=await d.openForjaDB();
+          try{const s=await d.readCandidateProfile(db);return (await f.createManualFicha(db,'a',s.revision,{kind:'characters',name:'PNJ de vínculo'})).ref.id;}finally{db.close();}
+        }""")
+        page.goto(base+"forja-session.html?campaign=a&scene=s")
+        wait_map()
+        page.locator("#marker-list").get_by_role("button",name="Marcador secret",exact=True).click()
+        page.locator("#markerActions").get_by_text("Propiedades del marcador",exact=True).click()
+        page.locator("#markerActions").get_by_label("Referencia de Mundo",exact=True).select_option(__import__("json").dumps(["character",world_id],separators=(",",":")))
+        page.locator("#markerActions").get_by_role("button",name="Guardar propiedades").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        assert page.evaluate("""async id => {
+          const d=await import('./src/forja-db.mjs'),db=await d.openForjaDB();
+          try{const s=await d.readCandidateProfile(db),c=s.profile.campaigns.find(x=>x.id==='a'),m=c.atlas.scenes.find(x=>x.id==='s').markers.find(x=>x.id==='special-marker-secret');return m.worldRefId===id&&m.internalSheetId==='special-sheet-secret'&&c.forjaEntities.appearances.some(a=>a.entity.id===id&&a.legacyMarker?.id===m.id);}finally{db.close();}
+        }""",world_id)
+        page.once("dialog",lambda dialog:dialog.accept())
+        page.locator("#undoAtlas").click()
+        page.wait_for_function("""async () => {const d=await import('./src/forja-db.mjs'),db=await d.openForjaDB();try{const s=await d.readCandidateProfile(db);return !s.profile.campaigns.find(x=>x.id==='a').atlas.scenes.find(x=>x.id==='s').markers.find(x=>x.id==='special-marker-secret').worldRefId;}finally{db.close();}}""")
+        assert not errors, errors
+        print("World reference edit, derived appearance and undo checked", flush=True)
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
         assert page.locator("a[href='./legacy.html']").count() == 1
