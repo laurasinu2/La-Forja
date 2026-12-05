@@ -252,7 +252,8 @@
   async function getRecentObjectAssets(objectType, { fresh = false } = {}) {
     if (!objectType) return [];
     if (!fresh && recentObjectAssetsCache.has(objectType)) return recentObjectAssetsCache.get(objectType);
-    const ordered = (await getAllObjectAssetsForType(objectType)).slice(0, OBJECT_LIBRARY_LIMIT);
+    const all = await getAllObjectAssetsForType(objectType);
+    const ordered = app.candidateDungeon ? all : all.slice(0, OBJECT_LIBRARY_LIMIT);
     recentObjectAssetsCache.set(objectType, ordered);
     return ordered;
   }
@@ -261,7 +262,7 @@
     if (!objectType || !rasterized?.dataUrl) return;
     const now = Date.now();
     const record = {
-      id: `${objectType}:${hashAssetSource(rasterized.dataUrl)}`,
+      id: app.candidateDungeon ? `${objectType}:${Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(rasterized.dataUrl))),b=>b.toString(16).padStart(2,'0')).join('')}` : `${objectType}:${hashAssetSource(rasterized.dataUrl)}`,
       objectType,
       name: String(name || "Imagen importada").slice(0, 180),
       mime: "image/png",
@@ -275,16 +276,18 @@
     const db = await openObjectLibraryDb();
     await new Promise((resolve, reject) => {
       const transaction = db.transaction(OBJECT_LIBRARY_STORE, "readwrite");
-      transaction.objectStore(OBJECT_LIBRARY_STORE).put(record);
+      const store=transaction.objectStore(OBJECT_LIBRARY_STORE);
+      if(app.candidateDungeon){const request=store.get(record.id);request.onsuccess=()=>{const old=request.result;if(old&&old.dataUrl!==record.dataUrl){transaction.abort();return;}if(!old)store.add(record);};}else store.put(record);
+      transaction.onabort=()=>reject(transaction.error||new Error('No se pudo guardar la imagen'));
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
     });
     recentObjectAssetsCache.delete(objectType);
     const all = await getAllObjectAssetsForType(objectType);
-    if (all.length > OBJECT_LIBRARY_LIMIT) {
+    if (!app.candidateDungeon && all.length > OBJECT_LIBRARY_LIMIT) {
       await Promise.all(all.slice(OBJECT_LIBRARY_LIMIT).map(asset => deleteRecentObjectAsset(asset.id, objectType, { refresh: false })));
     }
-    recentObjectAssetsCache.set(objectType, all.slice(0, OBJECT_LIBRARY_LIMIT));
+    recentObjectAssetsCache.set(objectType, app.candidateDungeon ? all : all.slice(0, OBJECT_LIBRARY_LIMIT));
   }
 
   async function migrateProjectObjectImagesToLibrary(data) {

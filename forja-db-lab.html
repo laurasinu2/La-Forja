@@ -6,9 +6,10 @@
 <button id="repair">Recuperar imágenes vacías del ZIP original</button> <button id="integrity">Verificar integridad actual</button> <button id="export">Exportar y verificar copia actual</button> <button id="original">Recuperar ZIP original</button>
 <pre id="status" role="status" aria-live="polite">Preparado. No se ha iniciado ninguna migración.</pre>
 <small>La copia contiene únicamente lo que exportó la instalación anterior. Conserva tu ZIP original fuera del navegador. Comparar con la copia original solo debe coincidir antes de editar. La comprobación de integridad actual y la exportación verificada son apropiadas después de editar. No importes una copia candidata en la aplicación antigua.</small>
-</section></main><script type="module">
+</section><section class="f-panel"><h2>Biblioteca de objetos de mazmorra</h2><p>La biblioteca de imágenes recientes se guarda aparte del ZIP de campaña. Copia los archivos de la instalación antigua del mismo navegador sin modificarlos, o importa una copia JSON. No se reemplazan registros existentes ni se recortan automáticamente los archivos importados. Exporta esta biblioteca por separado.</p><button id="libraryMigrate">Copiar biblioteca antigua</button><button id="libraryExport">Exportar biblioteca JSON</button><label>Importar biblioteca JSON <input id="libraryFile" type="file" accept=".json,application/json"></label><button id="libraryImport">Importar biblioteca</button><p id="libraryStatus" role="status">Sin cambios.</p></section></main><script type="module">
 import {openForjaDB,readOriginal} from './src/forja-db.mjs';
 import {importBackup,verifyCandidate,verifyCurrent,verifiedExport,recoverEmptyMedia} from './src/backup-zip.mjs';
+import {migrateObjectLibrary,exportObjectLibrary,importObjectLibrary} from './src/dungeon-library.mjs';
 const $=id=>document.getElementById(id);let db;
 async function perform(fn){document.querySelectorAll('button').forEach(b=>b.disabled=true);$('status').textContent='Procesando…';try{db??=await openForjaDB();$('status').textContent=await fn();}catch(e){$('status').textContent='Error: '+e.message;}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
@@ -18,4 +19,11 @@ $('repair').onclick=()=>{if(confirm('Recuperar únicamente imágenes vacías des
 $('integrity').onclick=()=>perform(async()=>JSON.stringify(await verifyCurrent(db),null,2));
 $('export').onclick=()=>perform(async()=>{download(await verifiedExport(db),'forja-candidata.zip');return 'ZIP candidato comprobado y preparado.';});
 $('original').onclick=()=>perform(async()=>{const {originalZip}=await readOriginal(db);if(!originalZip)throw Error('No hay ZIP original archivado');download(originalZip,'forja-original.zip');return 'ZIP original preparado.';});
+async function libraryWork(fn){
+ const buttons=['libraryMigrate','libraryExport','libraryImport'];for(const id of buttons)$(id).disabled=true;
+ $('libraryStatus').textContent='Procesando…';try{$('libraryStatus').textContent=await fn();}catch(e){$('libraryStatus').textContent='Error: '+e.message;}finally{for(const id of buttons)$(id).disabled=false;}
+}
+$('libraryMigrate').onclick=()=>{if(confirm('¿Copiar la biblioteca antigua sin modificarla?'))libraryWork(async()=>JSON.stringify(await migrateObjectLibrary()));};
+$('libraryExport').onclick=()=>libraryWork(async()=>{download(await exportObjectLibrary(),'forja-biblioteca-objetos.json');return 'Copia de biblioteca preparada.';});
+$('libraryImport').onclick=()=>libraryWork(async()=>JSON.stringify(await importObjectLibrary($('libraryFile').files[0])));
 </script></body></html>

@@ -241,6 +241,28 @@ try:
         persisted = page.evaluate("""async () => {const m=await import('./src/forja-db.mjs'),db=await m.openForjaDB();try{const p=await m.readCandidateProfile(db),s=p.profile.campaigns.find(c=>c.id==='a').atlas.scenes.find(s=>s.id===new URLSearchParams(location.search).get('scene'));const image=await m.readCandidateMedia(db,s.imageId);return s.sourceType==='dungeon'&&s.mapProject.elements.some(e=>e.type==='room')&&image.blob.size>0&&s.fogBase==='covered';}finally{db.close();}}""")
         assert persisted, "Dungeon project and PNG were not persisted"
         print("Dungeon editor room, atomic PNG and return to Atlas checked", flush=True)
+        library_checks = page.evaluate("""async () => {
+          const lib=await import('./src/dungeon-library.mjs');
+          const results=[];const check=(v,m)=>{if(!v)throw Error(m);results.push(m);};
+          const canvas=document.createElement('canvas');canvas.width=12;canvas.height=12;canvas.getContext('2d').fillRect(0,0,12,12);
+          const asset={id:'table:original',objectType:'table',name:'Fixture',mime:'image/png',dataUrl:canvas.toDataURL('image/png'),width:12,height:12,aspect:1,createdAt:1,updatedAt:2,unknown:'preserve'};
+          check((await lib.migrateObjectLibrary()).noSource===true,'missing legacy library does not create it');
+          const db=await new Promise((ok,no)=>{const r=indexedDB.open('forja-object-image-library',1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore('assets',{keyPath:'id'});s.createIndex('objectType','objectType');s.createIndex('updatedAt','updatedAt');};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+          await new Promise((ok,no)=>{const tx=db.transaction('assets','readwrite');tx.objectStore('assets').add(asset);tx.oncomplete=ok;tx.onabort=()=>no(tx.error);});
+          check((await lib.migrateObjectLibrary()).added===1,'copy library asset');
+          check((await lib.migrateObjectLibrary()).skipped===1,'copy idempotent');
+          const file=await lib.exportObjectLibrary(),archive=JSON.parse(await file.text());
+          check(archive.records.length===1&&JSON.stringify(archive.records[0])===JSON.stringify(asset),'archive preserves metadata and bytes');
+          check((await lib.importObjectLibrary(file)).skipped===1,'archive reimport idempotent');
+          canvas.getContext('2d').clearRect(0,0,12,12);
+          const other={...asset,dataUrl:canvas.toDataURL('image/png')};let rejected=false;
+          try{await lib.mergeObjectLibrary([{...asset,id:'table:new'},other]);}catch{rejected=true;}
+          check(rejected&&JSON.parse(await (await lib.exportObjectLibrary()).text()).records.length===1,'collision rejects entire merge');
+          const untouched=await new Promise((ok,no)=>{const r=db.transaction('assets','readonly').objectStore('assets').get(asset.id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});db.close();
+          check(JSON.stringify(untouched)===JSON.stringify(asset),'legacy asset unchanged');
+          return results;
+        }""")
+        print("Object library:", library_checks, flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
