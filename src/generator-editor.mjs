@@ -3,10 +3,11 @@ import {buildRegistry,entityKey} from './entities.mjs';
 import {TEMPLATES,templateFor} from './generator-templates.mjs';
 import {generateDraft,validateDraft} from './generator-engine.mjs';
 import {generatorContext,planGenerated} from './generator-model.mjs';
-import {saveGenerated} from './generator-service.mjs';
+import {generateChain,planChain} from './generator-chain.mjs';
+import {saveGenerated,saveGeneratedChain} from './generator-service.mjs';
 import {entityLink} from './developer-model.mjs';
 const $=id=>document.getElementById(id);
-let db,snapshot,registry,campaignId,draft=null,locks=[],busy=false,controls=new Map();
+let db,snapshot,registry,campaignId,draft=null,batch=null,locks=[],busy=false,controls=new Map();
 const status=s=>$('status').textContent=s;
 const template=()=>templateFor($('template').value);
 function options(id,rows,selected=''){const e=$(id);e.replaceChildren();for(const [v,t] of rows)e.add(new Option(t,v));if(rows.some(r=>r[0]===selected))e.value=selected;}
@@ -15,7 +16,7 @@ function context(){
  return generatorContext(registry,campaignId,refs);
 }
 function values(){return Object.fromEntries([...controls].map(([k,e])=>[k,e.value]));}
-function reset(){draft=null;locks=[];controls.clear();$('fields').replaceChildren();$('save').disabled=true;$('context').textContent='';}
+function reset(){batch=null;$('chainPanel').hidden=true;$('chainPreview').replaceChildren();draft=null;locks=[];controls.clear();$('fields').replaceChildren();$('save').disabled=true;$('context').textContent='';}
 function draw(){
  const oldLocks=new Set(locks);controls.clear();$('fields').replaceChildren();
  for(const f of template().fields){
@@ -27,6 +28,7 @@ function draw(){
 }
 function generate(mode){
  if(busy)return;
+ if(batch){if(!allowDiscard())return;reset();}
  try{
   const seed=mode==='new'||!$('seed').value.trim()?crypto.randomUUID():$('seed').value;
   const previous=draft?values():{};
@@ -46,11 +48,11 @@ async function load(id){
  options('campaign',snapshot.profile.campaigns.map(c=>[c.id,c.campaignName||c.id]),campaignId);contextOptions();reset();$('work').hidden=false;status('Revisión '+snapshot.revision+' · generación privada');
 }
 async function locked(fn){if(busy)return;busy=true;$('work').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('work').inert=false;}}
-function allowDiscard(){return !draft||confirm('Descartar borrador sin guardar?');}
+function allowDiscard(){return (!draft&&!batch)||confirm('Descartar borrador sin guardar?');}
 $('campaign').onchange=()=>{if(!allowDiscard()){$('campaign').value=campaignId;return;}campaignId=$('campaign').value;contextOptions();reset();$('saved').replaceChildren();};
 let oldTemplate='character';options('template',Object.values(TEMPLATES).map(t=>[t.id,t.label]),oldTemplate);
 $('template').onchange=()=>{if(!allowDiscard()){$('template').value=oldTemplate;return;}oldTemplate=$('template').value;reset();};
-for(const id of ['location','organisation','scene'])$(id).onchange=()=>{if(draft){const old=draft.context[id];if(!allowDiscard()){$(id).value=old?entityKey(old):'';return;}reset();status('Contexto cambiado. Genera un nuevo borrador.');}};
+for(const id of ['location','organisation','scene'])$(id).onchange=()=>{if(batch){reset();status('Contexto cambiado. Genera un nuevo conjunto.');return;}if(draft){const old=draft.context[id];if(!allowDiscard()){$(id).value=old?entityKey(old):'';return;}reset();status('Contexto cambiado. Genera un nuevo borrador.');}};
 $('generate').onclick=()=>generate('new');$('same').onclick=()=>generate('same');$('fill').onclick=()=>generate('fill');
 $('discard').onclick=()=>{if(allowDiscard())reset();};
 $('refresh').onclick=()=>{if(allowDiscard())locked(()=>load(campaignId));};
@@ -60,5 +62,20 @@ $('save').onclick=()=>{if(!draft||busy)return;try{
  if(!confirm('Crear esta ficha y sus vínculos en la campaña candidata?'))return;
  locked(async()=>{const result=await saveGenerated(db,campaignId,snapshot.revision,approved);reset();const a=document.createElement('a');a.textContent='Abrir ficha creada';a.href=entityLink(result.ref);$('saved').replaceChildren(a);await load(campaignId);status('Ficha guardada · revisión '+result.revision);});
  }catch(e){status('Error: '+e.message);}};
-window.addEventListener('beforeunload',e=>{if(draft||busy){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(draft||batch||busy){e.preventDefault();e.returnValue='';}});
+$('chainGenerate').onclick=()=>{
+ if(busy||!allowDiscard())return;
+ try{
+  const seed=crypto.randomUUID(),ctx=context();
+  const next=generateChain(snapshot.profile,campaignId,{seed,context:ctx,existing:$('chainExisting').checked},()=>crypto.randomUUID(),new Date().toISOString());
+  planChain(snapshot.profile,campaignId,next,new Date().toISOString());
+  reset();batch=next;$('chainPanel').hidden=false;
+  for(const s of batch.steps){const row=document.createElement('article'),title=document.createElement('h3'),p=document.createElement('p');title.textContent=templateFor(s.draft.templateId).label+' · '+s.draft.values.name;p.textContent=s.draft.values.description;row.append(title,p);$('chainPreview').append(row);}
+  status('Conjunto de '+batch.steps.length+' fichas preparado. Nada guardado.');
+ }catch(e){status('Error: '+e.message);}
+};
+$('chainDiscard').onclick=()=>{if(allowDiscard())reset();};
+$('chainSave').onclick=()=>{if(!batch||busy||!confirm('Crear todas las fichas y relaciones propuestas?'))return;
+ const approved=batch;locked(async()=>{const result=await saveGeneratedChain(db,campaignId,snapshot.revision,approved);reset();$('saved').replaceChildren();for(const ref of result.refs){const a=document.createElement('a');a.textContent='Abrir '+ref.kind+' · '+approved.steps.find(s=>s.id===ref.id)?.draft.values.name;a.href=entityLink(ref);const p=document.createElement('p');p.append(a);$('saved').append(p);}await load(campaignId);status('Conjunto guardado · revisión '+result.revision);});
+};
 await locked(async()=>{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));});

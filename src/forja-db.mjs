@@ -355,27 +355,37 @@ export async function undoCombat(db,campaignId,expectedRevision){
  });
 }
 
-// Append only: existing records must be byte-for-byte equivalent as JSON values.
+// Append-only generation, including atomic batches. No existing records may change.
+export function validateGeneratedAppend(before,old,next,all,newRefs){
+ const paths={entries:'entries',characters:'world.characters',creatures:'world.creatures',organisations:'world.organisations',missions:'diary.missions'};
+ insist(Array.isArray(newRefs)&&newRefs.length>0&&newRefs.length<=50,'Invalid generation batch');
+ const map=new Map(all.map(r=>[JSON.stringify(r.key),r])),keys=new Set(newRefs.map(r=>JSON.stringify([r.campaignId,r.kind,r.owner||'',r.id])));
+ insist(keys.size===newRefs.length&&all.length===old.length+keys.size&&map.size===all.length,'Unexpected record count');
+ for(const r of old)insist(!keys.has(JSON.stringify(r.key))&&equal(r,map.get(JSON.stringify(r.key))),'Existing record modified');
+ const added=all.filter(r=>keys.has(JSON.stringify(r.key)));
+ insist(added.length===keys.size,'Missing generated records');
+ const expected=copy(before.collections);
+ for(const r of added){
+  insist(r.campaignId===before.id&&own(paths,r.kind)&&r.owner===''&&Object.values(r.children).every(x=>Array.isArray(x)&&x.length===0),'Unsupported generated record');
+  const path=paths[r.kind];expected[path]??=[];expected[path].push(r.id);
+ }
+ insist(equal(next.collections,expected)&&equal(next.preferences,before.preferences)&&equal(next.playState,before.playState),'Unexpected collection change');
+ const a=copy(before.value),b=copy(next.value);delete a.forjaEntities;delete b.forjaEntities;
+ for(const k of ['world','diary'])if(!own(a,k)&&equal(b[k],{}))delete b[k];
+ insist(equal(a,b),'Unexpected campaign change');
+ return added;
+}
 export async function appendGenerated(db,campaignId,expectedRevision,campaign,newRef){
- insist(campaign.id===campaignId&&newRef.campaignId===campaignId,'Wrong campaign');
- const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0],key=JSON.stringify([campaignId,newRef.kind,newRef.owner||'',newRef.id]);
+ const refs=Array.isArray(newRef)?newRef:[newRef];
+ insist(campaign.id===campaignId&&refs.every(r=>r.campaignId===campaignId),'Wrong campaign');
+ const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
  return run(db,['meta','campaigns','records','revisions','media'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
-  const old=await req(records.index('byCampaign').getAll(campaignId)),map=new Map(parts.records.map(r=>[JSON.stringify(r.key),r]));
-  insist(parts.records.length===old.length+1&&map.has(key)&&!old.some(r=>JSON.stringify(r.key)===key),'Expected one new record');
-  for(const r of old)insist(equal(r,map.get(JSON.stringify(r.key))),'Existing record modified');
-  const added=map.get(key);insist(['entries','characters'].includes(added.kind)&&added.owner===''&&Object.keys(added.children).length===0,'Unsupported generated record');
-  const path=added.kind==='entries'?'entries':'world.characters';
-  const expected={...before.collections,[path]:[...(before.collections[path]||[]),added.id]};
-  insist(equal(next.collections,expected)&&equal(next.preferences,before.preferences)&&equal(next.playState,before.playState),'Unexpected collection change');
-  const beforeValue=copy(before.value),nextValue=copy(next.value);
-  delete beforeValue.forjaEntities;delete nextValue.forjaEntities;
-  if(added.kind==='characters'&&!own(beforeValue,'world')&&equal(nextValue.world,{}))delete nextValue.world;
-  insist(equal(beforeValue,nextValue),'Unexpected campaign change');
-  for(const imageId of imageRefs(added.value))insist(await req(tx.objectStore('media').get(imageId)),'Missing image');
-  const revision=head.revision+1;records.add(added);campaigns.put(next);history.add({revision,kind:'generated',campaignId,before,addedKey:added.key,at:Date.now()});meta.put({...head,revision});return revision;
+  const old=await req(records.index('byCampaign').getAll(campaignId)),added=validateGeneratedAppend(before,old,next,parts.records,refs);
+  for(const r of added)for(const imageId of imageRefs(r.value))insist(await req(tx.objectStore('media').get(imageId)),'Missing image');
+  const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:'generated',campaignId,before,addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
 export async function undoGenerated(db,campaignId,expectedRevision){
@@ -383,6 +393,7 @@ export async function undoGenerated(db,campaignId,expectedRevision){
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const last=await req(history.get(head.revision));insist(last?.kind==='generated'&&last.campaignId===campaignId,'No latest generated record for this campaign');
-  const revision=head.revision+1;tx.objectStore('records').delete(last.addedKey);tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoGenerated',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+  const revision=head.revision+1;for(const key of last.addedKeys??[last.addedKey])tx.objectStore('records').delete(key);
+  tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoGenerated',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
