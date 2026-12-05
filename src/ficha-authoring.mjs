@@ -111,3 +111,20 @@ export function planNotebookLink(profile,campaignId,entryId,op,now){
  }
  return next;
 }
+
+/* Keep physical collection order intact; the original notebook uses order within siblings. */
+export function notebookSiblings(campaign,id){
+ const entries=campaign?.entries||[],e=entries.find(x=>x.id===id);
+ if(!e)return [];
+ return entries.filter(x=>x.type===e.type&&(x.parentId||null)===(e.parentId||null))
+  .map((x,i)=>({x,i})).sort((a,b)=>(Number.isFinite(a.x.order)?a.x.order:0)-(Number.isFinite(b.x.order)?b.x.order:0)||a.i-b.i).map(v=>v.x);
+}
+export function planReorderNotebook(profile,campaignId,id,direction,now){
+ const next=structuredClone(profile),c=next.campaigns.find(x=>x.id===campaignId);
+ check(c&&['up','down'].includes(direction)&&typeof now==='string','Invalid reorder');
+ const siblings=notebookSiblings(c,id),i=siblings.findIndex(e=>e.id===id),j=i+(direction==='up'?-1:1);
+ check(i>=0&&j>=0&&j<siblings.length,'No hay ficha hermana en esa dirección');
+ [siblings[i],siblings[j]]=[siblings[j],siblings[i]];
+ for(const [index,e] of siblings.entries())if(e.order!==index){e.order=index;if(Object.hasOwn(e,'updatedAt'))e.updatedAt=now;}
+ return next;
+}

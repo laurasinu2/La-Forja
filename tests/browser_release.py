@@ -757,6 +757,30 @@ try:
         page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha restaurada')")
         assert page.locator("#expandedFields").get_by_label("Personaje del jugador",exact=True).input_value()=="Ayla"
         print("Player creation, statistics, archive and restore checked",flush=True)
+        reorder_ids=page.evaluate("""async () => {
+          const d=await import('./src/forja-db.mjs'),f=await import('./src/ficha-authoring-service.mjs'),db=await d.openForjaDB();
+          try{const ids=[];for(const name of ['Orden A','Orden B']){
+            const s=await d.readCandidateProfile(db),r=await f.createManualFicha(db,'a',s.revision,{kind:'entries',type:'locations',subtype:'building',name,parentId:'l'});ids.push(r.ref.id);
+          }return ids;}finally{db.close();}
+        }""")
+        key=__import__("json").dumps(["a","entries","",reorder_ids[1]],separators=(",",":"))
+        page.goto(base+"forja-entities.html?campaign=a&entity="+__import__("urllib.parse",fromlist=["quote"]).quote(key))
+        page.locator("#notebookUp").wait_for(state="visible")
+        assert "Orden A" in page.locator("#notebookSiblings").inner_text()
+        page.locator("#notebookUp").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Orden guardado')")
+        names=page.locator("#notebookSiblings li").all_inner_texts()
+        assert names.index("Orden B")<names.index("Orden A")
+        page.reload()
+        page.locator("#notebookUp").wait_for(state="visible")
+        names=page.locator("#notebookSiblings li").all_inner_texts()
+        assert names.index("Orden B")<names.index("Orden A")
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#manualUndo").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Organización restaurada')")
+        names=page.locator("#notebookSiblings li").all_inner_texts()
+        assert names.index("Orden A")<names.index("Orden B")
+        print("Notebook sibling order persisted and undo checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()

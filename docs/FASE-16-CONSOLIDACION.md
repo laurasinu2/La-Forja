@@ -140,3 +140,7 @@ Edición de conexiones originales (crear, cambiar destino/etiqueta, retirar), y 
 
 ## 16C · Gestión de jugadores
 La ejecución 47561900617 validó el generador ampliado. Se recupera creación y edición de jugadores (nombre, personaje, clase, actividad, estadísticas, notas privadas y encuadre del retrato), duplicación inactiva, papelera/restauración con bloqueo por referencias y límite de 30. Se bloquean creación, archivo, restauración y edición de estadísticas/actividad durante combate. Sin sincronización de fichas de jugadores con un servicio remoto ni publicación automática de notas. Pruebas lógicas y Chromium añadidas; pendiente CI. main intacta.
+
+
+## 16C · Orden manual del Cuaderno
+Navegación por fichas hermanas y botones subir/bajar desde Entidades. Se reordena exclusivamente el grupo del mismo tipo y padre con el campo order original; empates respetan el orden físico y la normalización solo afecta al grupo editado. Sin mover registros, modificar jerarquías ni relaciones. Guardado por revisión y deshacer organización. Pruebas lógicas y Chromium con recarga y deshacer añadidas. No equivale todavía a vista completa de árbol. Pendiente CI. main intacta.

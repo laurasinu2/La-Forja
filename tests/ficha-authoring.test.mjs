@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planManualFicha,planMoveFicha,planNotebookLink} from '../src/ficha-authoring.mjs';
+import {planManualFicha,planMoveFicha,planNotebookLink,notebookSiblings,planReorderNotebook} from '../src/ficha-authoring.mjs';
 import {splitProfile,validateGeneratedAppend} from '../src/forja-db.mjs';
 import {campaignDocument} from '../src/entity-service.mjs';
 const source=()=>({activeCampaignId:'c',campaigns:[{id:'c',entries:[{id:'root',type:'locations',subtype:'world',name:'Mundo',parentId:null,order:0},{id:'town',type:'locations',subtype:'settlement',name:'Ciudad',parentId:'root',order:0,descriptionHtml:'<b>Texto</b>',descriptionMarkdown:'**Texto**',status:'encountered',imageId:'im',journal:[{id:'j',text:'historia'}],connections:[{id:'x',targetId:'root'}],vendorItems:[{id:'v',name:'Pan',priceAmount:2,currency:'gp',description:''}]}],world:{characters:[],creatures:[],organisations:[],creatureCategories:[]}},{id:'b',entries:[]}]});
@@ -38,4 +38,17 @@ test('create and duplicate players as isolated manual records',()=>{
  const copy=planManualFicha(n.profile,'c',{kind:'players',id:'p2',sourceId:'p',name:'Copia'},'now');
  assert.equal(validate(n.profile,copy)[0].value.active,false);assert.equal(p.campaigns[0].players,undefined);
  assert.throws(()=>planManualFicha({...p,campaigns:[{...p.campaigns[0],forjaCombat:{active:true}},p.campaigns[1]]},'c',{kind:'players',id:'p',name:'Jugador'},'now'));
+});
+
+test('reorder siblings only, with deterministic ties and unchanged hierarchy and unrelated data',()=>{
+ const p=source(),c=p.campaigns[0];c.entries.push({id:'shop',type:'locations',parentId:'root',order:0},{id:'inn',type:'locations',parentId:'root',order:10},{id:'leaf',type:'locations',parentId:'town',order:4},{id:'thing',type:'things',parentId:null,order:9});
+ c.forjaEntities=campaignDocument(p,'c').document;
+ assert.deepEqual(notebookSiblings(c,'town').map(e=>e.id),['town','shop','inn']);
+ const n=planReorderNotebook(p,'c','shop','up','now'),a=n.campaigns[0];
+ assert.deepEqual(notebookSiblings(a,'shop').map(e=>e.id),['shop','town','inn']);
+ assert.deepEqual(a.entries.map(e=>e.id),c.entries.map(e=>e.id));
+ assert.deepEqual(a.entries.filter(e=>['root','leaf','thing'].includes(e.id)),c.entries.filter(e=>['root','leaf','thing'].includes(e.id)));
+ assert.deepEqual(a.forjaEntities,c.forjaEntities);assert.deepEqual(n.campaigns[1],p.campaigns[1]);
+ assert.equal(c.entries.find(e=>e.id==='shop').order,0);assert.equal(c.entries.find(e=>e.id==='inn').order,10);
+ assert.throws(()=>planReorderNotebook(p,'c','town','up','now'));assert.throws(()=>planReorderNotebook(p,'c','missing','down','now'));
 });
