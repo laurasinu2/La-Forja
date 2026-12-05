@@ -75,6 +75,32 @@ export function upsertDetail(doc,entity,field,item){
  detail[field]??=[];const i=detail[field].findIndex(x=>x.id===item.id);
  if(i<0)detail[field].push(clone(item));else detail[field][i]=clone(item);return d;
 }
+const detailFields=['motivations','secrets','knowledge','family','inventory'];
+export function isEmptyDetailRecord(detail){
+ if(!detail||typeof detail!=='object'||!detail.entity)return false;
+ return Object.keys(detail.entity).every(k=>['campaignId','kind','id','owner'].includes(k))
+  &&Object.keys(detail).every(k=>k==='entity'||detailFields.includes(k))
+  &&detailFields.every(k=>!Object.hasOwn(detail,k)||(Array.isArray(detail[k])&&!detail[k].length));
+}
+export function editDetailItem(document,entity,field,itemId,operation){
+ check(detailFields.includes(field)&&['unlink','remove'].includes(operation),'Unknown detail operation');
+ const d=clone(document),index=d.details.findIndex(x=>entityKey(x.entity)===entityKey(entity)),detail=d.details[index];
+ check(detail&&Array.isArray(detail[field]),'Detail not found');
+ const itemIndex=detail[field].findIndex(x=>x.id===itemId);check(itemIndex>=0,'Detail item not found');
+ if(operation==='unlink'){
+  check(detail[field][itemIndex].ref,'No linked entity');
+  delete detail[field][itemIndex].ref;
+ }else{
+  detail[field].splice(itemIndex,1);
+  if(isEmptyDetailRecord(detail))d.details.splice(index,1);
+ }
+ return d;
+}
+export function removeEmptyDetailRecord(document,entity){
+ const d=clone(document),index=d.details.findIndex(x=>entityKey(x.entity)===entityKey(entity));
+ check(index>=0&&isEmptyDetailRecord(d.details[index]),'Detail record contains data');
+ d.details.splice(index,1);return d;
+}
 export function mediaLibrary(media){
  return media.map(m=>({id:m.id,name:m.index?.name||m.name||m.id,type:m.index?.type||m.type||m.blob?.type||'',size:m.blob?.size??0,sha256:m.sha256})); 
 }

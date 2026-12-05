@@ -14,7 +14,7 @@
 <script type="module">
 import {openForjaDB,readCandidateProfile,readCandidate,readCandidateMedia,undoEntityExtensions} from './src/forja-db.mjs';
 import {ENTITY_KINDS,entityKey,resolveEntity,searchEntities,validateRelation,validateAppearance} from './src/entities.mjs';
-import {campaignDocument,saveCampaignDocument,relationsFor,appearancesFor,upsertDetail,mediaLibrary} from './src/entity-service.mjs';
+import {campaignDocument,saveCampaignDocument,relationsFor,appearancesFor,upsertDetail,editDetailItem,isEmptyDetailRecord,removeEmptyDetailRecord,mediaLibrary} from './src/entity-service.mjs';
 import {editFields} from './src/developer-model.mjs';
 import {renderOrganisation} from './src/organisation-editor.mjs';
 import {saveOrganisation} from './src/organisation-service.mjs';
@@ -37,7 +37,7 @@ function opt(select,value,label){const o=document.createElement('option');o.valu
 function setStatus(s){$('status').textContent=s;}
 function mark(){dirty=true;$('basicForm').inert=true;$('save').disabled=busy;setStatus('Cambios sin guardar. Revisión '+snapshot.revision);}
 function text(el,s){el.textContent=s;}
-function row(host,description,remove){const a=document.createElement('article');a.append(document.createTextNode(description+' '));if(remove){const b=document.createElement('button');b.type='button';b.textContent='Quitar';b.onclick=()=>{if(busy||basicDirty){setStatus('Guarda primero la ficha.');return;}remove();mark();render();};a.append(b);}host.append(a);}
+function row(host,description,remove){const a=document.createElement('article');a.append(document.createTextNode(description+' '));if(remove){const b=document.createElement('button');b.type='button';b.textContent='Quitar';b.onclick=()=>{if(busy||basicDirty){setStatus('Guarda primero la ficha.');return;}remove();mark();render();};a.append(b);}host.append(a);return a;}
 function name(ref){return resolveEntity(registry,ref)?.label||'(sin ficha)';}
 function options(select,items,blank){select.replaceChildren();if(blank)opt(select,'',blank);for(const item of items)opt(select,entityKey(item.ref),item.label+' · '+(labels[item.ref.kind]||item.ref.kind));}
 function all(){return searchEntities(registry,{campaignId:$('campaign').value});}
@@ -57,7 +57,18 @@ function render(){
  for(const r of relationsFor(doc,e.ref))row($('relations'),name(r.from)+' → '+name(r.to)+' · '+r.type+' · '+r.description+' ['+r.visibility+']',()=>doc.relations=doc.relations.filter(x=>x.id!==r.id));
  for(const a of appearancesFor(doc,e.ref))row($('appearances'),name(a.scene)+' · '+a.mode+' · '+(a.position?JSON.stringify(a.position):'Pendiente de colocar')+' ['+a.visibility+']',()=>doc.appearances=doc.appearances.filter(x=>x.id!==a.id));
  const details=doc.details.find(d=>entityKey(d.entity)===selected);
- for(const field of ['motivations','secrets','knowledge','family','inventory'])for(const item of details?.[field]||[])row($('details'),field+': '+item.text+(item.ref?' · '+name(item.ref):''),()=>{const d=doc.details.find(d=>entityKey(d.entity)===selected);d[field]=d[field].filter(x=>x.id!==item.id);});
+ for(const field of ['motivations','secrets','knowledge','family','inventory'])for(const item of details?.[field]||[]){
+  const article=row($('details'),field+': '+item.text+(item.ref?' · '+name(item.ref):''),()=>{doc=editDetailItem(doc,e.ref,field,item.id,'remove');});
+  if(item.ref){
+   const b=document.createElement('button');b.type='button';b.textContent='Desvincular ficha';
+   b.onclick=()=>{if(busy||basicDirty){setStatus('Guarda primero la ficha.');return;}doc=editDetailItem(doc,e.ref,field,item.id,'unlink');mark();render();};
+   article.append(b);
+  }
+ }
+ if(isEmptyDetailRecord(details)){
+  const article=row($('details'),'Registro de detalles vacío. No contiene notas ni metadatos.',()=>{doc=removeEmptyDetailRecord(doc,e.ref);});
+  article.querySelector('button').textContent='Quitar registro vacío';
+ }
  const items=all();options($('target'),items.filter(x=>entityKey(x.ref)!==selected),'Selecciona una ficha');
  options($('scene'),items.filter(x=>x.ref.kind==='scenes'),'Selecciona escena');
  options($('detailTarget'),items,'Sin vínculo');

@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-16c-legacy-trash";
+const CACHE = "forja-narrador-candidate-16c-detail-unlink";
 const ASSETS = [
   "./",
   "./index.html",
