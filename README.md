@@ -1,3 +1,13 @@
+# La Forja del Narrador · versión candidata (rama nuevoestilo_04122026)
+
+**Estado: integración en curso, no preparada para reemplazar la instalación de producción.**
+
+La nueva entrada es `index.html`. La interfaz anterior se conserva en `legacy.html` y mantiene su almacenamiento independiente. No importar copias candidatas en el legado. Para probar en local, ejecutar `python -m http.server 8000`, abrir `http://localhost:8000/` e importar una copia ZIP en Datos y copias. No usar una copia privada en GitHub Actions.
+
+Consulta [la puerta de lanzamiento y paridad pendiente](docs/FASE-16-CONSOLIDACION.md). Las fases 1–15 tienen implementaciones iniciales; faltan pruebas reales y sustitutos completos de varias herramientas originales. No se debe eliminar el legado hasta validar paridad y recuperación.
+
+---
+
 # La Forja del Narrador · v2.15.5
 
 Versión de consolidación basada en v2.13.0.

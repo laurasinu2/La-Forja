@@ -1,5 +1,5 @@
 /* Native, uncompressed La Forja ZIP. Strict validation; no network or extraction. */
-import {hashBlob,equal,imageRefs,readOriginal,readCandidate,migrateCandidate} from './forja-db.mjs';
+import {hashBlob,equal,imageRefs,readOriginal,readCandidate,readCandidateProfile,migrateCandidate} from './forja-db.mjs';
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const check=(ok,msg)=>{if(!ok)throw new Error(msg);};
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
@@ -54,9 +54,28 @@ export async function verifyCandidate(db){
  return {revision:b.revision,campaigns:b.profile.campaigns.length,media:b.media.length};
 }
 export async function importBackup(db,zip){const {profile,media}=await parseBackup(zip);const result=await migrateCandidate(db,profile,media,zip);await verifyCandidate(db);return result;}
-export async function exportBackup(db){
- const {profile,media}=await readCandidate(db),files=new Map(),sorted=media.slice().sort((a,b)=>a.order-b.order);
+export async function exportBackup(db){return exportSnapshot(await readCandidate(db));}
+async function exportSnapshot({profile,media}){
+ const files=new Map(),sorted=media.slice().sort((a,b)=>a.order-b.order);
  const index=sorted.map(m=>m.index??{id:m.id,name:m.name||m.id,type:m.type||m.blob.type,path:'media/'+m.id});
  files.set('profile.json',new Blob([JSON.stringify(profile,null,2)]));files.set('media-index.json',new Blob([JSON.stringify(index,null,2)]));
  for(const [i,m] of sorted.entries()){check(m.sha256===await hashBlob(m.blob),'Stored media digest mismatch');files.set(index[i].path,m.blob);}return writeZip(files);
+}
+
+/* Integrity after edits is not equality with the initial migration. */
+export async function verifyCurrent(db){
+ const snapshot=await readCandidate(db),ids=new Set(snapshot.media.map(m=>m.id));
+ check(ids.size===snapshot.media.length,'Duplicate media ID');
+ for(const id of imageRefs(snapshot.profile))check(ids.has(id),'Missing referenced image: '+id);
+ for(const m of snapshot.media)check(m.sha256===await hashBlob(m.blob),'Stored media digest mismatch: '+m.id);
+ return {revision:snapshot.revision,campaigns:snapshot.profile.campaigns.length,media:snapshot.media.length};
+}
+export async function verifiedExport(db){
+ const before=await readCandidate(db),zip=await exportSnapshot(before),parsed=await parseBackup(zip),after=await readCandidateProfile(db);
+ check(before.revision===after.revision,'Campaign changed during export; retry');
+ check(equal(before.profile,parsed.profile),'Export profile differs');
+ const originals=new Map(before.media.map(m=>[m.id,m]));
+ check(parsed.media.length===originals.size,'Export media count differs');
+ for(const m of parsed.media){const old=originals.get(m.id);check(old&&m.sha256===old.sha256&&equal(m.index,old.index??{id:old.id,name:old.name||old.id,type:old.type||old.blob.type,path:'media/'+old.id}),'Export media differs: '+m.id);}
+ return zip;
 }

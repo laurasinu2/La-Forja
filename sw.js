@@ -1,7 +1,66 @@
-const CACHE = "forja-narrador-v2157-diary-marker-persistence";
+/* Keep legacy and candidate assets available during the compatibility period. */
+const CACHE = "forja-narrador-candidate-16a";
 const ASSETS = [
   "./",
   "./index.html",
+  "./legacy.html",
+  "./src/entry-compat.js",
+  "./forja-agenda.html",
+  "./forja-boards.html",
+  "./forja-clock.html",
+  "./forja-combat.html",
+  "./forja-db-lab.html",
+  "./forja-entities.html",
+  "./forja-generator.html",
+  "./forja-narrative.html",
+  "./forja-player-preview.html",
+  "./forja-session.html",
+  "./forja.html",
+  "./src/agenda-editor.mjs",
+  "./src/agenda-service.mjs",
+  "./src/agenda.mjs",
+  "./src/atlas-candidate.css",
+  "./src/atlas-model.mjs",
+  "./src/atlas-service.mjs",
+  "./src/backup-zip.mjs",
+  "./src/board-service.mjs",
+  "./src/boards-editor.mjs",
+  "./src/boards.css",
+  "./src/boards.mjs",
+  "./src/campaign-clock.mjs",
+  "./src/clock-service.mjs",
+  "./src/combat-editor.mjs",
+  "./src/combat-service.mjs",
+  "./src/combat.mjs",
+  "./src/developer-home.mjs",
+  "./src/developer-model.mjs",
+  "./src/developer-service.mjs",
+  "./src/entities.mjs",
+  "./src/entity-service.mjs",
+  "./src/forja-db.mjs",
+  "./src/forja-theme.mjs",
+  "./src/forja-ui.css",
+  "./src/generator-chain.mjs",
+  "./src/generator-editor.mjs",
+  "./src/generator-engine.mjs",
+  "./src/generator-model.mjs",
+  "./src/generator-service.mjs",
+  "./src/generator-templates.mjs",
+  "./src/lighting-render.mjs",
+  "./src/lighting.mjs",
+  "./src/narrative-editor.mjs",
+  "./src/narrative-engine.mjs",
+  "./src/narrative-service.mjs",
+  "./src/play-desk.mjs",
+  "./src/play-model.mjs",
+  "./src/play-service.mjs",
+  "./src/player-view.mjs",
+  "./src/player.css",
+  "./src/projection-controller.mjs",
+  "./src/projection-model.mjs",
+  "./src/projection-render.mjs",
+  "./src/session-model.mjs",
+  "./src/session-preview.mjs",
   "./styles.css?v=2.15.7",
   "./app.js?v=2.15.7",
   "./history.js?v=2.15.7",
@@ -17,29 +76,30 @@ const ASSETS = [
   "./assets/statues/afrodita.png",
   "./assets/statues/bailarina.png"
 ];
-
-self.addEventListener("install", event => {
-  self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+const STATIC = new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
+self.addEventListener("install",event=>{
+ event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(p=>new Request(new URL(p,self.registration.scope),{cache:"reload"})))));
 });
-
-self.addEventListener("activate", event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener("activate",event=>{
+ event.waitUntil(self.clients.claim());
+ // Do not delete other apps' caches or the legacy rollback cache.
 });
-
-self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put(event.request, copy));
-        return response;
-      })
-      .catch(() => caches.match(event.request))
-  );
+self.addEventListener("fetch",event=>{
+ if(event.request.method!=="GET")return;
+ const url=new URL(event.request.url);
+ if(url.origin!==self.location.origin||!url.href.startsWith(self.registration.scope))return;
+ const exact=STATIC.has(url.href);
+ const clean=new URL(url.href);clean.search="";clean.hash="";
+ const compatibilityNav=event.request.mode==="navigate"&&STATIC.has(clean.href);
+ if(!exact&&!compatibilityNav)return;
+ event.respondWith((async()=>{
+  try{
+   const response=await fetch(event.request);
+   if(response.ok&&exact){const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}
+   return response;
+  }catch(error){
+   const cache=await caches.open(CACHE),saved=await cache.match(exact?event.request:clean.href);
+   if(saved)return saved;throw error;
+  }
+ })());
 });

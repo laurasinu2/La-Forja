@@ -1,0 +1,1615 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#151719" />
+  <meta name="description" content="Gestor local de campañas de rol para narradores y directores de juego." />
+  <title>La Forja del Narrador</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=2.15.7" />
+</head>
+<body>
+  <section id="accessGate" class="access-gate" hidden aria-labelledby="accessGateTitle">
+    <form id="accessGateForm" class="access-gate__card">
+      <img src="assets/icon.svg" alt="" class="access-gate__icon" />
+      <p class="access-gate__eyebrow">Acceso privado</p>
+      <h1 id="accessGateTitle">La Forja del Narrador</h1>
+      <p>Introduce el código de este dispositivo para acceder a la aplicación.</p>
+      <label>Código de acceso<input id="accessGateCode" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required /></label>
+      <p id="accessGateError" class="form-error" hidden></p>
+      <button class="role-card__button" type="submit">Entrar</button>
+    </form>
+  </section>
+  <section id="roleGate" class="role-gate" aria-labelledby="roleGateTitle">
+    <div class="role-gate__ornament" aria-hidden="true">✦</div>
+    <header class="role-gate__header">
+      <img src="assets/icon.svg" alt="" />
+      <h1 id="roleGateTitle">La Forja del Narrador</h1>
+      <p class="role-gate__subtitle">Forja mundos, criaturas y aventuras</p>
+      <span class="role-gate__divider" aria-hidden="true"></span>
+      <p>Bienvenido, aventurero. Elige tu rol para continuar.</p>
+      <label class="role-campaign-select">Campaña<select id="roleCampaignSelect"></select></label>
+    </header>
+    <div class="role-cards">
+      <article class="role-card role-card--dm">
+        <div class="role-card__crest" aria-hidden="true">♛</div>
+        <h2>DM / Director de juego</h2>
+        <p>Crea campañas, controla el Atlas y guía la historia desde las sombras.</p>
+        <button id="chooseDmRole" class="role-card__button" type="button">♛ Entrar como DM</button>
+      </article>
+      <article class="role-card role-card--player">
+        <div class="role-card__crest" aria-hidden="true">⛨</div>
+        <h2>Jugador</h2>
+        <p>Accede únicamente al Atlas proyectado y a las escenas que el DM haya descubierto.</p>
+        <button id="choosePlayerRole" class="role-card__button" type="button">♟ Entrar como jugador</button>
+      </article>
+    </div>
+    <form id="dmAuthForm" class="dm-auth-card" hidden>
+      <button id="backToRoles" class="dm-auth-card__back" type="button">← Volver</button>
+      <h2 id="dmAuthTitle">Acceso de DM</h2>
+      <p id="dmAuthHint"></p>
+      <label id="dmPasswordLabel">Contraseña<input id="dmPassword" type="password" minlength="8" autocomplete="current-password" required /></label>
+      <label id="dmPasswordConfirmLabel" hidden>Repite la contraseña<input id="dmPasswordConfirm" type="password" minlength="8" autocomplete="new-password" /></label>
+      <label class="check-row"><input id="rememberDmDevice" type="checkbox" /> Recordar este dispositivo como DM</label>
+      <p id="dmAuthError" class="form-error" hidden></p>
+      <button class="role-card__button" type="submit">Entrar en la campaña</button>
+    </form>
+    <footer>Organiza. Proyecta. Crea leyendas.</footer>
+  </section>
+
+  <section id="playerApp" class="player-app" hidden>
+    <header class="player-topbar">
+      <div><img src="assets/icon.svg" alt="" /><strong>La Forja del Narrador</strong></div>
+      <div id="playerModeBadge" class="player-mode-badge">Siguiendo al DM</div>
+      <button id="leavePlayerMode" class="icon-button" type="button" aria-label="Salir">×</button>
+    </header>
+    <div id="playerWaiting" class="player-waiting"><span>✦</span><h1>Esperando al Director de juego</h1><p>El mapa aparecerá cuando el DM pulse «Mostrar esta escena».</p></div>
+    <main id="playerAtlas" class="player-atlas" hidden>
+      <nav id="playerBreadcrumbs" class="atlas-breadcrumbs"></nav>
+      <div id="playerMapViewport" class="player-map-viewport">
+        <div id="playerMapStage" class="player-map-stage"></div>
+        <div class="player-zoom-controls" aria-label="Zoom del mapa">
+          <button id="playerZoomOut" type="button" aria-label="Alejar">−</button>
+          <button id="playerZoomReset" type="button" aria-label="Restablecer zoom">100%</button>
+          <button id="playerZoomIn" type="button" aria-label="Acercar">+</button>
+        </div>
+      </div>
+      <aside id="playerBattlePanel" class="player-battle-panel" hidden aria-label="Participantes de la batalla"><div id="playerBattlePlayers" class="player-battle-side player-battle-side--players"></div><div class="player-battle-versus" aria-hidden="true">⚔</div><div id="playerBattleCards" class="player-battle-side player-battle-side--enemies"></div></aside>
+      <section id="playerPresentation" class="player-presentation" hidden aria-live="polite"><div class="player-presentation__card"><img id="playerPresentationImage" alt="" /><strong id="playerPresentationTitle"></strong></div></section>
+      <section id="playerMerchantPanel" class="player-merchant-panel" hidden></section>
+    </main>
+  </section>
+
+  <div class="app-shell" id="dmApp" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <img src="assets/icon.svg" alt="" class="brand__icon" />
+        <div>
+          <strong>La Forja del Narrador</strong>
+          <small>Forja mundos, criaturas y aventuras</small>
+        </div>
+      </div>
+
+      <nav class="view-tabs" aria-label="Vistas">
+        <button class="view-tab" data-view="session" type="button" title="Mesa de DM"><span aria-hidden="true">✦</span><span class="view-tab__label">Mesa</span></button>
+        <button class="view-tab is-active" data-view="notebook" type="button" title="Cuaderno"><span aria-hidden="true">☷</span><span class="view-tab__label">Cuaderno</span></button>
+        <button class="view-tab" data-view="history" type="button" title="Diario: Historia y Misiones"><span aria-hidden="true">📖</span><span class="view-tab__label">Diario</span></button>
+        <button class="view-tab" data-view="world" type="button" title="Mundo: criaturas y organizaciones"><span aria-hidden="true">◈</span><span class="view-tab__label">Mundo</span></button>
+        <button class="view-tab view-tab--atlas" data-view="atlas" type="button" title="Atlas interactivo"><span aria-hidden="true">⌖</span><span class="view-tab__label">Atlas</span></button>
+        <button class="view-tab" data-view="dice" type="button" title="Tirador de dados"><span aria-hidden="true">⚄</span><span class="view-tab__label">Dados</span></button>
+        <button class="view-tab view-tab--calendar" data-view="calendar" type="button" title="Calendario"><span aria-hidden="true">▦</span><span class="view-tab__label">Calendario</span></button>
+      </nav>
+
+      <div class="topbar__actions">
+        <label class="campaign-switcher" title="Cambiar de campaña">
+          <span>Campaña</span>
+          <select id="campaignSelect" aria-label="Campaña activa"></select>
+        </label>
+        <button class="icon-button" id="campaignManagerBtn" title="Gestionar campañas" aria-label="Gestionar campañas">⚜</button>
+        <button class="icon-button" id="globalFinderBtn" title="Buscar en toda la campaña (Ctrl/⌘+K)" aria-label="Buscar en toda la campaña">⌕</button>
+        <button class="icon-button" id="undoBtn" title="Deshacer último cambio" aria-label="Deshacer">↶</button>
+        <button class="icon-button legacy-transfer-button" id="exportBtn" title="Exportar perfil completo" aria-label="Exportar perfil">⇩</button>
+        <button class="icon-button legacy-transfer-button" id="importBtn" title="Importar copia de seguridad" aria-label="Importar">⇧</button>
+        <button class="icon-button" id="settingsBtn" title="Campaña, seguridad y copias" aria-label="Abrir panel lateral">☰</button>
+        <button class="icon-button" id="themeBtn" title="Cambiar tema" aria-label="Cambiar tema">◐</button>
+        <button class="icon-button" id="helpBtn" title="Ayuda" aria-label="Ayuda">?</button>
+        <input id="importFile" type="file" accept="application/json" hidden />
+      </div>
+    </header>
+
+
+    <main class="session-view" id="sessionView" hidden>
+      <section class="session-shell">
+        <header class="session-toolbar">
+          <div><p class="session-kicker">MODO SESIÓN</p><h1>Mesa de DM</h1><p>Lo importante de la partida en una sola vista. Todo sigue editable desde los accesos rápidos.</p></div>
+          <nav class="session-quick-nav" aria-label="Cambiar rápidamente de herramienta">
+            <button type="button" data-session-view="notebook">☷ Cuaderno</button><button type="button" data-session-view="history">📖 Diario</button><button type="button" data-session-view="world">◈ Mundo</button><button type="button" data-session-view="atlas">⌖ Atlas</button><button type="button" data-session-view="calendar">▦ Calendario</button>
+          </nav>
+        </header>
+        <div class="session-grid">
+          <section class="session-card session-card--scene"><div class="session-card__heading"><div><small>ATLAS</small><h2>Escena actual</h2></div><button class="button button--quiet" type="button" data-session-open-atlas>Abrir Atlas</button></div><div id="sessionCurrentScene" class="session-card__body"></div></section>
+          <section class="session-card"><div class="session-card__heading"><div><small>DIARIO</small><h2>Misiones activas</h2></div><button class="button button--quiet" type="button" data-session-open-missions>Ver Diario</button></div><div id="sessionActiveMissions" class="session-list"></div></section>
+          <section class="session-card"><div class="session-card__heading"><div><small>HISTORIA</small><h2>Ahora puede ocurrir</h2></div><button class="button button--quiet" type="button" data-session-open-history>Ver Historia</button></div><div id="sessionHistoryReady" class="session-list"></div></section>
+          <section class="session-card"><div class="session-card__heading"><div><small>CALENDARIO</small><h2>Fecha de campaña</h2></div><button class="button button--quiet" type="button" data-session-open-calendar>Calendario</button></div><div id="sessionCalendar" class="session-card__body"></div></section>
+          <section class="session-card session-card--wide"><div class="session-card__heading"><div><small>RECIENTE</small><h2>Fichas tocadas últimamente</h2></div><button class="button button--quiet" type="button" data-session-search>⌕ Buscar todo</button></div><div id="sessionRecent" class="session-recent-grid"></div></section>
+        </div>
+      </section>
+    </main>
+
+    <div class="workspace" id="notebookView">
+      <aside class="collections" id="collectionsPanel" aria-label="Colecciones de campaña">
+        <div class="collections__toolbar">
+          <input id="globalSearch" type="search" placeholder="Buscar en la campaña…" />
+          <button id="clearSearch" class="mini-button" type="button" title="Limpiar búsqueda">×</button>
+          <label class="notebook-chapter-filter" title="Filtrar Cuaderno por capítulo"><span>Capítulo</span><select id="notebookChapterFilter" aria-label="Filtrar Cuaderno por capítulo"></select></label>
+        </div>
+        <nav id="collectionTabs" class="collection-tabs" aria-label="Categorías del cuaderno"></nav>
+        <div id="connectionModeBanner" class="connection-mode-banner" hidden>
+          <span id="selectionModeText"><strong>Modo conexión:</strong> pulsa cualquier entrada de las cinco columnas.</span>
+          <button id="cancelConnectionBanner" class="button button--quiet" type="button">Cancelar</button>
+        </div>
+        <div id="columns" class="columns"></div>
+      </aside>
+
+      <div id="detailPanelPlaceholder" hidden></div>
+      <main class="detail" id="detailPanel">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-state__rune">✦</div>
+          <h1>Selecciona o crea una entrada</h1>
+          <p>Todo se guarda automáticamente en el perfil local de este navegador.</p>
+        </div>
+
+        <div id="editor" hidden>
+          <section class="detail-header">
+            <div class="detail-header__row">
+              <label class="select-field select-field--type">
+                <span>Clase</span>
+                <select id="entrySubtype" aria-label="Clase de la entrada"></select>
+              </label>
+              <label class="select-field select-field--status">
+                <span>Estado</span>
+                <select id="entryStatus" aria-label="Estado de la entrada"></select>
+              </label>
+              <label class="select-field select-field--chapter">
+                <span>Capítulo</span>
+                <select id="entryChapter" aria-label="Capítulo de la ficha"></select>
+              </label>
+              <button id="duplicateBtn" class="button button--quiet" type="button">Duplicar</button>
+              <button id="deleteBtn" class="button button--danger" type="button">Eliminar</button>
+            </div>
+            <div class="entry-heading">
+              <span id="entryHeadingIcon" class="entry-heading__icon" aria-hidden="true"></span>
+              <input id="entryName" class="entry-title" maxlength="100" aria-label="Nombre de la entrada" />
+            </div>
+          </section>
+
+          <section class="panel description-panel">
+            <div class="panel__titlebar">
+              <h2>Descripción</h2>
+              <span id="saveState" class="save-state">Guardado</span>
+            </div>
+            <div class="rich-editor-shell">
+              <div id="descriptionPreview" class="rich-editor rich-editor--preview" tabindex="0" data-placeholder="Escribe la descripción, historia, pistas, apariencia…"></div>
+              <textarea id="entryDescription" class="rich-editor rich-editor--source" aria-label="Descripción en Markdown" placeholder="Escribe usando # títulos, **negrita**, - listas y > notas…" hidden></textarea>
+              <div class="editor-toolbar" role="toolbar" aria-label="Formato de descripción">
+                <button type="button" data-markdown="paragraph" title="Texto normal">¶</button>
+                <button type="button" data-markdown="heading1" title="Título grande (#)">H1</button>
+                <button type="button" data-markdown="heading2" title="Título pequeño (##)">H2</button>
+                <span class="toolbar-divider"></span>
+                <button type="button" data-markdown="bold" title="Negrita (**texto**)"><strong>B</strong></button>
+                <button type="button" data-markdown="italic" title="Cursiva (*texto*)"><em>I</em></button>
+                <button type="button" data-markdown="strike" title="Tachado (~~texto~~)"><s>S</s></button>
+                <span class="toolbar-divider"></span>
+                <button type="button" data-markdown="ul" title="Lista con viñetas (-)">• Lista</button>
+                <button type="button" data-markdown="ol" title="Lista numerada (1.)">1. Lista</button>
+                <button type="button" data-markdown="quote" title="Nota resaltada (>)">▌ Nota</button>
+                <button type="button" id="insertLinkBtn" title="Añadir enlace">↗</button>
+                <button type="button" id="removeFormatBtn" title="Quitar formato">Tx</button>
+              </div>
+            </div>
+          </section>
+
+
+          <details id="entryPersonalityPanel" class="panel personality-panel" hidden>
+            <summary><span>🎭 Personalidad e interpretación</span><small>Interpretación del personaje</small></summary>
+            <div class="personality-panel__body"><div class="personality-editor " data-personality-root="entry">
+      <section class="personality-subsection"><h3>Rasgos</h3><p class="panel__hint">Selecciona todos los que encajen con el personaje.</p><div class="personality-trait-grid" data-personality-traits></div></section>
+      <section class="personality-subsection"><h3>Quién es</h3><div class="personality-field-grid">
+        <label>Cómo habla<textarea data-personality-field="speech" rows="3" maxlength="2500" placeholder="Ritmo, vocabulario, forma de expresarse…"></textarea></label>
+        <label>Qué hace / conducta habitual<textarea data-personality-field="conduct" rows="3" maxlength="2500" placeholder="Gestos, costumbres, qué suele hacer mientras habla…"></textarea></label>
+        <label>Apariencia<textarea data-personality-field="appearance" rows="3" maxlength="2500" placeholder="Rasgos físicos, ropa, detalles que llaman la atención…"></textarea></label>
+        <label>Qué quiere en realidad<textarea data-personality-field="wants" rows="3" maxlength="2500" placeholder="Motivación profunda, deseo o necesidad real…"></textarea></label>
+        <label>Qué ha vivido antes<textarea data-personality-field="past" rows="3" maxlength="3000" placeholder="Experiencias importantes de su pasado…"></textarea></label>
+        <label>De dónde viene<textarea data-personality-field="origin" rows="3" maxlength="2500" placeholder="Lugar, cultura, familia, entorno…"></textarea></label>
+        <label>Por qué reacciona así ante los personajes<textarea data-personality-field="reactionToPlayers" rows="3" maxlength="3000" placeholder="Qué ve en los PJ y por qué les responde de esa manera…"></textarea></label>
+        <label>Contradicciones<textarea data-personality-field="contradictions" rows="3" maxlength="3000" placeholder="Choques internos, puntos débiles, rasgos que se contradicen…"></textarea></label>
+      </div></section>
+      <section class="personality-subsection"><h3>Cómo interpretarlo</h3><div class="personality-field-grid">
+        <label>Ancla emocional<textarea data-personality-field="emotionalAnchor" rows="3" maxlength="2500" placeholder="Alguna situación o emoción tuya que se parezca a esta escena…"></textarea></label>
+        <label>Entrada en escena<textarea data-personality-field="entrance" rows="3" maxlength="2500" placeholder="Cómo entra, qué presencia transmite, qué hace primero…"></textarea></label>
+        <label>Rango vocal<select data-personality-field="voiceRange"><option value="">Sin definir</option><option value="high">Agudo</option><option value="neutral">Neutral</option><option value="low">Grave</option></select></label>
+        <label>Acento / pronunciación<input data-personality-field="accent" maxlength="500" placeholder="Ej.: norteño suave, arrastra las erres…" /></label>
+        <label>Nivel cultural<input data-personality-field="culturalLevel" maxlength="500" placeholder="Formación, vocabulario, registro…" /></label>
+        <label>Expresiones habituales<textarea data-personality-field="expressions" rows="3" maxlength="2500" placeholder="Frases recurrentes, palabras que evita, muletillas…"></textarea></label>
+        <label>Expresión corporal<textarea data-personality-field="bodyLanguage" rows="3" maxlength="2500" placeholder="Postura, mirada, distancia, manos, movimientos…"></textarea></label>
+        <label>Tics<textarea data-personality-field="tics" rows="3" maxlength="2000" placeholder="Pequeños gestos o hábitos involuntarios…"></textarea></label>
+        <label>Obsesiones<textarea data-personality-field="obsessions" rows="3" maxlength="2500" placeholder="Temas, objetos, ideas o hábitos que no puede soltar…"></textarea></label>
+      </div></section>
+    </div></div>
+          </details>
+          <details id="entryCommunicationPanel" class="panel personality-panel" hidden>
+            <summary><span>🗣 Cómo se comunica</span><small>Voz, sonidos o lenguaje de la criatura</small></summary>
+            <div class="personality-panel__body"><label>Cómo se comunica<textarea id="entryCommunication" rows="4" maxlength="3000" placeholder="Habla, gruñe, imita voces, usa telepatía, gestos…"></textarea></label></div>
+          </details>
+
+          <section class="panel vendor-panel" id="vendorPanel" hidden>
+            <div class="panel__titlebar">
+              <h2>Items para vender</h2>
+              <span class="panel__hint">Inventario comercial de la tienda o del PNJ vendedor.</span>
+            </div>
+            <div class="merchant-table-head" aria-hidden="true">
+              <span>Nombre</span>
+              <span>Precio</span>
+              <span>Descripción</span>
+              <span></span>
+            </div>
+            <div id="vendorItemsList" class="merchant-items-list"></div>
+            <form id="vendorItemForm" class="merchant-table-row merchant-table-form panel-add-form">
+              <label>
+                <span class="sr-only">Nombre del artículo</span>
+                <input id="vendorItemName" required maxlength="100" placeholder="Ej.: Poción de curación" autocomplete="off" />
+              </label>
+              <label class="merchant-price-label">
+                <span class="sr-only">Precio del artículo</span>
+                <div class="merchant-price-control">
+                  <input id="vendorItemPriceAmount" class="merchant-price-amount" type="number" min="0" step="1" inputmode="numeric" value="0" placeholder="0" autocomplete="off" aria-label="Cantidad del precio" />
+                  <span id="vendorItemCoin" class="coin-icon coin-icon--gp" title="Moneda de oro" aria-hidden="true"></span>
+                  <select id="vendorItemCurrency" class="merchant-currency-select" aria-label="Moneda del precio">
+                    <option value="cp">cp · Cobre</option>
+                    <option value="sp">sp · Plata</option>
+                    <option value="gp" selected>gp · Oro</option>
+                    <option value="ptp">ptp · Platino</option>
+                  </select>
+                </div>
+              </label>
+              <label>
+                <span class="sr-only">Descripción del artículo</span>
+                <input id="vendorItemDescription" maxlength="240" placeholder="Efecto, estado, procedencia…" autocomplete="off" />
+              </label>
+              <button class="button merchant-add" type="submit" title="Añadir artículo" aria-label="Añadir artículo">+</button>
+            </form>
+          </section>
+
+          <section class="panel creature-panel" id="creaturePanel" hidden>
+            <div class="panel__titlebar">
+              <h2>Estadísticas</h2>
+              <span class="panel__hint">Los modificadores se calculan solos.</span>
+            </div>
+            <div class="stats-primary">
+              <label>HP <span><input id="statHp" type="number" min="0" /> / <input id="statMaxHp" type="number" min="0" /></span></label>
+              <label>AC <input id="statAc" type="number" min="0" /></label>
+              <label>Velocidad <span><input id="statSpeed" type="number" min="0" /> ft.</span></label>
+              <label>Iniciativa <input id="statInitiative" type="number" min="-99" max="99" step="1" /></label>
+            </div>
+            <div id="abilities" class="abilities"></div>
+          </section>
+
+          <section class="panel location-loot-panel" id="locationLootPanel" hidden>
+            <div class="panel__titlebar">
+              <h2>Items que se pueden conseguir</h2>
+              <span class="panel__hint">Recompensas, recursos o hallazgos disponibles en esta localización.</span>
+            </div>
+            <div class="loot-table-head" aria-hidden="true">
+              <span>Item</span>
+              <span>Rareza</span>
+              <span>Cómo conseguirlo</span>
+              <span>Relacionado con</span>
+              <span></span>
+            </div>
+            <div id="locationItemsList" class="loot-items-list"></div>
+            <form id="locationItemForm" class="loot-table-row loot-table-form panel-add-form">
+              <label>
+                <span class="sr-only">Nombre del item</span>
+                <input id="locationItemName" required maxlength="100" placeholder="Ej.: Espada de cristal" autocomplete="off" />
+              </label>
+              <label>
+                <span class="sr-only">Rareza</span>
+                <select id="locationItemRarity" aria-label="Rareza del item">
+                  <option value="common">Común</option>
+                  <option value="rare">Raro</option>
+                  <option value="ultrarare">Ultrararo</option>
+                  <option value="legendary">Legendario</option>
+                </select>
+              </label>
+              <label>
+                <span class="sr-only">Cómo conseguirlo</span>
+                <input id="locationItemHow" maxlength="240" placeholder="Ej.: Resolver el acertijo del altar" autocomplete="off" />
+              </label>
+              <button id="locationItemTargetButton" class="relation-picker-field" type="button" title="Elegir una entrada relacionada">✦ Elegir relación</button>
+              <button class="button loot-add" type="submit" title="Añadir item" aria-label="Añadir item">+</button>
+            </form>
+          </section>
+
+
+          <section class="panel thing-details-panel" id="thingDetailsPanel" hidden>
+            <div class="panel__titlebar">
+              <h2>Detalles del elemento</h2>
+              <span class="panel__hint">Añade varios apuntes y ordénalos según su importancia.</span>
+            </div>
+            <div class="thing-details-grid">
+              <section class="thing-detail-collection thing-detail-field--location" aria-labelledby="thingLocationTitle">
+                <h3 class="thing-detail-field__title" id="thingLocationTitle"><span aria-hidden="true">⌖</span> Ubicación</h3>
+                <div id="thingLocationList" class="thing-detail-list"></div>
+                <form id="thingLocationForm" class="thing-detail-add panel-add-form">
+                  <input id="thingLocationInput" maxlength="240" placeholder="Ej.: Bajo el altar de la capilla, en manos de Maela…" autocomplete="off" />
+                  <button class="button" type="submit">Añadir</button>
+                </form>
+              </section>
+
+              <section class="thing-detail-collection" aria-labelledby="thingLoreTitle">
+                <h3 class="thing-detail-field__title" id="thingLoreTitle"><span aria-hidden="true">✧</span> Leyenda o qué se sabe</h3>
+                <div id="thingLoreList" class="thing-detail-list"></div>
+                <form id="thingLoreForm" class="thing-detail-add panel-add-form">
+                  <textarea id="thingLoreInput" rows="2" maxlength="1000" placeholder="Rumor, historia, procedencia, pista o información conocida…"></textarea>
+                  <button class="button" type="submit">Añadir</button>
+                </form>
+              </section>
+
+              <section class="thing-detail-collection" aria-labelledby="thingAbilitiesTitle">
+                <h3 class="thing-detail-field__title" id="thingAbilitiesTitle"><span aria-hidden="true">✹</span> Habilidades que tiene</h3>
+                <div id="thingAbilitiesList" class="thing-detail-list"></div>
+                <form id="thingAbilitiesForm" class="thing-detail-add panel-add-form">
+                  <textarea id="thingAbilitiesInput" rows="2" maxlength="1000" placeholder="Efecto, poder, uso, propiedad especial o limitación…"></textarea>
+                  <button class="button" type="submit">Añadir</button>
+                </form>
+              </section>
+            </div>
+          </section>
+
+          <section class="panel" id="carryItemsPanel">
+            <div class="panel__titlebar">
+              <h2>Items que lleva encima</h2>
+              <span class="panel__hint">Objetos, equipo, recursos o pertenencias del personaje.</span>
+            </div>
+            <div id="consumablesList" class="card-list"></div>
+            <form id="consumableForm" class="inline-form panel-add-form">
+              <input id="consumableInput" placeholder="Ej.: Mochila, 3 pociones, 12 flechas…" maxlength="100" />
+              <button class="button" type="submit">Añadir</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel__titlebar">
+              <h2>Conexiones</h2>
+              <span class="panel__hint">Crea relaciones pulsando directamente otra entrada.</span>
+            </div>
+            <div id="connectionsList" class="connection-list"></div>
+            <div class="connection-addbar panel-add-form">
+              <button id="startConnectionBtn" class="button" type="button">✦ Crear conexión</button>
+              <span id="connectionModeHint" class="connection-mode-hint">Después podrás elegir cualquier entrada de la izquierda.</span>
+              <button id="cancelConnectionBtn" class="button button--quiet" type="button" hidden>Cancelar</button>
+            </div>
+          </section>
+
+          <section class="panel journal-panel">
+            <div class="panel__titlebar">
+              <h2>Journal</h2>
+              <span class="panel__hint">Notas cronológicas de la partida.</span>
+            </div>
+            <div id="journalList" class="journal-list"></div>
+            <form id="journalForm" class="journal-form panel-add-form">
+              <textarea id="journalInput" rows="3" placeholder="Escribe una nota y pulsa +"></textarea>
+              <button class="journal-add" type="submit" title="Añadir nota" aria-label="Añadir nota">+</button>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <main class="history-view diary-view" id="historyView" hidden>
+      <section class="diary-shell">
+        <header class="diary-header">
+          <div class="diary-title"><span class="diary-title__icon" aria-hidden="true">▣</span><span class="session-kicker">DIARIO</span><strong>Diario de campaña</strong></div>
+          <div class="diary-header__tools"><nav class="diary-tabs" aria-label="Secciones del Diario"><button class="diary-tab is-active" type="button" data-diary-section="history">⌁ Historia</button><button class="diary-tab" type="button" data-diary-section="missions">⚑ Misiones</button></nav><button class="diary-help" type="button" aria-label="Ayuda de Historia y Misiones" data-tooltip="Historia: diseña los posibles sucesos de la campaña por capítulos. · Misiones: registra principales, secundarias, tareas, hitos y requisitos.">?</button></div>
+        </header>
+        <section id="diaryHistorySection" class="diary-section">
+      <section class="history-shell history-shell--diary">
+        <nav class="history-chapters" aria-label="Capítulos de la historia">
+          <div id="historyChapterTabs" class="history-chapter-tabs"></div>
+          <div class="history-chapter-actions">
+            <button id="historyNewChapter" class="button button--quiet" type="button">+ Capítulo</button>
+            <button id="historyNewEvent" class="button" type="button">+ Nodo</button>
+            <button id="historyRenameChapter" class="icon-button" type="button" title="Renombrar capítulo" aria-label="Renombrar capítulo">✎</button>
+            <button id="historyDeleteChapter" class="icon-button" type="button" title="Eliminar capítulo" aria-label="Eliminar capítulo">×</button>
+          </div>
+        </nav>
+
+        <div class="history-workspace">
+          <section class="history-map-panel" aria-label="Mapa mental del capítulo">
+            <div class="history-map-toolbar">
+              <div>
+                <strong id="historyChapterTitle">Sin capítulo</strong>
+                <small id="historyChapterStats">0 nodos</small>
+              </div>
+              <div class="history-map-toolbar__actions">
+                <button id="historyAutoLayout" class="button button--quiet" type="button">Ordenar mapa</button>
+                <button id="historyCenterSelection" class="button button--quiet" type="button">Centrar selección</button>
+              </div>
+            </div>
+            <div id="historyMapViewport" class="history-map-viewport" tabindex="0">
+              <div id="historyMapStage" class="history-map-stage">
+                <svg id="historyMapEdges" class="history-map-edges" viewBox="0 0 3800 2400" aria-hidden="true">
+                  <defs><marker id="historyArrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z"></path></marker></defs>
+                  <g id="historyEdgeLayer"></g>
+                </svg>
+                <div id="historyNodeLayer" class="history-node-layer"></div>
+              </div>
+              <div id="historyMapEmpty" class="history-map-empty" hidden>
+                <span>⌁</span><h2>Este capítulo está vacío</h2><p>Crea un nodo raíz y luego añade hijos para dibujar cómo puede avanzar la campaña.</p>
+                <button id="historyEmptyNewEvent" class="button" type="button">+ Crear primer nodo</button>
+              </div>
+            </div>
+          </section>
+
+          <aside class="history-detail">
+            <div id="historyEmpty" class="history-empty">
+              <span>⌁</span><h2>Selecciona un nodo</h2><p>Podrás conectarlo con otros nodos, el Cuaderno y el Atlas.</p>
+            </div>
+            <div id="historyEditor" hidden>
+              <div class="history-detail__top">
+                <div><span id="historyStatusBadge" class="history-status-badge"></span><h2>Editar nodo</h2></div>
+                <div class="history-detail__top-actions"><button id="historyDuplicateEvent" class="button button--quiet" type="button">⧉ Duplicar</button><button id="historyDeleteEvent" class="button button--danger" type="button">Eliminar</button></div>
+              </div>
+              <label class="history-field">Nombre<input id="historyEventTitle" maxlength="140" /></label>
+              <label class="history-field">Tipo<select id="historyNodeType">
+                <option value="story">📖 Suceso</option><option value="combat">⚔ Combate</option><option value="investigation">🔎 Investigación</option><option value="conversation">💬 Conversación</option><option value="objective">🎯 Objetivo</option><option value="decision">❗ Decisión</option><option value="discovery">🗺 Descubrimiento</option><option value="milestone">👑 Evento importante</option>
+              </select></label>
+              <label class="history-field">Descripción<textarea id="historyEventDescription" rows="5" maxlength="6000" placeholder="Qué puede ocurrir, pistas, consecuencias, notas para el DM…"></textarea></label>
+              <div class="history-node-chapter-row"><label class="history-field">Capítulo<select id="historyMoveChapter"></select></label><button id="historyMoveNodeChapter" class="button button--quiet" type="button">Mover nodo</button></div>
+
+              <section class="history-panel">
+                <div class="history-panel__heading"><div><h3>Padres del nodo</h3><p>Cuando los padres seleccionados hayan ocurrido, este nodo se desbloquea.</p></div><label>Condición<select id="historyRequirementMode"><option value="all">Deben ocurrir todos</option><option value="any">Puede ocurrir cualquiera</option></select></label></div>
+                <div id="historyRequirements" class="history-requirements"></div>
+                <button id="historyAddChild" class="button button--quiet" type="button">+ Añadir hijo directo</button>
+              </section>
+
+              <section class="history-panel">
+                <h3>Acciones durante la partida</h3>
+                <div class="history-actions">
+                  <button id="historyMarkProgress" class="button button--quiet" type="button">▶ En curso</button>
+                  <button id="historyMarkOccurred" class="button" type="button">✓ Ha ocurrido</button>
+                  <button id="historyDiscard" class="button button--quiet" type="button">× Descartar</button>
+                  <button id="historyResetStatus" class="button button--quiet" type="button">↺ Reabrir</button>
+                </div>
+              </section>
+
+              <section class="history-panel">
+                <div class="history-panel__heading"><div><h3>Referencias de campaña</h3><p>Enlaza este nodo con fichas del Cuaderno, escenas o marcadores del Atlas.</p></div></div>
+                <div class="history-reference-pickers">
+                  <details class="history-reference-picker"><summary>📖 Añadir ficha del Cuaderno</summary><div id="historyEntryReferenceTree" class="history-reference-tree"></div></details>
+                  <details class="history-reference-picker"><summary>⌖ Añadir escena del Atlas</summary><div id="historySceneReferenceTree" class="history-reference-tree"></div></details>
+                  <details class="history-reference-picker"><summary>📍 Añadir marcador del Atlas</summary><div id="historyMarkerReferenceTree" class="history-reference-tree"></div></details>
+                </div>
+                <div class="history-link-add history-link-add--legacy" hidden>
+                  <select id="historyLinkEntrySelect" aria-label="Ficha del Cuaderno"></select><button id="historyAddEntryLink" class="button button--quiet" type="button">+ Cuaderno</button>
+                  <select id="historyLinkSceneSelect" aria-label="Escena del Atlas"></select><button id="historyAddSceneLink" class="button button--quiet" type="button">+ Escena</button>
+                  <select id="historyLinkMarkerSelect" aria-label="Marcador del Atlas"></select><button id="historyAddMarkerLink" class="button button--quiet" type="button">+ Marcador</button>
+                </div>
+                <div id="historyCampaignLinks" class="history-effects"></div>
+              </section>
+
+              <section class="history-panel">
+                <h3>Hijos directos</h3>
+                <div id="historyUnlocks" class="history-effects"></div>
+              </section>
+              <section class="history-panel">
+                <div class="history-panel__heading"><div><h3>Contenido latente del Atlas</h3><p>Escenas y marcadores que aparecen automáticamente cuando este nodo ocurre.</p></div></div>
+                <div id="historyLatentAtlas" class="history-effects"></div>
+              </section>
+              <section class="history-panel history-position-panel">
+                <div><h3>Posición en el mapa</h3><p>También puedes arrastrar el nodo directamente.</p></div>
+                <div class="history-nudge" aria-label="Mover nodo">
+                  <button id="historyMoveLeft" class="icon-button" type="button" aria-label="Mover a la izquierda">←</button>
+                  <button id="historyMoveUp" class="icon-button" type="button" aria-label="Mover arriba">↑</button>
+                  <button id="historyMoveDown" class="icon-button" type="button" aria-label="Mover abajo">↓</button>
+                  <button id="historyMoveRight" class="icon-button" type="button" aria-label="Mover a la derecha">→</button>
+                </div>
+              </section>
+            </div>
+          </aside>
+        </div>
+      </section>
+        </section>
+        <section id="diaryMissionsSection" class="diary-section" hidden>
+          <header class="missions-toolbar">
+            <div class="missions-toolbar__filters"><label>Capítulo<select id="missionChapterFilter"></select></label><label>Tipo<select id="missionTypeFilter"><option value="all">Todas</option><option value="main">★ Principales</option><option value="secondary">◆ Secundarias</option><option value="task">☑ Tareas / Recados</option></select></label><label>Estado<select id="missionStatusFilter"><option value="open">En curso / disponibles</option><option value="info">Falta información</option><option value="completed">Completadas</option><option value="all">Todas</option></select></label></div>
+            <div class="missions-toolbar__actions"><button id="missionNewBtn" class="button" type="button">+ Misión</button><button id="missionTemplateBtn" class="button button--quiet" type="button">+ Desde plantilla</button></div>
+          </header>
+          <div class="missions-workspace">
+            <aside class="missions-library"><div id="missionList" class="mission-list"></div></aside>
+            <main id="missionDetail" class="mission-detail"></main>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <main class="world-view" id="worldView" hidden>
+      <section class="world-shell">
+        <header class="world-toolbar">
+          <div><h1>Mundo</h1><p>Biblioteca reutilizable de criaturas, personajes y organizaciones de la campaña.</p></div>
+          <div class="world-toolbar__actions"><button id="worldNewCreature" class="button" type="button">+ Criatura</button><button id="worldNewOrganisation" class="button" type="button" hidden>+ Organización</button></div>
+        </header>
+        <nav class="world-tabs" aria-label="Secciones de Mundo"><button class="world-tab is-active" data-world-section="creatures" type="button">🐉 Criaturas</button><button class="world-tab" data-world-section="organisations" type="button">⚑ Organizaciones</button></nav>
+        <section id="worldCreaturesSection" class="world-creatures-section">
+          <div class="world-creature-categories" aria-label="Categorías de criaturas">
+            <div id="worldCreatureCategories" class="world-category-strip"></div>
+            <button id="worldNewCreatureCategory" class="button button--quiet world-category-add" type="button">+ Categoría</button><div class="world-category-selected-actions" aria-label="Acciones de categoría"><button id="worldEditCreatureCategory" class="icon-button" type="button" title="Editar categoría" aria-label="Editar categoría" hidden>✎</button><button id="worldDeleteCreatureCategory" class="icon-button" type="button" title="Eliminar categoría" aria-label="Eliminar categoría" hidden>⌫</button></div>
+          </div>
+          <div class="world-library world-library--creatures"><aside class="world-rail"><div class="world-rail__toolbar"><input id="worldCreatureSearch" type="search" placeholder="Buscar criatura…" /></div><div id="worldCreatureList" class="world-card-list"></div></aside><article id="worldCreatureDetail" class="world-detail"></article></div>
+        </section>
+        <section id="worldOrganisationsSection" class="world-library" hidden><aside class="world-rail"><div class="world-rail__toolbar"><input id="worldOrganisationSearch" type="search" placeholder="Buscar organización…" /></div><div id="worldOrganisationList" class="world-card-list"></div></aside><article id="worldOrganisationDetail" class="world-detail"></article></section>
+      </section>
+    </main>
+
+    <main class="calendar-view" id="calendarView" hidden>
+      <section class="calendar-shell">
+        <header class="calendar-toolbar campaign-calendar-toolbar">
+          <div class="calendar-toolbar__nav">
+            <button id="calendarPrev" class="icon-button" type="button" aria-label="Mes anterior">‹</button>
+            <button id="calendarToday" class="button button--quiet" type="button">Día actual</button>
+            <button id="calendarNext" class="icon-button" type="button" aria-label="Mes siguiente">›</button>
+          </div>
+          <div class="calendar-heading">
+            <h1 id="calendarTitle"></h1>
+            <span id="calendarCampaignDay" class="calendar-campaign-day"></span>
+          </div>
+          <div class="calendar-toolbar__actions">
+            <button id="calendarSettingsBtn" class="button button--quiet" type="button">⚙ Calendario</button>
+            <button id="advanceCampaignDay" class="button button--sleep" type="button">☾ Dormir · +1 día</button>
+            <button id="newCalendarEvent" class="button" type="button">+ Nuevo evento</button>
+          </div>
+        </header>
+        <div class="calendar-weekdays" aria-hidden="true">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <div id="calendarGrid" class="calendar-grid"></div>
+      </section>
+    </main>
+
+    <main class="mindmap-view" id="mindmapView" hidden>
+      <section class="mindmap-shell">
+        <header class="mindmap-toolbar">
+          <div>
+            <h1>Mapa de conexiones</h1>
+            <p>Visualiza las relaciones creadas en el cuaderno. Pulsa un nodo para abrir su ficha.</p>
+          </div>
+          <label class="mindmap-filter">
+            <span>Filtrar por localización</span>
+            <select id="mindmapLocationFilter"></select>
+          </label>
+          <div class="mindmap-zoom" aria-label="Controles del mapa">
+            <button id="mindmapZoomOut" class="icon-button" type="button" aria-label="Alejar">−</button>
+            <button id="mindmapReset" class="button button--quiet" type="button">Centrar</button>
+            <button id="mindmapZoomIn" class="icon-button" type="button" aria-label="Acercar">+</button>
+          </div>
+        </header>
+        <div id="mindmapCanvas" class="mindmap-canvas">
+          <svg id="mindmapSvg" class="mindmap-svg" role="img" aria-label="Mapa mental de conexiones">
+            <defs>
+              <marker id="mindmapArrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L0,6 L9,3 z" class="mindmap-arrow" />
+              </marker>
+            </defs>
+            <g id="mindmapStage"></g>
+          </svg>
+          <div id="mindmapEmpty" class="mindmap-empty" hidden>
+            <span>✦</span>
+            <h2>Todavía no hay conexiones para mostrar</h2>
+            <p>Crea conexiones desde las fichas o relaciona items obtenibles con otras entradas.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <main class="dice-view" id="diceView" hidden>
+      <section class="dice-shell">
+        <header class="dice-toolbar">
+          <div>
+            <h1>Mesa de dados</h1>
+            <p>Elige los dados y el modificador, o escribe directamente una fórmula como <strong>2d20 + 4</strong>.</p>
+          </div>
+          <button id="diceClearSelection" class="button button--quiet" type="button">Limpiar selección</button>
+        </header>
+
+        <div class="dice-layout">
+          <aside class="dice-panel dice-panel--types">
+            <div class="dice-panel__heading">
+              <h2>Dados</h2>
+              <span>Pulsa + o el dado</span>
+            </div>
+            <div id="diceTypes" class="dice-types" aria-label="Tipos y cantidad de dados"></div>
+          </aside>
+
+          <aside class="dice-panel dice-panel--modifier">
+            <div class="dice-panel__heading">
+              <h2>Modificador</h2>
+              <span>De +20 a −20</span>
+            </div>
+            <div id="diceModifiers" class="dice-modifiers" role="radiogroup" aria-label="Modificador de la tirada"></div>
+          </aside>
+
+          <section class="dice-panel dice-result-panel">
+            <label class="dice-expression-field" for="diceExpression">
+              <span>Fórmula de tirada</span>
+              <input id="diceExpression" autocomplete="off" spellcheck="false" placeholder="Ej.: 2d20 + 4" />
+            </label>
+            <button id="rollDiceBtn" class="button dice-roll-button" type="button">⚄ Tirar dados</button>
+            <p id="diceError" class="dice-error" role="alert" hidden></p>
+
+            <div id="diceRollOutput" class="dice-roll-output" aria-live="polite">
+              <div id="diceBreakdown" class="dice-breakdown">Selecciona una combinación y tira los dados.</div>
+              <div id="diceResult" class="dice-result" aria-label="Resultado de la tirada">—</div>
+            </div>
+
+            <section class="dice-history-section">
+              <div class="dice-history-heading">
+                <h2>Últimas tiradas</h2>
+                <button id="diceClearHistory" class="button button--quiet" type="button">Borrar historial</button>
+              </div>
+              <div id="diceHistory" class="dice-history"></div>
+            </section>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <main class="atlas-view" id="atlasView" hidden>
+      <section class="atlas-shell">
+        <header class="atlas-toolbar">
+          <div class="atlas-toolbar__identity">
+            <div class="atlas-navline">
+              <button id="atlasBackBtn" class="icon-button" type="button" aria-label="Volver a la escena anterior">←</button>
+              <nav id="atlasBreadcrumbs" class="atlas-breadcrumbs" aria-label="Ruta de escenas"></nav>
+            </div>
+            <h1 id="atlasSceneTitle">Atlas</h1>
+          </div>
+          <div class="atlas-toolbar__actions">
+            <button id="atlasUploadImage" class="button button--quiet" type="button">▧ Fondo</button>
+            <div class="atlas-rotate-controls" role="group" aria-label="Girar fondo del Atlas"><button id="atlasRotateLeft" class="button button--quiet" type="button" title="Girar fondo 90° a la izquierda" aria-label="Girar fondo 90° a la izquierda">↶</button><button id="atlasRotateRight" class="button button--quiet" type="button" title="Girar fondo 90° a la derecha" aria-label="Girar fondo 90° a la derecha">↷</button></div>
+            <button id="atlasEditDungeon" class="button button--quiet" type="button" hidden>✎ Editar mapa</button>
+            <button id="atlasNewScene" class="button button--quiet" type="button">+ Escena</button>
+            <button id="atlasShowScene" class="button" type="button">▶ Mostrar esta escena</button>
+            <button id="atlasOpenProjection" class="button button--projection" type="button">▣ Abrir proyección</button>
+            <button id="atlasWorldRefBtn" class="button button--quiet" type="button" hidden>◈ Mundo</button>
+            <button id="atlasDmSheetBtn" class="button button--quiet" type="button" title="Abrir la ficha privada del cuaderno">☷ Ficha DM</button>
+            <input id="atlasImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+          </div>
+        </header>
+
+        <div class="atlas-controlbar">
+          <div id="atlasTools" class="atlas-tools" role="toolbar" aria-label="Herramientas del Atlas">
+            <button class="is-active" data-atlas-tool="select" type="button" title="Seleccionar y mover">↖</button>
+            <button data-atlas-tool="marker" type="button" title="Añadir marcador">⌖</button>
+            <button data-atlas-tool="text" type="button" title="Añadir texto">T</button>
+            <button data-atlas-tool="line" type="button" title="Dibujar línea">╱</button>
+            <button data-atlas-tool="arrow" type="button" title="Dibujar flecha">➜</button>
+            <button data-atlas-tool="rect" type="button" title="Dibujar rectángulo">□</button>
+            <button data-atlas-tool="circle" type="button" title="Dibujar círculo">○</button>
+            <span class="atlas-tools__separator"></span>
+            <button data-atlas-tool="reveal" type="button" title="Revelar niebla">◉</button>
+            <button data-atlas-tool="hide" type="button" title="Volver a ocultar">●</button>
+            <button data-atlas-tool="zone" type="button" title="Preparar zona revelable">▱</button>
+          </div>
+          <div class="atlas-zoom-controls" role="group" aria-label="Zoom del Atlas">
+            <button id="atlasZoomOut" class="button button--quiet" type="button" title="Alejar">−</button>
+            <button id="atlasZoomReset" class="button button--quiet" type="button" title="Restablecer zoom">100%</button>
+            <button id="atlasZoomIn" class="button button--quiet" type="button" title="Acercar">+</button>
+          </div>
+          <label class="atlas-brush-control">Radio <input id="atlasBrushSize" type="range" min="1" max="30" value="8" /><output id="atlasBrushValue">8%</output></label>
+          <label class="atlas-fog-opacity-control" title="Transparencia de la niebla para los jugadores. 100% oculta completamente el mapa bajo las nubes.">Niebla <input id="atlasFogOpacity" type="range" min="0" max="100" value="100" /><output id="atlasFogOpacityValue">100%</output></label>
+          <button id="atlasResetFog" class="button button--quiet atlas-reset-fog" type="button" title="Volver a cubrir por completo esta escena">⬛ Tapar todo</button>
+          <button id="atlasRevealAllFog" class="button button--quiet atlas-reset-fog" type="button" title="Revelar por completo esta escena">◻ Revelar todo</button>
+          <label class="atlas-mode-control">Vista de jugadores<select id="atlasPlayerMode"><option value="follow">Seguir al DM</option><option value="free">Exploración libre</option></select></label>
+          <button id="atlasBattleBtn" class="button button--quiet" type="button" title="Elegir participantes de batalla">⚔ Batalla</button>
+          <button id="atlasPresentationBtn" class="button button--quiet" type="button" title="Mostrar una imagen a los jugadores">▣ Mostrar imagen</button>
+          <button id="atlasCloseMerchant" class="button button--quiet" type="button" hidden>Cerrar tienda proyectada</button>
+        </div>
+
+        <div id="atlasLayout" class="atlas-layout">
+          <aside class="atlas-sidebar atlas-scenes-sidebar">
+            <div class="atlas-sidebar__heading"><h2>Escenas</h2><button id="atlasSceneMenu" class="mini-button" type="button" title="Editar escena">⋮</button></div>
+            <div id="atlasSceneTree" class="atlas-scene-tree"></div>
+            <button id="atlasCustomCategory" class="button button--quiet atlas-sidebar__footer" type="button">+ Categoría de marcador</button>
+          </aside>
+          <div id="atlasScenesResize" class="atlas-sidebar-resizer atlas-sidebar-resizer--left" role="separator" aria-orientation="vertical" aria-label="Cambiar ancho de Escenas" title="Arrastra para cambiar el ancho de Escenas"></div>
+
+          <section id="atlasMapViewport" class="atlas-map-viewport">
+            <div id="atlasEmptyMap" class="atlas-empty-map">
+              <span>⌖</span><h2>Añade una imagen de fondo</h2><p>Puede ser un mapamundi, una ciudad, una mazmorra o el interior de una tienda.</p>
+              <div class="atlas-empty-map__actions"><button id="atlasEmptyUpload" class="button" type="button">Seleccionar imagen</button><button id="atlasEmptyCreateMap" class="button button--quiet" type="button">Crear mapa</button></div>
+            </div>
+            <div id="atlasMapStage" class="atlas-map-stage" hidden>
+              <img id="atlasBackground" alt="" draggable="false" />
+              <svg id="atlasObjectLayer" class="atlas-object-layer" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+              <div id="atlasMarkerLayer" class="atlas-marker-layer"></div>
+              <canvas id="atlasFogCanvas" class="atlas-fog-canvas"></canvas>
+              <div id="atlasDmZoneLayer" class="atlas-zone-layer"></div>
+              <div id="atlasDraft" class="atlas-draft" hidden></div>
+            </div>
+          </section>
+          <div id="atlasLayersResize" class="atlas-sidebar-resizer atlas-sidebar-resizer--right" role="separator" aria-orientation="vertical" aria-label="Cambiar ancho de Capas" title="Arrastra para cambiar el ancho de Capas"></div>
+
+          <aside class="atlas-sidebar atlas-layers-sidebar">
+            <div class="atlas-sidebar__heading"><h2>Capas y puntos</h2><span id="atlasLayerCount">0</span></div>
+            <div id="atlasLayers" class="atlas-layers"></div>
+          </aside>
+
+          <aside id="atlasBattlePanel" class="atlas-battle-panel" hidden aria-label="Panel de batalla">
+            <header class="atlas-battle-panel__header"><h2>⚔ Batalla</h2><div class="atlas-battle-panel__actions"><button id="atlasBattleEdit" class="mini-button" type="button" title="Cambiar participantes">✎</button><button id="atlasBattleClose" class="mini-button" type="button" title="Terminar batalla">×</button></div></header>
+            <div id="atlasBattleCards" class="atlas-battle-cards"></div>
+          </aside>
+        </div>
+
+        <aside id="atlasDmSheet" class="atlas-dm-sheet" hidden aria-label="Ficha privada del DM">
+          <div id="atlasDmSheetResize" class="atlas-dm-sheet__resize" role="separator" aria-orientation="vertical" aria-label="Cambiar ancho de la ficha" title="Arrastra para cambiar el ancho"></div>
+          <header class="atlas-dm-sheet__header">
+            <div><h2 id="atlasDmSheetTitle">Ficha del cuaderno</h2><small id="atlasDmSheetSubtitle">Solo visible para el DM</small></div>
+            <div class="atlas-dm-sheet__header-actions">
+              <button id="atlasDmSheetEdit" class="icon-button" type="button" aria-label="Editar ficha" title="Editar ficha" hidden>✎</button>
+              <button id="atlasDmSheetClose" class="icon-button" type="button" aria-label="Cerrar ficha">×</button>
+            </div>
+          </header>
+          <div id="atlasDmNpcDispositionBar" class="atlas-dm-npc-disposition" hidden>
+            <span>Actitud hacia los PJ</span>
+            <select id="atlasDmNpcDisposition" aria-label="Actitud del NPC">
+              <option value="neutral">Neutral / desconocido · gris</option>
+              <option value="ally">Aliado · verde</option>
+              <option value="enemy">Enemigo · rojo</option>
+            </select>
+          </div>
+          <div class="atlas-dm-sheet__picker">
+            <label id="atlasDmRelatedWrap" class="atlas-dm-related" hidden>Fichas relacionadas
+              <select id="atlasDmRelatedSelect"></select>
+            </label>
+            <details id="atlasDmEntryPicker" class="atlas-dm-entry-picker">
+              <summary><span>Entrada vinculada</span><strong id="atlasDmEntrySummary">Sin ficha vinculada</strong></summary>
+              <div id="atlasDmEntryTree" class="atlas-tree-picker atlas-tree-picker--entries"></div>
+            </details>
+          </div>
+          <div id="atlasDmDetailHost" class="atlas-dm-sheet__detail"></div>
+        </aside>
+      </section>
+    </main>
+
+    <main class="dungeon-view" id="dungeonView" hidden>
+      <section class="dungeon-shell">
+        <header class="dungeon-topbar">
+          <div class="dungeon-topbar__identity">
+            <button id="dungeonBack" class="icon-button" type="button" title="Volver al Atlas">←</button>
+            <div><h1 id="dungeonTitle">Editor de mazmorras</h1><small id="dungeonSubtitle">Cada casilla representa 1 m²</small></div>
+          </div>
+          <div class="dungeon-topbar__actions">
+            <button id="dungeonUndo" class="button button--quiet" type="button" title="Deshacer">↶</button>
+            <button id="dungeonRedo" class="button button--quiet" type="button" title="Rehacer">↷</button>
+            <button id="dungeonZoomOut" class="button button--quiet" type="button" title="Alejar">−</button>
+            <button id="dungeonFit" class="button button--quiet" type="button" title="Encajar mapa">Encajar</button>
+            <button id="dungeonZoomIn" class="button button--quiet" type="button" title="Acercar">+</button>
+            <button id="dungeonExportPng" class="button button--quiet" type="button">PNG</button>
+            <button id="dungeonExportProject" class="button button--quiet" type="button">Proyecto</button>
+            <button id="dungeonSave" class="button" type="button">Guardar</button>
+            <button id="dungeonSaveBack" class="button" type="button">Guardar y volver</button>
+          </div>
+        </header>
+
+        <div class="dungeon-layout">
+          <aside class="dungeon-sidebar dungeon-toolbox">
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Herramientas</h2></div>
+              <div id="dungeonTools" class="dungeon-tool-grid">
+                <button class="is-active" data-dungeon-tool="select" type="button" title="Seleccionar, mover y redimensionar"><span>↖</span><small>Seleccionar</small></button>
+                <button id="dungeonMultiSelect" type="button" title="Selección múltiple: toca varios elementos y muévelos juntos"><span>⊕</span><small>Selección múltiple</small></button>
+                <button data-dungeon-tool="pan" type="button" title="Mover el lienzo"><span>✋</span><small>Mover vista</small></button>
+                <button data-dungeon-tool="room" type="button" title="Dibujar habitación"><span>▣</span><small>Habitación</small></button>
+                <button data-dungeon-tool="corridor" type="button" title="Dibujar pasillo"><span>▬</span><small>Pasillo</small></button>
+                <button data-dungeon-tool="wall" type="button" title="Dibujar pared"><span>╱</span><small>Pared</small></button>
+                <button data-dungeon-tool="text" type="button" title="Añadir etiqueta"><span>T</span><small>Texto</small></button>
+                <button data-dungeon-tool="eraser" type="button" title="Borrar elementos"><span>⌫</span><small>Borrar</small></button>
+              </div>
+            </section>
+
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Arquitectura</h2></div>
+              <div id="dungeonArchitecturePalette" class="dungeon-palette">
+                <button data-dungeon-prop="door" type="button"><span>▯</span>Puerta</button>
+                <button data-dungeon-prop="double-door" type="button"><span>▯▯</span>Doble</button>
+                <button data-dungeon-prop="secret-door" type="button"><span>?</span>Secreta</button>
+                <button data-dungeon-prop="stairs-up" type="button"><span>⇧</span>Subida</button>
+                <button data-dungeon-prop="stairs-down" type="button"><span>⇩</span>Bajada</button>
+                <button data-dungeon-prop="grate" type="button"><span>|||</span>Reja</button>
+                <button data-dungeon-prop="window" type="button"><span>▱</span>Ventana</button>
+                <button data-dungeon-prop="column" type="button"><span>●</span>Columna</button>
+                <button data-dungeon-prop="pit" type="button"><span>◉</span>Foso</button>
+                <button data-dungeon-prop="bridge" type="button"><span>═</span>Puente</button>
+                <button data-dungeon-prop="portal-rect" type="button"><span>▥</span>Portal</button>
+                <button data-dungeon-prop="portal-arch" type="button"><span>⌒</span>Arco portal</button>
+                <button data-dungeon-prop="platform" type="button"><span>▱</span>Tarima</button>
+                <button data-dungeon-prop="round-platform" type="button"><span>◉</span>Tarima circular</button>
+                <button data-dungeon-prop="pedestal" type="button"><span>▣</span>Pedestal</button>
+              </div>
+            </section>
+
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Mobiliario</h2></div>
+              <div id="dungeonFurniturePalette" class="dungeon-palette">
+                <button data-dungeon-prop="table" type="button"><span>▰</span>Mesa</button>
+                <button data-dungeon-prop="chair" type="button"><span>⌑</span>Silla</button>
+                <button data-dungeon-prop="bed" type="button"><span>▥</span>Cama</button>
+                <button data-dungeon-prop="shelf" type="button"><span>▤</span>Estantería</button>
+                <button data-dungeon-prop="wardrobe" type="button"><span>▦</span>Armario</button>
+                <button data-dungeon-prop="chest" type="button"><span>▣</span>Cofre</button>
+                <button data-dungeon-prop="barrel" type="button"><span>◍</span>Barril</button>
+                <button data-dungeon-prop="crate" type="button"><span>□</span>Caja</button>
+                <button data-dungeon-prop="altar" type="button"><span>♢</span>Altar</button>
+                <button data-dungeon-prop="statue" type="button"><span>♟</span>Estatua</button>
+                <button data-dungeon-prop="torch" type="button"><span>♨</span>Antorcha</button>
+                <button data-dungeon-prop="brazier" type="button"><span>♨</span>Brasero</button>
+              </div>
+            </section>
+
+          </aside>
+
+          <section id="dungeonViewport" class="dungeon-viewport" aria-label="Lienzo del mapa">
+            <div id="dungeonStage" class="dungeon-stage">
+              <canvas id="dungeonCanvas"></canvas>
+              <canvas id="dungeonOverlayCanvas"></canvas>
+            </div>
+            <div class="dungeon-viewport__hint">Rueda: zoom · Espacio o Mano: desplazar · Vértices: tamaño · ✥ mover · ↻ girar 45° · Shift: giro libre</div>
+          </section>
+
+          <aside class="dungeon-sidebar dungeon-inspector">
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Mapa</h2></div>
+              <div class="dungeon-form-grid">
+                <label>Ancho (m)<input id="dungeonMapWidth" type="number" min="10" max="120" step="1" /></label>
+                <label>Alto (m)<input id="dungeonMapHeight" type="number" min="10" max="120" step="1" /></label>
+              </div>
+              <button id="dungeonResizeMap" class="button button--quiet dungeon-full-button" type="button">Aplicar tamaño</button>
+              <label>Estilo preestablecido<select id="dungeonPreset"><option value="stone">Mazmorra de piedra</option><option value="ruin">Ruina antigua</option><option value="cave">Cueva</option><option value="fortress">Fortaleza</option><option value="timber">Madera / taberna</option><option value="temple">Templo</option></select></label>
+              <div class="dungeon-switches">
+                <label class="check-row"><input id="dungeonGridVisible" type="checkbox" checked /> Mostrar cuadrícula</label>
+                <label class="check-row"><input id="dungeonSnap" type="checkbox" checked /> Ajustar a cuadrícula</label>
+              </div>
+            </section>
+
+            <details class="dungeon-sidebar__section dungeon-advanced" open>
+              <summary>Materiales y estilo</summary>
+
+              <section class="dungeon-material-editor">
+                <div class="dungeon-material-editor__heading"><strong>Suelo</strong><small>Cada habitación o pasillo inicia su propio patrón de textura.</small></div>
+                <label>Aplicar a<select id="dungeonFloorMaterialTarget"><option value="selection">Habitación o pasillo seleccionado</option><option value="global">Todo el suelo del mapa</option></select></label>
+                <label>Material<select id="dungeonFloorTexture"><option value="stone-light">Piedra clara</option><option value="stone-dark">Piedra oscura</option><option value="ancient-stone">Piedra antigua agrietada</option><option value="mossy-stone">Piedra antigua con musgo</option><option value="cobble">Adoquines</option><option value="wood">Tablas de madera</option><option value="old-wood">Madera vieja</option><option value="dirt">Tierra</option><option value="sand">Arena</option><option value="tile">Baldosas</option><option value="marble">Mármol</option><option value="water">Agua</option><option value="grass">Hierba</option><option value="dry-grass">Hierba seca</option><option value="cave-floor">Suelo de cueva</option><option value="custom">Textura importada</option></select></label>
+                <div class="dungeon-form-grid">
+                  <label>Modo<select id="dungeonFloorTextureMode"><option value="continuous">Continua, bordes mezclados</option><option value="cover">Cubrir todo el mapa</option><option value="repeat">Repetir original</option></select></label>
+                  <label>Color / tinte<input id="dungeonFloorColor" type="color" /></label>
+                </div>
+                <label class="dungeon-range-label"><span>Escala <output id="dungeonFloorScaleValue">4 m</output></span><input id="dungeonFloorTextureScale" type="range" min="0.1" max="12" step="0.1" /></label>
+                <label class="dungeon-range-label"><span>Rotación <output id="dungeonFloorRotationValue">0°</output></span><input id="dungeonFloorTextureRotation" type="range" min="0" max="360" step="5" /></label>
+                <label class="dungeon-range-label"><span>Intensidad <output id="dungeonFloorIntensityValue">100%</output></span><input id="dungeonFloorTextureIntensity" type="range" min="0.2" max="1.4" step="0.05" /></label>
+                <canvas id="dungeonFloorMaterialPreview" class="dungeon-material-preview" width="420" height="170" aria-label="Previsualización del material del suelo"></canvas>
+                <small id="dungeonFloorTextureName" class="dungeon-material-file"></small>
+                <div class="dungeon-material-actions"><button id="dungeonImportFloorTexture" class="button button--quiet" type="button">Importar textura</button><button id="dungeonRemoveFloorTexture" class="button button--danger" type="button" hidden>Quitar importada</button></div>
+                <input id="dungeonFloorTextureInput" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg" hidden />
+              </section>
+
+              <section class="dungeon-material-editor">
+                <div class="dungeon-material-editor__heading"><strong>Pared</strong><small>Textura continua en todo el contorno.</small></div>
+                <label>Material<select id="dungeonWallTexture"><option value="stone">Piedra</option><option value="ancient-stone">Piedra antigua</option><option value="mossy-stone">Piedra con musgo</option><option value="brick">Ladrillo</option><option value="wood">Madera</option><option value="old-wood">Madera vieja</option><option value="ruin">Ruina</option><option value="cave">Cueva</option><option value="custom">Textura importada</option></select></label>
+                <div class="dungeon-form-grid">
+                  <label>Modo<select id="dungeonWallTextureMode"><option value="continuous">Continua, bordes mezclados</option><option value="repeat">Repetir original</option></select></label>
+                  <label>Color / tinte<input id="dungeonWallColor" type="color" /></label>
+                </div>
+                <label class="dungeon-range-label"><span>Escala <output id="dungeonWallScaleValue">2 m</output></span><input id="dungeonWallTextureScale" type="range" min="0.25" max="8" step="0.25" /></label>
+                <label class="dungeon-range-label"><span>Rotación <output id="dungeonWallRotationValue">0°</output></span><input id="dungeonWallTextureRotation" type="range" min="0" max="360" step="5" /></label>
+                <label class="dungeon-range-label"><span>Intensidad <output id="dungeonWallIntensityValue">100%</output></span><input id="dungeonWallTextureIntensity" type="range" min="0.2" max="1.4" step="0.05" /></label>
+                <canvas id="dungeonWallMaterialPreview" class="dungeon-material-preview" width="420" height="120" aria-label="Previsualización del material de pared"></canvas>
+                <small id="dungeonWallTextureName" class="dungeon-material-file"></small>
+                <div class="dungeon-material-actions"><button id="dungeonImportWallTexture" class="button button--quiet" type="button">Importar textura</button><button id="dungeonRemoveWallTexture" class="button button--danger" type="button" hidden>Quitar importada</button></div>
+                <input id="dungeonWallTextureInput" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg" hidden />
+              </section>
+
+              <section class="dungeon-style-rest">
+                <div class="dungeon-form-grid">
+                  <label>Trazo<input id="dungeonLineColor" type="color" /></label>
+                  <label>Puertas<input id="dungeonDoorColor" type="color" /></label>
+                  <label>Objetos<input id="dungeonObjectColor" type="color" /></label>
+                  <label>Texto<input id="dungeonTextColor" type="color" /></label>
+                  <label>Cuadrícula<input id="dungeonGridColor" type="color" /></label>
+                  <label>Grosor<input id="dungeonLineWidth" type="range" min="1" max="10" step="1" /></label>
+                  <label>Sombra<input id="dungeonShadowOpacity" type="range" min="0" max="0.8" step="0.05" /></label>
+                  <label>Relieve<input id="dungeonRelief" type="range" min="0" max="1" step="0.05" /></label>
+                </div>
+              </section>
+            </details>
+
+            <section id="dungeonSelectionPanel" class="dungeon-sidebar__section" hidden>
+              <div class="dungeon-sidebar__heading"><h2>Selección</h2><span id="dungeonSelectionType"></span></div>
+              <label>Nombre / etiqueta<input id="dungeonElementLabel" maxlength="100" /></label>
+              <div class="dungeon-form-grid">
+                <label>X<input id="dungeonElementX" type="number" step="0.25" /></label>
+                <label>Y<input id="dungeonElementY" type="number" step="0.25" /></label>
+                <label>Ancho<input id="dungeonElementW" type="number" min="0.25" step="0.25" /></label>
+                <label>Alto<input id="dungeonElementH" type="number" min="0.25" step="0.25" /></label>
+                <label>Rotación<input id="dungeonElementRotation" type="number" min="-180" max="180" step="15" /></label>
+                <label id="dungeonElementVariantWrap" hidden>Estatua<select id="dungeonElementVariant"><option value="gladiator">Guerrero / gladiador</option><option value="poseidon">Dios con tridente</option><option value="aphrodite">Figura clásica</option><option value="dancer">Figura en movimiento</option></select></label>
+              </div>
+              <div id="dungeonElementImageWrap" class="dungeon-object-image" hidden>
+                <div class="dungeon-object-image__heading"><strong>Imagen del objeto</strong><small>PNG, SVG, WebP o JPG</small></div>
+                <div class="dungeon-object-image__preview"><img id="dungeonElementImagePreview" alt="Previsualización del objeto" hidden /><span id="dungeonElementImageEmpty">Dibujo generado por la aplicación</span></div>
+                <small id="dungeonElementImageName" class="dungeon-object-image__name"></small>
+                <div class="dungeon-object-image__actions"><button id="dungeonImportElementImage" class="button button--quiet" type="button">Importar imagen</button><button id="dungeonRemoveElementImage" class="button button--danger" type="button" hidden>Quitar imagen</button></div>
+                <input id="dungeonElementImageInput" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg" hidden />
+                <section id="dungeonRecentObjectImagesWrap" class="dungeon-recent-assets" hidden>
+                  <div class="dungeon-recent-assets__heading"><strong>Archivos importados recientemente</strong><small id="dungeonRecentObjectImagesType"></small></div>
+                  <div id="dungeonRecentObjectImages" class="dungeon-recent-assets__grid"></div>
+                  <p id="dungeonRecentObjectImagesEmpty" class="dungeon-recent-assets__empty">Todavía no has importado imágenes para este tipo de objeto.</p>
+                </section>
+              </div>
+              <div class="dungeon-rotate-actions">
+                <button id="dungeonRotateLeft" class="button button--quiet" type="button">↺ Girar -90°</button>
+                <button id="dungeonRotateRight" class="button button--quiet" type="button">↻ Girar +90°</button>
+              </div>
+              <div class="dungeon-selection-actions"><button id="dungeonDuplicate" class="button button--quiet" type="button">Duplicar</button><button id="dungeonDelete" class="button button--danger" type="button">Eliminar</button></div>
+            </section>
+
+            <section class="dungeon-sidebar__section dungeon-layers-section">
+              <div class="dungeon-sidebar__heading"><h2>Elementos</h2><span id="dungeonElementCount">0</span></div>
+              <div id="dungeonLayers" class="dungeon-layers"></div>
+            </section>
+          </aside>
+        </div>
+        <footer class="dungeon-statusbar"><span id="dungeonStatus">Listo</span><span id="dungeonCoordinates">0 m, 0 m</span></footer>
+      </section>
+    </main>
+  </div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="settingsDrawer" class="settings-drawer" aria-hidden="true">
+    <header><div><h2>Campaña y archivos</h2><p id="drawerCampaignName"></p></div><button id="closeSettingsDrawer" class="icon-button" type="button">×</button></header>
+    <section><h3>Copias de seguridad</h3><p>El JSON es ligero y no incluye imágenes. El ZIP incluye también todos los fondos del Atlas.</p>
+      <div class="drawer-action-grid"><button id="drawerExportJson" class="button button--quiet" type="button">⇩ Exportar JSON</button><button id="drawerExportZip" class="button" type="button">⇩ Exportar ZIP completo</button><button id="drawerImport" class="button button--quiet" type="button">⇧ Importar JSON o ZIP</button></div>
+      <p id="drawerBackupStatus" class="backup-export-status" hidden aria-live="polite"></p>
+      <input id="drawerImportFile" type="file" accept="*/*" hidden />
+    </section>
+    <section id="folderSyncSection" class="folder-sync-section">
+      <h3>Carpeta de La Forja</h3>
+      <p>Elige una carpeta local para mantener una copia completa actualizada automáticamente. IndexedDB sigue siendo el guardado rápido principal.</p>
+      <div class="folder-sync-card">
+        <div class="folder-sync-card__status"><span id="folderSyncDot" class="folder-sync-dot"></span><div><strong id="folderSyncStatus">Sin carpeta configurada</strong><small id="folderSyncHint">La copia ZIP manual seguirá disponible como respaldo.</small></div></div>
+        <code id="folderSyncPath" class="folder-sync-path" hidden></code>
+        <div class="drawer-action-grid"><button id="folderSyncChoose" class="button" type="button">⌂ Elegir carpeta</button><button id="folderSyncNow" class="button button--quiet" type="button" hidden>↻ Sincronizar ahora</button><button id="folderSyncRestore" class="button button--quiet" type="button" hidden>⇧ Restaurar desde carpeta</button><button id="folderSyncDisconnect" class="button button--danger" type="button" hidden>Desvincular</button></div>
+      </div>
+    </section>
+    <section id="accessSecuritySection"><h3>Código de acceso de la aplicación</h3><p>El código inicial es <strong>2917</strong>. Este bloqueo es local al dispositivo y no sustituye a un sistema de cuentas.</p>
+      <form id="changeAccessCodeForm" class="access-code-settings"><label>Nuevo código<input id="newAccessCode" type="password" inputmode="numeric" minlength="4" maxlength="12" required /></label><label>Repite el código<input id="newAccessCodeConfirm" type="password" inputmode="numeric" minlength="4" maxlength="12" required /></label><p id="accessCodeChangeError" class="form-error" hidden></p><button class="button button--quiet" type="submit">Cambiar código</button></form>
+    </section>
+    <section id="campaignPlayersSection" class="campaign-players-section"><div class="drawer-section-heading"><div><h3>Jugadores de la campaña</h3><p>Perfiles para la Mesa y la presentación de Batalla. Las estadísticas son privadas del DM.</p></div><button id="campaignPlayerAdd" class="button button--quiet" type="button">+ Jugador</button></div><div id="campaignPlayerList" class="campaign-player-list"></div></section>
+    <section id="lanHostSection" class="lan-host-section"><h3>Proyección por Wi‑Fi</h3><p>Comparte únicamente la vista de jugadores del Atlas. La tablet actúa como host dentro de la misma red Wi‑Fi; las fichas DM y los datos privados no se publican.</p>
+      <div class="lan-host-card">
+        <div class="lan-host-card__status"><span id="lanHostDot" class="lan-host-dot"></span><div><strong id="lanHostStatus">Disponible al ejecutar la APK</strong><small id="lanHostHint">En navegador normal esta función permanece desactivada.</small></div></div>
+        <div id="lanHostUrlWrap" class="lan-host-url" hidden><span>Dirección para jugadores</span><code id="lanHostUrl"></code></div>
+        <div class="drawer-action-grid"><button id="lanHostStart" class="button" type="button">◉ Iniciar host</button><button id="lanHostStop" class="button button--quiet" type="button" hidden>■ Detener</button><button id="lanHostCopy" class="button button--quiet" type="button" hidden>⧉ Copiar dirección</button></div>
+      </div>
+    </section>
+    <section><h3>Seguridad del DM</h3><form id="changePasswordForm"><label>Contraseña actual<input id="currentDmPassword" type="password" autocomplete="current-password" /></label><label>Nueva contraseña<input id="newDmPassword" type="password" minlength="8" autocomplete="new-password" required /></label><label>Repite la nueva contraseña<input id="newDmPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required /></label><p id="passwordChangeError" class="form-error" hidden></p><button class="button" type="submit">Cambiar contraseña</button></form></section>
+    <section class="trash-section"><div class="drawer-section-heading"><div><h3>Papelera reciente</h3><p>Recupera elementos eliminados recientemente.</p></div><button id="trashClearBtn" class="button button--quiet" type="button">Vaciar</button></div><div id="trashList" class="trash-list"></div></section>
+    <section><h3>Sesión</h3><button id="logoutDm" class="button button--danger" type="button">Salir del modo DM</button></section>
+  </aside>
+
+  <dialog id="atlasSceneDialog">
+    <form id="atlasSceneForm" class="dialog-card atlas-dialog-card">
+      <div class="dialog-card__header"><h2 id="atlasSceneDialogTitle">Nueva escena</h2><button type="button" class="icon-button atlas-scene-dialog-close">×</button></div>
+      <label>Nombre<input id="atlasSceneName" maxlength="100" required /></label>
+      <label>Dentro de<select id="atlasSceneParent"></select></label>
+      <fieldset id="atlasSceneSourceFieldset" class="atlas-scene-source"><legend>Contenido inicial</legend><label><input type="radio" name="atlasSceneSource" value="image" checked /><span><strong>Imagen subida</strong><small>Guarda la escena y selecciona después un PNG, JPG o WebP.</small></span></label><label><input type="radio" name="atlasSceneSource" value="dungeon" /><span><strong>Mapa creado</strong><small>Abre el editor con cuadrícula, arquitectura y mobiliario.</small></span></label></fieldset>
+      <button id="atlasSceneEditDungeon" type="button" class="button button--quiet" hidden>✎ Abrir editor de mazmorras</button>
+      <label>Disponibilidad en el Atlas<select id="atlasSceneUnlockEvent"><option value="">Visible para el DM desde el principio</option></select><small class="field-help">Si eliges un suceso, la escena quedará latente y no aparecerá en el Atlas normal hasta que ese suceso haya ocurrido.</small></label>
+      <fieldset class="atlas-world-reference"><legend>Referencia de Mundo <small>(opcional)</small></legend><div id="atlasSceneWorldRefPicker" class="atlas-world-ref-picker"></div><select id="atlasSceneWorldRefType" hidden aria-hidden="true"><option value="">Ninguna</option><option value="creature">Criatura</option><option value="character">Personaje</option><option value="organisation">Organización</option></select><select id="atlasSceneWorldRefId" hidden aria-hidden="true"><option value="">—</option></select></fieldset>
+      <label class="check-row"><input id="atlasSceneDiscovered" type="checkbox" /> Descubierta por los jugadores</label>
+      <label id="atlasSceneCreateNotebookWrap" class="check-row"><input id="atlasSceneCreateNotebook" type="checkbox" /> Crear y asociar una ficha en el Cuaderno al guardar</label>
+      <div class="dialog-actions dialog-actions--split"><div class="atlas-scene-left-actions"><button id="atlasDeleteScene" type="button" class="button button--danger" hidden>Eliminar</button><button id="atlasDuplicateScene" type="button" class="button button--quiet" hidden>⧉ Duplicar</button></div><span></span><button type="button" class="button button--quiet atlas-scene-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="atlasMarkerDialog">
+    <form id="atlasMarkerForm" class="dialog-card atlas-dialog-card atlas-marker-dialog-card">
+      <div class="dialog-card__header"><h2 id="atlasMarkerDialogTitle">Nuevo marcador</h2><button type="button" class="icon-button atlas-marker-dialog-close">×</button></div>
+      <details class="atlas-marker-section" open><summary><span>⌖ Información básica</span><small>Nombre, categoría y tamaño</small></summary><div class="atlas-marker-section__body">
+        <div class="form-grid"><label>Nombre DM <small>(opcional en NPC)</small><input id="atlasMarkerName" maxlength="100" /></label><label>Categoría<select id="atlasMarkerCategory"></select></label></div>
+        <div id="atlasNpcFields" class="atlas-npc-fields" hidden><div class="form-grid"><label>Pseudónimo visible <small>(opcional)</small><input id="atlasMarkerAlias" maxlength="60" placeholder="Ej.: Guardia, mercader, figura encapuchada…" /></label><label>Actitud hacia los PJ<select id="atlasMarkerDisposition"><option value="neutral">Neutral / desconocido</option><option value="enemy">Enemigo</option><option value="ally">Aliado</option></select></label></div></div>
+        <label>Tamaño en el mapa<div class="atlas-marker-size-control"><input id="atlasMarkerSize" type="range" min="0.25" max="8" step="0.25" value="1" /><output id="atlasMarkerSizeValue">1</output><span id="atlasMarkerSizeUnit">u</span></div></label>
+      </div></details>
+      <details class="atlas-marker-section"><summary><span>👁 Visibilidad e Historia</span><small id="atlasMarkerVisibilitySummary">Sólo DM / desbloqueos</small></summary><div class="atlas-marker-section__body">
+        <label>Visibilidad<select id="atlasMarkerVisibility"><option value="dm">🔒 Solo DM</option><option value="visible">◐ Visible, no descubierto</option><option value="discovered">👁 Descubierto y visible</option></select></label>
+        <label>Disponibilidad en el Atlas<select id="atlasMarkerUnlockEvent"><option value="">Visible para el DM desde el principio</option></select><small class="field-help">Si eliges un suceso, el marcador queda latente hasta que ocurra.</small></label>
+      </div></details>
+      <details class="atlas-marker-section"><summary><span>◈ Mundo</span><small>Criatura, personaje u organización</small></summary><div class="atlas-marker-section__body"><fieldset class="atlas-world-reference"><legend>Ficha de Mundo <small>(opcional)</small></legend><div id="atlasMarkerWorldRefPicker" class="atlas-world-ref-picker"></div><select id="atlasMarkerWorldRefType" hidden aria-hidden="true"><option value="">Ninguna</option><option value="creature">Criatura</option><option value="character">Personaje</option><option value="organisation">Organización</option></select><select id="atlasMarkerWorldRefId" hidden aria-hidden="true"><option value="">—</option></select></fieldset></div></details>
+      <details class="atlas-marker-section"><summary><span>📖 Diario / Misiones</span><small id="atlasMarkerDiarySummary">Sin misiones asociadas</small></summary><div class="atlas-marker-section__body"><p class="dialog-intro">Asocia una o varias misiones o hitos. Al pulsar el marcador podrás abrir su ficha aquí mismo.</p><div id="atlasMarkerDiaryRefs" class="atlas-diary-ref-picker"></div></div></details>
+      <details class="atlas-marker-section"><summary><span>⌖ Navegación del Atlas</span><small>Escena que abre</small></summary><div class="atlas-marker-section__body"><div class="atlas-picker-field"><span>Escena que abre</span><input id="atlasMarkerTargetScene" type="hidden" /><div id="atlasMarkerTargetTree" class="atlas-tree-picker atlas-tree-picker--scenes"></div></div></div></details>
+      <details class="atlas-marker-section"><summary><span>☷ Ficha y Cuaderno</span><small>Ficha interna o entrada asociada</small></summary><div class="atlas-marker-section__body">
+        <fieldset id="atlasMarkerSheetModeWrap" class="atlas-related-fieldset atlas-marker-sheet-mode" hidden><legend>Ficha del marcador</legend><label class="atlas-sheet-mode-choice"><input type="radio" name="atlasMarkerSheetMode" value="internal" checked /><span><strong>Sin ficha del cuaderno asociada</strong><small>La Forja creará una ficha interna privada del Atlas para este marcador.</small></span></label><label class="atlas-sheet-mode-choice"><input type="radio" name="atlasMarkerSheetMode" value="notebook" /><span><strong>Con ficha del cuaderno asociada</strong><small>La ficha principal será una entrada ya existente del Cuaderno.</small></span></label></fieldset>
+        <fieldset id="atlasRelatedFieldset" class="atlas-related-fieldset"><legend>Relacionar con el cuaderno <small>(opcional)</small></legend><div id="atlasRelatedEntries" class="atlas-related-entries"></div></fieldset>
+        <label id="atlasMarkerCreateNotebookWrap" class="check-row"><input id="atlasMarkerCreateNotebook" type="checkbox" /> Crear además una ficha en el Cuaderno al guardar</label>
+        <details id="atlasOrphanSheets" class="atlas-orphan-sheets"><summary>Fichas internas disponibles</summary><p class="dialog-intro">Puedes reutilizar una ficha privada del Atlas y asociarla a varios marcadores sin añadirla al Cuaderno.</p><div id="atlasOrphanSheetList" class="atlas-orphan-sheet-list"></div></details>
+        <label class="check-row atlas-marker-auto-sheet"><input id="atlasMarkerAutoDmSheet" type="checkbox" /> Abrir automáticamente la ficha DM al entrar desde este marcador</label>
+      </div></details>
+      <div class="dialog-actions dialog-actions--split"><div class="atlas-marker-dialog-left-actions"><button id="atlasDeleteMarker" type="button" class="button button--danger" hidden>Eliminar</button><button id="atlasDuplicateMarker" type="button" class="button button--quiet" hidden>⧉ Duplicar</button><button id="atlasMarkerOpenSheet" type="button" class="button button--quiet" hidden>▤ Abrir ficha</button></div><span></span><button type="button" class="button button--quiet atlas-marker-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="atlasInternalSheetDialog" class="atlas-internal-sheet-dialog">
+    <form id="atlasInternalSheetForm" class="dialog-card atlas-internal-sheet-card">
+      <div class="dialog-card__header">
+        <div><h2 id="atlasInternalSheetTitle">Ficha del Atlas</h2><p id="atlasInternalSheetKind" class="atlas-sheet-kind"></p></div>
+        <div class="atlas-sheet-header-actions"><button id="atlasInternalSheetEditToggle" type="button" class="icon-button" aria-label="Editar ficha" title="Editar ficha">✎</button><button type="button" class="icon-button atlas-internal-sheet-close" aria-label="Cerrar">×</button></div>
+      </div>
+      <div class="atlas-sheet-top-grid">
+        <label>Nombre DM <small>(opcional para NPC)</small><input id="atlasSheetName" maxlength="100" /></label>
+        <label id="atlasSheetStatusWrap" hidden>Estado<select id="atlasSheetStatus"><option value="notStarted">No iniciada</option><option value="active">Activa</option><option value="completed">Completada</option><option value="failed">Fallida</option></select></label>
+      </div>
+      <section id="atlasSheetCreaturePhotoWrap" class="atlas-sheet-photo-wrap" hidden>
+        <div class="atlas-sheet-photo"><img id="atlasSheetPhotoPreview" alt="Retrato de la criatura" hidden /><span id="atlasSheetPhotoEmpty">Sin imagen</span></div>
+        <div class="atlas-sheet-photo-actions"><button id="atlasSheetPhotoChoose" type="button" class="button button--quiet">Añadir / cambiar foto</button><button id="atlasSheetPhotoRemove" type="button" class="button button--danger" hidden>Quitar foto</button></div>
+        <input id="atlasSheetPhotoInput" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden />
+      </section>
+      <label class="atlas-sheet-description-field"><span>Descripción</span><textarea id="atlasSheetDescription" rows="5" maxlength="8000" placeholder="Aspecto, personalidad, contexto, notas para el DM…"></textarea></label>
+
+
+      <details id="atlasPersonalityDetails" class="atlas-sheet-section personality-panel" hidden>
+        <summary><span>🎭 Personalidad e interpretación</span><small>Siempre empieza plegado</small></summary>
+        <div class="personality-panel__body">
+          <div id="atlasPersonalityCommunicationWrap" class="personality-communication" hidden><label>Cómo se comunica<textarea id="atlasPersonalityCommunication" rows="4" maxlength="3000" placeholder="Habla, gruñe, imita voces, usa telepatía, gestos…"></textarea></label></div>
+          <label id="atlasPersonalityFullToggleWrap" class="check-row" hidden><input id="atlasPersonalityFullToggle" type="checkbox" /> Usar personalidad completa para esta criatura</label>
+          <div id="atlasPersonalityFullFields"><div class="personality-editor " data-personality-root="atlas">
+      <section class="personality-subsection"><h3>Rasgos</h3><p class="panel__hint">Selecciona todos los que encajen con el personaje.</p><div class="personality-trait-grid" data-personality-traits></div></section>
+      <section class="personality-subsection"><h3>Quién es</h3><div class="personality-field-grid">
+        <label>Cómo habla<textarea data-personality-field="speech" rows="3" maxlength="2500" placeholder="Ritmo, vocabulario, forma de expresarse…"></textarea></label>
+        <label>Qué hace / conducta habitual<textarea data-personality-field="conduct" rows="3" maxlength="2500" placeholder="Gestos, costumbres, qué suele hacer mientras habla…"></textarea></label>
+        <label>Apariencia<textarea data-personality-field="appearance" rows="3" maxlength="2500" placeholder="Rasgos físicos, ropa, detalles que llaman la atención…"></textarea></label>
+        <label>Qué quiere en realidad<textarea data-personality-field="wants" rows="3" maxlength="2500" placeholder="Motivación profunda, deseo o necesidad real…"></textarea></label>
+        <label>Qué ha vivido antes<textarea data-personality-field="past" rows="3" maxlength="3000" placeholder="Experiencias importantes de su pasado…"></textarea></label>
+        <label>De dónde viene<textarea data-personality-field="origin" rows="3" maxlength="2500" placeholder="Lugar, cultura, familia, entorno…"></textarea></label>
+        <label>Por qué reacciona así ante los personajes<textarea data-personality-field="reactionToPlayers" rows="3" maxlength="3000" placeholder="Qué ve en los PJ y por qué les responde de esa manera…"></textarea></label>
+        <label>Contradicciones<textarea data-personality-field="contradictions" rows="3" maxlength="3000" placeholder="Choques internos, puntos débiles, rasgos que se contradicen…"></textarea></label>
+      </div></section>
+      <section class="personality-subsection"><h3>Cómo interpretarlo</h3><div class="personality-field-grid">
+        <label>Ancla emocional<textarea data-personality-field="emotionalAnchor" rows="3" maxlength="2500" placeholder="Alguna situación o emoción tuya que se parezca a esta escena…"></textarea></label>
+        <label>Entrada en escena<textarea data-personality-field="entrance" rows="3" maxlength="2500" placeholder="Cómo entra, qué presencia transmite, qué hace primero…"></textarea></label>
+        <label>Rango vocal<select data-personality-field="voiceRange"><option value="">Sin definir</option><option value="high">Agudo</option><option value="neutral">Neutral</option><option value="low">Grave</option></select></label>
+        <label>Acento / pronunciación<input data-personality-field="accent" maxlength="500" placeholder="Ej.: norteño suave, arrastra las erres…" /></label>
+        <label>Nivel cultural<input data-personality-field="culturalLevel" maxlength="500" placeholder="Formación, vocabulario, registro…" /></label>
+        <label>Expresiones habituales<textarea data-personality-field="expressions" rows="3" maxlength="2500" placeholder="Frases recurrentes, palabras que evita, muletillas…"></textarea></label>
+        <label>Expresión corporal<textarea data-personality-field="bodyLanguage" rows="3" maxlength="2500" placeholder="Postura, mirada, distancia, manos, movimientos…"></textarea></label>
+        <label>Tics<textarea data-personality-field="tics" rows="3" maxlength="2000" placeholder="Pequeños gestos o hábitos involuntarios…"></textarea></label>
+        <label>Obsesiones<textarea data-personality-field="obsessions" rows="3" maxlength="2500" placeholder="Temas, objetos, ideas o hábitos que no puede soltar…"></textarea></label>
+      </div></section>
+    </div></div>
+        </div>
+      </details>
+
+      <section id="atlasCreatureSheetSection" class="atlas-sheet-section" hidden>
+        <div class="panel__titlebar"><h3>Estadísticas · D&amp;D 5e</h3><span class="panel__hint">Los modificadores se calculan solos · campos opcionales.</span></div>
+        <div class="atlas-sheet-stats-primary">
+          <label>PG actuales<input data-sheet-stat="hp" type="number" /></label><label>PG máximos<input data-sheet-stat="maxhp" type="number" /></label><label>CA<input data-sheet-stat="ac" type="number" /></label><label>Velocidad<input data-sheet-stat="speed" type="number" /></label><label>Iniciativa<input data-sheet-stat="initiative" type="number" /></label><label>Bonif. competencia<input data-sheet-stat="proficiency" type="number" /></label>
+        </div>
+        <div class="atlas-sheet-abilities">
+          <label class="ability">FUE<input data-sheet-stat="str" type="number" min="1" max="30" /><output data-sheet-mod="str">—</output></label>
+          <label class="ability">DES<input data-sheet-stat="dex" type="number" min="1" max="30" /><output data-sheet-mod="dex">—</output></label>
+          <label class="ability">CON<input data-sheet-stat="con" type="number" min="1" max="30" /><output data-sheet-mod="con">—</output></label>
+          <label class="ability">INT<input data-sheet-stat="int" type="number" min="1" max="30" /><output data-sheet-mod="int">—</output></label>
+          <label class="ability">SAB<input data-sheet-stat="wis" type="number" min="1" max="30" /><output data-sheet-mod="wis">—</output></label>
+          <label class="ability">CAR<input data-sheet-stat="cha" type="number" min="1" max="30" /><output data-sheet-mod="cha">—</output></label>
+        </div>
+        <div class="atlas-sheet-text-grid">
+          <label>Modificadores<textarea id="atlasCreatureModifiers" rows="4" maxlength="5000" placeholder="Salvaciones, competencias, resistencias, inmunidades, sentidos, idiomas…"></textarea></label>
+          <label>Habilidades<textarea id="atlasCreatureAbilities" rows="4" maxlength="5000" placeholder="Rasgos, habilidades especiales, conjuros…"></textarea></label>
+          <label>Estilo de combate<textarea id="atlasCreatureCombatStyle" rows="4" maxlength="5000" placeholder="Cómo pelea, prioridades, tácticas, comportamiento…"></textarea></label>
+          <label>Si los PJ no atacan<textarea id="atlasCreatureNonAggression" rows="4" maxlength="5000" placeholder="Cómo reacciona si los personajes no inician el combate: habla, negocia, huye, amenaza, ignora, pide ayuda…"></textarea></label>
+          <label>Acciones<textarea id="atlasCreatureActions" rows="5" maxlength="7000" placeholder="Ataques, acciones, acciones legendarias…"></textarea></label>
+          <label>Reacciones<textarea id="atlasCreatureReactions" rows="4" maxlength="5000" placeholder="Reacciones y condiciones para usarlas…"></textarea></label>
+        </div>
+      </section>
+
+      <section id="atlasMerchantSheetSection" class="atlas-sheet-section" hidden>
+        <div class="panel__titlebar"><h3>Items para vender</h3><span class="panel__hint">Inventario comercial del comerciante. Puede mostrarse a los jugadores desde Capas.</span></div>
+        <div class="merchant-table-head" aria-hidden="true"><span>Nombre</span><span>Precio</span><span>Descripción</span><span></span></div>
+        <div id="atlasMerchantItemsList" class="merchant-items-list"></div>
+        <div class="merchant-table-row merchant-table-form panel-add-form">
+          <label><span class="sr-only">Nombre del artículo</span><input id="atlasMerchantItemName" maxlength="100" placeholder="Ej.: Poción de curación" autocomplete="off" /></label>
+          <label class="merchant-price-label"><span class="sr-only">Precio del artículo</span><div class="merchant-price-control"><input id="atlasMerchantItemPrice" class="merchant-price-amount" type="number" min="0" step="1" inputmode="numeric" value="0" placeholder="0" aria-label="Cantidad del precio" /><span class="coin-icon coin-icon--gp" aria-hidden="true"></span><select id="atlasMerchantItemCurrency" class="merchant-currency-select" aria-label="Moneda del precio"><option value="cp">cp · Cobre</option><option value="sp">sp · Plata</option><option value="gp" selected>gp · Oro</option><option value="ptp">ptp · Platino</option></select></div></label>
+          <label><span class="sr-only">Descripción del artículo</span><input id="atlasMerchantItemDescription" maxlength="240" placeholder="Efecto, estado, procedencia…" autocomplete="off" /></label>
+          <button id="atlasMerchantItemAdd" class="button merchant-add" type="button" title="Añadir artículo" aria-label="Añadir artículo">+</button>
+        </div>
+      </section>
+
+      <section id="atlasSecretSheetSection" class="atlas-sheet-section" hidden>
+        <div class="panel__titlebar"><h3>Secreto</h3><span class="panel__hint">Privado del DM.</span></div>
+        <label>Qué descubren los jugadores<textarea id="atlasSecretReveal" rows="4" maxlength="5000"></textarea></label>
+        <label>Pistas<textarea id="atlasSecretClues" rows="4" maxlength="5000" placeholder="Señales, rumores, detalles que pueden conducir al secreto…"></textarea></label>
+        <div class="atlas-sheet-check-grid"><label>Prueba<select id="atlasSecretCheckType"></select></label><label>CD<input id="atlasSecretCheckDc" type="number" min="0" max="40" /></label></div>
+        <div class="atlas-sheet-text-grid"><label>Si tiene éxito<textarea id="atlasSecretSuccess" rows="4" maxlength="5000"></textarea></label><label>Si falla<textarea id="atlasSecretFailure" rows="4" maxlength="5000"></textarea></label></div>
+        <label class="check-row"><input id="atlasSecretDiscovered" type="checkbox" /> Marcar como descubierto en mis notas</label>
+      </section>
+
+      <section id="atlasMissionSheetSection" class="atlas-sheet-section" hidden>
+        <div class="panel__titlebar"><h3>Misión</h3><span class="panel__hint">Objetivos y evolución.</span></div>
+        <div class="atlas-sheet-top-grid"><label>Quién la entrega<input id="atlasMissionGiver" maxlength="200" /></label><label>Objetivo principal<input id="atlasMissionObjective" maxlength="500" /></label></div>
+        <label>Objetivos secundarios<textarea id="atlasMissionSecondary" rows="4" maxlength="5000"></textarea></label>
+        <label>Recompensa<textarea id="atlasMissionReward" rows="4" maxlength="5000"></textarea></label>
+        <label>Notas DM<textarea id="atlasMissionNotes" rows="4" maxlength="5000"></textarea></label>
+        <div class="atlas-sheet-subcollection">
+          <div class="panel__titlebar"><h4>Etapas</h4><span class="panel__hint">Ordénalas según avance la misión.</span></div>
+          <div id="atlasMissionStages" class="atlas-sheet-stage-list"></div>
+          <div class="atlas-sheet-inline-add"><input id="atlasMissionStageInput" maxlength="500" placeholder="Ej.: Encontrar la entrada de las ruinas" /><button id="atlasMissionStageAdd" type="button" class="button">Añadir etapa</button></div>
+        </div>
+      </section>
+
+      <section id="atlasContainerSheetSection" class="atlas-sheet-section" hidden>
+        <div class="panel__titlebar"><h3 id="atlasContainerTitle">Tesoro / Cofre</h3><span class="panel__hint">Cerraduras, trampas y contenido.</span></div>
+        <div class="atlas-sheet-coins"><label>PC<input id="atlasContainerCp" type="number" min="0" /></label><label>PP<input id="atlasContainerSp" type="number" min="0" /></label><label>PO<input id="atlasContainerGp" type="number" min="0" /></label><label>Platino<input id="atlasContainerPp" type="number" min="0" /></label></div>
+        <div class="atlas-sheet-switch-grid">
+          <section><label class="check-row"><input id="atlasContainerLocked" type="checkbox" /> Cerrado con llave</label><label>CD para abrir<input id="atlasContainerLockDc" type="number" min="0" max="40" /></label><label>Llave / forma de abrir<input id="atlasContainerKey" maxlength="500" /></label></section>
+          <section><label class="check-row"><input id="atlasContainerTrapped" type="checkbox" /> Tiene trampa</label><div class="atlas-sheet-check-grid"><label>Encontrar con<select id="atlasContainerTrapCheck"></select></label><label>CD<input id="atlasContainerTrapDc" type="number" min="0" max="40" /></label></div><label>Efecto de la trampa<textarea id="atlasContainerTrapEffect" rows="3" maxlength="3000"></textarea></label><label>CD para desactivar<input id="atlasContainerDisarmDc" type="number" min="0" max="40" /></label></section>
+        </div>
+      </section>
+
+      <section id="atlasLootSheetSection" class="atlas-sheet-section" hidden>
+        <div class="panel__titlebar"><h3>Items / recompensas</h3><span class="panel__hint">Los objetos sin prueba siempre aparecen. El resto se agrupa por prueba y CD.</span></div>
+        <div id="atlasSheetLootGroups" class="atlas-loot-groups"></div>
+        <div class="atlas-loot-add-grid">
+          <input id="atlasLootName" maxlength="160" placeholder="Objeto o recompensa" />
+          <input id="atlasLootQuantity" type="number" min="1" value="1" aria-label="Cantidad" />
+          <select id="atlasLootCheckType" aria-label="Prueba necesaria"></select>
+          <input id="atlasLootCheckDc" type="number" min="0" max="40" placeholder="CD" aria-label="CD" />
+          <input id="atlasLootNotes" maxlength="500" placeholder="Notas, ubicación, estado…" />
+          <button id="atlasLootAdd" type="button" class="button">Añadir</button>
+        </div>
+        <section class="atlas-loot-search">
+          <div class="panel__titlebar"><h4>Registrar / buscar</h4><span class="panel__hint">Esta zona solo muestra lo encontrado. Los jugadores nunca ven esta ficha.</span></div>
+          <div class="atlas-loot-search-controls"><label>Prueba<select id="atlasLootSearchCheck"></select></label><label>Mod.<input id="atlasLootSearchModifier" type="number" min="-20" max="20" value="0" /></label><label>Resultado<input id="atlasLootSearchResult" type="number" min="0" max="99" /></label><button id="atlasLootSearchRoll" type="button" class="button button--quiet">⚄ Tirar 1d20</button></div>
+          <div id="atlasLootSearchResultList" class="atlas-loot-search-results"></div>
+        </section>
+      </section>
+
+      <div class="dialog-actions"><button type="button" class="button button--quiet atlas-internal-sheet-cancel">Cancelar</button><button class="button" type="submit">Guardar ficha</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="atlasNotebookCreateDialog">
+    <form id="atlasNotebookCreateForm" class="dialog-card">
+      <div class="dialog-card__header"><div><h2>Crear ficha en el Cuaderno</h2><p class="dialog-intro">Elige dónde quieres guardar la ficha asociada.</p></div><button type="button" class="icon-button atlas-notebook-create-close" aria-label="Cerrar">×</button></div>
+      <label>Nombre<input id="atlasNotebookCreateName" maxlength="100" required /></label>
+      <div class="form-grid"><label>Columna<select id="atlasNotebookCreateType"></select></label><label>Clase<select id="atlasNotebookCreateSubtype"></select></label></div>
+      <label>Capítulo<select id="atlasNotebookCreateChapter"></select></label>
+      <label>Dentro de <small>(opcional)</small><select id="atlasNotebookCreateParent"></select></label>
+      <div class="dialog-actions"><button type="button" class="button button--quiet atlas-notebook-create-cancel">Cancelar</button><button class="button" type="submit">Crear y asociar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="atlasBattleDialog">
+    <form id="atlasBattleForm" class="dialog-card atlas-dialog-card atlas-battle-dialog-card">
+      <div class="dialog-card__header"><div><h2>Batalla</h2><p class="dialog-intro">Elige jugadores y marcadores. En la pantalla de jugadores sólo aparecerán sus imágenes completas y nombres.</p></div><button type="button" class="icon-button atlas-battle-dialog-close" aria-label="Cerrar">×</button></div>
+      <section class="atlas-battle-dialog-section"><div class="atlas-battle-dialog-section__heading"><h3>Jugadores</h3><small>Se configuran en ☰ → Jugadores de la campaña.</small></div><div id="atlasBattlePlayerList" class="atlas-battle-marker-list atlas-battle-player-list"></div></section>
+      <section class="atlas-battle-dialog-section"><div class="atlas-battle-dialog-section__heading"><h3>Enemigos / NPC</h3><small>Los marcadores seleccionados serán visibles temporalmente mientras dure la batalla.</small></div><div id="atlasBattleMarkerList" class="atlas-battle-marker-list"></div></section>
+      <div class="dialog-actions dialog-actions--split"><button id="atlasBattleEnd" type="button" class="button button--danger">Terminar batalla</button><span></span><button type="button" class="button button--quiet atlas-battle-dialog-cancel">Cancelar</button><button class="button" type="submit">Mostrar batalla</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="atlasPresentationDialog">
+    <form id="atlasPresentationForm" class="dialog-card atlas-dialog-card atlas-presentation-dialog-card">
+      <div class="dialog-card__header"><div><h2>Mostrar imagen a jugadores</h2><p class="dialog-intro">Primero aparecen las fichas con imagen de la escena actual. El resto está organizado dentro de Archivo.</p></div><button type="button" class="icon-button atlas-presentation-dialog-close" aria-label="Cerrar">×</button></div>
+      <div id="atlasPresentationList" class="atlas-presentation-list"></div>
+      <div class="dialog-actions dialog-actions--split"><button id="atlasPresentationHide" type="button" class="button button--danger">Ocultar imagen actual</button><span></span><button type="button" class="button button--quiet atlas-presentation-dialog-cancel">Cancelar</button><button class="button" type="submit">Mostrar a jugadores</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="campaignPlayerDialog">
+    <form id="campaignPlayerForm" class="dialog-card campaign-player-dialog-card">
+      <div class="dialog-card__header"><div><h2 id="campaignPlayerDialogTitle">Jugador</h2><p class="dialog-intro">La foto se usa en Batalla; las estadísticas quedan sólo para el DM.</p></div><button type="button" class="icon-button campaign-player-dialog-close" aria-label="Cerrar">×</button></div>
+      <div class="campaign-player-editor">
+        <div class="campaign-player-photo"><div id="campaignPlayerPhotoFrame" class="campaign-player-photo__preview"><img id="campaignPlayerPhotoPreview" alt="" hidden /><span id="campaignPlayerPhotoEmpty">Sin foto</span></div><input id="campaignPlayerPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden /><div class="campaign-player-photo__buttons"><button id="campaignPlayerPhotoChoose" class="button button--quiet" type="button">Elegir foto</button><button id="campaignPlayerPhotoReframe" class="button button--quiet" type="button" hidden>Encuadrar</button><button id="campaignPlayerPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div><small class="campaign-player-photo__hint">La foto se mostrará en un marco cuadrado. Al importarla podrás elegir el encuadre.</small></div>
+        <div class="campaign-player-editor__fields"><div class="form-grid"><label>Jugador / personaje<input id="campaignPlayerName" maxlength="100" required /></label><label>Clase / función<input id="campaignPlayerRole" maxlength="120" /></label></div><div class="campaign-player-stat-grid"><label>Nivel<input data-campaign-player-stat="level" type="number" /></label><label>PG<input data-campaign-player-stat="hp" type="number" /></label><label>PG máx.<input data-campaign-player-stat="maxhp" type="number" /></label><label>CA<input data-campaign-player-stat="ac" type="number" /></label><label>Vel.<input data-campaign-player-stat="speed" type="number" /></label><label>Inic.<input data-campaign-player-stat="initiative" type="number" /></label></div><div class="campaign-player-stat-grid campaign-player-stat-grid--abilities"><label>FUE<input data-campaign-player-stat="str" type="number" /></label><label>DES<input data-campaign-player-stat="dex" type="number" /></label><label>CON<input data-campaign-player-stat="con" type="number" /></label><label>INT<input data-campaign-player-stat="int" type="number" /></label><label>SAB<input data-campaign-player-stat="wis" type="number" /></label><label>CAR<input data-campaign-player-stat="cha" type="number" /></label></div><label>Notas DM<textarea id="campaignPlayerNotes" rows="4" maxlength="5000"></textarea></label></div>
+      </div>
+      <div class="dialog-actions dialog-actions--split"><button id="campaignPlayerDelete" class="button button--danger" type="button">Eliminar</button><span></span><button type="button" class="button button--quiet campaign-player-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar jugador</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="campaignPlayerCropDialog" class="campaign-player-crop-dialog">
+    <form id="campaignPlayerCropForm" class="dialog-card campaign-player-crop-card">
+      <div class="dialog-card__header"><div><h2>Encuadrar foto</h2><p class="dialog-intro">Arrastra la imagen hasta dejar dentro del cuadrado la parte que quieres usar.</p></div><button id="campaignPlayerCropClose" type="button" class="icon-button" aria-label="Cerrar">×</button></div>
+      <div class="campaign-player-crop-workspace">
+        <div id="campaignPlayerCropFrame" class="campaign-player-crop-frame"><img id="campaignPlayerCropImage" alt="Vista previa del encuadre" /></div>
+        <div class="campaign-player-crop-tools"><button id="campaignPlayerCropCenter" class="button button--quiet" type="button">Centrar</button><span>Arrastra directamente sobre la imagen.</span></div>
+      </div>
+      <div class="dialog-actions"><button id="campaignPlayerCropCancel" type="button" class="button button--quiet">Cancelar</button><button class="button" type="submit">Usar este encuadre</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dmImageLightbox" class="dm-image-lightbox">
+    <div class="dm-image-lightbox__card"><header><strong id="dmImageLightboxTitle"></strong><button id="dmImageLightboxClose" class="icon-button" type="button" aria-label="Cerrar">×</button></header><div class="dm-image-lightbox__stage"><img id="dmImageLightboxImage" alt="" /></div></div>
+  </dialog>
+
+  <dialog id="atlasTextDialog"><form id="atlasTextForm" class="dialog-card"><div class="dialog-card__header"><h2>Texto del mapa</h2><button type="button" class="icon-button atlas-text-dialog-close">×</button></div><label>Texto<textarea id="atlasTextValue" rows="4" maxlength="300" required></textarea></label><label class="check-row"><input id="atlasTextVisible" type="checkbox" /> Visible para los jugadores</label><div class="dialog-actions"><button type="button" class="button button--quiet atlas-text-dialog-cancel">Cancelar</button><button class="button" type="submit">Añadir</button></div></form></dialog>
+
+  <dialog id="atlasCategoryDialog"><form id="atlasCategoryForm" class="dialog-card"><div class="dialog-card__header"><h2>Nueva categoría</h2><button type="button" class="icon-button atlas-category-dialog-close">×</button></div><div class="form-grid"><label>Nombre<input id="atlasCategoryName" maxlength="50" required /></label><label>Símbolo<input id="atlasCategoryIcon" maxlength="8" value="✦" required /></label></div><div class="dialog-actions"><button type="button" class="button button--quiet atlas-category-dialog-cancel">Cancelar</button><button class="button" type="submit">Crear categoría</button></div></form></dialog>
+
+  <dialog id="itemDialog">
+    <form id="itemDialogForm" class="dialog-card">
+      <div class="dialog-card__header">
+        <h2 id="dialogTitle">Nueva entrada</h2>
+        <button type="button" class="icon-button dialog-close" aria-label="Cerrar">×</button>
+      </div>
+      <label>
+        Nombre
+        <input id="newItemName" required maxlength="100" autocomplete="off" />
+      </label>
+      <label>
+        Clase
+        <select id="newItemSubtype"></select>
+      </label>
+      <label>
+        Capítulo
+        <select id="newItemChapter"></select>
+      </label>
+      <label id="parentField">
+        Dentro de
+        <select id="newItemParent"></select>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="button button--quiet dialog-cancel">Cancelar</button>
+        <button class="button" type="submit">Crear</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="actionsDialog">
+    <div class="dialog-card action-dialog-card">
+      <div class="dialog-card__header">
+        <h2 id="actionsTitle">Acciones</h2>
+        <button type="button" class="icon-button actions-close" aria-label="Cerrar">×</button>
+      </div>
+      <button type="button" class="action-choice" data-action="child">↳ Añadir dentro</button>
+      <button type="button" class="action-choice" data-action="up">↑ Subir posición</button>
+      <button type="button" class="action-choice" data-action="down">↓ Bajar posición</button>
+      <button type="button" class="action-choice" data-action="rename">✎ Renombrar</button>
+      <button type="button" class="action-choice" data-action="duplicate">⧉ Duplicar</button>
+      <button type="button" class="action-choice action-choice--danger" data-action="delete">⌫ Eliminar</button>
+    </div>
+  </dialog>
+
+  <dialog id="connectionDialog">
+    <form id="connectionDialogForm" class="dialog-card">
+      <div class="dialog-card__header">
+        <h2>Nueva conexión</h2>
+        <button type="button" class="icon-button connection-dialog-close" aria-label="Cerrar">×</button>
+      </div>
+      <p class="dialog-intro">Escribe la relación que une ambas entradas.</p>
+      <div class="connection-sentence-editor">
+        <strong id="connectionSourceName"></strong>
+        <label>
+          <span>Relación</span>
+          <input id="connectionRelation" required maxlength="80" placeholder="está en, pertenece a, protege…" autocomplete="off" />
+        </label>
+        <strong id="connectionTargetName"></strong>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="button button--quiet connection-dialog-cancel">Cancelar</button>
+        <button class="button" type="submit">Crear conexión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="campaignDialog">
+    <div class="dialog-card campaign-dialog-card">
+      <div class="dialog-card__header">
+        <div>
+          <h2>Campañas del perfil</h2>
+          <p>Se guardan de forma independiente en este navegador.</p>
+        </div>
+        <button type="button" class="icon-button campaign-dialog-close" aria-label="Cerrar">×</button>
+      </div>
+      <form id="newCampaignForm" class="campaign-create-form">
+        <input id="newCampaignName" maxlength="60" placeholder="Nombre de la nueva campaña" required autocomplete="off" />
+        <button class="button" type="submit">+ Crear campaña</button>
+      </form>
+      <div id="campaignList" class="campaign-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="calendarEventDialog">
+    <form id="calendarEventForm" class="dialog-card">
+      <div class="dialog-card__header">
+        <h2 id="calendarEventDialogTitle">Nuevo evento</h2>
+        <button type="button" class="icon-button calendar-event-close" aria-label="Cerrar">×</button>
+      </div>
+      <div class="form-grid form-grid--date">
+        <label>Día de campaña<input id="eventDay" type="number" min="1" step="1" required /></label>
+        <label>Momento / hora<input id="eventTime" type="time" /></label>
+      </div>
+      <p id="eventDayPreview" class="event-day-preview"></p>
+      <label>Título<input id="eventTitle" required maxlength="100" autocomplete="off" /></label>
+      <label>Entrada relacionada<select id="eventEntry"></select></label>
+      <label>Notas<textarea id="eventDescription" rows="5" maxlength="1000"></textarea></label>
+      <div class="dialog-actions dialog-actions--split">
+        <button id="deleteCalendarEvent" type="button" class="button button--danger" hidden>Eliminar</button>
+        <span></span>
+        <button type="button" class="button button--quiet calendar-event-cancel">Cancelar</button>
+        <button class="button" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+
+  <dialog id="calendarSettingsDialog">
+    <form id="calendarSettingsForm" class="dialog-card">
+      <div class="dialog-card__header">
+        <div>
+          <h2>Calendario de campaña</h2>
+          <p>El día 1 es el inicio de la aventura y solo avanza cuando tú lo decides.</p>
+        </div>
+        <button type="button" class="icon-button calendar-settings-close" aria-label="Cerrar">×</button>
+      </div>
+      <label>Mes en el que empieza la campaña<select id="calendarStartMonth"></select></label>
+      <label>Días por mes<input id="calendarDaysPerMonth" type="number" min="20" max="35" step="1" required /></label>
+      <label>Día actual de la campaña<input id="calendarCurrentDay" type="number" min="1" step="1" required /></label>
+      <p class="dialog-intro">Cambiar el mes inicial no mueve los eventos: todos se guardan por su número de día de campaña.</p>
+      <div class="dialog-actions">
+        <button type="button" class="button button--quiet calendar-settings-cancel">Cancelar</button>
+        <button class="button" type="submit">Guardar calendario</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="helpDialog">
+    <div class="dialog-card help-card">
+      <div class="dialog-card__header">
+        <h2>Cómo usar La Forja</h2>
+        <button id="closeHelp" class="icon-button" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <p>El perfil local puede contener varias campañas. Usa el selector superior para cambiar de una a otra y el botón ⚜ para crearlas, renombrarlas, duplicarlas o eliminarlas.</p>
+      <p>Las cinco columnas funcionan como árboles. Crea una entrada en la raíz o dentro de otra de la misma columna. Arrastra una fila para reordenarla entre sus hermanas o usa las acciones ↑ y ↓.</p>
+      <p>La clase define si una localización es un mundo, región o pueblo; si una criatura es amistosa, vendedora, neutral u hostil; y equivalentes para las demás columnas.</p>
+      <p>Las criaturas de clase <strong>PNJ vendedor / Comerciante</strong> y las localizaciones de tipo <strong>Tienda / Comercio</strong> incluyen una tabla para guardar el nombre, la cantidad, la moneda y la descripción de cada artículo.</p>
+      <p>La descripción admite títulos, listas, negrita, cursiva, tachado, enlaces y bloques resaltados. La barra de formato está bajo el pergamino de escritura.</p>
+      <p>Para conectar dos entradas, abre una de ellas, pulsa <strong>Crear conexión</strong> y después pulsa el destino directamente en cualquiera de las cinco columnas.</p>
+      <p>En <strong>Calendario</strong> el día 1 es el inicio de la campaña. El tiempo solo avanza al pulsar <strong>Dormir · +1 día</strong>; puedes escoger el mes inicial y los días que tiene cada mes.</p>
+      <p>En <strong>Dados</strong> puedes sumar varios d4, d6, d8, d10, d12, d20 o d100, elegir un modificador entre +20 y −20 y tirar fórmulas editables como <strong>2d20 + 4</strong>. Cada campaña conserva su propio historial.</p>
+      <p>En <strong>Historia</strong> puedes crear capítulos y dibujar un mapa mental de la campaña. Al marcar un nodo como ocurrido se desbloquean sus hijos directos; cada nodo puede enlazar fichas del Cuaderno, escenas y marcadores, además de revelar contenido latente del Atlas.</p>
+      <p>En <strong>Mundo</strong> puedes mantener un Bestiario de criaturas reutilizables y organizaciones con jerarquías de personajes. Sus fichas pueden asociarse a escenas y marcadores del Atlas sin duplicarlas.</p>
+      <p>En <strong>Atlas</strong> puedes crear escenas anidadas con imágenes propias, marcadores, formas y niebla de guerra. Las escenas de tipo <strong>Mapa creado</strong> abren un editor cenital con cuadrícula de 1 m², habitaciones, pasillos, paredes, puertas, escaleras, mobiliario, texturas y exportación PNG.</p>
+      <p>En <strong>Cuaderno</strong>, las entradas muertas, completadas, destruidas, fallidas o irrelevantes pasan al Archivo plegable de su columna sin borrarse.</p>
+      <p>El panel ☰ reúne la contraseña del DM y las copias de seguridad: JSON ligero o ZIP completo con las imágenes del Atlas.</p>
+      <p>En ventanas estrechas las cinco colecciones pasan a pestañas: solo se muestra un árbol a la vez para evitar columnas comprimidas y desplazamiento horizontal.</p>
+      <p>Usa ⇩ y ⇧ para exportar o restaurar el perfil completo. Atajos: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> busca y <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> exporta.</p>
+    </div>
+  </dialog>
+
+  <template id="collectionTemplate">
+    <section class="collection-column">
+      <header class="collection-column__header">
+        <div>
+          <span class="collection-icon"></span>
+          <h2 class="collection-title"></h2>
+          <span class="collection-count"></span>
+        </div>
+        <button class="add-item" type="button" title="Añadir" aria-label="Añadir">+</button>
+      </header>
+      <div class="collection-items"></div>
+    </section>
+  </template>
+
+
+  <dialog id="missionDialog">
+    <form id="missionForm" class="dialog-card mission-editor-dialog">
+      <div class="dialog-card__header"><div><h2 id="missionDialogTitle">Nueva misión</h2><p class="dialog-intro">Principal, secundaria o tarea. Su ficha aparecerá también en el Cuaderno.</p></div><button type="button" class="icon-button mission-dialog-close">×</button></div>
+      <div class="form-grid"><label>Nombre<input id="missionTitle" maxlength="180" required /></label><label>Tipo<select id="missionType"><option value="main">★ Principal</option><option value="secondary">◆ Secundaria</option><option value="task">☑ Tarea / Recado</option></select></label><label>Capítulo<select id="missionChapter"></select></label></div>
+      <label>Descripción<textarea id="missionDescription" rows="5" maxlength="12000"></textarea></label>
+      <label>Texto cuando falta información<textarea id="missionInfoText" rows="3" maxlength="3000" placeholder="No tienes suficiente información para entenderlo todavía."></textarea></label>
+      <label class="check-row"><input id="missionAllowEarly" type="checkbox" checked /> Puede descubrirse antes de cumplir sus requisitos; quedará como “Falta información”.</label>
+      <div class="mission-editor-gates">
+        <details><summary>🔒 Requisitos para aparecer</summary><div><label>Condición<select id="missionAppearMode"><option value="all">Todos</option><option value="any">Cualquiera</option></select></label><div id="missionAppearRequirements" class="mission-requirement-picker"></div></div></details>
+        <details><summary>◐ Requisitos para continuar</summary><div><label>Condición<select id="missionContinueMode"><option value="all">Todos</option><option value="any">Cualquiera</option></select></label><div id="missionContinueRequirements" class="mission-requirement-picker"></div></div></details>
+        <details><summary>✓ Requisitos para completar</summary><div><label>Condición<select id="missionCompleteMode"><option value="all">Todos</option><option value="any">Cualquiera</option></select></label><div id="missionCompleteRequirements" class="mission-requirement-picker"></div></div></details>
+      </div>
+      <details class="mission-editor-references"><summary>⌖ Referencias de campaña</summary><div class="mission-reference-editor"><section class="mission-reference-row"><strong>⌖ Escenas del Atlas</strong><div id="missionSceneRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>📍 Marcadores del Atlas</strong><div id="missionMarkerRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>⌁ Sucesos de Historia</strong><div id="missionHistoryRefs" class="mission-ref-checklist"></div></section><section class="mission-reference-row"><strong>♦ Objetos de organizaciones</strong><div id="missionObjectRefs" class="mission-ref-checklist"></div></section></div></details>
+      <div class="form-grid"><label>Recompensa / resultado<textarea id="missionReward" rows="3" maxlength="4000"></textarea></label><label>Notas DM<textarea id="missionNotes" rows="3" maxlength="8000"></textarea></label></div>
+      <div class="dialog-actions"><button id="missionDeleteBtn" type="button" class="button button--danger" hidden>Eliminar</button><button id="missionDuplicateBtn" type="button" class="button button--quiet" hidden>⧉ Duplicar</button><span class="spacer"></span><button type="button" class="button button--quiet mission-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="milestoneDialog">
+    <form id="milestoneForm" class="dialog-card milestone-editor-dialog">
+      <div class="dialog-card__header"><div><h2 id="milestoneDialogTitle">Hito</h2><p class="dialog-intro">Un paso, descubrimiento o decisión dentro de la misión.</p></div><button type="button" class="icon-button milestone-dialog-close">×</button></div>
+      <label>Nombre<input id="milestoneTitle" maxlength="180" required /></label><label>Descripción<textarea id="milestoneDescription" rows="4" maxlength="8000"></textarea></label>
+      <div class="form-grid"><label class="check-row"><input id="milestoneOptional" type="checkbox" /> Opcional</label><label class="check-row"><input id="milestoneSecret" type="checkbox" /> Secreto</label></div>
+      <details><summary>🔒 Requisitos para este hito</summary><div><label>Condición<select id="milestoneRequirementMode"><option value="all">Todos</option><option value="any">Cualquiera</option></select></label><div id="milestoneRequirements" class="mission-requirement-picker"></div></div></details>
+      <fieldset><legend>Referencias</legend><div class="form-grid"><label>Escena del Atlas<select id="milestoneScene"></select></label><label>Marcador del Atlas<select id="milestoneMarker"></select></label><label>Suceso de Historia<select id="milestoneHistory"></select></label></div></fieldset>
+      <label>Texto si falta información<textarea id="milestoneInfoText" rows="3" maxlength="3000"></textarea></label>
+      <div class="dialog-actions"><button id="milestoneDeleteBtn" type="button" class="button button--danger" hidden>Eliminar</button><span class="spacer"></span><button type="button" class="button button--quiet milestone-dialog-cancel">Cancelar</button><button class="button" type="submit">Guardar hito</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="missionTemplateDialog"><div class="dialog-card mission-template-dialog"><div class="dialog-card__header"><div><h2>Crear desde plantilla</h2><p class="dialog-intro">Sólo prepara una estructura inicial; después puedes cambiarlo todo.</p></div><button type="button" class="icon-button mission-template-close">×</button></div><div class="mission-template-grid"><button type="button" data-mission-template="main"><strong>★ Historia principal</strong><small>3 hitos de avance y una decisión final.</small></button><button type="button" data-mission-template="investigation"><strong>◆ Investigación</strong><small>Pista → información insuficiente → revelación.</small></button><button type="button" data-mission-template="task"><strong>☑ Recado</strong><small>Objetivo corto con entrega final.</small></button></div></div></dialog>
+
+  <dialog id="globalFinderDialog"><div class="dialog-card global-finder-card"><div class="dialog-card__header"><div><h2>Buscar en toda la campaña</h2><p class="dialog-intro">Cuaderno, Diario, Historia, Mundo y Atlas.</p></div><button type="button" class="icon-button global-finder-close">×</button></div><input id="globalFinderInput" class="global-finder-input" type="search" placeholder="Escribe un nombre, lugar, NPC, misión…" autocomplete="off" /><div id="globalFinderResults" class="global-finder-results"></div></div></dialog>
+
+  <dialog id="worldCreatureCategoryDialog">
+    <form id="worldCreatureCategoryForm" class="dialog-card world-editor-dialog world-editor-dialog--compact">
+      <div class="dialog-card__header"><div><h2 id="worldCreatureCategoryDialogTitle">Categoría de criaturas</h2><p class="dialog-intro">Define su nombre, color e imagen/fondo temático.</p></div><button type="button" class="icon-button world-category-close" aria-label="Cerrar">×</button></div>
+      <div class="world-editor-hero">
+        <div class="world-editor-photo"><img id="worldCreatureCategoryPhotoPreview" alt="" hidden /><div id="worldCreatureCategoryPhotoEmpty">Sin fondo temático</div><input id="worldCreatureCategoryPhotoInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /><div><button id="worldCreatureCategoryPhotoChoose" class="button button--quiet" type="button">Elegir fondo</button><button id="worldCreatureCategoryPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div></div>
+        <div class="world-editor-main">
+          <label>Nombre<input id="worldCreatureCategoryName" maxlength="80" required /></label>
+          <div class="form-grid">
+            <label>Color principal<input id="worldCreatureCategoryColor" type="color" value="#6b7f8f" /></label>
+          </div>
+          <p class="panel__hint">El color se usará en el título, acentos y estado visual de la categoría. El fondo se mostrará muy suavizado detrás de las criaturas asociadas.</p>
+        </div>
+      </div>
+      <div class="dialog-actions"><button type="button" class="button button--quiet world-category-cancel">Cancelar</button><span class="spacer"></span><button class="button" type="submit">Guardar categoría</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="worldCreatureDialog">
+    <form id="worldCreatureForm" class="dialog-card world-editor-dialog">
+      <div class="dialog-card__header"><div><h2 id="worldCreatureDialogTitle">Criatura</h2><p class="dialog-intro">Ficha base reutilizable desde el Atlas.</p></div><button type="button" class="icon-button world-creature-close" aria-label="Cerrar">×</button></div>
+      <div class="world-editor-hero">
+        <div class="world-editor-photo"><img id="worldCreaturePhotoPreview" alt="" hidden /><div id="worldCreaturePhotoEmpty">Sin imagen</div><input id="worldCreaturePhotoInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /><div><button id="worldCreaturePhotoChoose" class="button button--quiet" type="button">Elegir imagen</button><button id="worldCreaturePhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div></div>
+        <div class="world-editor-main"><label>Nombre<input id="worldCreatureName" maxlength="120" required /></label><div class="form-grid"><label>Tipo / especie<input id="worldCreatureType" maxlength="100" placeholder="Ej.: Constructo, bestia, no-muerto…" /></label><label>Categoría<select id="worldCreatureCategory"><option value="">Sin categoría</option></select></label><label>Etiquetas<input id="worldCreatureTags" maxlength="300" placeholder="bosque, jefe, volador…" /></label></div><label>Descripción<textarea id="worldCreatureDescription" rows="5" maxlength="8000"></textarea></label></div>
+      </div>
+
+      <details id="worldCreaturePersonalityDetails" class="world-editor-section personality-panel">
+        <summary><span>🗣 Comunicación y personalidad</span><small>Opcional</small></summary>
+        <div class="personality-panel__body">
+          <label>Cómo se comunica<textarea id="worldCreatureCommunication" rows="4" maxlength="3000" placeholder="Habla, gruñe, imita voces, usa telepatía, gestos…"></textarea></label>
+          <label class="check-row"><input id="worldCreaturePersonalityFull" type="checkbox" /> Usar personalidad completa para esta criatura</label>
+          <div id="worldCreaturePersonalityFullFields"><div class="personality-editor " data-personality-root="world-creature">
+      <section class="personality-subsection"><h3>Rasgos</h3><p class="panel__hint">Selecciona todos los que encajen con el personaje.</p><div class="personality-trait-grid" data-personality-traits></div></section>
+      <section class="personality-subsection"><h3>Quién es</h3><div class="personality-field-grid">
+        <label>Cómo habla<textarea data-personality-field="speech" rows="3" maxlength="2500" placeholder="Ritmo, vocabulario, forma de expresarse…"></textarea></label>
+        <label>Qué hace / conducta habitual<textarea data-personality-field="conduct" rows="3" maxlength="2500" placeholder="Gestos, costumbres, qué suele hacer mientras habla…"></textarea></label>
+        <label>Apariencia<textarea data-personality-field="appearance" rows="3" maxlength="2500" placeholder="Rasgos físicos, ropa, detalles que llaman la atención…"></textarea></label>
+        <label>Qué quiere en realidad<textarea data-personality-field="wants" rows="3" maxlength="2500" placeholder="Motivación profunda, deseo o necesidad real…"></textarea></label>
+        <label>Qué ha vivido antes<textarea data-personality-field="past" rows="3" maxlength="3000" placeholder="Experiencias importantes de su pasado…"></textarea></label>
+        <label>De dónde viene<textarea data-personality-field="origin" rows="3" maxlength="2500" placeholder="Lugar, cultura, familia, entorno…"></textarea></label>
+        <label>Por qué reacciona así ante los personajes<textarea data-personality-field="reactionToPlayers" rows="3" maxlength="3000" placeholder="Qué ve en los PJ y por qué les responde de esa manera…"></textarea></label>
+        <label>Contradicciones<textarea data-personality-field="contradictions" rows="3" maxlength="3000" placeholder="Choques internos, puntos débiles, rasgos que se contradicen…"></textarea></label>
+      </div></section>
+      <section class="personality-subsection"><h3>Cómo interpretarlo</h3><div class="personality-field-grid">
+        <label>Ancla emocional<textarea data-personality-field="emotionalAnchor" rows="3" maxlength="2500" placeholder="Alguna situación o emoción tuya que se parezca a esta escena…"></textarea></label>
+        <label>Entrada en escena<textarea data-personality-field="entrance" rows="3" maxlength="2500" placeholder="Cómo entra, qué presencia transmite, qué hace primero…"></textarea></label>
+        <label>Rango vocal<select data-personality-field="voiceRange"><option value="">Sin definir</option><option value="high">Agudo</option><option value="neutral">Neutral</option><option value="low">Grave</option></select></label>
+        <label>Acento / pronunciación<input data-personality-field="accent" maxlength="500" placeholder="Ej.: norteño suave, arrastra las erres…" /></label>
+        <label>Nivel cultural<input data-personality-field="culturalLevel" maxlength="500" placeholder="Formación, vocabulario, registro…" /></label>
+        <label>Expresiones habituales<textarea data-personality-field="expressions" rows="3" maxlength="2500" placeholder="Frases recurrentes, palabras que evita, muletillas…"></textarea></label>
+        <label>Expresión corporal<textarea data-personality-field="bodyLanguage" rows="3" maxlength="2500" placeholder="Postura, mirada, distancia, manos, movimientos…"></textarea></label>
+        <label>Tics<textarea data-personality-field="tics" rows="3" maxlength="2000" placeholder="Pequeños gestos o hábitos involuntarios…"></textarea></label>
+        <label>Obsesiones<textarea data-personality-field="obsessions" rows="3" maxlength="2500" placeholder="Temas, objetos, ideas o hábitos que no puede soltar…"></textarea></label>
+      </div></section>
+    </div></div>
+        </div>
+      </details>
+
+      <section class="world-editor-section"><h3>Estadísticas</h3><div class="world-stat-edit-grid"><label>PG<input data-world-creature-stat="hp" type="number" /></label><label>PG máx.<input data-world-creature-stat="maxhp" type="number" /></label><label>CA<input data-world-creature-stat="ac" type="number" /></label><label>Velocidad<input data-world-creature-stat="speed" type="number" /></label><label>Iniciativa<input data-world-creature-stat="initiative" type="number" /></label><label>Competencia<input data-world-creature-stat="proficiency" type="number" /></label></div><div class="world-ability-edit-grid"><label>FUE<input data-world-creature-stat="str" type="number" min="1" max="30" /></label><label>DES<input data-world-creature-stat="dex" type="number" min="1" max="30" /></label><label>CON<input data-world-creature-stat="con" type="number" min="1" max="30" /></label><label>INT<input data-world-creature-stat="int" type="number" min="1" max="30" /></label><label>SAB<input data-world-creature-stat="wis" type="number" min="1" max="30" /></label><label>CAR<input data-world-creature-stat="cha" type="number" min="1" max="30" /></label></div></section>
+      <section class="world-editor-section"><div class="atlas-sheet-text-grid"><label>Modificadores<textarea id="worldCreatureModifiers" rows="4" maxlength="5000"></textarea></label><label>Habilidades<textarea id="worldCreatureAbilities" rows="4" maxlength="5000"></textarea></label><label>Estilo de combate<textarea id="worldCreatureCombatStyle" rows="4" maxlength="5000"></textarea></label><label>Si los PJ no atacan<textarea id="worldCreatureNonAggression" rows="4" maxlength="5000"></textarea></label><label>Acciones<textarea id="worldCreatureActions" rows="5" maxlength="7000"></textarea></label><label>Reacciones<textarea id="worldCreatureReactions" rows="4" maxlength="5000"></textarea></label></div></section>
+      <section class="world-editor-section"><div class="panel__titlebar"><h3>Botín / recompensas</h3><span class="panel__hint">Opcional.</span></div><div id="worldCreatureLootList" class="world-loot-edit-list"></div><div class="world-loot-add"><input id="worldCreatureLootName" maxlength="160" placeholder="Objeto" /><input id="worldCreatureLootQty" type="number" min="1" value="1" aria-label="Cantidad" /><input id="worldCreatureLootNotes" maxlength="500" placeholder="Notas" /><button id="worldCreatureLootAdd" class="button button--quiet" type="button">+ Añadir</button></div></section>
+      <div class="dialog-actions"><button type="button" class="button button--danger" id="worldCreatureDelete">Eliminar</button><button type="button" class="button button--quiet" id="worldCreatureDuplicate">⧉ Duplicar</button><span class="spacer"></span><button type="button" class="button button--quiet world-creature-cancel">Cancelar</button><button class="button" type="submit">Guardar criatura</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="worldOrganisationDialog">
+    <form id="worldOrganisationForm" class="dialog-card world-editor-dialog world-editor-dialog--compact">
+      <div class="dialog-card__header"><div><h2 id="worldOrganisationDialogTitle">Organización</h2><p class="dialog-intro">Ficha y estructura de una facción del mundo.</p></div><button type="button" class="icon-button world-organisation-close" aria-label="Cerrar">×</button></div>
+      <div class="world-editor-hero"><div class="world-editor-photo"><img id="worldOrganisationPhotoPreview" alt="" hidden /><div id="worldOrganisationPhotoEmpty">Sin símbolo / imagen</div><input id="worldOrganisationPhotoInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /><div><button id="worldOrganisationPhotoChoose" class="button button--quiet" type="button">Elegir imagen</button><button id="worldOrganisationPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div></div><div class="world-editor-main"><label>Nombre<input id="worldOrganisationName" maxlength="140" required /></label><label>Sede / territorio<input id="worldOrganisationHeadquarters" maxlength="500" /></label><label>Descripción<textarea id="worldOrganisationDescription" rows="4" maxlength="8000"></textarea></label></div></div>
+      <div class="atlas-sheet-text-grid"><label>Objetivos<textarea id="worldOrganisationGoals" rows="4" maxlength="5000"></textarea></label><label>Relación / actitud<textarea id="worldOrganisationAttitude" rows="4" maxlength="1000"></textarea></label><label>Notas DM<textarea id="worldOrganisationNotes" rows="5" maxlength="8000"></textarea></label></div>
+      <div class="dialog-actions"><button type="button" class="button button--danger" id="worldOrganisationDelete">Eliminar</button><button type="button" class="button button--quiet" id="worldOrganisationDuplicate">⧉ Duplicar</button><span class="spacer"></span><button type="button" class="button button--quiet world-organisation-cancel">Cancelar</button><button class="button" type="submit">Guardar organización</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="worldMemberDialog">
+    <form id="worldMemberForm" class="dialog-card world-member-dialog">
+      <div class="dialog-card__header"><div><h2>Persona de la organización</h2><p class="dialog-intro">Colócala en una fila de la jerarquía y define de quién depende.</p></div><button type="button" class="icon-button world-member-close" aria-label="Cerrar">×</button></div>
+      <label>Personaje<select id="worldMemberCharacter"><option value="__new">+ Crear personaje nuevo</option></select></label>
+      <label id="worldMemberNewNameWrap">Nombre del nuevo personaje<input id="worldMemberNewName" maxlength="120" /></label>
+      <label>Cargo / función<input id="worldMemberRole" maxlength="140" placeholder="Ej.: Gran maestre, capitana, agente…" /></label>
+      <div class="form-grid">
+        <label>Nivel / fila<select id="worldMemberLevel"></select></label>
+        <label>Dependencia<select id="worldMemberDependencyMode"><option value="none">Sin dependencia</option><option value="previous-level">Toda la fila superior</option><option value="members">Personas concretas de niveles superiores</option></select></label>
+      </div>
+      <label id="worldMemberNewLevelWrap" hidden>Nombre del nuevo nivel <small>(opcional)</small><input id="worldMemberNewLevelName" maxlength="100" placeholder="Ej.: Consejo superior, Guardianes…" /></label>
+      <fieldset id="worldMemberDependencyMembers" class="world-member-dependency-list" hidden><legend>Personas de las que depende</legend><div id="worldMemberDependencyChoices"></div></fieldset>
+      <div class="dialog-actions"><button id="worldMemberRemove" type="button" class="button button--danger" hidden>Quitar de organización</button><span class="spacer"></span><button type="button" class="button button--quiet world-member-cancel">Cancelar</button><button class="button" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="worldOrganisationObjectDialog">
+    <form id="worldOrganisationObjectForm" class="dialog-card world-org-object-dialog">
+      <div class="dialog-card__header"><div><h2>Objeto característico</h2><p class="dialog-intro">Ficha del objeto y relación específica con esta organización.</p></div><button type="button" class="icon-button world-org-object-close" aria-label="Cerrar">×</button></div>
+      <div class="world-org-object-editor-grid">
+        <div class="world-editor-photo world-org-object-photo"><img id="worldOrganisationObjectPhotoPreview" alt="" hidden /><div id="worldOrganisationObjectPhotoEmpty">Sin imagen</div><input id="worldOrganisationObjectPhotoInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /><div><button id="worldOrganisationObjectPhotoChoose" class="button button--quiet" type="button">Elegir imagen</button><button id="worldOrganisationObjectPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div></div>
+        <div class="world-org-object-editor-main">
+          <label>Ficha del Cuaderno<select id="worldOrganisationObjectEntry"><option value="__new">+ Crear objeto nuevo</option></select></label>
+          <div id="worldOrganisationObjectNewFields" class="form-grid">
+            <label>Nombre del nuevo objeto<input id="worldOrganisationObjectNewName" maxlength="100" placeholder="Ej.: Medallón del Eclipse" /></label>
+            <label>Capítulo<select id="worldOrganisationObjectChapter"></select></label>
+          </div>
+          <label>Descripción del objeto<textarea id="worldOrganisationObjectDescription" rows="4" maxlength="8000" placeholder="Aspecto, materiales, detalles visibles…"></textarea></label>
+        </div>
+      </div>
+      <div class="form-grid">
+        <label>Relación con la organización<select id="worldOrganisationObjectRelation"><option value="symbol">Símbolo / insignia</option><option value="standard">Equipo estándar</option><option value="relic">Reliquia</option><option value="rank">Objeto de rango</option><option value="uniform">Uniforme / vestimenta</option><option value="document">Documento</option><option value="currency">Moneda / ficha</option><option value="secret">Objeto secreto</option><option value="other">Otro</option></select></label>
+      </div>
+      <div class="world-org-object-fields">
+        <label>Para qué sirve<textarea id="worldOrganisationObjectPurpose" rows="3" maxlength="3000" placeholder="Función, poder, utilidad, significado práctico…"></textarea></label>
+        <label>Cómo encontrarlo<textarea id="worldOrganisationObjectFinding" rows="3" maxlength="3000" placeholder="Dónde aparece, quién lo entrega, pistas para encontrarlo…"></textarea></label>
+      </div>
+      <details class="world-org-object-members"><summary>♙ Personas asociadas dentro de la organización</summary><div id="worldOrganisationObjectMembers" class="world-member-dependency-list"></div></details>
+      <details class="world-org-object-missions"><summary>⚑ Misiones relacionadas</summary><div id="worldOrganisationObjectMissions" class="world-org-object-related-missions"></div><p class="panel__hint">Las relaciones con misiones se editan desde Diario → Misiones → Referencias de campaña.</p></details>
+      <label>Notas DM<textarea id="worldOrganisationObjectNotes" rows="4" maxlength="3000" placeholder="Quién lo usa, qué significa, secretos o detalles adicionales…"></textarea></label>
+      <div class="dialog-actions"><button id="worldOrganisationObjectRemove" type="button" class="button button--danger" hidden>Quitar de organización</button><span class="spacer"></span><button type="button" class="button button--quiet world-org-object-cancel">Cancelar</button><button class="button" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="worldCharacterDialog">
+    <form id="worldCharacterForm" class="dialog-card world-editor-dialog">
+      <div class="dialog-card__header"><div><h2 id="worldCharacterDialogTitle">Personaje</h2><p class="dialog-intro">Ficha reutilizable en organizaciones y Atlas.</p></div><button type="button" class="icon-button world-character-close" aria-label="Cerrar">×</button></div>
+      <div class="world-editor-hero"><div class="world-editor-photo"><img id="worldCharacterPhotoPreview" alt="" hidden /><div id="worldCharacterPhotoEmpty">Sin imagen</div><input id="worldCharacterPhotoInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden /><div><button id="worldCharacterPhotoChoose" class="button button--quiet" type="button">Elegir imagen</button><button id="worldCharacterPhotoRemove" class="button button--quiet" type="button" hidden>Quitar</button></div></div><div class="world-editor-main"><label>Nombre<input id="worldCharacterName" maxlength="120" required /></label><div class="form-grid"><label>Tipo / función<input id="worldCharacterType" maxlength="100" placeholder="Humano, mago, informante…" /></label><label>Actitud<select id="worldCharacterDisposition"><option value="neutral">Neutral / desconocido</option><option value="ally">Aliado</option><option value="enemy">Enemigo</option></select></label></div><label>Descripción<textarea id="worldCharacterDescription" rows="5" maxlength="8000"></textarea></label></div></div>
+
+      <details id="worldCharacterPersonalityDetails" class="world-editor-section personality-panel">
+        <summary><span>🎭 Personalidad e interpretación</span><small>Opcional</small></summary>
+        <div class="personality-panel__body"><div class="personality-editor " data-personality-root="world-character">
+      <section class="personality-subsection"><h3>Rasgos</h3><p class="panel__hint">Selecciona todos los que encajen con el personaje.</p><div class="personality-trait-grid" data-personality-traits></div></section>
+      <section class="personality-subsection"><h3>Quién es</h3><div class="personality-field-grid">
+        <label>Cómo habla<textarea data-personality-field="speech" rows="3" maxlength="2500" placeholder="Ritmo, vocabulario, forma de expresarse…"></textarea></label>
+        <label>Qué hace / conducta habitual<textarea data-personality-field="conduct" rows="3" maxlength="2500" placeholder="Gestos, costumbres, qué suele hacer mientras habla…"></textarea></label>
+        <label>Apariencia<textarea data-personality-field="appearance" rows="3" maxlength="2500" placeholder="Rasgos físicos, ropa, detalles que llaman la atención…"></textarea></label>
+        <label>Qué quiere en realidad<textarea data-personality-field="wants" rows="3" maxlength="2500" placeholder="Motivación profunda, deseo o necesidad real…"></textarea></label>
+        <label>Qué ha vivido antes<textarea data-personality-field="past" rows="3" maxlength="3000" placeholder="Experiencias importantes de su pasado…"></textarea></label>
+        <label>De dónde viene<textarea data-personality-field="origin" rows="3" maxlength="2500" placeholder="Lugar, cultura, familia, entorno…"></textarea></label>
+        <label>Por qué reacciona así ante los personajes<textarea data-personality-field="reactionToPlayers" rows="3" maxlength="3000" placeholder="Qué ve en los PJ y por qué les responde de esa manera…"></textarea></label>
+        <label>Contradicciones<textarea data-personality-field="contradictions" rows="3" maxlength="3000" placeholder="Choques internos, puntos débiles, rasgos que se contradicen…"></textarea></label>
+      </div></section>
+      <section class="personality-subsection"><h3>Cómo interpretarlo</h3><div class="personality-field-grid">
+        <label>Ancla emocional<textarea data-personality-field="emotionalAnchor" rows="3" maxlength="2500" placeholder="Alguna situación o emoción tuya que se parezca a esta escena…"></textarea></label>
+        <label>Entrada en escena<textarea data-personality-field="entrance" rows="3" maxlength="2500" placeholder="Cómo entra, qué presencia transmite, qué hace primero…"></textarea></label>
+        <label>Rango vocal<select data-personality-field="voiceRange"><option value="">Sin definir</option><option value="high">Agudo</option><option value="neutral">Neutral</option><option value="low">Grave</option></select></label>
+        <label>Acento / pronunciación<input data-personality-field="accent" maxlength="500" placeholder="Ej.: norteño suave, arrastra las erres…" /></label>
+        <label>Nivel cultural<input data-personality-field="culturalLevel" maxlength="500" placeholder="Formación, vocabulario, registro…" /></label>
+        <label>Expresiones habituales<textarea data-personality-field="expressions" rows="3" maxlength="2500" placeholder="Frases recurrentes, palabras que evita, muletillas…"></textarea></label>
+        <label>Expresión corporal<textarea data-personality-field="bodyLanguage" rows="3" maxlength="2500" placeholder="Postura, mirada, distancia, manos, movimientos…"></textarea></label>
+        <label>Tics<textarea data-personality-field="tics" rows="3" maxlength="2000" placeholder="Pequeños gestos o hábitos involuntarios…"></textarea></label>
+        <label>Obsesiones<textarea data-personality-field="obsessions" rows="3" maxlength="2500" placeholder="Temas, objetos, ideas o hábitos que no puede soltar…"></textarea></label>
+      </div></section>
+    </div></div>
+      </details>
+
+      <section class="world-editor-section"><h3>Estadísticas</h3><div class="world-stat-edit-grid"><label>PG<input data-world-character-stat="hp" type="number" /></label><label>PG máx.<input data-world-character-stat="maxhp" type="number" /></label><label>CA<input data-world-character-stat="ac" type="number" /></label><label>Velocidad<input data-world-character-stat="speed" type="number" /></label><label>Iniciativa<input data-world-character-stat="initiative" type="number" /></label><label>Competencia<input data-world-character-stat="proficiency" type="number" /></label></div><div class="world-ability-edit-grid"><label>FUE<input data-world-character-stat="str" type="number" min="1" max="30" /></label><label>DES<input data-world-character-stat="dex" type="number" min="1" max="30" /></label><label>CON<input data-world-character-stat="con" type="number" min="1" max="30" /></label><label>INT<input data-world-character-stat="int" type="number" min="1" max="30" /></label><label>SAB<input data-world-character-stat="wis" type="number" min="1" max="30" /></label><label>CAR<input data-world-character-stat="cha" type="number" min="1" max="30" /></label></div></section>
+      <section class="world-editor-section"><div class="atlas-sheet-text-grid"><label>Modificadores<textarea id="worldCharacterModifiers" rows="4" maxlength="5000"></textarea></label><label>Habilidades<textarea id="worldCharacterAbilities" rows="4" maxlength="5000"></textarea></label><label>Estilo de combate<textarea id="worldCharacterCombatStyle" rows="4" maxlength="5000"></textarea></label><label>Si los PJ no atacan<textarea id="worldCharacterNonAggression" rows="4" maxlength="5000"></textarea></label><label>Acciones<textarea id="worldCharacterActions" rows="5" maxlength="7000"></textarea></label><label>Reacciones<textarea id="worldCharacterReactions" rows="4" maxlength="5000"></textarea></label><label>Notas DM<textarea id="worldCharacterNotes" rows="5" maxlength="8000"></textarea></label></div></section>
+      <div class="dialog-actions"><button type="button" class="button button--danger" id="worldCharacterDelete">Eliminar personaje</button><button type="button" class="button button--quiet" id="worldCharacterDuplicate">⧉ Duplicar</button><span class="spacer"></span><button type="button" class="button button--quiet world-character-cancel">Cancelar</button><button class="button" type="submit">Guardar personaje</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="worldCharacterViewDialog">
+    <article class="dialog-card world-character-view-card"><div class="dialog-card__header"><div><h2 id="worldCharacterViewTitle">Personaje</h2><p id="worldCharacterViewSubtitle" class="dialog-intro"></p></div><div class="world-view-dialog-actions"><button id="worldCharacterViewEdit" class="icon-button" type="button" title="Editar" aria-label="Editar">✎</button><button type="button" class="icon-button world-character-view-close" aria-label="Cerrar">×</button></div></div><div id="worldCharacterViewBody"></div></article>
+  </dialog>
+
+  <script src="app.js?v=2.15.7" defer></script>
+  <script src="history.js?v=2.15.7" defer></script>
+  <script src="diary.js?v=2.15.7" defer></script>
+  <script src="workspace.js?v=2.15.7" defer></script>
+  <script src="world.js?v=2.15.7" defer></script>
+  <script src="atlas.js?v=2.15.7" defer></script>
+  <script src="dungeon.js?v=2.15.7" defer></script>
+</body>
+</html>

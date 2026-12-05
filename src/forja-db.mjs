@@ -60,6 +60,7 @@ export function splitProfile(profile){
 export function joinProfile(parts){
  const byCampaign=new Map(parts.campaigns.map(c=>[c.id,c]));
  const byRecord=new Map(parts.records.map(r=>[JSON.stringify(r.key),r]));
+ insist(byCampaign.size===parts.campaigns.length&&byRecord.size===parts.records.length&&new Set(parts.campaignIds).size===parts.campaignIds.length,'Duplicate database identity');
  const used=new Set();
  function restore(ids,cid,kind,owner=''){
   return ids.map(id=>{
@@ -100,7 +101,7 @@ export async function hashBlob(blob){
 function req(r){return new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
 function done(tx){return new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error||new Error('Transaction aborted'));tx.onerror=()=>{};});}
 async function run(db,names,mode,fn){
- const tx=db.transaction(names,mode),completion=done(tx);
+ const tx=db.transaction(names,mode),completion=done(tx);completion.catch(()=>{});
  try{const value=await fn(tx);await completion;return value;}
  catch(e){try{tx.abort();}catch{}await completion.catch(()=>{});throw e;}
 }

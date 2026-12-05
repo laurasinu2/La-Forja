@@ -1,0 +1,70 @@
+"""Synthetic release smoke test. Never reads a private campaign or uploads a ZIP."""
+from pathlib import Path
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from functools import partial
+from threading import Thread
+from playwright.sync_api import sync_playwright
+ROOT = Path(__file__).resolve().parents[1]
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
+Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}/"
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        context = browser.new_context(service_workers="block")
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(base + "forja-db-lab.html")
+        checks = page.evaluate("""async () => {
+          const dbm=await import('./src/forja-db.mjs'),zip=await import('./src/backup-zip.mjs'),gen=await import('./src/generator-service.mjs'),chain=await import('./src/generator-chain.mjs'),model=await import('./src/generator-model.mjs'),ent=await import('./src/entities.mjs'),atlas=await import('./src/atlas-service.mjs'),clock=await import('./src/clock-service.mjs'),cm=await import('./src/campaign-clock.mjs'),combat=await import('./src/combat-service.mjs'),projection=await import('./src/projection-render.mjs'),lights=await import('./src/lighting.mjs');
+          const checks=[];function check(v,n){if(!v)throw Error(n);checks.push(n);}
+          const db=await dbm.openForjaDB(),canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;const ctx=canvas.getContext('2d');ctx.fillStyle='#ff0000';ctx.fillRect(0,0,100,100);
+          const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+          const profile={version:5,activeCampaignId:'a',campaigns:[{id:'a',version:8,campaignName:'Prueba sintética',entries:[{id:'l',name:'Puerto',type:'locations',description:'Lugar'}],world:{characters:[],creatures:[],organisations:[]},diary:{missions:[]},history:{chapters:[],events:[]},gameCalendar:{currentDay:1,startMonth:0,daysPerMonth:30},atlas:{currentSceneId:'s',scenes:[{id:'s',name:'Mapa',imageId:'im',discovered:true,fogBase:'covered',fogZones:[{id:'z',x:0,y:0,width:.5,height:1,revealed:true}],fogStrokes:[],markers:[]}]},session:{pinnedMissionIds:[]}},{id:'b',campaignName:'Aislada',entries:[]}]};
+          const source=await zip.writeZip(new Map([['profile.json',new Blob([JSON.stringify(profile)])],['media-index.json',new Blob([JSON.stringify([{id:'im',name:'fixture.png',type:'image/png',path:'media/im'}])])],['media/im',blob]]));
+          localStorage.setItem('forja-narrador-profile-v3','legacy sentinel');
+          await zip.importBackup(db,source);check((await zip.verifyCandidate(db)).media===1,'original migration');
+          let s=await dbm.readCandidateProfile(db),c=s.profile.campaigns[0];
+          const refs=model.generatorContext(ent.buildRegistry(s.profile),'a',{location:ent.entityRef('a','entries','l')});
+          const batch=chain.generateChain(s.profile,'a',{seed:'test',context:refs,existing:true},()=>crypto.randomUUID(),'2026-01-01');
+          await gen.saveGeneratedChain(db,'a',s.revision,batch);s=await dbm.readCandidateProfile(db);
+          check(s.profile.campaigns[0].world.characters.length===1,'chain saved');
+          await dbm.undoGenerated(db,'a',s.revision);s=await dbm.readCandidateProfile(db);
+          check(dbm.equal(s.profile,profile),'undo batch restores profile');
+          await atlas.saveAtlas(db,'a',s.revision,{type:'token',sceneId:'s',token:{id:'t',sceneId:'s',name:'Grupo',x:.25,y:.5,color:'#668e82'}});
+          s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          await atlas.saveAtlas(db,'a',s.revision,{type:'lighting',sceneId:'s',document:{...lights.defaultLighting(),enabled:true,mode:'day'}});
+          s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          await clock.saveClock(db,'a',s.revision,cm.advanceClock(cm.clockForCampaign(c),60).clock);
+          s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          const before=cm.clockForCampaign(c).seconds;
+          await combat.saveCombat(db,'a',s.revision,{type:'start',sceneId:'s',participants:[{id:'p',name:'Grupo',tokenId:'t',initiative:10,hp:10,maxHp:10,condition:''}]});
+          s=await dbm.readCandidateProfile(db);await combat.saveCombat(db,'a',s.revision,{type:'next'});s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          check(cm.clockForCampaign(c).seconds===before+6,'combat round clock');
+          await combat.saveCombat(db,'a',s.revision,{type:'finish'});s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          const image=new Image(),url=URL.createObjectURL(blob);image.src=url;await image.decode();
+          const frame=await projection.makeProjection(c,c.atlas.scenes[0],image,{tokens:[],observer:null,names:false});
+          const bitmap=await createImageBitmap(frame.frame);ctx.drawImage(bitmap,0,0);bitmap.close();URL.revokeObjectURL(url);
+          check(ctx.getImageData(25,50,1,1).data[0]===255,'revealed pixel');
+          check([...ctx.getImageData(75,50,1,1).data].join(',')==='0,0,0,255','covered pixel redacted');
+          const checked=await zip.verifiedExport(db),parsed=await zip.parseBackup(checked);
+          check(dbm.equal(parsed.profile,s.profile),'verified export after changes');
+          check((await zip.verifyCurrent(db)).revision===s.revision,'current integrity');
+          check(dbm.equal(s.profile.campaigns[1],profile.campaigns[1]),'campaign isolation');
+          check(localStorage.getItem('forja-narrador-profile-v3')==='legacy sentinel','legacy untouched');
+          db.close();return checks;
+        }""")
+        print("Browser integration:", checks, flush=True)
+        for route in ["index.html","forja.html","forja-entities.html","forja-clock.html","forja-narrative.html","forja-boards.html","forja-agenda.html","forja-generator.html","forja-combat.html","forja-session.html","forja-player-preview.html"]:
+            response = page.goto(base + route, wait_until="networkidle")
+            assert response and response.ok, route
+            assert not errors, (route, errors)
+            print("Loaded", route, flush=True)
+        page.goto(base + "index.html")
+        page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
+        assert page.locator("a[href='./legacy.html']").count() == 1
+        context.close()
+        browser.close()
+finally:
+    server.shutdown()

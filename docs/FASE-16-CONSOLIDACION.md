@@ -1,0 +1,23 @@
+# Fase 16A · Consolidación y puerta de lanzamiento
+
+En la rama nuevoestilo_04122026, index.html pasa a ser el inicio común de la versión candidata. forja.html conserva los enlaces existentes como alias. La página anterior se conserva byte por byte como legacy.html, con sus scripts y almacenamiento original. Las antiguas URL ?player=1 y ?projection=1 se redirigen allí. No abrir una campaña candidata con el editor antiguo ni alternar ediciones de una misma campaña entre las bases. No se fusiona main, no se activa la migración automáticamente.
+
+## Paridad pendiente (bloquea retirada de la versión antigua)
+| Área | Estado candidato | Falta antes de retirar legado |
+|---|---|---|
+| Cuaderno y Mundo | búsqueda, edición básica, entidades y relaciones | CRUD general, edición rica, inventario, personalidad, estadísticas, medios, jerarquías y objetos |
+| Diario e Historia | reglas, hitos y vínculos consultables | editores completos, sincronización Cuaderno/Diario, requisitos y mapa mental existente |
+| Atlas | navegación, colocación, luces y combate | creación/duplicación de escenas y marcadores, dibujo de mapas y mazmorras, edición de niebla, objetos y hojas internas |
+| Datos | importación ZIP, integridad, exportación comprobada | pruebas reales de copia privada y almacenamiento auxiliar no contenido en el ZIP, creación de campañas, papelera/restauración |
+| Jugador | proyección local candidata | validar redacción visual, paridad de presentación antigua; conexión remota requiere autorización real |
+| Sesión | reloj, combate, dados, mesa | rendimiento, accesibilidad y pruebas prolongadas |
+| Generador | 21 plantillas y primera cadena | ampliar tablas y editar conjuntos |
+No se elimina ningún módulo legado. No hay sincronización bidireccional de datos entre bases. La conservación de campos en el ZIP no equivale a disponer de todos los editores.
+
+## Pruebas y recuperación
+- node --test tests/*.test.mjs; node tests/roundtrip_phase2.mjs; python -m unittest discover -s tests -p 'test_*.py'
+- python -m pip install playwright; python -m playwright install chromium; python tests/browser_phase2.py; python tests/browser_release.py
+- El test de lanzamiento usa exclusivamente campaña e imagen sintéticas. Comprueba persistencia de generación, deshacer, Atlas, reloj, combate, redacción de píxeles y exportación tras cambios. Smoke test de las páginas.
+- El ZIP original privado debe probarse localmente, nunca subirlo a GitHub Actions. Conservarlo fuera del navegador; comparar exportación antes de editar con tools/audit_backup.py. Después de editar usar Verificar integridad actual y Exportar y verificar copia actual. La verificación actual comprueba estructura reconstruible, referencias de imágenes y hashes; no es una auditoría exhaustiva de todas las referencias narrativas.
+- Cache offline: assets de ambas interfaces, sin cachear solicitudes privadas arbitrarias ni borrar caches de otras apps. No afirmar soporte offline hasta probar instalación/actualización y fallback.
+- Bloqueo de lanzamiento: ejecutar pruebas nativas y navegador, verificar migración privada y paridad, resolver fallos, ensayar recuperación y aprobar retirada individual de módulos. No desplegar sobre main hasta cumplirlos.
