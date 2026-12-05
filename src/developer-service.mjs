@@ -7,3 +7,11 @@ export async function saveBasicFicha(db,ref,revision,patch){
  if(!record)throw Error('Unknown entity');
  return updateRecord(db,record.key,revision,patchRecord(record.value,patch));
 }
+
+import {patchFicha} from './ficha-model.mjs';
+export async function saveExpandedFicha(db,ref,revision,patch){
+ const s=await readCandidateProfile(db);if(s.revision!==revision)throw Error('Revision conflict');
+ const record=splitProfile(s.profile).records.find(r=>JSON.stringify(r.key)===entityKey(ref));if(!record)throw Error('Unknown entity');
+ const c=s.profile.campaigns.find(c=>c.id===ref.campaignId);if(c?.forjaCombat?.active&&['characters','creatures','markerSheets'].includes(ref.kind)&&Object.keys(patch).some(k=>k.startsWith('stats.')))throw Error('Finaliza el combate antes de editar estadísticas de la ficha');
+ return updateRecord(db,record.key,revision,patchFicha(ref.kind,record.value,patch,new Date().toISOString()));
+}

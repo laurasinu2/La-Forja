@@ -263,6 +263,30 @@ try:
           return results;
         }""")
         print("Object library:", library_checks, flush=True)
+        # Existing notebook and generated creature/character records share the new editor.
+        page.goto(base + "forja-entities.html?campaign=a&entity=" + '%5B%22a%22%2C%22entries%22%2C%22%22%2C%22l%22%5D')
+        page.locator("#expandedFields").get_by_label("Nombre", exact=True).wait_for(state="visible")
+        page.locator("#expandedFields").get_by_label("Nombre", exact=True).fill("Puerto revisado")
+        page.locator("#expandedFields").get_by_text("Inventario comercial", exact=True).click()
+        inventory = page.locator("#expandedFields details").filter(has=page.get_by_text("Inventario comercial", exact=True))
+        inventory.get_by_role("button", name="Añadir fila").click()
+        inventory.get_by_label("Artículo").fill("Cuerda")
+        inventory.get_by_label("Precio").fill("2")
+        inventory.get_by_label("Moneda").select_option("sp")
+        page.locator("#basicSave").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha guardada')")
+        page.reload()
+        page.locator("#expandedFields").get_by_label("Nombre", exact=True).wait_for(state="visible")
+        assert page.locator("#expandedFields").get_by_label("Nombre", exact=True).input_value() == "Puerto revisado"
+        page.locator("#expandedFields").get_by_text("Inventario comercial", exact=True).click()
+        assert inventory.get_by_label("Artículo").input_value() == "Cuerda"
+        assert inventory.get_by_label("Precio").input_value() == "2"
+        assert inventory.get_by_label("Moneda").input_value() == "sp"
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#basicUndo").click()
+        page.wait_for_function("document.querySelector('#expandedFields input').value === 'Puerto'")
+        assert not errors, errors
+        print("Expanded notebook editor, vendor inventory persistence and undo checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
