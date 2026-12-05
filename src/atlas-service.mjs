@@ -1,12 +1,13 @@
 import {readCandidateProfile,writeNarrativeCampaign,appendAtlasRecord,hashBlob,writeAtlasImage} from './forja-db.mjs';
 import {campaignDocument,validateCampaignDocument} from './entity-service.mjs';
 import {planAtlasCreate,renameAtlas,editMarker,replaceSceneImage} from './atlas-authoring.mjs';
+import {planObjects} from './atlas-objects.mjs';
 import {planAtlas} from './atlas-model.mjs';
 export async function saveAtlas(db,campaignId,revision,operation){
  const snapshot=await readCandidateProfile(db);if(snapshot.revision!==revision)throw Error('Revision conflict');
  const campaign=snapshot.profile.campaigns.find(c=>c.id===campaignId);if(!campaign)throw Error('Unknown campaign');
  const {registry,document}=campaignDocument(snapshot.profile,campaignId);
- const next=operation.type==='editMarker'?editMarker(campaign,operation):['renameScene','renameMarker'].includes(operation.type)?renameAtlas(campaign,operation):planAtlas(campaign,registry,document,operation);
+ const next=operation.type==='objects'?planObjects(campaign,operation.sceneId,operation):operation.type==='editMarker'?editMarker(campaign,operation):['renameScene','renameMarker'].includes(operation.type)?renameAtlas(campaign,operation):planAtlas(campaign,registry,document,operation);
  if(next.forjaEntities)validateCampaignDocument(registry,campaignId,next.forjaEntities);
  return writeNarrativeCampaign(db,campaignId,revision,next,'atlas');
 }

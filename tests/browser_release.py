@@ -99,6 +99,27 @@ try:
           check(copied.imageId===marked.profile.campaigns[0].atlas.scenes[0].imageId&&copied.markers.length===marked.profile.campaigns[0].atlas.scenes[0].markers.length&&copied.markers.every((m,i)=>m.id==='dup-marker-'+i&&m.visibility==='dm')&&!copied.discovered,'duplicate scene and private markers');
           await dbm.undoAtlas(db,'a',duplicated.revision);s=await dbm.readCandidateProfile(db);
           check(dbm.equal(s.profile,marked.profile)&&!!(await dbm.readCandidateMedia(db,copied.imageId)),'undo duplicate preserves shared image');
+          // Check actual flattened pixels, not just public flag filtering.
+          const objectsBefore=s;
+          const draw={id:'annotation',kind:'line',x1:.1,y1:.4,x2:.9,y2:.4,text:'',visibleToPlayers:true};
+          await atlas.saveAtlas(db,'a',s.revision,{type:'objects',action:'add',sceneId:'s',object:draw});
+          s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          check(c.atlas.scenes[0].objects[0].visibleToPlayers===false,'new drawing private');
+          const projectionImage=new Image(),projectionURL=URL.createObjectURL(repaired.blob);projectionImage.src=projectionURL;await projectionImage.decode();
+          async function pixelAt(x,y,objects){
+            const result=await projection.makeProjection(c,c.atlas.scenes[0],projectionImage,{tokens:[],observer:null,names:false,objects});
+            const bmp=await createImageBitmap(result.frame);ctx.drawImage(bmp,0,0);bmp.close();
+            return [...ctx.getImageData(x,y,1,1).data].join(',');
+          }
+          check(await pixelAt(25,40,true)==='255,0,0,255','private annotation not projected');
+          await atlas.saveAtlas(db,'a',s.revision,{type:'objects',action:'visibility',sceneId:'s',id:'annotation',value:true});
+          s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
+          check(await pixelAt(25,40,false)==='255,0,0,255','public annotation requires scene opt-in');
+          check(await pixelAt(25,40,true)!=='255,0,0,255','approved annotation projected');
+          check(await pixelAt(75,40,true)==='0,0,0,255','annotation under fog redacted');
+          URL.revokeObjectURL(projectionURL);
+          await dbm.undoAtlas(db,'a',s.revision);s=await dbm.readCandidateProfile(db);
+          check(s.profile.campaigns[0].atlas.scenes[0].objects[0].visibleToPlayers===false,'undo object authorization');
           const checked=await zip.verifiedExport(db),parsed=await zip.parseBackup(checked);
           check(dbm.equal(parsed.profile,s.profile),'verified export after changes');
           check((await zip.verifyCurrent(db)).revision===s.revision,'current integrity');

@@ -5,6 +5,7 @@ import {campaignDocument} from './entity-service.mjs';
 import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment} from './atlas-model.mjs';
+import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
 import {MARKER_TYPES} from './atlas-authoring.mjs';
 import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs';
 import {lightingFor} from './lighting.mjs';
@@ -69,9 +70,30 @@ function paintLight(){
  renderLighting($('lightingCanvas'),campaign,scene,{...lighting,applyFog:false},preview,performance.now(),$('observer').value||null);
  const canvas=$('fogCanvas'),w=$('lightingCanvas').width,h=$('lightingCanvas').height;
  if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
- const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);paintObjects(w,h);
  if(preview?lighting.applyFog:$('fogPanel').open&&$('fogShow').checked){ctx.globalAlpha=preview?1:(Number.isFinite(scene.fogOpacity)?Math.max(0,Math.min(1,scene.fogOpacity)):.45);const draft=fogGesture?{...scene,fogStrokes:[...(scene.fogStrokes||[]),...fogGesture.points.map(p=>({...p,mode:fogGesture.mode,radius:fogGesture.radius}))]}:scene;ctx.drawImage(fogMask(draft,w,h),0,0);ctx.globalAlpha=1;}
 }
+function paintObjects(w,h){
+ const canvas=$('objectsCanvas');if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);
+ // Preview is conservative: no annotations appear in the private vision preview.
+ if(!$('visionPreview').checked&&$('objectsShow').checked)drawObjects(ctx,scene,w,h);
+}
+function loadObjects(){
+ const host=$('objectList');host.replaceChildren();
+ $('objectNew').disabled=!scene;
+ for(const o of scene?.objects||[]){
+  const row=document.createElement('article');
+  text(row,(OBJECT_TYPES[o.kind]||o.kind||'Objeto')+' · '+(o.text||'')+' · '+(o.visibleToPlayers===true?'Autorizado':'Privado'));
+  if(validObject(o))button(row,o.visibleToPlayers===true?'Hacer privado':'Autorizar dibujo',()=>{if(o.visibleToPlayers===true||confirm('¿Autorizar este dibujo para la proyección cuando se active Mostrar dibujos autorizados?'))operate({type:'objects',action:'visibility',id:o.id,value:o.visibleToPlayers!==true});});
+  if(o.kind==='text')button(row,'Editar texto',()=>{const value=prompt('Texto',o.text||'');if(value?.trim())operate({type:'objects',action:'text',id:o.id,value});});
+  button(row,'Retirar dibujo',()=>{if(confirm('¿Retirar este dibujo? Puedes deshacer el último cambio.'))operate({type:'objects',action:'remove',id:o.id});});host.append(row);
+ }
+}
+$('objectsToggle').onclick=()=>{$('objectsPanel').open=!$('objectsPanel').open;};
+$('objectsPanel').ontoggle=()=>{if($('objectsPanel').open)playDesk?.pause();else if(placing?.type==='objectPoint')cancelPlace();$('objectsToggle').setAttribute('aria-expanded',String($('objectsPanel').open));};
+$('objectsShow').onchange=paintLight;
+$('objectNew').onclick=()=>{if(!scene||busy)return;const kind=$('objectKind').value;let label='';if(kind==='text'){label=prompt('Texto privado del mapa','');if(!label?.trim()||label.length>500)return;}beginPlace({type:'objectPoint',id:crypto.randomUUID(),kind,label},kind==='text'?'posición del texto':'primer extremo de la forma');};
 function queueFogPaint(){if(!fogFrame)fogFrame=requestAnimationFrame(()=>{fogFrame=0;paintLight();});}
 function drawMarkers(){
  const host=$('markers');host.replaceChildren();if(stage.hidden)return;
@@ -101,7 +123,7 @@ function sceneTools(){
 }
 async function renderScene(id,keepSelected=null){
  const token=++request;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);if(oldScene!==scene?.id)projection?.beforeScene();const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
- loadAuthor();
+ loadAuthor();loadObjects();
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
  if(!scene){$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
  $('scene').value=scene.id;sceneTools();loadLighting();loadFog();$('map-empty').textContent='Cargando mapa…';
@@ -150,8 +172,8 @@ async function load(id,sceneId,keepSelected){
  status('Revisión '+snapshot.revision+' · Atlas privado de DM.');
 }
 async function locked(fn){
- if(busy)return;busy=true;projection?.beforeWrite();$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('fogPanel').inert=true;$('authorPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
- try{await fn();}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('authorPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
+ if(busy)return;busy=true;projection?.beforeWrite();$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('fogPanel').inert=true;$('authorPanel').inert=true;$('objectsPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
+ try{await fn();}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('authorPanel').inert=false;$('objectsPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
 }
 async function operate(op){
  if(!scene||busy)return;playDesk?.pause();const id=campaign.id,sid=scene.id,selection=selected;rememberView();
@@ -175,7 +197,7 @@ $('tokenNew').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de l
 $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
  if(busy||stage.hidden||e.button!==0||e.target.closest('button')||e.target===viewport)return;
- if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'){cancelPlace();changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==op.light.id);d.lights.push({...op.light,...position});});return;}if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
+ if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='objectPoint'){if(op.kind!=='text'&&!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo';return;}const a=op.a||position,object={id:op.id,kind:op.kind,x1:a.x,y1:a.y,x2:position.x,y2:position.y,text:op.label};if(!validObject(object)){status('Forma demasiado pequeña o inválida');return;}cancelPlace();operate({type:'objects',action:'add',object});return;}if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'){cancelPlace();changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==op.light.id);d.lights.push({...op.light,...position});});return;}if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture(e.pointerId);viewport.dataset.pan='true';
 };
 function extendFog(e){const g=fogGesture;if(!g||g.pointerId!==e.pointerId)return false;try{const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);g.points.push(...fogSegment(g.points.at(-1),p,g.radius,g.width,g.height,g.limit-g.points.length));queueFogPaint();return true;}catch(err){cancelPlace();status(err.message);return false;}}

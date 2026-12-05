@@ -13,14 +13,14 @@ export function createProjection({getState,move}){
  function buttons(){for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectStop').disabled=!popup||popup.closed;$('projectStart').disabled=!!popup&&!popup.closed;}
  function options(){
   const s=getState(),next=key(s);
-  if(scope!==next){hide();scope=next;$('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));}
+  if(scope!==next){hide();scope=next;$('projectObjects').checked=false;$('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));}
   const ts=publicTokens(s.campaign||{},s.scene?.id,(s.campaign?.forjaAtlas?.tokens||[]).map(t=>t.id)),old=new Set([...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value)),obs=$('projectObserver').value,ctrl=$('projectControl').value;
   $('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));
   for(const t of ts){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=t.id;input.checked=old.has(t.id);label.append(input,document.createTextNode(t.name));$('projectTokens').append(label);$('projectObserver').add(new Option(t.name,t.id));if(input.checked)$('projectControl').add(new Option(t.name,t.id));}
   if(ts.some(t=>t.id===obs))$('projectObserver').value=obs;
   if(old.has(ctrl)&&ts.some(t=>t.id===ctrl))$('projectControl').value=ctrl;
  }
- function settings(){return {tokens:[...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value),observer:$('projectObserver').value,names:$('projectNames').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
+ function settings(){return {tokens:[...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value),observer:$('projectObserver').value,names:$('projectNames').checked,objects:$('projectObjects').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
  async function publish(){
   if(!port||!published)return;
   if(rendering){invalidate();pending=true;return;}

@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {planObjects,drawableObjects,validObject} from '../src/atlas-objects.mjs';
+const obj=(extra={})=>({id:'o',kind:'line',x1:.1,y1:.2,x2:.8,y2:.4,text:'',visibleToPlayers:false,...extra});
+const c=()=>({id:'c',atlas:{scenes:[{id:'s',imageId:'im',markers:[{id:'m'}],objects:[obj({extra:'keep'})],fogBase:'covered'}]}});
+const scene=c=>c.atlas.scenes[0];
+test('new objects always private and old objects untouched',()=>{const v=c(),n=planObjects(v,'s',{action:'add',object:obj({id:'new',visibleToPlayers:true})});assert.equal(scene(n).objects[1].visibleToPlayers,false);assert.deepEqual(scene(n).objects[0],scene(v).objects[0]);assert.equal(scene(v).objects.length,1);assert.equal(scene(n).imageId,'im');assert.deepEqual(scene(n).markers,scene(v).markers);});
+test('all legacy shape types validated; invalid coordinates, IDs and degenerate shapes rejected',()=>{for(const kind of ['line','arrow','rect','circle','text'])assert.ok(validObject(obj({kind,text:'text'})));assert.equal(validObject(obj({x2:2})),false);assert.equal(validObject(obj({kind:'rect',x2:.1})),false);assert.throws(()=>planObjects(c(),'s',{action:'add',object:obj()}));});
+test('authorization must be exact boolean and retains unknown fields',()=>{const v=c(),n=planObjects(v,'s',{action:'visibility',id:'o',value:true});assert.equal(scene(n).objects[0].extra,'keep');assert.equal(drawableObjects(scene(n),true).length,1);assert.equal(drawableObjects(scene(v),true).length,0);assert.throws(()=>planObjects(v,'s',{action:'visibility',id:'o',value:'true'}));assert.equal(drawableObjects({objects:[obj({visibleToPlayers:'true'})]},true).length,0);});
+test('text edit and removal preserve unrelated data',()=>{const v=c();scene(v).objects.push(obj({id:'text',kind:'text',text:'Original'}));const n=planObjects(v,'s',{action:'text',id:'text',value:'Updated'});assert.equal(scene(n).objects[1].text,'Updated');assert.equal(scene(v).objects[1].text,'Original');assert.deepEqual(scene(planObjects(n,'s',{action:'remove',id:'text'})).objects,scene(c()).objects);});
