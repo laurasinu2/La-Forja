@@ -1,5 +1,5 @@
 /* Conservative reversible removal. No cascading deletion or media disposal. */
-export const TRASH_KINDS=Object.freeze(['entries','characters','creatures','creatureCategories','organisations','scenes','markers','markerSheets','missions','milestones','chapters','historyEvents','organisation.members','organisation.hierarchyLevels','organisation.objects']);
+export const TRASH_KINDS=Object.freeze(['entries','characters','creatures','creatureCategories','organisations','scenes','markers','markerSheets','missions','milestones','chapters','historyEvents','organisation.members','organisation.hierarchyLevels','organisation.objects','players']);
 const check=(v,m)=>{if(!v)throw Error(m);};
 const FORMAT='forja-ficha-trash-v1';
 function childKind(kind){return kind==='markers'||kind==='milestones'||kind.startsWith('organisation.');}
@@ -11,7 +11,7 @@ function collection(c,kind,owner=''){
   return c.world?.organisations?.find(o=>o.id===owner)?.[kind.split('.')[1]];
  }
  if(owner)return undefined;
- if(kind==='entries')return c.entries;
+ if(kind==='entries'||kind==='players')return c[kind];
  if(['scenes','markerSheets'].includes(kind))return c.atlas?.[kind];
  if(kind==='missions')return c.diary?.missions;
  if(kind==='chapters')return c.history?.chapters;
@@ -84,7 +84,7 @@ function referenceSources(c){
   }
  }
  for(const kind of TRASH_KINDS)if(!childKind(kind))add(kind,collection(c,kind));
- add('players',c.players);add('calendarEvents',c.calendarEvents);
+ add('calendarEvents',c.calendarEvents);
  const doc=c.forjaEntities;
  for(const [field,endpoint] of [['relations','from'],['appearances','entity'],['details','entity']]){
   if(!Array.isArray(doc?.[field]))continue;
@@ -133,6 +133,7 @@ export function planTrash(campaign,op,now){
  c.trash??=[];
  if(op.action==='archive'){
   check(TRASH_KINDS.includes(op.kind)&&typeof op.id==='string'&&op.id&&typeof op.trashId==='string'&&op.trashId&&!c.trash.some(t=>t.id===op.trashId),'Invalid archive');
+  if(op.kind==='players')check(!c.forjaCombat?.active,'Finaliza el combate antes de archivar jugadores');
   const owner=op.owner||'',list=collection(c,op.kind,owner);check(Array.isArray(list),'Missing collection');
   const index=list.findIndex(r=>r.id===op.id);check(index>=0,'Unknown ficha');
   const record=list[index];
@@ -146,6 +147,7 @@ export function planTrash(campaign,op,now){
  const legacy=legacyTrashDescriptor(entry),t=restorableTrash(entry)?entry:legacy;
  check(t,'Esta entrada antigua debe restaurarse con su formato original');
  if(legacy)checkLegacyParents(c,legacy);
+ if(t.entityKind==='players')check(!c.forjaCombat?.active&&Array.isArray(c.players)&&c.players.length<30,'No se puede restaurar jugadores durante combate o si se alcanza el máximo de 30');
  const list=collection(c,t.entityKind,t.owner||'');check(Array.isArray(list)&&!list.some(r=>r.id===t.record.id),'La colección no existe o el ID ya está en uso');
  list.splice(Math.min(t.position,list.length),0,structuredClone(t.record));c.trash.splice(index,1);
  return {campaign:c,ref:{campaignId:c.id,kind:t.entityKind,owner:t.owner||'',id:t.record.id},trashId:entry.id};

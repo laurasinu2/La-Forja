@@ -136,3 +136,7 @@ Edición de conexiones originales (crear, cambiar destino/etiqueta, retirar), y 
 
 ## 16C · Generador ampliado
 31 plantillas originales (10 nuevas: región, ruta, castillo, templo, arma fantástica, armadura, poción, documento, enigma y peligro), tipos de Cuaderno correctos y tablas ponderadas reproducibles. Tres conjuntos: comercio, exploración e intriga; edición de todos los campos antes de guardar, semilla explícita, revalidación de contexto por orden, guardado atómico y deshacer. Los textos libres no se reescriben al renombrar; se avisa para revisar menciones. Sin IA, sin asignar estadísticas de juego inventadas. Pruebas lógicas e integración añadidas; pendiente CI. main intacta.
+
+
+## 16C · Gestión de jugadores
+La ejecución 47561900617 validó el generador ampliado. Se recupera creación y edición de jugadores (nombre, personaje, clase, actividad, estadísticas, notas privadas y encuadre del retrato), duplicación inactiva, papelera/restauración con bloqueo por referencias y límite de 30. Se bloquean creación, archivo, restauración y edición de estadísticas/actividad durante combate. Sin sincronización de fichas de jugadores con un servicio remoto ni publicación automática de notas. Pruebas lógicas y Chromium añadidas; pendiente CI. main intacta.

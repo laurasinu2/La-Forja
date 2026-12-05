@@ -33,3 +33,11 @@ test('container currencies, traps and gated loot are editable without altering u
  assert.throws(()=>patchFicha('markerSheets',v,{loot:[{action:'edit',id:'old',patch:{dc:50}}]},'now'));
  assert.throws(()=>patchFicha('creatures',v,{loot:[{action:'edit',id:'old',patch:{dc:10}}]},'now'));
 });
+
+test('player statistics, private fields and portrait settings preserve existing metadata',()=>{
+ const p={id:'p',name:'Jugador',stats:{hp:9,extra:3},active:true,unknown:{x:1}};
+ const n=patchFicha('players',p,{'stats.hp':8,'stats.level':2,characterName:'Ayla',role:'Exploradora',active:false,imageFocusX:25,imageFit:'cover'},'now');
+ assert.equal(n.stats.extra,3);assert.equal(n.stats.hp,8);assert.equal(n.stats.level,2);assert.equal(n.active,false);assert.deepEqual(n.unknown,p.unknown);
+ for(const patch of [{'stats.level':0},{'stats.level':1.5},{imageFocusX:101},{imageFocusY:''},{active:'false'}])assert.throws(()=>patchFicha('players',p,patch,'now'));
+ assert.equal(p.stats.hp,9);
+});

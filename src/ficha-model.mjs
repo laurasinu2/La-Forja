@@ -37,6 +37,7 @@ export function fichaFields(kind,data){
   return fields;
  }
  if(['characters','creatures','markerSheets'].includes(kind))return [...base,txt('type','Tipo / linaje',100),txt('tags','Etiquetas',300),area('description','Descripción'),choice('disposition','Actitud',[['neutral','Neutral'],['ally','Aliado'],['enemy','Enemigo']]),area('communication','Comunicación',3000),...personality,...stats,...['modifiers','abilities','combatStyle','nonAggression','actions','reactions','notes'].map((k,i)=>area(k,['Modificadores','Habilidades','Estilo de combate','No agresión','Acciones','Reacciones','Notas DM'][i])),kind==='markerSheets'?specialLoot:loot,...(kind==='markerSheets'?[vendor,...markerSheetFields(data)]:[])];
+ if(kind==='players')return [txt('name','Nombre',100),txt('characterName','Personaje del jugador',100),txt('role','Clase / rol',120),field('active','Jugador activo','boolean'),area('notes','Notas privadas',5000),{...field('stats.level','Nivel','number'),integer:true,minValue:1,maxValue:100},...stats.filter(f=>f.key!=='stats.proficiency'),choice('imageFit','Ajuste del retrato',[['cover','Rellenar'],['contain','Contener']]),{...field('imageFocusX','Encuadre horizontal (%)','number'),minValue:0,maxValue:100,requiredNumber:true},{...field('imageFocusY','Encuadre vertical (%)','number'),minValue:0,maxValue:100,requiredNumber:true}];
  if(kind==='organisations')return [...base,area('description','Descripción'),txt('headquarters','Sede',500),area('goals','Objetivos'),area('attitude','Relación / actitud',1000),area('notes','Notas DM')];
  if(kind==='creatureCategories')return [...base,field('color','Color','color')];
  if(kind==='organisation.members')return [txt('role','Cargo',140)];
@@ -56,7 +57,7 @@ function setField(data,key,value){
 function checked(f,v){
  if(f.type==='boolean'){check(typeof v==='boolean','Invalid boolean');return v;}
  if(['number','nonnegative','quantity'].includes(f.type)){
-  check((f.type==='number'&&v==='')||(typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=100000000&&(f.type==='number'||v>=0)&&(f.type!=='quantity'||Number.isInteger(v)&&v>=1)&&(f.minValue===undefined||v>=f.minValue)&&(f.maxValue===undefined||v<=f.maxValue)&&(!f.integer||Number.isInteger(v))),'Invalid number: '+f.label);return v;
+  check((f.type==='number'&&v===''&&!f.requiredNumber)||(typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=100000000&&(f.type==='number'||v>=0)&&(f.type!=='quantity'||Number.isInteger(v)&&v>=1)&&(f.minValue===undefined||v>=f.minValue)&&(f.maxValue===undefined||v<=f.maxValue)&&(!f.integer||Number.isInteger(v))),'Invalid number: '+f.label);return v;
  }
  if(f.type==='traits'){check(Array.isArray(v)&&v.length<=20&&new Set(v).size===v.length&&v.every(x=>TRAITS.includes(x)),'Invalid traits');return [...v];}
  check(typeof v==='string'&&v.length<=(f.max||100000),'Invalid text: '+f.label);

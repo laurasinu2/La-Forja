@@ -31,3 +31,11 @@ test('original notebook connections synchronize derived links without touching m
  assert.throws(()=>change(p,{action:'edit',id:'x',targetId:'missing',label:'X'}));
  assert.deepEqual(added.campaigns[1],p.campaigns[1]);
 });
+
+test('create and duplicate players as isolated manual records',()=>{
+ const p=source(),n=planManualFicha(p,'c',{kind:'players',id:'p',name:'Aventurera'},'now'),r=validate(p,n)[0].value;
+ assert.equal(r.active,true);assert.equal(r.stats.level,'');assert.equal(r.stats.proficiency,undefined);assert.equal(r.imageFocusX,50);
+ const copy=planManualFicha(n.profile,'c',{kind:'players',id:'p2',sourceId:'p',name:'Copia'},'now');
+ assert.equal(validate(n.profile,copy)[0].value.active,false);assert.equal(p.campaigns[0].players,undefined);
+ assert.throws(()=>planManualFicha({...p,campaigns:[{...p.campaigns[0],forjaCombat:{active:true}},p.campaigns[1]]},'c',{kind:'players',id:'p',name:'Jugador'},'now'));
+});

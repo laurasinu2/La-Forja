@@ -9,11 +9,11 @@ export const NOTEBOOK_TYPES={
  quests:['main','secondary','task','commission','information','historical','scene'],
  things:['story','information','scene','dialogue','document','item','treasure','tool','weapon','armour','clothing','spell','potion','food','vehicle','mechanic']
 };
-export const MANUAL_KINDS=['entries','characters','creatures','creatureCategories','organisations'];
+export const MANUAL_KINDS=['entries','characters','creatures','creatureCategories','organisations','players'];
 const status=t=>t==='quests'?'notStarted':t==='organisations'?'hidden':'notEncountered';
 const stats=()=>Object.fromEntries(['hp','maxhp','ac','speed','initiative','proficiency','str','dex','con','int','wis','cha'].map(k=>[k,'']));
 function name(v){check(typeof v==='string'&&v.trim()&&v.trim().length<=120,'Nombre obligatorio (máximo 120 caracteres)');return v.trim();}
-function collection(c,k){if(k==='entries')return c.entries??=[];c.world??={};return c.world[k]??=[];}
+function collection(c,k){if(k==='entries'||k==='players')return c[k]??=[];c.world??={};return c.world[k]??=[];}
 function parent(c,id,type,child){
  if(!id)return null;
  const map=new Map((c.entries||[]).map(e=>[e.id,e])),seen=new Set(child?[child]:[]);let p=id;
@@ -47,6 +47,13 @@ export function planManualFicha(profile,campaignId,op,now){
    for(const k of ['consumables','vendorItems','obtainableItems'])value[k]=copyRows(source[k],op.id,k);
    if(type==='things'&&source.thingDetails)for(const k of ['location','lore','abilities'])value.thingDetails[k]=copyRows(source.thingDetails[k],op.id,k);
   }
+ }else if(op.kind==='players'){
+  check(!c.forjaCombat?.active,'Finaliza el combate antes de crear jugadores');
+  check(list.length<30,'Máximo de 30 jugadores por campaña');
+  const label=name(op.name);check(label.length<=100,'Nombre de jugador demasiado largo');
+  value={id:op.id,name:label,characterName:'',role:'',imageId:'',imageFit:'cover',imageFocusX:50,imageFocusY:50,stats:{level:'',...stats()},notes:'',active:!source,createdAt:now,updatedAt:now};
+  delete value.stats.proficiency;
+  if(source)Object.assign(value,pick(source,['characterName','role','imageId','imageFit','imageFocusX','imageFocusY','stats','notes']));
  }else if(op.kind==='organisations'){
   value={id:op.id,name:name(op.name),imageId:'',description:'',headquarters:'',goals:'',attitude:'',notes:'',members:[],hierarchyLevels:[],objects:[],createdAt:now,updatedAt:now};
   if(source)Object.assign(value,pick(source,['imageId','description','headquarters','goals','attitude','notes']));

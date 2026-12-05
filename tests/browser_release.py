@@ -731,6 +731,32 @@ try:
         assert fresh.evaluate("""async () => {const d=await import('./src/forja-db.mjs'),z=await import('./src/backup-zip.mjs'),db=await d.openForjaDB();try{return (await z.verifyCurrent(db)).campaigns===1;}finally{db.close();}}""")
         blank.close()
         print("Campaign creation, rename, undo, default selection and empty initialization checked", flush=True)
+        page.goto(base+"forja-entities.html?campaign=a")
+        page.locator("#manualPanel summary").click()
+        page.locator("#manualKind").select_option("players")
+        page.locator("#manualName").fill("Jugador de prueba")
+        page.locator("#manualForm button").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha creada')")
+        page.locator("#expandedFields").get_by_label("Personaje del jugador",exact=True).fill("Ayla")
+        page.locator("#expandedFields").get_by_label("Clase / rol",exact=True).fill("Exploradora")
+        page.locator("#expandedFields").get_by_text("Estadísticas",exact=True).click()
+        page.locator("#expandedFields").get_by_label("Nivel",exact=True).fill("3")
+        page.locator("#expandedFields").get_by_label("PG actuales",exact=True).fill("17")
+        page.locator("#basicSave").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha guardada')")
+        assert page.locator("#expandedFields").get_by_label("Personaje del jugador",exact=True).input_value()=="Ayla"
+        page.locator("#expandedFields").get_by_text("Estadísticas",exact=True).click()
+        assert page.locator("#expandedFields").get_by_label("PG actuales",exact=True).input_value()=="17"
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#archiveFicha").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha en papelera')")
+        player_card=page.locator("#trashList").get_by_text("Jugador de prueba",exact=True)
+        assert player_card.count()==1
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#trashList").locator("article").filter(has_text="Jugador de prueba").get_by_role("button",name="Restaurar ficha").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha restaurada')")
+        assert page.locator("#expandedFields").get_by_label("Personaje del jugador",exact=True).input_value()=="Ayla"
+        print("Player creation, statistics, archive and restore checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()
