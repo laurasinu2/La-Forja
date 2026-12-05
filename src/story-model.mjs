@@ -6,6 +6,18 @@ const find=(a,id)=>(a||[]).find(x=>x.id===id);
 export const STORY_KINDS=['chapters','historyEvents','missions','milestones'];
 const title=v=>{check(typeof v==='string'&&v.trim()&&v.trim().length<=180,'Título obligatorio');return v.trim();};
 const text=(v,max)=>{check(typeof v==='string'&&v.length<=max,'Texto inválido');return v;};
+export const HISTORY_TYPES=['story','combat','investigation','conversation','objective','decision','discovery','milestone'];
+export const HISTORY_SIZE=Object.freeze({width:3800,height:2400,nodeWidth:220,nodeHeight:108});
+export function historyPosition(x,y){
+ check(Number.isFinite(x)&&Number.isFinite(y),'Invalid history position');
+ return {x:Math.round(Math.max(24,Math.min(HISTORY_SIZE.width-HISTORY_SIZE.nodeWidth-24,x))),y:Math.round(Math.max(24,Math.min(HISTORY_SIZE.height-HISTORY_SIZE.nodeHeight-24,y)))};
+}
+export function historyGraph(c,chapterId){
+ const all=c.history?.events||[],nodes=all.filter(e=>e.chapterId===chapterId).map((e,i)=>({...e,...historyPosition(Number.isFinite(e.x)?e.x:80+(i%4)*290,Number.isFinite(e.y)?e.y:80+Math.floor(i/4)*130)}));
+ const ids=new Set(nodes.map(e=>e.id)),edges=[],external=[];
+ for(const n of nodes)for(const id of n.requirementIds||[]){if(ids.has(id))edges.push({from:id,to:n.id});else external.push({to:n.id,from:id,title:all.find(e=>e.id===id)?.title||'Suceso no encontrado'});}
+ return {nodes,edges,external};
+}
 const mode=v=>{check(['all','any'].includes(v),'Invalid requirement mode');return v;};
 export function storyRecord(c,ref){
  check(ref.campaignId===c.id&&STORY_KINDS.includes(ref.kind),'Wrong reference');
@@ -30,18 +42,22 @@ export function planStory(campaign,op,now){
  if(op.action==='create'){
   check(!r&&typeof op.id==='string'&&op.id,'Duplicate ID');
   if(op.kind==='chapters'){c.history??={};c.history.chapters??=[];r={id:op.id,title:title(op.title),order:Math.max(-1,...c.history.chapters.map(x=>Number(x.order)||0))+1};c.history.chapters.push(r);}
-  if(op.kind==='historyEvents'){check(find(c.history?.chapters,op.chapterId),'Selecciona un capítulo');c.history.events??=[];r={id:op.id,title:title(op.title),chapterId:op.chapterId,description:'',nodeType:'story',status:'available',requirementMode:'all',requirementIds:[],linkedEntryIds:[],linkedSceneIds:[],linkedMarkerRefs:[],x:80+(c.history.events.length%4)*290,y:80+Math.floor(c.history.events.length/4)*130};c.history.events.push(r);}
+  if(op.kind==='historyEvents'){check(find(c.history?.chapters,op.chapterId),'Selecciona un capítulo');c.history.events??=[];r={id:op.id,title:title(op.title),chapterId:op.chapterId,description:'',nodeType:'story',status:'available',requirementMode:'all',requirementIds:[],linkedEntryIds:[],linkedSceneIds:[],linkedMarkerRefs:[],...historyPosition(80+(c.history.events.length%4)*290,80+Math.floor(c.history.events.length/4)*130)};c.history.events.push(r);}
   if(op.kind==='missions'){check(!op.chapterId||find(c.history?.chapters,op.chapterId),'Unknown chapter');c.diary??={};c.diary.missions??=[];r={id:op.id,title:title(op.title),type:'secondary',chapterId:op.chapterId||'',status:'undiscovered',description:'',playerText:'',infoText:'No tienes suficiente información para entenderlo todavía.',allowEarlyDiscovery:false,appearRequirements:[],continueRequirements:[],completeRequirements:[],appearMode:'all',continueMode:'all',completeMode:'all',milestones:[],entryId:'',atlasSceneIds:[],atlasMarkerIds:[],historyEventIds:[],objectEntryIds:[],reward:'',notes:''};c.diary.missions.push(r);}
   if(op.kind==='milestones'){const m=find(c.diary?.missions,op.owner);check(m,'Selecciona una misión');m.milestones??=[];r={id:op.id,title:title(op.title),description:'',status:'pending',optional:false,secret:false,requirements:[],requirementMode:'all',atlasSceneId:'',atlasMarkerId:'',historyEventId:'',notebookEntryId:'',infoText:''};m.milestones.push(r);}
   r.createdAt=now;r.updatedAt=now;return {campaign:c,ref,created:true};
  }
  check(r,'Unknown story record');
  if(op.action==='edit'){
-  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode'],missions:['title','description','chapterId','type','playerText','infoText','reward','notes','allowEarlyDiscovery','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode']}[op.kind];
+  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode','nodeType','linkedEntryIds','linkedSceneIds','linkedMarkerRefs'],missions:['title','description','chapterId','type','playerText','infoText','reward','notes','allowEarlyDiscovery','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode']}[op.kind];
   for(const [k,v] of Object.entries(p)){
    check(fields.includes(k),'Field not editable');
    if(k==='title')r[k]=title(v);
    else if(k==='chapterId'){check((!v&&op.kind==='missions')||find(c.history?.chapters,v),'Unknown chapter');r[k]=v;}
+   else if(k==='nodeType'){check(HISTORY_TYPES.includes(v),'Invalid node type');r[k]=v;}
+   else if(k==='linkedEntryIds')r[k]=refs(v,new Set((c.entries||[]).map(e=>e.id)));
+   else if(k==='linkedSceneIds')r[k]=refs(v,new Set((c.atlas?.scenes||[]).map(e=>e.id)));
+   else if(k==='linkedMarkerRefs')r[k]=refs(v,new Set((c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>s.id+'::'+m.id))));
    else if(k==='type'){check(['main','secondary','task'].includes(v),'Invalid mission type');r[k]=v;}
    else if(k.endsWith('Mode'))r[k]=mode(v);
    else if(k==='requirementIds'){r[k]=refs(v,new Set((c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>e.id)));const visiting=new Set(),done=new Set();function visit(id){if(done.has(id))return;check(!visiting.has(id),'Dependencia circular');visiting.add(id);for(const x of find(c.history.events,id)?.requirementIds||[])visit(x);visiting.delete(id);done.add(id);}visit(r.id);}
@@ -50,10 +66,12 @@ export function planStory(campaign,op,now){
    else r[k]=text(v,k==='description'?12000:8000);
   }
   if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
+ }else if(op.action==='position'){
+  check(op.kind==='historyEvents','Only events have positions');Object.assign(r,historyPosition(op.x,op.y));if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
  }else if(op.action==='status'){
   check(STATUS_OPTIONS[op.kind]?.includes(op.value),'Invalid status');
   if(r.status===op.value)return {campaign:c,ref};
-  if(op.kind==='historyEvents'&&op.value==='occurred')check(requirementsMet(c,(r.requirementIds||[]).map(id=>'e:'+id),r.requirementMode),'Requisitos del suceso pendientes');
+  if(op.kind==='historyEvents'&&['occurred','inProgress','available'].includes(op.value))check(requirementsMet(c,(r.requirementIds||[]).map(id=>'e:'+id),r.requirementMode),'Requisitos del suceso pendientes');
   if(op.kind==='missions'){
    if(['available','active','completed'].includes(op.value))check(requirementsMet(c,r.appearRequirements,r.appearMode),'Requisitos de aparición pendientes');
    if(['active','completed'].includes(op.value))check(requirementsMet(c,r.continueRequirements,r.continueMode),'Requisitos de continuación pendientes');

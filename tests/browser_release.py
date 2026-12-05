@@ -404,6 +404,32 @@ try:
         assert page.locator("#storyPanel").get_by_label("Estado narrativo").input_value() == "pending"
         assert not errors, errors
         print("Diary chapter, mission, milestone creation and status undo checked", flush=True)
+        page.goto(base + "forja-history.html?campaign=a")
+        page.locator("#historyChapter").select_option(label="Capítulo revisado")
+        page.once("dialog",lambda d:d.accept("Suceso visual A"))
+        page.locator("#historyNewEvent").click()
+        page.wait_for_function("document.querySelector('#historyStatus').textContent.startsWith('Guardado confirmado')")
+        first=page.locator(".history-node").filter(has_text="Suceso visual A")
+        first_id=first.get_attribute("data-event-id")
+        page.once("dialog",lambda d:d.accept("Suceso visual B"))
+        page.locator("#historyNewEvent").click()
+        page.wait_for_function("document.querySelector('#historySelection').textContent.startsWith('Suceso visual B')")
+        page.locator("#historyEditor").get_by_label("Sucesos necesarios",exact=True).select_option(first_id)
+        page.locator("#historyEditor").get_by_role("button",name="Guardar registro narrativo").click()
+        page.wait_for_function("document.querySelectorAll('#historyEdges path').length === 1")
+        second=page.locator(".history-node").filter(has_text="Suceso visual B")
+        second.scroll_into_view_if_needed()
+        x=second.evaluate("(n)=>parseFloat(n.style.left)")
+        second.focus()
+        second.press("ArrowRight")
+        page.wait_for_function("(x)=>[...document.querySelectorAll('.history-node')].find(n=>n.textContent.includes('Suceso visual B'))?.style.left === (x+24)+'px'",arg=x)
+        page.wait_for_function("document.querySelector('#historyStatus').textContent.startsWith('Guardado confirmado')")
+        page.reload()
+        page.locator("#historyChapter").select_option(label="Capítulo revisado")
+        assert second.evaluate("(n)=>parseFloat(n.style.left)") == x+24
+        assert page.locator("#historyEdges path").count() == 1
+        assert not errors, errors
+        print("Visual History chapter, prerequisite edge, keyboard move and persistence checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

@@ -2,7 +2,7 @@
 import {entityKey,entityRef} from './entities.mjs';
 const clone=v=>structuredClone(v),check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-const STATUS={missions:['undiscovered','available','active','info','completed','failed'],historyEvents:['locked','available','occurred'],milestones:['pending','active','completed','failed','info']};
+const STATUS={missions:['undiscovered','available','active','info','completed','failed'],historyEvents:['locked','available','inProgress','occurred','discarded'],milestones:['pending','active','completed','failed','info']};
 export const STATUS_OPTIONS=Object.freeze(Object.fromEntries(Object.entries(STATUS).map(([k,v])=>[k,Object.freeze(v)])));
 const record=(c,r)=>{
  check(r&&r.campaignId===c.id,'Reference outside campaign');entityKey(r);

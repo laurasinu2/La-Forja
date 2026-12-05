@@ -485,11 +485,11 @@ export async function writeAtlasImage(db,campaignId,revision,campaign,sceneId,me
  });
 }
 
-export async function undoFichaOrganization(db,campaignId,expectedRevision){
+export async function undoFichaOrganization(db,campaignId,expectedRevision,scope='all'){
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),records=tx.objectStore('records');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
-  const last=await req(history.get(head.revision));insist(last&&['manualFicha','fichaMove','organisationStructure','storyAppend','storyEdit'].includes(last.kind)&&last.campaignId===campaignId,'No latest manual organization change');
+  const last=await req(history.get(head.revision));insist(last&&(scope==='story'?['storyAppend','storyEdit']:['manualFicha','fichaMove','organisationStructure','storyAppend','storyEdit']).includes(last.kind)&&last.campaignId===campaignId,'No latest manual organization change');
   tx.objectStore('campaigns').put(last.before);for(const r of last.beforeRecords||[])records.put(r);for(const key of last.addedKeys||[])records.delete(key);
   const revision=head.revision+1;history.add({revision,kind:'undoFichaOrganization',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });

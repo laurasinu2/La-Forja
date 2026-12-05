@@ -22,6 +22,7 @@ function render(){
  if(o.approvals)link(alerts,o.approvals+' aprobaciones pendientes','./forja-narrative.html');
  if(o.notices)link(alerts,o.notices+' avisos del reloj','./forja-clock.html');
  if(o.combat)link(alerts,'Combate activo','./forja-combat.html');
+ $('devHistory').href='./forja-history.html?'+new URLSearchParams({campaign:campaign.id});
  $('devAtlas').href='./forja-session.html?'+new URLSearchParams({campaign:campaign.id});
  search();
 }

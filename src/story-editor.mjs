@@ -1,7 +1,7 @@
-import {STORY_KINDS,storyRequirements,storyRecord} from './story-model.mjs';
+import {STORY_KINDS,storyRequirements,storyRecord,HISTORY_TYPES} from './story-model.mjs';
 import {STATUS_OPTIONS} from './narrative-engine.mjs';
 const labels={chapters:'Capítulo',historyEvents:'Suceso',missions:'Misión',milestones:'Hito'};
-const statusLabels={undiscovered:'Sin descubrir',available:'Disponible',active:'Activa',info:'Información parcial',completed:'Completado',failed:'Fallido',pending:'Pendiente',locked:'Bloqueado',occurred:'Ocurrido'};
+const statusLabels={undiscovered:'Sin descubrir',available:'Disponible',active:'Activa',info:'Información parcial',completed:'Completado',failed:'Fallido',pending:'Pendiente',locked:'Bloqueado',occurred:'Ocurrido',inProgress:'En curso',discarded:'Descartado'};
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
 function select(host,label,opts,value,multi=false){const l=el('label',label),s=el('select');s.multiple=multi;if(multi)s.size=Math.min(8,Math.max(3,opts.length));for(const [v,t] of opts)s.add(new Option(t,v));if(multi){for(const o of s.options)o.selected=(value||[]).includes(o.value);}else s.value=value??'';l.append(s);host.append(l);return s;}
 function input(host,label,value,max=180,area=false){const l=el('label',label),n=el(area?'textarea':'input');n.value=value??'';n.maxLength=max;l.append(n);host.append(l);return n;}
@@ -29,7 +29,7 @@ export function renderStory(host,c,item,save,changed,discard,open){
  if(ref.kind!=='chapters')field('description','Descripción narrativa',true,12000);
  if(['missions','historyEvents'].includes(ref.kind))pick('chapterId','Capítulo',[...(ref.kind==='missions'?[['','Sin capítulo']]:[]),...(c.history?.chapters||[]).map(x=>[x.id,x.title])]);
  const modes=[['all','Todos'],['any','Cualquiera']];
- if(ref.kind==='historyEvents'){pick('requirementIds','Sucesos necesarios',(c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>[e.id,e.title]),true);pick('requirementMode','Modo de requisitos',modes);}
+ if(ref.kind==='historyEvents'){pick('nodeType','Tipo de suceso',HISTORY_TYPES.map((k,i)=>[k,['Suceso','Combate','Investigación','Conversación','Objetivo','Decisión','Descubrimiento','Evento importante'][i]]));pick('linkedEntryIds','Fichas vinculadas',(c.entries||[]).map(e=>[e.id,e.name]),true);pick('linkedSceneIds','Escenas vinculadas',(c.atlas?.scenes||[]).map(s=>[s.id,s.name]),true);pick('linkedMarkerRefs','Marcadores vinculados',(c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>[s.id+'::'+m.id,s.name+' · '+(m.name||m.alias||m.id)])),true);pick('requirementIds','Sucesos necesarios',(c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>[e.id,e.title]),true);pick('requirementMode','Modo de requisitos',modes);}
  const req=storyRequirements(c).filter(x=>x.key!==(ref.kind==='missions'?'m:'+r.id:'h:'+ref.owner+':'+r.id)).map(x=>[x.key,x.label]);
  if(ref.kind==='missions'){
   pick('type','Tipo de misión',[['main','Principal'],['secondary','Secundaria'],['task','Tarea']]);for(const [k,l] of [['playerText','Texto para jugadores'],['infoText','Información parcial'],['reward','Recompensa'],['notes','Notas DM']])field(k,l,true,8000);flag('allowEarlyDiscovery','Permitir descubrimiento temprano');
