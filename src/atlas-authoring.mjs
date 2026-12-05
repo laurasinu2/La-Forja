@@ -11,7 +11,30 @@ export function planAtlasCreate(profile,campaignId,op,now){
  c.atlas??={scenes:[]};c.atlas.scenes??=[];
  check(typeof op.id==='string'&&op.id&&typeof now==='string','Invalid ID/date');
  let ref;
- if(op.type==='createScene'){
+ if(op.type==='duplicateScene'){
+  const source=find(c.atlas.scenes,op.sourceId);
+  check(source&&!find(c.atlas.scenes,op.id),'Invalid source or new scene ID');
+  check(source.sourceType!=='dungeon'&&!source.mapProject,'Duplicate dungeon projects in their own editor');
+  const originals=op.copyMarkers?(source.markers||[]):[];
+  check(originals.length<=500&&Array.isArray(op.markerIds)&&op.markerIds.length===originals.length&&new Set(op.markerIds).size===op.markerIds.length&&op.markerIds.every(id=>typeof id==='string'&&id&&!originals.some(m=>m.id===id)),'Invalid duplicate marker IDs');
+  const markers=originals.map((m,i)=>{
+   const copy=structuredClone(m);
+   copy.id=op.markerIds[i];copy.visibility='dm';copy.autoOpenDmSheet=false;
+   // Mission links and creature overrides belong to the original encounter.
+   copy.diaryRefs=[];copy.worldCreatureOverrides={};
+   return copy;
+  });
+  const scene={id:op.id,name:name(op.name),parentSceneId:source.parentSceneId||'',imageId:source.imageId||'',imageName:source.imageName||'',imageType:source.imageType||'',imageWidth:source.imageWidth||1600,imageHeight:source.imageHeight||900,rotationQuarterTurns:source.rotationQuarterTurns||0,sourceType:'image',mapProject:null,discovered:false,unlockEventId:'',worldRefType:'',worldRefId:'',markers,objects:[],fogBase:'covered',fogOpacity:1,fogStrokes:[],fogZones:[],createdAt:now,updatedAt:now};
+  check(!scene.parentSceneId||find(c.atlas.scenes,scene.parentSceneId),'Unknown parent');
+  c.atlas.scenes.push(scene);
+  ref={campaignId,kind:'scenes',owner:'',id:op.id};
+ }else if(op.type==='duplicateMarker'){
+  const s=find(c.atlas.scenes,op.sceneId),m=find(s?.markers,op.sourceId);
+  check(m&&!find(s.markers,op.id)&&validPosition(op.position),'Invalid marker duplication');
+  const copy=structuredClone(m);
+  Object.assign(copy,{id:op.id,name:name(op.name),x:op.position.x,y:op.position.y,visibility:'dm',autoOpenDmSheet:false,diaryRefs:[],worldCreatureOverrides:{}});
+  s.markers.push(copy);ref={campaignId,kind:'markers',owner:s.id,id:op.id};
+ }else if(op.type==='createScene'){
   check(!find(c.atlas.scenes,op.id)&&(!op.parentId||find(c.atlas.scenes,op.parentId)),'Invalid scene or parent');
   const media=op.media??null;
   if(media)check(typeof media.id==='string'&&media.id&&typeof media.name==='string'&&typeof media.type==='string'&&Number.isInteger(media.width)&&media.width>0&&Number.isInteger(media.height)&&media.height>0,'Invalid image');
@@ -28,8 +51,11 @@ export function planAtlasCreate(profile,campaignId,op,now){
  // If the extensions have already been persisted, append only the newly derived links.
  if(c.forjaEntities){
   const registry=buildRegistry(next),derived=legacyExtensions(next,campaignId,registry).document;
-  const key=entityKey(ref),ids=new Set(c.forjaEntities.relations.map(r=>r.id));
-  for(const r of derived.relations)if(entityKey(r.from)===key&&!ids.has(r.id)){c.forjaEntities.relations.push(r);ids.add(r.id);}
+  const keys=new Set([entityKey(ref)]),ids=new Set(c.forjaEntities.relations.map(r=>r.id));
+  if(ref.kind==='scenes')for(const m of find(c.atlas.scenes,ref.id).markers||[])keys.add(entityKey({campaignId,kind:'markers',owner:ref.id,id:m.id}));
+  for(const r of derived.relations)if(keys.has(entityKey(r.from))&&!ids.has(r.id)){c.forjaEntities.relations.push(r);ids.add(r.id);}
+  const appearanceIds=new Set(c.forjaEntities.appearances.map(a=>a.id));
+  for(const a of derived.appearances)if(a.legacyMarker&&keys.has(entityKey(a.legacyMarker))&&!appearanceIds.has(a.id)){c.forjaEntities.appearances.push(a);appearanceIds.add(a.id);}
   c.forjaEntities=validateCampaignDocument(registry,campaignId,c.forjaEntities);
  }
  return {profile:next,ref};

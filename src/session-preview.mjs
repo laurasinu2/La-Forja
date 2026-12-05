@@ -42,6 +42,7 @@ function select(m){
  else{
   button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
   markerEditForm(actions,m);
+  button(actions,'Duplicar marcador',()=>{const name=prompt('Nombre de la copia',(m.name||'Marcador')+' (copia)');if(!name?.trim())return;beginPlace({type:'duplicateMarker',id:crypto.randomUUID(),sourceId:m.id,sceneId:scene.id,name},'colocar copia privada');});
   button(actions,'Mover marcador',()=>beginPlace({type:'place',markerId:m.id},m.name||'Marcador'));
   button(actions,'Desbloquear marcador',()=>{if(confirm('Ignorar el requisito propio del marcador? Los requisitos de su escena destino permanecen.'))operate({type:'unlock',markerId:m.id,value:true});});
   button(actions,'Restaurar requisito',()=>operate({type:'unlock',markerId:m.id,value:null}));
@@ -174,7 +175,7 @@ $('tokenNew').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de l
 $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
  if(busy||stage.hidden||e.button!==0||e.target.closest('button')||e.target===viewport)return;
- if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='createMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'){cancelPlace();changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==op.light.id);d.lights.push({...op.light,...position});});return;}if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
+ if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'){cancelPlace();changeLighting(d=>{d.lights=d.lights.filter(l=>l.id!==op.light.id);d.lights.push({...op.light,...position});});return;}if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture(e.pointerId);viewport.dataset.pan='true';
 };
 function extendFog(e){const g=fogGesture;if(!g||g.pointerId!==e.pointerId)return false;try{const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);g.points.push(...fogSegment(g.points.at(-1),p,g.radius,g.width,g.height,g.limit-g.points.length));queueFogPaint();return true;}catch(err){cancelPlace();status(err.message);return false;}}
@@ -215,7 +216,7 @@ function loadAuthor(){
  options($('newSceneParent'),[{id:'',name:'Raíz'},...scenes],scene?.id||'',s=>s.name||s.id);
  options($('newMarkerTarget'),[empty,...scenes.filter(s=>s.id!==scene?.id)],'',s=>s.name||s.id);
  options($('newMarkerEntry'),[empty,...(campaign.entries||[])],'',s=>s.name||s.id);
- $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;
+ $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
  for(const id of ['newSceneParent','newMarkerTarget','newMarkerEntry'])$(id).disabled=false;
 }
 async function createRecord(op,file=null){
@@ -237,6 +238,12 @@ $('mapReplace').onsubmit=e=>{
  if(!confirm('¿Asignar esta imagen? Conserva las posiciones y la niebla existentes. Comprueba que corresponde al mismo mapa y orientación antes de volver a proyectarlo.'))return;
  playDesk?.pause();projection?.beforeScene();const id=campaign.id,sid=scene.id,selection=selected;rememberView();
  locked(async()=>{const revision=await replaceAtlasImage(db,id,snapshot.revision,sid,file);await load(id,sid,selection);$('replacementFile').value='';status('Guardado confirmado · revisión '+revision);});
+};
+$('duplicateScene').onclick=()=>{
+ if(!scene||busy)return;
+ const name=prompt('Nombre de la copia',(scene.name||'Escena')+' (copia)');if(!name?.trim())return;
+ const copyMarkers=confirm('¿Copiar también los marcadores? Aceptar: mapa y marcadores privados con sus fichas vinculadas. Cancelar: solo mapa. No se copian luces, objetos, combate ni niebla explorada.');
+ createRecord({type:'duplicateScene',id:crypto.randomUUID(),sourceId:scene.id,name,copyMarkers,markerIds:copyMarkers?(scene.markers||[]).map(()=>crypto.randomUUID()):[]});
 };
 $('renameScene').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de escena',scene.name||'');if(name?.trim())operate({type:'renameScene',name});};
 $('markerCreate').onsubmit=e=>{e.preventDefault();if(!scene||busy)return;beginPlace({type:'createMarker',id:crypto.randomUUID(),sceneId:scene.id,name:$('newMarkerName').value,category:$('newMarkerCategory').value,visibility:$('newMarkerVisibility').value,targetSceneId:$('newMarkerTarget').value,entryId:$('newMarkerEntry').value},'nuevo marcador');};

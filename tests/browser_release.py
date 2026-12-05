@@ -91,6 +91,14 @@ try:
           check(dbm.equal(s.profile,beforeReplace.profile)&&!(await dbm.readCandidateMedia(db,newMap)),'undo replacement restores prior map');
           // Further edits are intentionally retained in this synthetic campaign.
           s=await dbm.readCandidateProfile(db);
+          const dupBase=await dbm.readCandidateProfile(db);
+          const baseMarker=await atlas.createAtlasRecord(db,'a',dupBase.revision,{type:'createMarker',id:'dup-source',sceneId:'s',name:'Original',category:'poi',visibility:'visible',entryId:'l',position:{x:.1,y:.3}});
+          const marked=await dbm.readCandidateProfile(db);
+          const duplicated=await atlas.createAtlasRecord(db,'a',marked.revision,{type:'duplicateScene',id:'dup-scene',sourceId:'s',name:'Copia',copyMarkers:true,markerIds:marked.profile.campaigns[0].atlas.scenes[0].markers.map((_,i)=>'dup-marker-'+i)});
+          s=await dbm.readCandidateProfile(db);const copied=s.profile.campaigns[0].atlas.scenes.find(x=>x.id==='dup-scene');
+          check(copied.imageId===marked.profile.campaigns[0].atlas.scenes[0].imageId&&copied.markers.length===marked.profile.campaigns[0].atlas.scenes[0].markers.length&&copied.markers.every((m,i)=>m.id==='dup-marker-'+i&&m.visibility==='dm')&&!copied.discovered,'duplicate scene and private markers');
+          await dbm.undoAtlas(db,'a',duplicated.revision);s=await dbm.readCandidateProfile(db);
+          check(dbm.equal(s.profile,marked.profile)&&!!(await dbm.readCandidateMedia(db,copied.imageId)),'undo duplicate preserves shared image');
           const checked=await zip.verifiedExport(db),parsed=await zip.parseBackup(checked);
           check(dbm.equal(parsed.profile,s.profile),'verified export after changes');
           check((await zip.verifyCurrent(db)).revision===s.revision,'current integrity');

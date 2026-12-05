@@ -30,3 +30,21 @@ test('replacement preserves geometry and rejects differing aspect ratio',()=>{
  assert.throws(()=>replaceSceneImage(p,'s',{...media,width:300}));
  s.sourceType='dungeon';assert.throws(()=>replaceSceneImage(p,'s',media));
 });
+
+test('duplicate scene reuses image, resets discovery and creates private markers with fresh IDs',()=>{
+ const p=source(),s=p.campaigns[0].atlas.scenes[0];s.discovered=true;s.markers[0].visibility='visible';s.markers[0].diaryRefs=[{missionId:'old'}];s.markers[0].primaryEntryId='e';s.forjaLighting={lights:[]};
+ p.campaigns[0].forjaEntities=campaignDocument(p,'c').document;
+ const n=planAtlasCreate(p,'c',{type:'duplicateScene',id:'copy',sourceId:'s',name:'Copia',copyMarkers:true,markerIds:['m-copy']},'now'),r=validate(p,n),copy=n.profile.campaigns[0].atlas.scenes[1];
+ assert.equal(r.addedRecords.length,2);assert.equal(copy.imageId,'old');assert.equal(copy.discovered,false);assert.equal(copy.fogBase,'covered');assert.deepEqual(copy.fogStrokes,[]);assert.equal(copy.forjaLighting,undefined);assert.equal(copy.markers[0].visibility,'dm');assert.equal(copy.markers[0].id,'m-copy');assert.deepEqual(copy.markers[0].diaryRefs,[]);assert.equal(copy.markers[0].primaryEntryId,'e');assert.ok(n.profile.campaigns[0].forjaEntities.relations.some(r=>r.from.owner==='copy'&&r.from.id==='m-copy'&&r.to.id==='e'));assert.deepEqual(n.profile.campaigns[0].atlas.scenes[0],s);
+});
+test('duplicate map alone and reject invalid marker IDs or dungeon project',()=>{
+ const p=source(),op={type:'duplicateScene',id:'copy',sourceId:'s',name:'Copia',copyMarkers:false,markerIds:[]};
+ assert.equal(validate(p,planAtlasCreate(p,'c',op,'now')).addedRecords.length,1);
+ assert.throws(()=>planAtlasCreate(p,'c',{...op,copyMarkers:true,markerIds:['m']},'now'));
+ p.campaigns[0].atlas.scenes[0].mapProject={};assert.throws(()=>planAtlasCreate(p,'c',op,'now'));
+});
+test('duplicate individual marker preserves linked card without duplicate card or exposure',()=>{
+ const p=source(),m=p.campaigns[0].atlas.scenes[0].markers[0];m.primaryEntryId='e';m.visibility='visible';
+ const n=planAtlasCreate(p,'c',{type:'duplicateMarker',id:'copy',sceneId:'s',sourceId:'m',name:'Copia',position:{x:.5,y:.6}},'now');const a=validate(p,n).added.value;
+ assert.equal(a.primaryEntryId,'e');assert.equal(a.visibility,'dm');assert.equal(a.x,.5);assert.equal(n.profile.campaigns[0].entries.length,1);assert.deepEqual(n.profile.campaigns[0].atlas.scenes[0].markers[0],m);
+});
