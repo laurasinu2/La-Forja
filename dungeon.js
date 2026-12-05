@@ -9,7 +9,7 @@
   const EDIT_CELL = 36;
   const MIN_ZOOM = 0.12;
   const MAX_ZOOM = 3.5;
-  const OBJECT_LIBRARY_DB = "forja-object-image-library";
+  const OBJECT_LIBRARY_DB = app.candidateDungeon ? "forja-object-image-library-candidate-v1" : "forja-object-image-library";
   const OBJECT_LIBRARY_STORE = "assets";
   const OBJECT_LIBRARY_LIMIT = 18;
 
@@ -420,6 +420,7 @@
     base.preset = PRESETS[raw.preset] ? raw.preset : "stone";
     base.style = { ...base.style, ...(raw.style || {}) };
     base.elements = Array.isArray(raw.elements) ? raw.elements.map(element => ({
+      ...(app.candidateDungeon ? clone(element) : {}),
       id: String(element.id || app.uid()), type: TYPE_LABELS[element.type] ? element.type : "room",
       x: Number(element.x) || 0, y: Number(element.y) || 0, w: Math.max(.25, Number(element.w) || 1), h: Math.max(.25, Number(element.h) || 1),
       x2: Number.isFinite(Number(element.x2)) ? Number(element.x2) : (Number(element.x) || 0) + 1,
@@ -428,11 +429,11 @@
       floorTexture: String(element.floorTexture || ""),
       variant: element.type === "statue" ? normaliseStatueVariant(element.variant) : String(element.variant || ""),
       customImageData: String(element.customImageData || ""), customImageName: String(element.customImageName || ""), customImageType: String(element.customImageType || ""), customImageAspect: Math.max(.05, Number(element.customImageAspect) || 1),
-      floorMaterial: normaliseFloorMaterial(element.floorMaterial || {})
+      floorMaterial: {...(app.candidateDungeon?clone(element.floorMaterial||{}):{}), ...normaliseFloorMaterial(element.floorMaterial || {})}
     })) : [];
     base.createdAt = raw.createdAt || app.now();
     base.updatedAt = raw.updatedAt || app.now();
-    return base;
+    return app.candidateDungeon ? {...clone(raw), ...base} : base;
   }
 
   function open(id) {
@@ -466,7 +467,7 @@
 
   function closeEditor() {
     persistProject();
-    if (dirty && !confirm("Hay cambios que todavía no se han convertido en la imagen del Atlas. ¿Volver igualmente? El proyecto editable sí quedará guardado.")) return;
+    if (dirty && !confirm(app.candidateDungeon ? "Hay cambios sin guardar en ForjaDB. ¿Descartarlos y volver?" : "Hay cambios que todavía no se han convertido en la imagen del Atlas. ¿Volver igualmente? El proyecto editable sí quedará guardado.")) return;
     app.setView("atlas");
     window.ForjaAtlas?.render?.();
   }
@@ -564,7 +565,7 @@
   }
 
   function setStatus(message) {
-    els.status.textContent = message;
+    els.status.textContent = app.candidateDungeon && dirty && /guardad/i.test(message) ? "Borrador modificado · pulsa Guardar para confirmar en ForjaDB" : message;
   }
 
   function resizeCanvases() {
@@ -2279,6 +2280,7 @@
     if (!target) return;
     setStatus("Generando imagen del mapa…");
     els.save.disabled = true; els.saveBack.disabled = true;
+    if(app.candidateDungeon)els.view.inert=true;
     try {
       persistProject();
       const canvas = await renderToCanvas();
@@ -2286,13 +2288,14 @@
       const safeName = (target.name || "mapa").replace(/[\\/:*?"<>|]+/g, "-");
       await window.ForjaAtlas?.setSceneImageFromBlob?.(target.id, blob, { name: `${safeName}.png`, type: "image/png", width: canvas.width, height: canvas.height });
       target.mapProject = clone(project); target.sourceType = "dungeon"; target.updatedAt = app.now();
-      app.saveState(true); dirty = false;
+      if(!app.candidateDungeon)app.saveState(true); dirty = false;
       setStatus("Mapa guardado y PNG actualizado en el Atlas");
       if (returnToAtlas) { app.setView("atlas"); window.ForjaAtlas?.render?.(); }
     } catch (error) {
       console.error(error); alert(error.message || "No se pudo guardar el mapa."); setStatus("Error al guardar");
     } finally {
       els.save.disabled = false; els.saveBack.disabled = false;
+      if(app.candidateDungeon)els.view.inert=false;
     }
   }
 
@@ -2380,7 +2383,7 @@
 
     window.addEventListener("resize", () => { if (state().view === "dungeon") fitMap(); });
     document.addEventListener("keydown", event => {
-      if (state().view !== "dungeon") return;
+      if (state().view !== "dungeon" || (app.candidateDungeon && els.view.inert)) return;
       const editing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
       if (event.code === "Space" && !editing) { spaceDown = true; event.preventDefault(); }
       if (editing) return;

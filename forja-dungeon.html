@@ -1,0 +1,189 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de mazmorras · La Forja</title><link rel="stylesheet" href="./styles.css?v=2.15.7"><style>body{margin:0;display:block;overflow:auto}#dungeonView{height:calc(100dvh - 45px)}#candidateDungeonStatus{margin:0;padding:10px 16px;min-height:45px}#dungeonView[hidden]{display:none!important}</style></head><body><p id="candidateDungeonStatus" role="status">Abriendo proyecto privado… <a id="candidateDungeonBack" href="./forja-session.html">Volver al Atlas</a></p><main class="dungeon-view" id="dungeonView" hidden>
+      <section class="dungeon-shell">
+        <header class="dungeon-topbar">
+          <div class="dungeon-topbar__identity">
+            <button id="dungeonBack" class="icon-button" type="button" title="Volver al Atlas">←</button>
+            <div><h1 id="dungeonTitle">Editor de mazmorras</h1><small id="dungeonSubtitle">Cada casilla representa 1 m²</small></div>
+          </div>
+          <div class="dungeon-topbar__actions">
+            <button id="dungeonUndo" class="button button--quiet" type="button" title="Deshacer">↶</button>
+            <button id="dungeonRedo" class="button button--quiet" type="button" title="Rehacer">↷</button>
+            <button id="dungeonZoomOut" class="button button--quiet" type="button" title="Alejar">−</button>
+            <button id="dungeonFit" class="button button--quiet" type="button" title="Encajar mapa">Encajar</button>
+            <button id="dungeonZoomIn" class="button button--quiet" type="button" title="Acercar">+</button>
+            <button id="dungeonExportPng" class="button button--quiet" type="button">PNG</button>
+            <button id="dungeonExportProject" class="button button--quiet" type="button">Proyecto</button>
+            <button id="dungeonSave" class="button" type="button">Guardar</button>
+            <button id="dungeonSaveBack" class="button" type="button">Guardar y volver</button>
+          </div>
+        </header>
+
+        <div class="dungeon-layout">
+          <aside class="dungeon-sidebar dungeon-toolbox">
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Herramientas</h2></div>
+              <div id="dungeonTools" class="dungeon-tool-grid">
+                <button class="is-active" data-dungeon-tool="select" type="button" title="Seleccionar, mover y redimensionar"><span>↖</span><small>Seleccionar</small></button>
+                <button id="dungeonMultiSelect" type="button" title="Selección múltiple: toca varios elementos y muévelos juntos"><span>⊕</span><small>Selección múltiple</small></button>
+                <button data-dungeon-tool="pan" type="button" title="Mover el lienzo"><span>✋</span><small>Mover vista</small></button>
+                <button data-dungeon-tool="room" type="button" title="Dibujar habitación"><span>▣</span><small>Habitación</small></button>
+                <button data-dungeon-tool="corridor" type="button" title="Dibujar pasillo"><span>▬</span><small>Pasillo</small></button>
+                <button data-dungeon-tool="wall" type="button" title="Dibujar pared"><span>╱</span><small>Pared</small></button>
+                <button data-dungeon-tool="text" type="button" title="Añadir etiqueta"><span>T</span><small>Texto</small></button>
+                <button data-dungeon-tool="eraser" type="button" title="Borrar elementos"><span>⌫</span><small>Borrar</small></button>
+              </div>
+            </section>
+
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Arquitectura</h2></div>
+              <div id="dungeonArchitecturePalette" class="dungeon-palette">
+                <button data-dungeon-prop="door" type="button"><span>▯</span>Puerta</button>
+                <button data-dungeon-prop="double-door" type="button"><span>▯▯</span>Doble</button>
+                <button data-dungeon-prop="secret-door" type="button"><span>?</span>Secreta</button>
+                <button data-dungeon-prop="stairs-up" type="button"><span>⇧</span>Subida</button>
+                <button data-dungeon-prop="stairs-down" type="button"><span>⇩</span>Bajada</button>
+                <button data-dungeon-prop="grate" type="button"><span>|||</span>Reja</button>
+                <button data-dungeon-prop="window" type="button"><span>▱</span>Ventana</button>
+                <button data-dungeon-prop="column" type="button"><span>●</span>Columna</button>
+                <button data-dungeon-prop="pit" type="button"><span>◉</span>Foso</button>
+                <button data-dungeon-prop="bridge" type="button"><span>═</span>Puente</button>
+                <button data-dungeon-prop="portal-rect" type="button"><span>▥</span>Portal</button>
+                <button data-dungeon-prop="portal-arch" type="button"><span>⌒</span>Arco portal</button>
+                <button data-dungeon-prop="platform" type="button"><span>▱</span>Tarima</button>
+                <button data-dungeon-prop="round-platform" type="button"><span>◉</span>Tarima circular</button>
+                <button data-dungeon-prop="pedestal" type="button"><span>▣</span>Pedestal</button>
+              </div>
+            </section>
+
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Mobiliario</h2></div>
+              <div id="dungeonFurniturePalette" class="dungeon-palette">
+                <button data-dungeon-prop="table" type="button"><span>▰</span>Mesa</button>
+                <button data-dungeon-prop="chair" type="button"><span>⌑</span>Silla</button>
+                <button data-dungeon-prop="bed" type="button"><span>▥</span>Cama</button>
+                <button data-dungeon-prop="shelf" type="button"><span>▤</span>Estantería</button>
+                <button data-dungeon-prop="wardrobe" type="button"><span>▦</span>Armario</button>
+                <button data-dungeon-prop="chest" type="button"><span>▣</span>Cofre</button>
+                <button data-dungeon-prop="barrel" type="button"><span>◍</span>Barril</button>
+                <button data-dungeon-prop="crate" type="button"><span>□</span>Caja</button>
+                <button data-dungeon-prop="altar" type="button"><span>♢</span>Altar</button>
+                <button data-dungeon-prop="statue" type="button"><span>♟</span>Estatua</button>
+                <button data-dungeon-prop="torch" type="button"><span>♨</span>Antorcha</button>
+                <button data-dungeon-prop="brazier" type="button"><span>♨</span>Brasero</button>
+              </div>
+            </section>
+
+          </aside>
+
+          <section id="dungeonViewport" class="dungeon-viewport" aria-label="Lienzo del mapa">
+            <div id="dungeonStage" class="dungeon-stage">
+              <canvas id="dungeonCanvas"></canvas>
+              <canvas id="dungeonOverlayCanvas"></canvas>
+            </div>
+            <div class="dungeon-viewport__hint">Rueda: zoom · Espacio o Mano: desplazar · Vértices: tamaño · ✥ mover · ↻ girar 45° · Shift: giro libre</div>
+          </section>
+
+          <aside class="dungeon-sidebar dungeon-inspector">
+            <section class="dungeon-sidebar__section">
+              <div class="dungeon-sidebar__heading"><h2>Mapa</h2></div>
+              <div class="dungeon-form-grid">
+                <label>Ancho (m)<input id="dungeonMapWidth" type="number" min="10" max="120" step="1" /></label>
+                <label>Alto (m)<input id="dungeonMapHeight" type="number" min="10" max="120" step="1" /></label>
+              </div>
+              <button id="dungeonResizeMap" class="button button--quiet dungeon-full-button" type="button">Aplicar tamaño</button>
+              <label>Estilo preestablecido<select id="dungeonPreset"><option value="stone">Mazmorra de piedra</option><option value="ruin">Ruina antigua</option><option value="cave">Cueva</option><option value="fortress">Fortaleza</option><option value="timber">Madera / taberna</option><option value="temple">Templo</option></select></label>
+              <div class="dungeon-switches">
+                <label class="check-row"><input id="dungeonGridVisible" type="checkbox" checked /> Mostrar cuadrícula</label>
+                <label class="check-row"><input id="dungeonSnap" type="checkbox" checked /> Ajustar a cuadrícula</label>
+              </div>
+            </section>
+
+            <details class="dungeon-sidebar__section dungeon-advanced" open>
+              <summary>Materiales y estilo</summary>
+
+              <section class="dungeon-material-editor">
+                <div class="dungeon-material-editor__heading"><strong>Suelo</strong><small>Cada habitación o pasillo inicia su propio patrón de textura.</small></div>
+                <label>Aplicar a<select id="dungeonFloorMaterialTarget"><option value="selection">Habitación o pasillo seleccionado</option><option value="global">Todo el suelo del mapa</option></select></label>
+                <label>Material<select id="dungeonFloorTexture"><option value="stone-light">Piedra clara</option><option value="stone-dark">Piedra oscura</option><option value="ancient-stone">Piedra antigua agrietada</option><option value="mossy-stone">Piedra antigua con musgo</option><option value="cobble">Adoquines</option><option value="wood">Tablas de madera</option><option value="old-wood">Madera vieja</option><option value="dirt">Tierra</option><option value="sand">Arena</option><option value="tile">Baldosas</option><option value="marble">Mármol</option><option value="water">Agua</option><option value="grass">Hierba</option><option value="dry-grass">Hierba seca</option><option value="cave-floor">Suelo de cueva</option><option value="custom">Textura importada</option></select></label>
+                <div class="dungeon-form-grid">
+                  <label>Modo<select id="dungeonFloorTextureMode"><option value="continuous">Continua, bordes mezclados</option><option value="cover">Cubrir todo el mapa</option><option value="repeat">Repetir original</option></select></label>
+                  <label>Color / tinte<input id="dungeonFloorColor" type="color" /></label>
+                </div>
+                <label class="dungeon-range-label"><span>Escala <output id="dungeonFloorScaleValue">4 m</output></span><input id="dungeonFloorTextureScale" type="range" min="0.1" max="12" step="0.1" /></label>
+                <label class="dungeon-range-label"><span>Rotación <output id="dungeonFloorRotationValue">0°</output></span><input id="dungeonFloorTextureRotation" type="range" min="0" max="360" step="5" /></label>
+                <label class="dungeon-range-label"><span>Intensidad <output id="dungeonFloorIntensityValue">100%</output></span><input id="dungeonFloorTextureIntensity" type="range" min="0.2" max="1.4" step="0.05" /></label>
+                <canvas id="dungeonFloorMaterialPreview" class="dungeon-material-preview" width="420" height="170" aria-label="Previsualización del material del suelo"></canvas>
+                <small id="dungeonFloorTextureName" class="dungeon-material-file"></small>
+                <div class="dungeon-material-actions"><button id="dungeonImportFloorTexture" class="button button--quiet" type="button">Importar textura</button><button id="dungeonRemoveFloorTexture" class="button button--danger" type="button" hidden>Quitar importada</button></div>
+                <input id="dungeonFloorTextureInput" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg" hidden />
+              </section>
+
+              <section class="dungeon-material-editor">
+                <div class="dungeon-material-editor__heading"><strong>Pared</strong><small>Textura continua en todo el contorno.</small></div>
+                <label>Material<select id="dungeonWallTexture"><option value="stone">Piedra</option><option value="ancient-stone">Piedra antigua</option><option value="mossy-stone">Piedra con musgo</option><option value="brick">Ladrillo</option><option value="wood">Madera</option><option value="old-wood">Madera vieja</option><option value="ruin">Ruina</option><option value="cave">Cueva</option><option value="custom">Textura importada</option></select></label>
+                <div class="dungeon-form-grid">
+                  <label>Modo<select id="dungeonWallTextureMode"><option value="continuous">Continua, bordes mezclados</option><option value="repeat">Repetir original</option></select></label>
+                  <label>Color / tinte<input id="dungeonWallColor" type="color" /></label>
+                </div>
+                <label class="dungeon-range-label"><span>Escala <output id="dungeonWallScaleValue">2 m</output></span><input id="dungeonWallTextureScale" type="range" min="0.25" max="8" step="0.25" /></label>
+                <label class="dungeon-range-label"><span>Rotación <output id="dungeonWallRotationValue">0°</output></span><input id="dungeonWallTextureRotation" type="range" min="0" max="360" step="5" /></label>
+                <label class="dungeon-range-label"><span>Intensidad <output id="dungeonWallIntensityValue">100%</output></span><input id="dungeonWallTextureIntensity" type="range" min="0.2" max="1.4" step="0.05" /></label>
+                <canvas id="dungeonWallMaterialPreview" class="dungeon-material-preview" width="420" height="120" aria-label="Previsualización del material de pared"></canvas>
+                <small id="dungeonWallTextureName" class="dungeon-material-file"></small>
+                <div class="dungeon-material-actions"><button id="dungeonImportWallTexture" class="button button--quiet" type="button">Importar textura</button><button id="dungeonRemoveWallTexture" class="button button--danger" type="button" hidden>Quitar importada</button></div>
+                <input id="dungeonWallTextureInput" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg" hidden />
+              </section>
+
+              <section class="dungeon-style-rest">
+                <div class="dungeon-form-grid">
+                  <label>Trazo<input id="dungeonLineColor" type="color" /></label>
+                  <label>Puertas<input id="dungeonDoorColor" type="color" /></label>
+                  <label>Objetos<input id="dungeonObjectColor" type="color" /></label>
+                  <label>Texto<input id="dungeonTextColor" type="color" /></label>
+                  <label>Cuadrícula<input id="dungeonGridColor" type="color" /></label>
+                  <label>Grosor<input id="dungeonLineWidth" type="range" min="1" max="10" step="1" /></label>
+                  <label>Sombra<input id="dungeonShadowOpacity" type="range" min="0" max="0.8" step="0.05" /></label>
+                  <label>Relieve<input id="dungeonRelief" type="range" min="0" max="1" step="0.05" /></label>
+                </div>
+              </section>
+            </details>
+
+            <section id="dungeonSelectionPanel" class="dungeon-sidebar__section" hidden>
+              <div class="dungeon-sidebar__heading"><h2>Selección</h2><span id="dungeonSelectionType"></span></div>
+              <label>Nombre / etiqueta<input id="dungeonElementLabel" maxlength="100" /></label>
+              <div class="dungeon-form-grid">
+                <label>X<input id="dungeonElementX" type="number" step="0.25" /></label>
+                <label>Y<input id="dungeonElementY" type="number" step="0.25" /></label>
+                <label>Ancho<input id="dungeonElementW" type="number" min="0.25" step="0.25" /></label>
+                <label>Alto<input id="dungeonElementH" type="number" min="0.25" step="0.25" /></label>
+                <label>Rotación<input id="dungeonElementRotation" type="number" min="-180" max="180" step="15" /></label>
+                <label id="dungeonElementVariantWrap" hidden>Estatua<select id="dungeonElementVariant"><option value="gladiator">Guerrero / gladiador</option><option value="poseidon">Dios con tridente</option><option value="aphrodite">Figura clásica</option><option value="dancer">Figura en movimiento</option></select></label>
+              </div>
+              <div id="dungeonElementImageWrap" class="dungeon-object-image" hidden>
+                <div class="dungeon-object-image__heading"><strong>Imagen del objeto</strong><small>PNG, SVG, WebP o JPG</small></div>
+                <div class="dungeon-object-image__preview"><img id="dungeonElementImagePreview" alt="Previsualización del objeto" hidden /><span id="dungeonElementImageEmpty">Dibujo generado por la aplicación</span></div>
+                <small id="dungeonElementImageName" class="dungeon-object-image__name"></small>
+                <div class="dungeon-object-image__actions"><button id="dungeonImportElementImage" class="button button--quiet" type="button">Importar imagen</button><button id="dungeonRemoveElementImage" class="button button--danger" type="button" hidden>Quitar imagen</button></div>
+                <input id="dungeonElementImageInput" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg" hidden />
+                <section id="dungeonRecentObjectImagesWrap" class="dungeon-recent-assets" hidden>
+                  <div class="dungeon-recent-assets__heading"><strong>Archivos importados recientemente</strong><small id="dungeonRecentObjectImagesType"></small></div>
+                  <div id="dungeonRecentObjectImages" class="dungeon-recent-assets__grid"></div>
+                  <p id="dungeonRecentObjectImagesEmpty" class="dungeon-recent-assets__empty">Todavía no has importado imágenes para este tipo de objeto.</p>
+                </section>
+              </div>
+              <div class="dungeon-rotate-actions">
+                <button id="dungeonRotateLeft" class="button button--quiet" type="button">↺ Girar -90°</button>
+                <button id="dungeonRotateRight" class="button button--quiet" type="button">↻ Girar +90°</button>
+              </div>
+              <div class="dungeon-selection-actions"><button id="dungeonDuplicate" class="button button--quiet" type="button">Duplicar</button><button id="dungeonDelete" class="button button--danger" type="button">Eliminar</button></div>
+            </section>
+
+            <section class="dungeon-sidebar__section dungeon-layers-section">
+              <div class="dungeon-sidebar__heading"><h2>Elementos</h2><span id="dungeonElementCount">0</span></div>
+              <div id="dungeonLayers" class="dungeon-layers"></div>
+            </section>
+          </aside>
+        </div>
+        <footer class="dungeon-statusbar"><span id="dungeonStatus">Listo</span><span id="dungeonCoordinates">0 m, 0 m</span></footer>
+      </section>
+    </main><script type="module" src="./src/dungeon-adapter.mjs"></script></body></html>

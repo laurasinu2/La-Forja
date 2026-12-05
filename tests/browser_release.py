@@ -220,6 +220,27 @@ try:
         page.locator("#sceneCreate button").first.click()
         page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
         assert page.locator("#scene option:checked").inner_text() == "Escena de prueba"
+        # Reuse the full original dungeon editor against the candidate storage only.
+        new_scene = page.locator("#scene").input_value()
+        page.locator("#openDungeon").click()
+        page.wait_for_url("**/forja-dungeon.html?*")
+        page.locator("#dungeonView").wait_for(state="visible")
+        page.locator("[data-dungeon-tool='room']").click()
+        overlay = page.locator("#dungeonOverlayCanvas").bounding_box()
+        assert overlay and overlay["width"] > 0 and overlay["height"] > 0
+        page.mouse.move(overlay["x"]+overlay["width"]*.2, overlay["y"]+overlay["height"]*.2)
+        page.mouse.down()
+        page.mouse.move(overlay["x"]+overlay["width"]*.45, overlay["y"]+overlay["height"]*.45, steps=8)
+        page.mouse.up()
+        page.wait_for_function("""() => window.ForjaApp.getState().atlas.scenes.find(s => s.id === new URLSearchParams(location.search).get('scene')).mapProject.elements.length > 0""")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#dungeonSaveBack").click()
+        page.wait_for_url("**/forja-session.html?*")
+        wait_map()
+        assert page.locator("#scene").input_value() == new_scene
+        persisted = page.evaluate("""async () => {const m=await import('./src/forja-db.mjs'),db=await m.openForjaDB();try{const p=await m.readCandidateProfile(db),s=p.profile.campaigns.find(c=>c.id==='a').atlas.scenes.find(s=>s.id===new URLSearchParams(location.search).get('scene'));const image=await m.readCandidateMedia(db,s.imageId);return s.sourceType==='dungeon'&&s.mapProject.elements.some(e=>e.type==='room')&&image.blob.size>0&&s.fogBase==='covered';}finally{db.close();}}""")
+        assert persisted, "Dungeon project and PNG were not persisted"
+        print("Dungeon editor room, atomic PNG and return to Atlas checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

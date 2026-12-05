@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {planDungeon} from '../src/dungeon-model.mjs';
+const p=()=>({version:1,widthCells:40,heightCells:30,style:{extra:'keep'},elements:[{id:'r',type:'room',x:1,y:2,w:3,h:4,x2:4,y2:6,rotation:0,extra:true}]});
+const c=()=>({id:'c',atlas:{scenes:[{id:'s',sourceType:'dungeon',mapProject:p(),imageId:'old',rotationQuarterTurns:0,markers:[{id:'m'}],fogBase:'covered',extra:true}]}});
+const media={id:'new',name:'new.png',type:'image/png',width:1600,height:1200,now:'now'};
+test('project and image assigned without modifying source or unrelated fields',()=>{const v=c(),project=p(),n=planDungeon(v,'s',project,media);assert.equal(n.atlas.scenes[0].imageId,'new');assert.deepEqual(n.atlas.scenes[0].mapProject,project);assert.deepEqual(n.atlas.scenes[0].markers,v.atlas.scenes[0].markers);assert.equal(n.atlas.scenes[0].extra,true);assert.equal(v.atlas.scenes[0].imageId,'old');});
+test('new blank scene can become dungeon',()=>{const v=c();v.atlas.scenes[0]={id:'s',imageId:'',sourceType:'image'};assert.equal(planDungeon(v,'s',p(),media).atlas.scenes[0].sourceType,'dungeon');});
+test('block combat, rotated maps, changed grid with overlays and existing image conversion',()=>{const v=c();assert.throws(()=>planDungeon(v,'s',{...p(),widthCells:50},{...media,width:2000}));v.atlas.scenes[0].rotationQuarterTurns=1;assert.throws(()=>planDungeon(v,'s',p(),media));v.atlas.scenes[0].rotationQuarterTurns=0;v.forjaCombat={active:true,sceneId:'s'};assert.throws(()=>planDungeon(v,'s',p(),media));delete v.forjaCombat;v.atlas.scenes[0].sourceType='image';v.atlas.scenes[0].mapProject=null;assert.throws(()=>planDungeon(v,'s',p(),media));});
+test('invalid element and PNG proportions rejected',()=>{const project=p();project.elements.push({...project.elements[0]});assert.throws(()=>planDungeon(c(),'s',project,media));assert.throws(()=>planDungeon(c(),'s',p(),{...media,width:800}));});

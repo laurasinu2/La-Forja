@@ -238,7 +238,7 @@ function loadAuthor(){
  options($('newSceneParent'),[{id:'',name:'Raíz'},...scenes],scene?.id||'',s=>s.name||s.id);
  options($('newMarkerTarget'),[empty,...scenes.filter(s=>s.id!==scene?.id)],'',s=>s.name||s.id);
  options($('newMarkerEntry'),[empty,...(campaign.entries||[])],'',s=>s.name||s.id);
- $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
+ $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('openDungeon').disabled=!scene||(!scene.mapProject&&scene.sourceType!=='dungeon'&&!!scene.imageId)||!!scene.rotationQuarterTurns;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
  for(const id of ['newSceneParent','newMarkerTarget','newMarkerEntry'])$(id).disabled=false;
 }
 async function createRecord(op,file=null){
@@ -267,6 +267,7 @@ $('duplicateScene').onclick=()=>{
  const copyMarkers=confirm('¿Copiar también los marcadores? Aceptar: mapa y marcadores privados con sus fichas vinculadas. Cancelar: solo mapa. No se copian luces, objetos, combate ni niebla explorada.');
  createRecord({type:'duplicateScene',id:crypto.randomUUID(),sourceId:scene.id,name,copyMarkers,markerIds:copyMarkers?(scene.markers||[]).map(()=>crypto.randomUUID()):[]});
 };
+$('openDungeon').onclick=()=>{if(!scene||busy)return;if(!playDesk?.canLeave())return;playDesk?.pause();projection?.beforeScene();location.assign('./forja-dungeon.html?'+new URLSearchParams({campaign:campaign.id,scene:scene.id}));};
 $('renameScene').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de escena',scene.name||'');if(name?.trim())operate({type:'renameScene',name});};
 $('markerCreate').onsubmit=e=>{e.preventDefault();if(!scene||busy)return;beginPlace({type:'createMarker',id:crypto.randomUUID(),sceneId:scene.id,name:$('newMarkerName').value,category:$('newMarkerCategory').value,visibility:$('newMarkerVisibility').value,targetSceneId:$('newMarkerTarget').value,entryId:$('newMarkerEntry').value},'nuevo marcador');};
 function loadFog(){

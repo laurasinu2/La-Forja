@@ -460,7 +460,8 @@ export async function appendAtlasRecord(db,campaignId,revision,campaign,ref,medi
  });
 }
 
-export async function writeAtlasImage(db,campaignId,revision,campaign,sceneId,media){
+export async function writeAtlasImage(db,campaignId,revision,campaign,sceneId,media,mode='image'){
+ insist(['image','dungeon'].includes(mode),'Invalid map mode');
  insist(campaign.id===campaignId&&media.blob instanceof Blob&&media.blob.size>0&&media.sha256===await hashBlob(media.blob)&&media.index?.id===media.id&&media.index.path==='media/'+media.id,'Invalid map image');
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
  return run(db,['meta','campaigns','records','media','revisions'],'readwrite',async tx=>{
@@ -472,7 +473,7 @@ export async function writeAtlasImage(db,campaignId,revision,campaign,sceneId,me
   let prior,replacement;
   for(const r of old){
    const n=map.get(JSON.stringify(r.key));insist(n,'Missing record');
-   if(r.kind==='scenes'&&r.id===sceneId){const expected=copy(r);for(const k of ['imageId','imageName','imageType','imageWidth','imageHeight','rotationQuarterTurns'])expected.value[k]=n.value[k];insist(equal(expected,n)&&n.value.imageId===media.id,'Unexpected scene change');prior=r;replacement=n;}
+   if(r.kind==='scenes'&&r.id===sceneId){const expected=copy(r);for(const k of ['imageId','imageName','imageType','imageWidth','imageHeight','rotationQuarterTurns',...(mode==='dungeon'?['sourceType','mapProject','updatedAt']:[])])expected.value[k]=n.value[k];insist(equal(expected,n)&&n.value.imageId===media.id,'Unexpected scene change');prior=r;replacement=n;}
    else insist(equal(r,n),'Existing record modified');
   }
   insist(prior&&!(await req(images.getKey(media.id))),'Invalid image identity');
