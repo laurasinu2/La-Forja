@@ -228,9 +228,23 @@ function markerEditForm(host,m){
  selectField('disposition','Actitud',[['neutral','Neutral'],['ally','Aliado'],['enemy','Enemigo']],'neutral');
  selectField('targetSceneId','Escena destino',[['','Sin destino'],...(campaign.atlas?.scenes||[]).map(s=>[s.id,s.name||s.id])]);
  selectField('unlockEventId','Requisito de historia',[['','Sin requisito'],...(campaign.history?.events||[]).map(e=>[e.id,e.title||e.id])]);
+ const sheetWrap=document.createElement('label'),sheet=document.createElement('select');sheetWrap.textContent='Ficha principal';
+ const encode=(mode,id)=>JSON.stringify([mode,id]);
+ const sheetInitial=encode(m.sheetMode|| (m.internalSheetId?'internal':m.primaryEntryId?'notebook':''),m.sheetMode==='internal'||!m.sheetMode&&m.internalSheetId?m.internalSheetId||'':m.primaryEntryId||'');
+ const sheetRows=[[encode('',''),'Sin ficha principal'],...(campaign.entries||[]).map(e=>[encode('notebook',e.id),'Cuaderno · '+(e.name||e.id)]),...(campaign.atlas?.markerSheets||[]).map(e=>[encode('internal',e.id),'Ficha interna · '+(e.name||e.id)])];
+ if(!sheetRows.some(r=>r[0]===sheetInitial))sheetRows.unshift([sheetInitial,'Referencia anterior (conservar)']);
+ for(const [v,t] of sheetRows)sheet.add(new Option(t,v));sheet.value=sheetInitial;sheetWrap.append(sheet);form.append(sheetWrap);
+ const relatedWrap=document.createElement('label'),related=document.createElement('select');relatedWrap.textContent='Fichas relacionadas (selección múltiple)';related.multiple=true;related.size=5;
+ const priorRelated=Array.isArray(m.relatedEntryIds)?m.relatedEntryIds:[],relatedRows=(campaign.entries||[]).map(e=>[e.id,e.name||e.id]);
+ for(const id of priorRelated)if(typeof id==='string'&&id&&!relatedRows.some(r=>r[0]===id))relatedRows.push([id,'Referencia anterior · '+id]);
+ for(const [v,t] of relatedRows){const option=new Option(t,v);option.selected=priorRelated.includes(v);related.add(option);}
+ relatedWrap.append(related);form.append(relatedWrap);
+ const relatedSelection=()=>[...related.selectedOptions].map(o=>o.value),relatedInitial=JSON.stringify(relatedSelection());
+ if(m.relatedEntryIds!=null&&(!Array.isArray(m.relatedEntryIds)||priorRelated.some(id=>typeof id!=='string'||!id)))related.disabled=true;
+ text(form,'Cambiar la ficha principal no elimina las relacionadas. Puedes desmarcarlas explícitamente; la nueva ficha principal del Cuaderno se añade a la selección. Los registros de origen no se borran.');
  const wrap=document.createElement('label'),size=document.createElement('input');wrap.textContent='Tamaño del símbolo';size.type='number';size.min='.25';size.max='8';size.step='.25';size.value=String(m.mapSize??1);wrap.append(size);form.append(wrap);
  const save=document.createElement('button');save.textContent='Guardar propiedades';form.append(save);
- form.onsubmit=e=>{e.preventDefault();const patch={};for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(size.value!==String(m.mapSize??1))patch.mapSize=size.valueAsNumber;if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
+ form.onsubmit=e=>{e.preventDefault();const patch={};for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(size.value!==String(m.mapSize??1))patch.mapSize=size.valueAsNumber;if(sheet.value!==sheetInitial){const [mode,id]=JSON.parse(sheet.value);patch.sheetLink={mode,id};}if(!related.disabled&&JSON.stringify(relatedSelection())!==relatedInitial)patch.relatedEntryIds=relatedSelection();if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
 }
 function loadAuthor(){
  if(!campaign)return;

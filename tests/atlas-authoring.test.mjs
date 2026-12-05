@@ -48,3 +48,21 @@ test('duplicate individual marker preserves linked card without duplicate card o
  const n=planAtlasCreate(p,'c',{type:'duplicateMarker',id:'copy',sceneId:'s',sourceId:'m',name:'Copia',position:{x:.5,y:.6}},'now');const a=validate(p,n).added.value;
  assert.equal(a.primaryEntryId,'e');assert.equal(a.visibility,'dm');assert.equal(a.x,.5);assert.equal(n.profile.campaigns[0].entries.length,1);assert.deepEqual(n.profile.campaigns[0].atlas.scenes[0].markers[0],m);
 });
+
+test('marker sheet links switch between existing notebook and internal sheets without erasing secondary records',()=>{
+ const p=source(),c=p.campaigns[0],m=c.atlas.scenes[0].markers[0];
+ c.entries.push({id:'extra-entry',name:'Otro'});c.atlas.markerSheets=[{id:'inner',name:'Ficha interna'}];
+ Object.assign(m,{sheetMode:'notebook',primaryEntryId:'e',relatedEntryIds:['e','extra-entry'],internalSheetId:''});
+ c.forjaEntities=campaignDocument(p,'c').document;
+ const derived=c.forjaEntities.relations[0];c.forjaEntities.relations.push({...derived,id:'manual',description:'Manually created'});
+ const n=editMarker(c,{sceneId:'s',markerId:'m',patch:{sheetLink:{mode:'internal',id:'inner'}}}),x=n.atlas.scenes[0].markers[0];
+ assert.equal(x.sheetMode,'internal');assert.equal(x.internalSheetId,'inner');assert.equal(x.primaryEntryId,'');assert.deepEqual(x.relatedEntryIds,['e','extra-entry']);assert.equal(x.extra,'keep');
+ assert.ok(n.forjaEntities.relations.some(r=>r.id==='manual'));assert.ok(n.forjaEntities.relations.some(r=>r.type==='ficha interna'&&r.to.id==='inner'));assert.equal(n.forjaEntities.relations.filter(r=>r.type==='ficha vinculada'&&r.id!=='manual').length,0);
+ const next=editMarker(n,{sceneId:'s',markerId:'m',patch:{sheetLink:{mode:'notebook',id:'extra-entry'},relatedEntryIds:[]}}),y=next.atlas.scenes[0].markers[0];
+ assert.deepEqual(y.relatedEntryIds,['extra-entry']);assert.equal(y.internalSheetId,'');assert.deepEqual(next.atlas.markerSheets,c.atlas.markerSheets);assert.deepEqual(next.entries,c.entries);
+ assert.ok(next.forjaEntities.relations.some(r=>r.type==='ficha vinculada'&&r.to.id==='extra-entry'));assert.equal(next.forjaEntities.relations.filter(r=>r.type==='ficha interna').length,0);
+ assert.equal(m.primaryEntryId,'e');
+ assert.throws(()=>editMarker(c,{sceneId:'s',markerId:'m',patch:{sheetLink:{mode:'internal',id:'missing'}}}));
+ assert.throws(()=>editMarker(c,{sceneId:'s',markerId:'m',patch:{relatedEntryIds:['unknown']}}));
+ assert.throws(()=>editMarker(c,{sceneId:'s',markerId:'m',patch:{relatedEntryIds:['e','e']}}));
+});

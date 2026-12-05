@@ -73,7 +73,7 @@ export function renameAtlas(c,op){
 export function editMarker(campaign,op){
  const c=structuredClone(campaign),s=find(c.atlas?.scenes,op.sceneId),m=find(s?.markers,op.markerId);check(m,'Unknown marker');
  const p=op.patch||{};
- check(Object.keys(p).every(k=>['category','visibility','disposition','mapSize','unlockEventId','targetSceneId'].includes(k)),'Unsupported marker field');
+ check(Object.keys(p).every(k=>['category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds'].includes(k)),'Unsupported marker field');
  if(Object.hasOwn(p,'category')){check(Object.hasOwn(MARKER_TYPES,p.category),'Invalid category');if(p.category!==m.category){m.category=p.category;m.icon=MARKER_TYPES[p.category];}}
  if(Object.hasOwn(p,'visibility')){check(['dm','visible','discovered'].includes(p.visibility),'Invalid visibility');m.visibility=p.visibility;}
  if(Object.hasOwn(p,'disposition')){check(['neutral','ally','enemy'].includes(p.disposition),'Invalid disposition');m.disposition=p.disposition;}
@@ -81,14 +81,33 @@ export function editMarker(campaign,op){
  for(const [key,list] of [['unlockEventId',c.history?.events],['targetSceneId',c.atlas?.scenes]]){
   if(Object.hasOwn(p,key)){check(typeof p[key]==='string'&&(!p[key]||find(list,p[key])||p[key]===m[key]),'Unknown reference');m[key]=p[key];}
  }
+ if(Object.hasOwn(p,'sheetLink')){
+  const link=p.sheetLink;check(link&&Object.keys(link).every(k=>['mode','id'].includes(k))&&['','notebook','internal'].includes(link.mode)&&typeof link.id==='string','Invalid sheet link');
+  if(link.mode==='notebook')check(link.id&&find(c.entries,link.id),'Unknown notebook entry');
+  else if(link.mode==='internal')check(link.id&&find(c.atlas?.markerSheets,link.id),'Unknown internal sheet');
+  else check(!link.id,'Unexpected sheet ID');
+  m.sheetMode=link.mode;m.primaryEntryId=link.mode==='notebook'?link.id:'';m.internalSheetId=link.mode==='internal'?link.id:'';
+ }
+ if(Object.hasOwn(p,'relatedEntryIds')){
+  const ids=p.relatedEntryIds,prior=Array.isArray(m.relatedEntryIds)?m.relatedEntryIds:[];
+  check(Array.isArray(ids)&&ids.length<=1000&&new Set(ids).size===ids.length&&ids.every(id=>typeof id==='string'&&id&&(find(c.entries,id)||prior.includes(id))),'Invalid related entries');
+  m.relatedEntryIds=[...ids];
+ }
+ if((Object.hasOwn(p,'sheetLink')||Object.hasOwn(p,'relatedEntryIds'))&&m.sheetMode==='notebook'&&m.primaryEntryId){
+  m.relatedEntryIds??=[];check(Array.isArray(m.relatedEntryIds),'Invalid existing related entries');
+  if(!m.relatedEntryIds.includes(m.primaryEntryId))m.relatedEntryIds.push(m.primaryEntryId);
+ }
  if(c.forjaEntities){
   const profile={activeCampaignId:c.id,campaigns:[c]},registry=buildRegistry(profile),derived=legacyExtensions(profile,c.id,registry).document;
   const key=entityKey({campaignId:c.id,kind:'markers',owner:s.id,id:m.id}),d=c.forjaEntities;
-  if(Object.hasOwn(p,'targetSceneId')){
-   // Replace only the specific derived link; independently authored relations survive.
-   d.relations=d.relations.filter(r=>!(entityKey(r.from)===key&&r.type==='acceso'&&r.id.startsWith('["legacy","acceso",')));
+  const types=new Set();
+  if(Object.hasOwn(p,'targetSceneId'))types.add('acceso');
+  if(Object.hasOwn(p,'sheetLink'))for(const type of ['ficha vinculada','ficha interna'])types.add(type);
+  if(types.size){
+   // Replace only the relevant derived links; independently authored relations survive.
+   d.relations=d.relations.filter(r=>!(entityKey(r.from)===key&&types.has(r.type)&&r.id.startsWith('["legacy",'+JSON.stringify(r.type)+',')));
    const ids=new Set(d.relations.map(r=>r.id));
-   for(const r of derived.relations)if(entityKey(r.from)===key&&r.type==='acceso'&&!ids.has(r.id))d.relations.push(r);
+   for(const r of derived.relations)if(entityKey(r.from)===key&&types.has(r.type)&&!ids.has(r.id)){d.relations.push(r);ids.add(r.id);}
   }
   for(const a of d.appearances||[])if(a.legacyMarker&&entityKey(a.legacyMarker)===key){
    if(Object.hasOwn(p,'visibility'))a.visibility=m.visibility==='dm'?'dm':m.visibility==='visible'?'public':'discovered';

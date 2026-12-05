@@ -81,6 +81,11 @@ try:
           await dbm.undoAtlas(db,'a',s.revision);s=await dbm.readCandidateProfile(db);
           // Undo only the latest operation; recreate a clean fixture for map tests below.
           const createdMarker=s.profile.campaigns[0].atlas.scenes[0].markers[0];check(createdMarker.category==='tavern','marker property restored');
+          const linkBefore=s;
+          await atlas.saveAtlas(db,'a',s.revision,{type:'editMarker',sceneId:'s',markerId:'newmarker',patch:{sheetLink:{mode:'',id:''},relatedEntryIds:[]}});
+          s=await dbm.readCandidateProfile(db);const unlinked=s.profile.campaigns[0].atlas.scenes[0].markers[0];
+          check(unlinked.sheetMode===''&&unlinked.primaryEntryId===''&&unlinked.relatedEntryIds.length===0,'marker links cleared');
+          await dbm.undoAtlas(db,'a',s.revision);s=await dbm.readCandidateProfile(db);check(dbm.equal(s.profile,linkBefore.profile),'marker link undo preserves full profile');
           const replacementScene=await atlas.createAtlasRecord(db,'a',s.revision,{type:'createScene',id:'replacement-test',name:'Map test'},new File([blob],'original.png',{type:'image/png'}));
           s=await dbm.readCandidateProfile(db);const oldMap=s.profile.campaigns[0].atlas.scenes.find(x=>x.id==='replacement-test').imageId;
           const beforeReplace=s;
