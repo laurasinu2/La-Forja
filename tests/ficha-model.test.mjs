@@ -8,3 +8,28 @@ test('edit and add loot preserve old IDs and unknown fields',()=>{const v=world(
 test('commercial inventory and journal rows support deletion and explicit new ID',()=>{const v={id:'e',name:'Tienda',type:'locations',vendorItems:[{id:'old',name:'Pan',priceAmount:1,currency:'gp',description:'',custom:3}]};const n=patchFicha('entries',v,{vendorItems:[{action:'edit',id:'old',patch:{priceAmount:2}}],journal:[{action:'add',id:'j',patch:{text:'Nota'}}]},'now');assert.equal(n.vendorItems[0].custom,3);assert.equal(n.journal[0].createdAt,'now');assert.deepEqual(patchFicha('entries',n,{vendorItems:[{action:'remove',id:'old'}]},'now').vendorItems,[]);});
 test('references, identity, unknown nested fields and bad row values cannot be changed',()=>{const v=world();for(const patch of [{id:'other'},{imageId:'other'},{'stats.custom':4},{'stats.hp':Infinity},{loot:[{action:'edit',id:'a',patch:{quantity:0}}]},{loot:[{action:'edit',id:'a',patch:{id:'b'}}]},{loot:[{action:'add',id:'a',patch:{name:'X',quantity:1,notes:''}}]}])assert.throws(()=>patchFicha('characters',v,patch,'now'));});
 test('organisation child collections remain separately managed',()=>{const v={id:'o',name:'Org',members:[{id:'m'}],objects:[{id:'x'}]};assert.deepEqual(patchFicha('organisations',v,{goals:'Meta'},'now').members,v.members);assert.throws(()=>patchFicha('organisations',v,{members:[]},'now'));assert.equal(patchFicha('organisation.members',{id:'m',characterId:'c',role:'A'},{role:'B'},'now').characterId,'c');});
+
+test('internal secret fields preserve opaque data and validate DC and known check types',()=>{
+ const v={id:'s',kind:'secret',name:'Secreto',secret:{reveal:'Anterior',dc:7,future:{x:1}},unknown:true};
+ const n=patchFicha('markerSheets',v,{'secret.reveal':'Pasadizo','secret.checkType':'investigation','secret.dc':16,'secret.discovered':true},'now');
+ assert.deepEqual(n.secret,{reveal:'Pasadizo',dc:16,future:{x:1},checkType:'investigation',discovered:true});
+ assert.equal(v.secret.reveal,'Anterior');assert.equal(n.unknown,true);
+ for(const dc of [-1,41,1.5,Infinity])assert.throws(()=>patchFicha('markerSheets',v,{'secret.dc':dc},'now'));
+ assert.throws(()=>patchFicha('markerSheets',v,{'secret.checkType':'unknown'},'now'));
+ assert.throws(()=>patchFicha('markerSheets',v,{'mission.status':'completed'},'now'));
+ assert.equal(patchFicha('markerSheets',v,{'secret.dc':''},'now').secret.dc,'');
+});
+test('internal mission preserves original stages, metadata and private status',()=>{
+ const v={id:'m',name:'Misión',kind:'mission',mission:{status:'active',stages:[{id:'old',text:'Buscar',done:false,extra:7}],future:true}};
+ const n=patchFicha('markerSheets',v,{'mission.status':'completed','mission.objective':'Encontrar','mission.stages':[{action:'edit',id:'old',patch:{done:true}},{action:'add',id:'new',patch:{text:'Volver',done:false}}]},'now');
+ assert.deepEqual(n.mission.stages,[{id:'old',text:'Buscar',done:true,extra:7},{id:'new',text:'Volver',done:false}]);assert.equal(n.mission.future,true);assert.equal(v.mission.status,'active');
+ assert.throws(()=>patchFicha('markerSheets',v,{'mission.stages':[{action:'edit',id:'old',patch:{done:'true'}}]},'now'));
+});
+test('container currencies, traps and gated loot are editable without altering unrelated data',()=>{
+ const v={id:'c',name:'Cofre',category:'chest',container:{cp:1,gp:3,legacy:true},loot:[{id:'old',name:'Anillo',quantity:1,notes:'',unknown:7}]};
+ const n=patchFicha('markerSheets',v,{'container.gp':25,'container.trapped':true,'container.trapCheck':'perception','container.trapDc':12,'container.disarmDc':15,loot:[{action:'edit',id:'old',patch:{checkType:'investigation',dc:10}}]},'now');
+ assert.equal(n.container.cp,1);assert.equal(n.container.legacy,true);assert.equal(n.container.gp,25);assert.equal(n.container.trapDc,12);assert.equal(n.loot[0].unknown,7);assert.equal(n.loot[0].dc,10);
+ assert.throws(()=>patchFicha('markerSheets',v,{'container.gp':-1},'now'));
+ assert.throws(()=>patchFicha('markerSheets',v,{loot:[{action:'edit',id:'old',patch:{dc:50}}]},'now'));
+ assert.throws(()=>patchFicha('creatures',v,{loot:[{action:'edit',id:'old',patch:{dc:10}}]},'now'));
+});

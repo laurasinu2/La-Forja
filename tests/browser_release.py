@@ -561,6 +561,54 @@ try:
         assert nested_trash == 9
         print("Nested and legacy trash transactions, owner membership and exact restore checked", flush=True)
         assert not errors, errors
+        # The specialised fields are editable from the actual central entity UI.
+        page.evaluate("""async () => {
+          const d=await import('./src/forja-db.mjs'),a=await import('./src/atlas-service.mjs'),db=await d.openForjaDB();
+          try{
+            for(const category of ['secret','mission','chest']){
+              let s=await d.readCandidateProfile(db);
+              await a.createAtlasRecord(db,'a',s.revision,{type:'createMarker',id:'special-marker-'+category,sceneId:'s',name:'Marcador '+category,category,visibility:'dm',position:{x:.4,y:.4}});
+              s=await d.readCandidateProfile(db);
+              await a.createAtlasRecord(db,'a',s.revision,{type:'createMarkerSheet',id:'special-sheet-'+category,sceneId:'s',markerId:'special-marker-'+category,name:'Ficha '+category});
+            }
+          }finally{db.close();}
+        }""")
+        def open_special(category,section):
+            key=__import__("json").dumps(["a","markerSheets","","special-sheet-"+category],separators=(",",":"))
+            page.goto(base+"forja-entities.html?campaign=a&entity="+__import__("urllib.parse",fromlist=["quote"]).quote(key))
+            page.locator("#expandedFields").get_by_text(section,exact=True).click()
+        def save_special():
+            page.locator("#basicSave").click()
+            page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha guardada')")
+        open_special("secret","Secreto")
+        page.locator("#expandedFields").get_by_label("Revelación",exact=True).fill("Puerta oculta")
+        page.locator("#expandedFields").get_by_label("Dificultad del secreto",exact=True).fill("15")
+        page.locator("#expandedFields").get_by_label("Secreto descubierto",exact=True).check()
+        save_special()
+        open_special("secret","Secreto")
+        assert page.locator("#expandedFields").get_by_label("Revelación",exact=True).input_value()=="Puerta oculta"
+        assert page.locator("#expandedFields").get_by_label("Secreto descubierto",exact=True).is_checked()
+        open_special("mission","Misión interna")
+        page.locator("#expandedFields").get_by_label("Estado de la misión",exact=True).select_option("active")
+        page.locator("#expandedFields").get_by_text("Etapas de la misión",exact=True).click()
+        stages=page.locator("#expandedFields details").filter(has=page.get_by_text("Etapas de la misión",exact=True))
+        stages.get_by_role("button",name="Añadir fila").click()
+        stages.get_by_label("Etapa",exact=True).fill("Encontrar la llave")
+        stages.get_by_label("Completada",exact=True).check()
+        save_special()
+        open_special("mission","Etapas de la misión")
+        assert stages.get_by_label("Etapa",exact=True).input_value()=="Encontrar la llave"
+        assert stages.get_by_label("Completada",exact=True).is_checked()
+        open_special("chest","Cofre y tesoro")
+        page.locator("#expandedFields").get_by_label("Oro",exact=True).fill("25")
+        page.locator("#expandedFields").get_by_label("Tiene trampa",exact=True).check()
+        page.locator("#expandedFields").get_by_label("Dificultad para desactivar",exact=True).fill("18")
+        save_special()
+        open_special("chest","Cofre y tesoro")
+        assert page.locator("#expandedFields").get_by_label("Oro",exact=True).input_value()=="25"
+        assert page.locator("#expandedFields").get_by_label("Dificultad para desactivar",exact=True).input_value()=="18"
+        assert not errors, errors
+        print("Specialized internal sheet editors and persistence checked", flush=True)
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
         assert page.locator("a[href='./legacy.html']").count() == 1

@@ -17,7 +17,7 @@ function inputFor(f,value,notify){
  }else{
   input=element(['area','rich'].includes(type)?'textarea':'input');
   if(type==='boolean'){input.type='checkbox';input.checked=value===true;}
-  else if(['number','nonnegative','quantity'].includes(type)){input.type='number';input.step=type==='quantity'?'1':'any';if(type==='quantity')input.min='1';if(type==='nonnegative')input.min='0';input.value=value??(type==='number'?'':type==='quantity'?1:0);}
+  else if(['number','nonnegative','quantity'].includes(type)){input.type='number';input.step=type==='quantity'||f.integer?'1':'any';if(type==='quantity')input.min='1';if(type==='nonnegative')input.min='0';if(f.minValue!==undefined)input.min=String(f.minValue);if(f.maxValue!==undefined)input.max=String(f.maxValue);input.value=value??(type==='number'?'':type==='quantity'?1:0);}
   else{input.value=value??'';input.maxLength=f.max||100000;if(type==='color')input.placeholder='#6b7f8f';}
  }
  input.addEventListener('input',notify);input.addEventListener('change',notify);label.append(input);
@@ -29,7 +29,7 @@ export function renderExpanded(host,kind,data,changed){
  function group(title){const details=element('details'),summary=element('summary',title),body=element('div');details.append(summary,body);host.append(details);return {details,body};}
  const groups=new Map();
  function section(f){
-  const key=f.type==='rows'?f.label:f.key.startsWith('personality.')?'Personalidad':f.key.startsWith('stats.')?'Estadísticas':'Ficha general';
+  const key=f.type==='rows'?f.label:f.key.startsWith('personality.')?'Personalidad':f.key.startsWith('stats.')?'Estadísticas':f.key.startsWith('secret.')?'Secreto':f.key.startsWith('mission.')?'Misión interna':f.key.startsWith('container.')?'Cofre y tesoro':'Ficha general';
   if(!groups.has(key)){const g=group(key);if(key==='Ficha general')g.details.open=true;groups.set(key,g.body);}return groups.get(key);
  }
  for(const f of fields){

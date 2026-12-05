@@ -16,6 +16,16 @@ const list=(key,label,columns)=>({key,label,type:'rows',columns});
 const vendor=list('vendorItems','Inventario comercial',[txt('name','Artículo',160),field('priceAmount','Precio','nonnegative'),choice('currency','Moneda',currency),area('description','Descripción')]);
 const loot=list('loot','Botín',[txt('name','Objeto',160),field('quantity','Cantidad','quantity'),area('notes','Notas',500)]);
 const notes=(key,label)=>list(key,label,[area('text','Texto')]);
+const checkTypes=[['','Sin tirada'],['perception','Percepción'],['investigation','Investigación'],['arcana','Arcana'],['history','Historia'],['nature','Naturaleza'],['religion','Religión'],['medicine','Medicina'],['survival','Supervivencia'],['insight','Perspicacia'],['other','Otra prueba']];
+const dc=(key,label)=>({...field(key,label,'number'),minValue:0,maxValue:40,integer:true});
+const specialLoot=list('loot','Botín',[...loot.columns,choice('checkType','Prueba para obtenerlo',checkTypes),dc('dc','Dificultad del botín')]);
+function markerSheetFields(data){
+ const kind=data.kind||({secret:'secret',mission:'mission',treasure:'container',chest:'container'}[data.category]);
+ if(kind==='secret')return [area('secret.reveal','Revelación'),area('secret.clues','Pistas'),choice('secret.checkType','Prueba del secreto',checkTypes),dc('secret.dc','Dificultad del secreto'),area('secret.success','Resultado del éxito'),area('secret.failure','Resultado del fallo'),field('secret.discovered','Secreto descubierto','boolean')];
+ if(kind==='mission')return [choice('mission.status','Estado de la misión',[['notStarted','No iniciada'],['active','Activa'],['completed','Completada'],['failed','Fallida']]),txt('mission.giver','Otorgante',500),area('mission.objective','Objetivo principal'),area('mission.secondary','Objetivos secundarios'),area('mission.reward','Recompensa'),area('mission.notes','Notas de misión'),list('mission.stages','Etapas de la misión',[area('text','Etapa',500),field('done','Completada','boolean')])];
+ if(kind==='container')return [...[['cp','Cobre'],['sp','Plata'],['gp','Oro'],['pp','Platino']].map(([key,label])=>field('container.'+key,label,'nonnegative')),field('container.locked','Cerrado con llave','boolean'),dc('container.lockDc','Dificultad de apertura'),txt('container.key','Llave',500),field('container.trapped','Tiene trampa','boolean'),choice('container.trapCheck','Prueba de trampa',checkTypes),dc('container.trapDc','Dificultad para detectar'),area('container.trapEffect','Efecto de la trampa'),dc('container.disarmDc','Dificultad para desactivar')];
+ return [];
+}
 export function fichaFields(kind,data){
  const base=[txt('name','Nombre',500)];
  if(kind==='entries'){
@@ -26,7 +36,7 @@ export function fichaFields(kind,data){
   if(data.type==='things')for(const [k,l] of [['location','Localización'],['lore','Historia y saber'],['abilities','Propiedades']])fields.push(notes('thingDetails.'+k,l));
   return fields;
  }
- if(['characters','creatures','markerSheets'].includes(kind))return [...base,txt('type','Tipo / linaje',100),txt('tags','Etiquetas',300),area('description','Descripción'),choice('disposition','Actitud',[['neutral','Neutral'],['ally','Aliado'],['enemy','Enemigo']]),area('communication','Comunicación',3000),...personality,...stats,...['modifiers','abilities','combatStyle','nonAggression','actions','reactions','notes'].map((k,i)=>area(k,['Modificadores','Habilidades','Estilo de combate','No agresión','Acciones','Reacciones','Notas DM'][i])),loot,...(kind==='markerSheets'?[vendor]:[])];
+ if(['characters','creatures','markerSheets'].includes(kind))return [...base,txt('type','Tipo / linaje',100),txt('tags','Etiquetas',300),area('description','Descripción'),choice('disposition','Actitud',[['neutral','Neutral'],['ally','Aliado'],['enemy','Enemigo']]),area('communication','Comunicación',3000),...personality,...stats,...['modifiers','abilities','combatStyle','nonAggression','actions','reactions','notes'].map((k,i)=>area(k,['Modificadores','Habilidades','Estilo de combate','No agresión','Acciones','Reacciones','Notas DM'][i])),kind==='markerSheets'?specialLoot:loot,...(kind==='markerSheets'?[vendor,...markerSheetFields(data)]:[])];
  if(kind==='organisations')return [...base,area('description','Descripción'),txt('headquarters','Sede',500),area('goals','Objetivos'),area('attitude','Relación / actitud',1000),area('notes','Notas DM')];
  if(kind==='creatureCategories')return [...base,field('color','Color','color')];
  if(kind==='organisation.members')return [txt('role','Cargo',140)];
@@ -46,7 +56,7 @@ function setField(data,key,value){
 function checked(f,v){
  if(f.type==='boolean'){check(typeof v==='boolean','Invalid boolean');return v;}
  if(['number','nonnegative','quantity'].includes(f.type)){
-  check((f.type==='number'&&v==='')||(typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=100000000&&(f.type==='number'||v>=0)&&(f.type!=='quantity'||Number.isInteger(v)&&v>=1)),'Invalid number: '+f.label);return v;
+  check((f.type==='number'&&v==='')||(typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=100000000&&(f.type==='number'||v>=0)&&(f.type!=='quantity'||Number.isInteger(v)&&v>=1)&&(f.minValue===undefined||v>=f.minValue)&&(f.maxValue===undefined||v<=f.maxValue)&&(!f.integer||Number.isInteger(v))),'Invalid number: '+f.label);return v;
  }
  if(f.type==='traits'){check(Array.isArray(v)&&v.length<=20&&new Set(v).size===v.length&&v.every(x=>TRAITS.includes(x)),'Invalid traits');return [...v];}
  check(typeof v==='string'&&v.length<=(f.max||100000),'Invalid text: '+f.label);
