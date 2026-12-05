@@ -1,3 +1,4 @@
+import {mountRichEditor} from './rich-description.mjs';
 import {fichaFields,getField,TRAITS} from './ficha-model.mjs';
 function element(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
 function button(text,fn){const b=element('button',text);b.type='button';b.onclick=fn;return b;}
@@ -32,7 +33,9 @@ export function renderExpanded(host,kind,data,changed){
   if(!groups.has(key)){const g=group(key);if(key==='Ficha general')g.details.open=true;groups.set(key,g.body);}return groups.get(key);
  }
  for(const f of fields){
+  if(f.type==='rich')continue;
   const body=section(f),original=getField(data,f.key);
+  if(f.type==='richHtml'){let edited=false;const control=mountRichEditor(body,data,()=>{edited=true;changed();});readers.push(patch=>{if(edited)patch[f.key]=control.read();});continue;}
   if(f.type!=='rows'){
    let edited=false;const control=inputFor(f,original,()=>{edited=true;changed();});
    body.append(control.label);if(f.type==='rich')body.append(element('p','Se conserva la descripción enriquecida original si no modificas este campo. Editarlo sustituye el formato anterior por texto seguro.'));

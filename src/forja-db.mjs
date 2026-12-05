@@ -191,13 +191,13 @@ export async function updateRecord(db,key,expectedRevision,value){
 }
 // Revert latest edit only; append a new revision, never delete history.
 export async function undoLatest(db,campaignId,expectedRevision){
- return run(db,['meta','records','revisions'],'readwrite',async tx=>{
+ return run(db,['meta','records','revisions','media'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),records=tx.objectStore('records');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const last=await req(history.get(head.revision));
   insist(last?.kind==='edit'&&last.campaignId===campaignId,'No latest edit for this campaign');
   const revision=head.revision+1;
-  records.put(last.before);history.add({revision,kind:'undo',campaignId,undoes:last.revision,at:Date.now()});
+  records.put(last.before);for(const id of last.addedMedia||[])tx.objectStore('media').delete(id);history.add({revision,kind:'undo',campaignId,undoes:last.revision,at:Date.now()});
   meta.put({...head,revision});return revision;
  });
 }
@@ -532,5 +532,21 @@ export async function writeOrganisation(db,campaignId,revision,campaign,orgId){
   for(const r of changed)records.put(parts.records.find(n=>equal(n.key,r.key)));
   for(const r of added)records.add(r);
   campaigns.put(next);const nextRevision=revision+1;history.add({revision:nextRevision,kind:'organisationStructure',campaignId,before,beforeRecords:changed,addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
+ });
+}
+
+/* Atomic portrait update. Original and shared binaries are retained. */
+export async function writeFichaImage(db,key,revision,imageId,media=null){
+ insist(Array.isArray(key)&&key.length===4&&['entries','characters','creatures','creatureCategories','organisations','markerSheets','organisation.objects','players'].includes(key[1])&&typeof imageId==='string','Invalid portrait target');
+ if(media)insist(media.id===imageId&&media.blob instanceof Blob&&media.blob.size>0&&media.index?.id===imageId&&media.index.path==='media/'+imageId&&media.sha256===await hashBlob(media.blob),'Invalid image');
+ return run(db,['meta','records','media','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),records=tx.objectStore('records'),images=tx.objectStore('media'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
+  const before=await req(records.get(key));insist(before,'Unknown ficha');
+  if(media){
+   insist(!(await req(images.getKey(imageId))),'Duplicate image ID');const all=await req(images.getAll());const order=all.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;images.add({...media,order});
+  }else if(imageId)insist(await req(images.getKey(imageId))!==undefined,'Unknown image');
+  const value={...before.value,imageId};records.put({...before,value});
+  const next=revision+1;history.add({revision:next,kind:'edit',campaignId:before.campaignId,key,before,addedMedia:media?[media.id]:[],at:Date.now()});meta.put({...head,revision:next});return next;
  });
 }

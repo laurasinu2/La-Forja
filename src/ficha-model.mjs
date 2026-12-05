@@ -1,3 +1,4 @@
+import {richDocument} from './rich-description.mjs';
 /* Explicit field-level edits. Untouched fields and embedded row IDs survive. */
 const check=(v,m)=>{if(!v)throw Error(m);};
 const own=(o,k)=>Object.hasOwn(o,k);
@@ -18,7 +19,7 @@ const notes=(key,label)=>list(key,label,[area('text','Texto')]);
 export function fichaFields(kind,data){
  const base=[txt('name','Nombre',500)];
  if(kind==='entries'){
-  const fields=[...base,field('richText','Descripción (sustitución explícita por texto)','rich',100000),area('communication','Comunicación',3000),...personality,vendor,notes('journal','Diario de la ficha')];
+  const fields=[...base,field('richText','Descripción (sustitución explícita por texto)','rich',100000),field('richHtml','Descripción enriquecida','richHtml',400000),area('communication','Comunicación',3000),...personality,vendor,notes('journal','Diario de la ficha')];
   if(data.type==='locations')fields.push(list('obtainableItems','Objetos disponibles',[txt('name','Objeto',160),choice('rarity','Rareza',rarities),area('how','Cómo obtenerlo')]));
   else fields.push(notes('consumables','Consumibles'));
   if(data.type==='creatures')fields.push(...stats.filter(f=>f.key!=='stats.proficiency'));
@@ -81,10 +82,13 @@ function rows(old,f,ops,now){
 }
 export function patchFicha(kind,data,patch,now){
  check(plain(data)&&plain(patch)&&typeof now==='string','Invalid edit');
+ check(!(own(patch,'richText')&&own(patch,'richHtml')),'Conflicting description formats');
  const next=structuredClone(data),fields=fichaFields(kind,data);
  for(const [k,v] of Object.entries(patch)){
   const f=fields.find(x=>x.key===k);check(f,'Field not editable: '+k);
-  if(f.type==='rich'){
+  if(f.type==='richHtml'){
+   const rich=richDocument(v);next.descriptionHtml=rich.html;next.descriptionMarkdown=rich.markdown;if(own(data,'description'))next.description=rich.markdown;
+  }else if(f.type==='rich'){
    const text=checked(f,v);next.descriptionMarkdown=text;next.descriptionHtml=htmlText(text);if(own(data,'description'))next.description=text;
   }else if(f.type==='rows')setField(next,k,rows(getField(data,k),f,v,now));
   else setField(next,k,checked(f,v));

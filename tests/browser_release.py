@@ -339,6 +339,48 @@ try:
         assert "Aprendiz" in page.locator("#orgStructure").inner_text()
         assert not errors, errors
         print("Organisation child transactions, undo and rank editor checked", flush=True)
+        rich_checks=page.evaluate("""async () => {
+          const m=await import('./src/rich-description.mjs');
+          const html='<h2>Historia</h2><p><strong>Valle</strong> y <em>bosque</em></p><ul><li>Ruta</li></ul><a href="javascript:alert(1)" onclick="alert(1)">Malo</a><script>alert(1)</script><img src="https://invalid.example/a"><svg onload="alert(1)"></svg>';
+          const r=m.richDocument(html);
+          if(!r.html.includes('<strong>Valle</strong>')||!r.markdown.includes('**Valle**')||!r.markdown.includes('- Ruta')||/javascript:|onclick|<script|<img|<svg/.test(r.html))throw Error('Rich sanitization failed');
+          const clean=m.cleanRich('<p>Texto <a href="https://example.com">link</a></p>');
+          if(!clean.html.includes('https://example.com/')||!clean.html.includes('noopener'))throw Error('Link sanitization failed');
+          return true;
+        }""")
+        assert rich_checks
+        page.goto(base + "forja-entities.html?campaign=a&entity=" + '%5B%22a%22%2C%22entries%22%2C%22%22%2C%22l%22%5D')
+        rich = page.get_by_role("textbox",name="Descripción enriquecida",exact=True)
+        rich.fill("Historia del puerto")
+        rich.press("Control+a")
+        page.get_by_role("button",name="Negrita",exact=True).click()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#basicSave").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha guardada')")
+        page.reload()
+        rich.wait_for(state="visible")
+        assert rich.locator("b,strong").inner_text() == "Historia del puerto"
+        assert "**Historia del puerto**" in page.locator("#raw").text_content()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#basicUndo").click()
+        page.wait_for_function("!document.querySelector('.f-rich-editor').textContent.includes('Historia del puerto')")
+        png = __import__("base64").b64decode(page.evaluate("""() => {const c=document.createElement('canvas');c.width=16;c.height=16;c.getContext('2d').fillRect(0,0,16,16);return c.toDataURL('image/png').split(',')[1]}"""))
+        page.locator("#fichaImageFile").set_input_files({"name":"portrait.png","mimeType":"image/png","buffer":png})
+        page.locator("#fichaImageSave").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Imagen guardada')")
+        page.locator("#fichaImagePreview").wait_for(state="visible")
+        page.reload()
+        page.locator("#fichaImagePreview").wait_for(state="visible")
+        assert page.locator("#fichaImagePreview").evaluate("(im) => im.naturalWidth") == 16
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#fichaImageRemove").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Imagen guardada')")
+        assert page.locator("#fichaImagePreview").is_hidden()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#basicUndo").click()
+        page.locator("#fichaImagePreview").wait_for(state="visible")
+        assert not errors, errors
+        print("Rich description sanitation, formatting, image persistence and undo checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
