@@ -337,11 +337,12 @@ export async function undoAgenda(db,campaignId,expectedRevision){
 }
 
 export async function undoAtlas(db,campaignId,expectedRevision){
- return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+ return run(db,['meta','campaigns','records','revisions','media'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const last=await req(history.get(head.revision));insist(last?.kind==='atlas'&&last.campaignId===campaignId,'No latest Atlas edit for this campaign');
   const revision=head.revision+1;tx.objectStore('campaigns').put(last.before);for(const r of last.beforeRecords||[])tx.objectStore('records').put(r);
+  for(const key of last.addedKeys||[])tx.objectStore('records').delete(key);for(const id of last.addedMedia||[])tx.objectStore('media').delete(id);
   history.add({revision,kind:'undoAtlas',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
@@ -418,5 +419,40 @@ export async function restoreEmptyMedia(db,expectedRevision,repairs){
    media.put(after);
   }
   const revision=head.revision+1;history.add({revision,kind:'recoverEmptyMedia',ids:[...seen],at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+
+/* Narrow structural writer: one new scene or marker, optionally one new image. */
+export function validateAtlasAppend(before,old,next,all,ref){
+ insist(before.id===next.id&&ref.campaignId===before.id&&['scenes','markers'].includes(ref.kind),'Invalid Atlas append');
+ const key=JSON.stringify([ref.campaignId,ref.kind,ref.owner||'',ref.id]),map=new Map(all.map(r=>[JSON.stringify(r.key),r])),added=map.get(key);
+ insist(added&&all.length===old.length+1&&map.size===all.length&&!old.some(r=>JSON.stringify(r.key)===key),'Expected one new record');
+ const collections=copy(before.collections),changed=[];
+ if(ref.kind==='scenes'){insist(!ref.owner&&Object.values(added.children).every(x=>x.length===0),'Invalid scene record');collections['atlas.scenes']??=[];collections['atlas.scenes'].push(ref.id);}
+ else insist(ref.owner&&Object.keys(added.children).length===0,'Invalid marker record');
+ for(const r of old){
+  const expected=copy(r);
+  if(ref.kind==='markers'&&r.kind==='scenes'&&r.id===ref.owner){expected.children.markers??=[];expected.children.markers.push(ref.id);changed.push(r);}
+  insist(equal(expected,map.get(JSON.stringify(r.key))),'Existing record modified');
+ }
+ insist(ref.kind!=='markers'||changed.length===1,'Missing marker owner');
+ insist(equal(collections,next.collections)&&equal(before.preferences,next.preferences)&&equal(before.playState,next.playState),'Unexpected campaign change');
+ const a=copy(before.value),b=copy(next.value);delete a.forjaEntities;delete b.forjaEntities;if(!own(a,'atlas')&&equal(b.atlas,{}))delete b.atlas;
+ insist(equal(a,b),'Unexpected campaign fields');
+ return {added,changed};
+}
+export async function appendAtlasRecord(db,campaignId,revision,campaign,ref,media=null){
+ const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
+ if(media){insist(ref.kind==='scenes'&&media.blob instanceof Blob&&media.blob.size>0&&media.sha256===await hashBlob(media.blob)&&media.index?.id===media.id&&media.index.path==='media/'+media.id,'Invalid new media');}
+ return run(db,['meta','campaigns','records','media','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),images=tx.objectStore('media'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const old=await req(records.index('byCampaign').getAll(campaignId)),{added,changed}=validateAtlasAppend(before,old,next,parts.records,ref);
+  if(media){insist(added.value.imageId===media.id&&!(await req(images.getKey(media.id))),'Invalid image identity');const existing=await req(images.getAll());const order=existing.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;images.add({...media,order});}
+  for(const id of imageRefs(added.value))insist(await req(images.getKey(id))!==undefined,'Missing image');
+  for(const r of changed)records.put(parts.records.find(x=>equal(x.key,r.key)));
+  records.add(added);campaigns.put(next);const nextRevision=revision+1;
+  history.add({revision:nextRevision,kind:'atlas',campaignId,before,beforeRecords:changed,addedKeys:[added.key],addedMedia:media?[media.id]:[],at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
  });
 }

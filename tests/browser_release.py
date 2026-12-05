@@ -66,6 +66,17 @@ try:
           const bitmap=await createImageBitmap(frame.frame);ctx.drawImage(bitmap,0,0);bitmap.close();URL.revokeObjectURL(url);
           check(ctx.getImageData(25,50,1,1).data[0]===255,'revealed pixel');
           check([...ctx.getImageData(75,50,1,1).data].join(',')==='0,0,0,255','covered pixel redacted');
+          // Create a new image and scene, then undo without touching existing media.
+          const prior=s;
+          const created=await atlas.createAtlasRecord(db,'a',s.revision,{type:'createScene',id:'child',name:'Ciudad nueva',parentId:'s'},new File([blob],'new-map.png',{type:'image/png'}));
+          s=await dbm.readCandidateProfile(db);const child=s.profile.campaigns[0].atlas.scenes.find(x=>x.id==='child');
+          check(child.parentSceneId==='s'&&child.fogBase==='covered'&&child.imageId,'new scene saved');
+          check(await dbm.hashBlob((await dbm.readCandidateMedia(db,child.imageId)).blob)===await dbm.hashBlob(blob),'new map bytes preserved');
+          await dbm.undoAtlas(db,'a',created.revision);s=await dbm.readCandidateProfile(db);
+          check(dbm.equal(s.profile,prior.profile)&&!(await dbm.readCandidateMedia(db,child.imageId)),'undo scene and new media');
+          const mark=await atlas.createAtlasRecord(db,'a',s.revision,{type:'createMarker',id:'newmarker',sceneId:'s',name:'Taberna',category:'tavern',visibility:'dm',entryId:'l',position:{x:.1,y:.3}});
+          s=await dbm.readCandidateProfile(db);check(s.profile.campaigns[0].atlas.scenes[0].markers[0].primaryEntryId==='l','new linked marker saved');
+          await dbm.undoAtlas(db,'a',mark.revision);s=await dbm.readCandidateProfile(db);check(dbm.equal(s.profile,prior.profile),'undo linked marker');
           const checked=await zip.verifiedExport(db),parsed=await zip.parseBackup(checked);
           check(dbm.equal(parsed.profile,s.profile),'verified export after changes');
           check((await zip.verifyCurrent(db)).revision===s.revision,'current integrity');
@@ -153,6 +164,20 @@ try:
         page.locator("#projectStop").click()
         assert not errors, errors
         print("Lighting controls, persistence, popup, revoked token and campaign isolation checked", flush=True)
+        page.locator("#campaign").select_option("a")
+        wait_map()
+        page.locator("#authorToggle").click()
+        page.locator("#newMarkerName").fill("Marcador de prueba")
+        page.locator("#newMarkerEntry").select_option("l")
+        page.locator("#markerCreate button").click()
+        page.locator("#map").click(position={"x": 20, "y": 20})
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        assert "Marcador de prueba" in page.locator("#marker-list").inner_text()
+        page.locator("#newSceneName").fill("Escena de prueba")
+        page.locator("#sceneCreate button").first.click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        assert page.locator("#scene option:checked").inner_text() == "Escena de prueba"
+        assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
         assert page.locator("a[href='./legacy.html']").count() == 1

@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-16a";
+const CACHE = "forja-narrador-candidate-16c-atlas";
 const ASSETS = [
   "./",
   "./index.html",
@@ -20,6 +20,7 @@ const ASSETS = [
   "./src/agenda-service.mjs",
   "./src/agenda.mjs",
   "./src/atlas-candidate.css",
+  "./src/atlas-authoring.mjs",
   "./src/atlas-model.mjs",
   "./src/atlas-service.mjs",
   "./src/backup-zip.mjs",
