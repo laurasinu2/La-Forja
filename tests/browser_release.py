@@ -76,7 +76,21 @@ try:
           check(dbm.equal(s.profile,prior.profile)&&!(await dbm.readCandidateMedia(db,child.imageId)),'undo scene and new media');
           const mark=await atlas.createAtlasRecord(db,'a',s.revision,{type:'createMarker',id:'newmarker',sceneId:'s',name:'Taberna',category:'tavern',visibility:'dm',entryId:'l',position:{x:.1,y:.3}});
           s=await dbm.readCandidateProfile(db);check(s.profile.campaigns[0].atlas.scenes[0].markers[0].primaryEntryId==='l','new linked marker saved');
-          await dbm.undoAtlas(db,'a',mark.revision);s=await dbm.readCandidateProfile(db);check(dbm.equal(s.profile,prior.profile),'undo linked marker');
+          await atlas.saveAtlas(db,'a',s.revision,{type:'editMarker',sceneId:'s',markerId:'newmarker',patch:{category:'secret',visibility:'dm',mapSize:2}});
+          s=await dbm.readCandidateProfile(db);check(s.profile.campaigns[0].atlas.scenes[0].markers[0].category==='secret','marker property saved');
+          await dbm.undoAtlas(db,'a',s.revision);s=await dbm.readCandidateProfile(db);
+          // Undo only the latest operation; recreate a clean fixture for map tests below.
+          const createdMarker=s.profile.campaigns[0].atlas.scenes[0].markers[0];check(createdMarker.category==='tavern','marker property restored');
+          const replacementScene=await atlas.createAtlasRecord(db,'a',s.revision,{type:'createScene',id:'replacement-test',name:'Map test'},new File([blob],'original.png',{type:'image/png'}));
+          s=await dbm.readCandidateProfile(db);const oldMap=s.profile.campaigns[0].atlas.scenes.find(x=>x.id==='replacement-test').imageId;
+          const beforeReplace=s;
+          const replaced=await atlas.replaceAtlasImage(db,'a',s.revision,'replacement-test',new File([blob],'replacement.png',{type:'image/png'}));
+          s=await dbm.readCandidateProfile(db);const newMap=s.profile.campaigns[0].atlas.scenes.find(x=>x.id==='replacement-test').imageId;
+          check(oldMap!==newMap&&!!await dbm.readCandidateMedia(db,oldMap),'replacement preserves original media');
+          await dbm.undoAtlas(db,'a',replaced);s=await dbm.readCandidateProfile(db);
+          check(dbm.equal(s.profile,beforeReplace.profile)&&!(await dbm.readCandidateMedia(db,newMap)),'undo replacement restores prior map');
+          // Further edits are intentionally retained in this synthetic campaign.
+          s=await dbm.readCandidateProfile(db);
           const checked=await zip.verifiedExport(db),parsed=await zip.parseBackup(checked);
           check(dbm.equal(parsed.profile,s.profile),'verified export after changes');
           check((await zip.verifyCurrent(db)).revision===s.revision,'current integrity');

@@ -456,3 +456,25 @@ export async function appendAtlasRecord(db,campaignId,revision,campaign,ref,medi
   history.add({revision:nextRevision,kind:'atlas',campaignId,before,beforeRecords:changed,addedKeys:[added.key],addedMedia:media?[media.id]:[],at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
  });
 }
+
+export async function writeAtlasImage(db,campaignId,revision,campaign,sceneId,media){
+ insist(campaign.id===campaignId&&media.blob instanceof Blob&&media.blob.size>0&&media.sha256===await hashBlob(media.blob)&&media.index?.id===media.id&&media.index.path==='media/'+media.id,'Invalid map image');
+ const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
+ return run(db,['meta','campaigns','records','media','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),images=tx.objectStore('media'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before&&equal(before,next),'Unexpected campaign change');
+  const old=await req(records.index('byCampaign').getAll(campaignId)),map=new Map(parts.records.map(r=>[JSON.stringify(r.key),r]));
+  insist(old.length===map.size,'Unexpected record count');
+  let prior,replacement;
+  for(const r of old){
+   const n=map.get(JSON.stringify(r.key));insist(n,'Missing record');
+   if(r.kind==='scenes'&&r.id===sceneId){const expected=copy(r);for(const k of ['imageId','imageName','imageType','imageWidth','imageHeight','rotationQuarterTurns'])expected.value[k]=n.value[k];insist(equal(expected,n)&&n.value.imageId===media.id,'Unexpected scene change');prior=r;replacement=n;}
+   else insist(equal(r,n),'Existing record modified');
+  }
+  insist(prior&&!(await req(images.getKey(media.id))),'Invalid image identity');
+  const existing=await req(images.getAll()),order=existing.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;
+  images.add({...media,order});records.put(replacement);const nextRevision=revision+1;
+  history.add({revision:nextRevision,kind:'atlas',campaignId,before,beforeRecords:[prior],addedMedia:[media.id],at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
+ });
+}

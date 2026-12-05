@@ -43,3 +43,42 @@ export function renameAtlas(c,op){
  }else throw Error('Unknown rename');
  return next;
 }
+
+export function editMarker(campaign,op){
+ const c=structuredClone(campaign),s=find(c.atlas?.scenes,op.sceneId),m=find(s?.markers,op.markerId);check(m,'Unknown marker');
+ const p=op.patch||{};
+ check(Object.keys(p).every(k=>['category','visibility','disposition','mapSize','unlockEventId','targetSceneId'].includes(k)),'Unsupported marker field');
+ if(Object.hasOwn(p,'category')){check(Object.hasOwn(MARKER_TYPES,p.category),'Invalid category');if(p.category!==m.category){m.category=p.category;m.icon=MARKER_TYPES[p.category];}}
+ if(Object.hasOwn(p,'visibility')){check(['dm','visible','discovered'].includes(p.visibility),'Invalid visibility');m.visibility=p.visibility;}
+ if(Object.hasOwn(p,'disposition')){check(['neutral','ally','enemy'].includes(p.disposition),'Invalid disposition');m.disposition=p.disposition;}
+ if(Object.hasOwn(p,'mapSize')){check(Number.isFinite(p.mapSize)&&p.mapSize>=.25&&p.mapSize<=8,'Invalid size');m.mapSize=p.mapSize;}
+ for(const [key,list] of [['unlockEventId',c.history?.events],['targetSceneId',c.atlas?.scenes]]){
+  if(Object.hasOwn(p,key)){check(typeof p[key]==='string'&&(!p[key]||find(list,p[key])||p[key]===m[key]),'Unknown reference');m[key]=p[key];}
+ }
+ if(c.forjaEntities){
+  const profile={activeCampaignId:c.id,campaigns:[c]},registry=buildRegistry(profile),derived=legacyExtensions(profile,c.id,registry).document;
+  const key=entityKey({campaignId:c.id,kind:'markers',owner:s.id,id:m.id}),d=c.forjaEntities;
+  if(Object.hasOwn(p,'targetSceneId')){
+   // Replace only the specific derived link; independently authored relations survive.
+   d.relations=d.relations.filter(r=>!(entityKey(r.from)===key&&r.type==='acceso'&&r.id.startsWith('["legacy","acceso",')));
+   const ids=new Set(d.relations.map(r=>r.id));
+   for(const r of derived.relations)if(entityKey(r.from)===key&&r.type==='acceso'&&!ids.has(r.id))d.relations.push(r);
+  }
+  for(const a of d.appearances||[])if(a.legacyMarker&&entityKey(a.legacyMarker)===key){
+   if(Object.hasOwn(p,'visibility'))a.visibility=m.visibility==='dm'?'dm':m.visibility==='visible'?'public':'discovered';
+   if(Object.hasOwn(p,'unlockEventId')){a.unlockEventId=m.unlockEventId;a.mode=m.unlockEventId?'conditional':'manual';}
+  }
+  c.forjaEntities=validateCampaignDocument(registry,c.id,d);
+ }
+ return c;
+}
+export function replaceSceneImage(campaign,sceneId,media){
+ const c=structuredClone(campaign),s=find(c.atlas?.scenes,sceneId);check(s,'Unknown scene');
+ check(s.sourceType!=='dungeon'&&!s.mapProject,'Edit the dungeon project separately');
+ check(!c.forjaCombat?.active||c.forjaCombat.sceneId!==sceneId,'Finish combat before replacing its map');
+ check(typeof media?.id==='string'&&media.id&&media.id!==s.imageId&&typeof media.name==='string'&&typeof media.type==='string'&&Number.isInteger(media.width)&&media.width>0&&Number.isInteger(media.height)&&media.height>0,'Invalid image');
+ const geometry=(s.markers||[]).length||(s.objects||[]).length||(s.fogStrokes||[]).length||(s.fogZones||[]).length||(s.forjaLighting?.lights||[]).length||(s.forjaLighting?.walls||[]).length||(c.forjaAtlas?.tokens||[]).some(t=>t.sceneId===sceneId)||(c.forjaEntities?.appearances||[]).some(a=>a.scene?.id===sceneId&&a.position);
+ if(geometry&&s.imageId)check(s.imageWidth>0&&s.imageHeight>0&&Math.abs(media.width/media.height/(s.imageWidth/s.imageHeight)-1)<.01,'Map proportions differ; preserve geometry by choosing the same aspect ratio');
+ Object.assign(s,{imageId:media.id,imageName:media.name,imageType:media.type,imageWidth:media.width,imageHeight:media.height,rotationQuarterTurns:0});
+ return c;
+}

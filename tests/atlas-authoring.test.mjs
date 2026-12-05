@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planAtlasCreate,renameAtlas} from '../src/atlas-authoring.mjs';
+import {planAtlasCreate,renameAtlas,editMarker,replaceSceneImage} from '../src/atlas-authoring.mjs';
 import {splitProfile,joinProfile,validateAtlasAppend} from '../src/forja-db.mjs';
 import {campaignDocument} from '../src/entity-service.mjs';
 const source=()=>({activeCampaignId:'c',campaigns:[{id:'c',entries:[{id:'e',name:'Taberna',type:'locations'}],atlas:{currentSceneId:'s',scenes:[{id:'s',name:'Mundo',imageId:'old',markers:[{id:'m',name:'Puerto',x:.3,y:.4,extra:'keep'}],fogStrokes:[{x:.2,y:.4,mode:'reveal',radius:.1}],extra:true}]}},{id:'other',entries:[]}]});
@@ -11,3 +11,22 @@ test('marker append touches only owner child list and creates legacy links',()=>
 test('reject invalid parent, destination, duplicate ID and wrong coordinates',()=>{const p=source();assert.throws(()=>planAtlasCreate(p,'c',{type:'createScene',id:'s',name:'X'},'now'));assert.throws(()=>planAtlasCreate(p,'c',{type:'createScene',id:'new',name:'X',parentId:'missing'},'now'));const m={type:'createMarker',sceneId:'s',id:'new',name:'X',category:'poi',visibility:'dm',position:{x:.4,y:.4}};assert.throws(()=>planAtlasCreate(p,'c',{...m,targetSceneId:'missing'},'now'));assert.throws(()=>planAtlasCreate(p,'c',{...m,position:{x:1.1,y:.3}},'now'));});
 test('writer rejects unrelated modifications',()=>{const p=source(),n=planAtlasCreate(p,'c',{type:'createScene',id:'new',name:'X'},'now');n.profile.campaigns[0].atlas.scenes[0].name='changed';assert.throws(()=>validate(p,n));});
 test('renaming preserves old marker unknown fields and links',()=>{const p=source().campaigns[0],n=renameAtlas(p,{type:'renameMarker',sceneId:'s',markerId:'m',name:'Nuevo',alias:'Otro'});assert.deepEqual(n.atlas.scenes[0].markers[0],{...p.atlas.scenes[0].markers[0],name:'Nuevo',alias:'Otro'});assert.equal(p.atlas.scenes[0].markers[0].name,'Puerto');});
+
+test('marker properties preserve unknown data and reject arbitrary changes',()=>{
+ const p=source().campaigns[0],n=editMarker(p,{sceneId:'s',markerId:'m',patch:{category:'secret',visibility:'dm',mapSize:2,disposition:'enemy'}});
+ assert.equal(n.atlas.scenes[0].markers[0].extra,'keep');assert.equal(n.atlas.scenes[0].markers[0].icon,'✦');assert.equal(n.atlas.scenes[0].markers[0].mapSize,2);
+ assert.throws(()=>editMarker(p,{sceneId:'s',markerId:'m',patch:{id:'other'}}));assert.throws(()=>editMarker(p,{sceneId:'s',markerId:'m',patch:{targetSceneId:'missing'}}));
+});
+test('editing destination synchronizes only derived access links',()=>{
+ const p=source();p.campaigns[0].atlas.scenes.push({id:'s2',name:'Otro',markers:[]});
+ p.campaigns[0].atlas.scenes[0].markers[0].targetSceneId='s2';p.campaigns[0].forjaEntities=campaignDocument(p,'c').document;
+ const n=editMarker(p.campaigns[0],{sceneId:'s',markerId:'m',patch:{targetSceneId:''}});
+ assert.equal(n.forjaEntities.relations.filter(r=>r.type==='acceso').length,0);assert.equal(p.campaigns[0].forjaEntities.relations.length,1);
+});
+test('replacement preserves geometry and rejects differing aspect ratio',()=>{
+ const p=source().campaigns[0],s=p.atlas.scenes[0];s.imageWidth=100;s.imageHeight=100;
+ const media={id:'new',name:'map.png',type:'image/png',width:200,height:200},n=replaceSceneImage(p,'s',media);
+ assert.deepEqual(n.atlas.scenes[0].markers,s.markers);assert.deepEqual(n.atlas.scenes[0].fogStrokes,s.fogStrokes);assert.equal(s.imageId,'old');assert.equal(n.atlas.scenes[0].imageId,'new');
+ assert.throws(()=>replaceSceneImage(p,'s',{...media,width:300}));
+ s.sourceType='dungeon';assert.throws(()=>replaceSceneImage(p,'s',media));
+});

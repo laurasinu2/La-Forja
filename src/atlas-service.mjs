@@ -1,12 +1,12 @@
-import {readCandidateProfile,writeNarrativeCampaign,appendAtlasRecord,hashBlob} from './forja-db.mjs';
+import {readCandidateProfile,writeNarrativeCampaign,appendAtlasRecord,hashBlob,writeAtlasImage} from './forja-db.mjs';
 import {campaignDocument,validateCampaignDocument} from './entity-service.mjs';
-import {planAtlasCreate,renameAtlas} from './atlas-authoring.mjs';
+import {planAtlasCreate,renameAtlas,editMarker,replaceSceneImage} from './atlas-authoring.mjs';
 import {planAtlas} from './atlas-model.mjs';
 export async function saveAtlas(db,campaignId,revision,operation){
  const snapshot=await readCandidateProfile(db);if(snapshot.revision!==revision)throw Error('Revision conflict');
  const campaign=snapshot.profile.campaigns.find(c=>c.id===campaignId);if(!campaign)throw Error('Unknown campaign');
  const {registry,document}=campaignDocument(snapshot.profile,campaignId);
- const next=['renameScene','renameMarker'].includes(operation.type)?renameAtlas(campaign,operation):planAtlas(campaign,registry,document,operation);
+ const next=operation.type==='editMarker'?editMarker(campaign,operation):['renameScene','renameMarker'].includes(operation.type)?renameAtlas(campaign,operation):planAtlas(campaign,registry,document,operation);
  if(next.forjaEntities)validateCampaignDocument(registry,campaignId,next.forjaEntities);
  return writeNarrativeCampaign(db,campaignId,revision,next,'atlas');
 }
@@ -25,4 +25,14 @@ export async function createAtlasRecord(db,campaignId,revision,op,file=null){
  const planned=planAtlasCreate(snapshot.profile,campaignId,op,new Date().toISOString());
  const next=await appendAtlasRecord(db,campaignId,revision,planned.profile.campaigns.find(c=>c.id===campaignId),planned.ref,media);
  return {revision:next,ref:planned.ref};
+}
+
+export async function replaceAtlasImage(db,campaignId,revision,sceneId,file){
+ const s=await readCandidateProfile(db);if(s.revision!==revision)throw Error('Revision conflict');
+ const campaign=s.profile.campaigns.find(c=>c.id===campaignId);if(!campaign)throw Error('Unknown campaign');
+ if(!file||!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type)||file.size<=0||file.size>50*1024*1024)throw Error('Imagen PNG, JPEG, WebP o AVIF de hasta 50 MB requerida');
+ const bitmap=await createImageBitmap(file);let width,height;try{width=bitmap.width;height=bitmap.height;if(width*height>100000000)throw Error('Imagen demasiado grande');}finally{bitmap.close();}
+ const id=crypto.randomUUID(),name=String(file.name||'Mapa').slice(0,200),blob=new Blob([file],{type:file.type});
+ const media={id,index:{id,name,type:file.type,path:'media/'+id},blob,sha256:await hashBlob(blob)};
+ return writeAtlasImage(db,campaignId,revision,replaceSceneImage(campaign,sceneId,{id,name,type:file.type,width,height}),sceneId,media);
 }
