@@ -16,6 +16,7 @@ export function generatorContext(registry,campaignId,refs={}){
 function personality(wants=''){return {traits:[],speech:'',conduct:'',appearance:'',wants,past:'',origin:'',reactionToPlayers:'',contradictions:'',emotionalAnchor:'',entrance:'',voiceRange:'',accent:'',culturalLevel:'',expressions:'',bodyLanguage:'',tics:'',obsessions:'',fullEnabled:false};}
 function htmlText(s){return '<p>'+s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])).replace(/\n/g,'<br>')+'</p>';}
 const normalized=s=>s.trim().normalize('NFC').toLocaleLowerCase('es');
+const locationSubtypes=['settlement','building','shop','dungeon','region','route','castle'];
 export function planGenerated(profile,campaignId,draft,id,now){
  const template=templateFor(draft.templateId),{registry,document}=campaignDocument(profile,campaignId);
  const context=generatorContext(registry,campaignId,draft.context);
@@ -32,7 +33,7 @@ export function planGenerated(profile,campaignId,draft,id,now){
   const stats=Object.fromEntries(['hp','maxhp','ac','speed','initiative','proficiency','str','dex','con','int','wis','cha'].map(k=>[k,'']));
   c.world[template.kind].push({id,kind:template.kind==='characters'?'character':'creature',name:v.name,imageId:'',type:v.ancestry||v.habitat||'',categoryId:'',tags:v.job||'',description:v.description,disposition:v.disposition||'neutral',communication:'',personality:personality(v.motive||''),stats,modifiers:'',abilities:'',combatStyle:'',nonAggression:'',actions:'',reactions:'',notes:v.problem||v.weakness||'',loot:[],createdAt:now,updatedAt:now});
  }else if(template.kind==='entries'){
-  c.entries??=[];const subtype=template.subtype||'settlement',type=['settlement','building','shop','dungeon'].includes(subtype)?'locations':'things',parentId=type==='locations'?context.location?.id||null:null,order=Math.max(-1,...c.entries.filter(e=>e.type===type&&(e.parentId||null)===parentId).map(e=>Number.isFinite(Number(e.order))?Number(e.order):0))+1;
+  c.entries??=[];const subtype=template.subtype||'settlement',type=locationSubtypes.includes(subtype)?'locations':'things',parentId=type==='locations'?context.location?.id||null:null,order=Math.max(-1,...c.entries.filter(e=>e.type===type&&(e.parentId||null)===parentId).map(e=>Number.isFinite(Number(e.order))?Number(e.order):0))+1;
   c.entries.push({id,type,name:v.name,parentId,subtype,chapterId:'',description:v.description,descriptionHtml:htmlText(v.description),descriptionMarkdown:v.description,status:'notEncountered',collapsed:true,order,consumables:[],journal:[],connections:[],vendorItems:[],obtainableItems:[],communication:'',personality:personality(),thingDetails:type==='things'?{location:[],lore:[],abilities:[]}:null,stats:null,createdAt:now,updatedAt:now});
  }else if(template.kind==='organisations'){
   c.world??={};c.world.organisations??=[];c.world.organisations.push({id,name:v.name,imageId:'',description:v.description,headquarters:context.locationLabel,goals:v.purpose||v.belief||v.bond||'',attitude:'',notes:v.conflict||'',members:[],hierarchyLevels:[],objects:[],createdAt:now,updatedAt:now});
@@ -40,7 +41,7 @@ export function planGenerated(profile,campaignId,draft,id,now){
   c.diary??={};c.diary.missions??=[];c.diary.missions.push({id,title:v.name,type:'secondary',chapterId:'',status:'undiscovered',description:v.description,playerText:'',infoText:'No tienes suficiente información para entenderlo todavía.',allowEarlyDiscovery:false,appearRequirements:[],continueRequirements:[],completeRequirements:[],appearMode:'all',continueMode:'all',completeMode:'all',milestones:[],entryId:'',atlasSceneIds:context.scene?[context.scene.id]:[],atlasMarkerIds:[],historyEventIds:[],objectEntryIds:[],reward:v.reward,notes:'',createdAt:now,updatedAt:now});
  }else throw Error('Unsupported output kind');
  const doc=structuredClone(document);
- for(const [key,type] of [['location',template.kind==='entries'&&['settlement','shop','building','dungeon'].includes(template.subtype||'settlement')?'dentro de':'vínculo con lugar'],['organisation','contacto con organización']]){
+ for(const [key,type] of [['location',template.kind==='entries'&&locationSubtypes.includes(template.subtype||'settlement')?'dentro de':'vínculo con lugar'],['organisation','contacto con organización']]){
   if(context[key])doc.relations.push({id:'generator:'+id+':'+key,from:ref,to:context[key],type,description:'Vínculo elegido por el DM durante la generación.',direction:'directed',visibility:'dm'});
  }
  if(context.scene&&template.kind!=='missions')doc.appearances.push({id:'generator:'+id+':scene',entity:ref,scene:context.scene,position:null,mode:'manual',visibility:'dm'});

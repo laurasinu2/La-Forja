@@ -3,11 +3,11 @@ import {buildRegistry,entityKey} from './entities.mjs';
 import {TEMPLATES,templateFor} from './generator-templates.mjs';
 import {generateDraft,validateDraft} from './generator-engine.mjs';
 import {generatorContext,planGenerated} from './generator-model.mjs';
-import {generateChain,planChain} from './generator-chain.mjs';
+import {generateChain,planChain,reviseChain,CHAIN_TYPES} from './generator-chain.mjs';
 import {saveGenerated,saveGeneratedChain} from './generator-service.mjs';
 import {entityLink} from './developer-model.mjs';
 const $=id=>document.getElementById(id);
-let db,snapshot,registry,campaignId,draft=null,batch=null,locks=[],busy=false,controls=new Map();
+let db,snapshot,registry,campaignId,draft=null,batch=null,locks=[],busy=false,controls=new Map(),chainInputs=new Map();
 const status=s=>$('status').textContent=s;
 const template=()=>templateFor($('template').value);
 function options(id,rows,selected=''){const e=$(id);e.replaceChildren();for(const [v,t] of rows)e.add(new Option(t,v));if(rows.some(r=>r[0]===selected))e.value=selected;}
@@ -16,7 +16,7 @@ function context(){
  return generatorContext(registry,campaignId,refs);
 }
 function values(){return Object.fromEntries([...controls].map(([k,e])=>[k,e.value]));}
-function reset(){batch=null;$('chainPanel').hidden=true;$('chainPreview').replaceChildren();draft=null;locks=[];controls.clear();$('fields').replaceChildren();$('save').disabled=true;$('context').textContent='';}
+function reset(){chainInputs.clear();batch=null;$('chainPanel').hidden=true;$('chainPreview').replaceChildren();draft=null;locks=[];controls.clear();$('fields').replaceChildren();$('save').disabled=true;$('context').textContent='';}
 function draw(){
  const oldLocks=new Set(locks);controls.clear();$('fields').replaceChildren();
  for(const f of template().fields){
@@ -63,19 +63,29 @@ $('save').onclick=()=>{if(!draft||busy)return;try{
  locked(async()=>{const result=await saveGenerated(db,campaignId,snapshot.revision,approved);reset();const a=document.createElement('a');a.textContent='Abrir ficha creada';a.href=entityLink(result.ref);$('saved').replaceChildren(a);await load(campaignId);status('Ficha guardada · revisión '+result.revision);});
  }catch(e){status('Error: '+e.message);}};
 window.addEventListener('beforeunload',e=>{if(draft||batch||busy){e.preventDefault();e.returnValue='';}});
+options('chainTheme',Object.entries(CHAIN_TYPES),'trade');
 $('chainGenerate').onclick=()=>{
  if(busy||!allowDiscard())return;
  try{
-  const seed=crypto.randomUUID(),ctx=context();
-  const next=generateChain(snapshot.profile,campaignId,{seed,context:ctx,existing:$('chainExisting').checked},()=>crypto.randomUUID(),new Date().toISOString());
+  const seed=$('chainSeed').value.trim()||crypto.randomUUID(),ctx=context();
+  const next=generateChain(snapshot.profile,campaignId,{seed,context:ctx,existing:$('chainExisting').checked,theme:$('chainTheme').value},()=>crypto.randomUUID(),new Date().toISOString());
   planChain(snapshot.profile,campaignId,next,new Date().toISOString());
-  reset();batch=next;$('chainPanel').hidden=false;
-  for(const s of batch.steps){const row=document.createElement('article'),title=document.createElement('h3'),p=document.createElement('p');title.textContent=templateFor(s.draft.templateId).label+' · '+s.draft.values.name;p.textContent=s.draft.values.description;row.append(title,p);$('chainPreview').append(row);}
+  reset();batch=next;$('chainSeed').value=seed;$('chainPanel').hidden=false;
+  for(const s of batch.steps){
+   const row=document.createElement('details'),title=document.createElement('summary');title.textContent=templateFor(s.draft.templateId).label+' · '+s.draft.values.name;row.append(title);
+   const fields=new Map();chainInputs.set(s.id,fields);
+   for(const f of templateFor(s.draft.templateId).fields){const label=document.createElement('label'),input=document.createElement(f.key==='description'?'textarea':'input');label.textContent=f.label;input.value=s.draft.values[f.key];input.maxLength=f.max||500;label.append(input);row.append(label);fields.set(f.key,input);}
+   $('chainPreview').append(row);
+  }
   status('Conjunto de '+batch.steps.length+' fichas preparado. Nada guardado.');
  }catch(e){status('Error: '+e.message);}
 };
 $('chainDiscard').onclick=()=>{if(allowDiscard())reset();};
-$('chainSave').onclick=()=>{if(!batch||busy||!confirm('Crear todas las fichas y relaciones propuestas?'))return;
- const approved=batch;locked(async()=>{const result=await saveGeneratedChain(db,campaignId,snapshot.revision,approved);reset();$('saved').replaceChildren();for(const ref of result.refs){const a=document.createElement('a');a.textContent='Abrir '+ref.kind+' · '+approved.steps.find(s=>s.id===ref.id)?.draft.values.name;a.href=entityLink(ref);const p=document.createElement('p');p.append(a);$('saved').append(p);}await load(campaignId);status('Conjunto guardado · revisión '+result.revision);});
+$('chainSave').onclick=()=>{if(!batch||busy)return;
+ let approved;
+ try{const edits=Object.fromEntries([...chainInputs].map(([id,fields])=>[id,Object.fromEntries([...fields].map(([k,input])=>[k,input.value]))]));approved=reviseChain(snapshot.profile,campaignId,batch,edits,new Date().toISOString());}
+ catch(e){status('Error: '+e.message);return;}
+ if(!confirm('Crear todas las fichas y relaciones propuestas? Revisa los textos si has cambiado nombres.'))return;
+ locked(async()=>{const result=await saveGeneratedChain(db,campaignId,snapshot.revision,approved);reset();$('saved').replaceChildren();for(const ref of result.refs){const a=document.createElement('a');a.textContent='Abrir '+ref.kind+' · '+approved.steps.find(s=>s.id===ref.id)?.draft.values.name;a.href=entityLink(ref);const p=document.createElement('p');p.append(a);$('saved').append(p);}await load(campaignId);status('Conjunto guardado · revisión '+result.revision);});
 };
 await locked(async()=>{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));});

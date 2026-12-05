@@ -132,3 +132,7 @@ Se añade manifiesto a Inicio y una prueba Chromium independiente con service wo
 
 ## 16C · Conexiones originales del Cuaderno
 Edición de conexiones originales (crear, cambiar destino/etiqueta, retirar), y vínculos de objetos disponibles. Actualiza únicamente la relación derivada de la fila afectada; conserva metadatos de filas editadas, relaciones manuales y fichas de origen/destino. Revisión CAS y deshacer organización. Rechaza estructuras antiguas inválidas sin truncarlas. Pruebas lógicas y Chromium añadidas. Se prioriza paridad y generador; no se amplía offline. main intacta.
+
+
+## 16C · Generador ampliado
+31 plantillas originales (10 nuevas: región, ruta, castillo, templo, arma fantástica, armadura, poción, documento, enigma y peligro), tipos de Cuaderno correctos y tablas ponderadas reproducibles. Tres conjuntos: comercio, exploración e intriga; edición de todos los campos antes de guardar, semilla explícita, revalidación de contexto por orden, guardado atómico y deshacer. Los textos libres no se reescriben al renombrar; se avisa para revisar menciones. Sin IA, sin asignar estadísticas de juego inventadas. Pruebas lógicas e integración añadidas; pendiente CI. main intacta.

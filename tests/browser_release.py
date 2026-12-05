@@ -346,6 +346,29 @@ try:
         page.wait_for_function("document.querySelector('#status').textContent.startsWith('Organización restaurada')")
         assert page.locator("#notebookLinks").get_by_role("button",name="Guardar conexión").count()==1
         print("Original notebook link editing, persistence and undo checked", flush=True)
+        page.goto(base+"forja-generator.html?campaign=a")
+        page.locator("#work").wait_for(state="visible")
+        page.locator("#template").select_option("region")
+        page.locator("#seed").fill("prueba-region")
+        page.locator("#same").click()
+        assert page.locator("#fields").get_by_label("Paisaje",exact=True).input_value()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#chainTheme").select_option("exploration")
+        page.locator("#chainSeed").fill("expedicion-prueba")
+        page.locator("#chainGenerate").click()
+        page.locator("#chainPanel").wait_for(state="visible")
+        assert page.locator("#chainPreview details").count()==5
+        page.locator("#chainPreview summary").first.click()
+        page.locator("#chainPreview details").first.get_by_label("Nombre",exact=True).fill("Región de expedición editada")
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#chainSave").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Conjunto guardado')")
+        assert "Región de expedición editada" in page.locator("#saved").inner_text()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#undo").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Revisión')")
+        assert page.locator("#saved a").count()==0
+        print("Expanded generator, editable exploration chain, save and undo checked", flush=True)
         # Manual organisation child records share existing entities.
         org_checks=page.evaluate("""async () => {
           const dbm=await import('./src/forja-db.mjs'),f=await import('./src/ficha-authoring-service.mjs'),o=await import('./src/organisation-service.mjs'),db=await dbm.openForjaDB();
