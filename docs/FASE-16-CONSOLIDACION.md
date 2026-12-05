@@ -148,3 +148,7 @@ Navegación por fichas hermanas y botones subir/bajar desde Entidades. Se reorde
 
 ## 16C · Tablas ponderadas personalizables
 Se exponen las tablas estáticas de opciones libres, editables por campaña con filas peso entero 1–10000 y texto (máximo 100 filas), validación de duplicados, restauración de tabla original y deshacer del último ajuste. Se guardan en la campaña y sus ZIP, sin modificar plantillas globales ni registros creados; generación individual y encadenada usan las mismas tablas. Las tablas dependientes y sus validadores originales se conservan; las semillas son reproducibles con la misma configuración. Formatos desconocidos se rechazan sin sustituirlos. Pruebas lógicas y Chromium con guardado, recarga y deshacer añadidas. Pendiente CI. main intacta.
+
+
+## 16C · Guardas de dependencias narrativas
+La ejecución 47563659669 confirma las tablas personalizables y las funciones de jugadores y orden del Cuaderno anteriores. Las nuevas dependencias de misión e hito se comprueban mediante grafo de finalización, incluidos hitos obligatorios implícitos. Se rechazan ciclos nuevos, incluso en modo cualquiera (criterio estructural conservador); las dependencias circulares importadas pueden repararse y no bloquean ediciones ajenas. No se modifican estados ni ejecutan reglas al editar requisitos. Pruebas lógicas añadidas; pendiente CI. Sin nuevos trabajos offline ni cambios en main.

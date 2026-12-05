@@ -58,3 +58,32 @@ export function syncDiaryMarkerRefs(c,missionId,milestoneId,ids){
   }else if(before.some(matches))m.diaryRefs=before.filter(r=>!matches(r));
  }
 }
+
+// Completion dependency graph. Any-mode alternatives are treated conservatively:
+// do not introduce structural cycles even if another branch might be satisfiable.
+function dependencyGraph(c){
+ const nodes=new Map();
+ function add(key,label,requirements){check(!nodes.has(key),'Identificador narrativo ambiguo: '+key);nodes.set(key,{label,edges:new Set(requirements)});}
+ const list=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
+ for(const e of c.history?.events||[])add('e:'+e.id,e.title||e.id,list(e.requirementIds).map(id=>'e:'+id));
+ for(const m of c.diary?.missions||[]){
+  add('m:'+m.id,m.title||m.id,[...list(m.appearRequirements),...list(m.continueRequirements),...list(m.completeRequirements),...(m.milestones||[]).filter(h=>!h.optional).map(h=>'h:'+m.id+':'+h.id)]);
+  for(const h of m.milestones||[])add('h:'+m.id+':'+h.id,(m.title||m.id)+' / '+(h.title||h.id),list(h.requirements));
+ }
+ return nodes;
+}
+export function guardNewStoryCycles(before,after){
+ const old=dependencyGraph(before),next=dependencyGraph(after);
+ for(const [from,node] of next)for(const to of node.edges){
+  if(old.get(from)?.edges.has(to)||!next.has(to))continue;
+  const previous=new Map([[to,null]]),stack=[to];
+  while(stack.length){
+   const key=stack.pop();
+   if(key===from){
+    const path=[];let k=key;while(k!==null){path.push(next.get(k)?.label||k);k=previous.get(k);}
+    path.reverse();throw Error('Dependencia circular: '+[node.label,...path].join(' → '));
+   }
+   for(const target of next.get(key)?.edges||[])if(next.has(target)&&!previous.has(target)){previous.set(target,key);stack.push(target);}
+  }
+ }
+}

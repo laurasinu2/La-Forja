@@ -59,3 +59,25 @@ test('mission and milestone marker links synchronize independently and reject am
  const n=planStory(c,{action:'edit',kind:'missions',id:'m',patch:{atlasMarkerIds:[]}},'now').campaign;
  assert.deepEqual(n.atlas.scenes[0].markers[0].diaryRefs,[{missionId:'other',milestoneId:'',extra:7},{missionId:'m',milestoneId:'h'}]);
 });
+
+test('mission dependency cycles rejected across stages and through mandatory milestones',()=>{
+ let c=source();c.diary.missions.push({id:'m2',title:'Second',appearRequirements:[],continueRequirements:[],completeRequirements:['m:m'],milestones:[]});
+ const edit=(campaign,kind,id,patch,owner)=>planStory(campaign,{action:'edit',kind,id,owner,patch},'now').campaign;
+ assert.throws(()=>edit(c,'missions','m',{appearRequirements:['m:m2']}),/Dependencia circular/);
+ c=planStory(c,{action:'create',kind:'milestones',owner:'m',id:'h',title:'H'},'now').campaign;
+ assert.throws(()=>edit(c,'milestones','h',{requirements:['m:m']},'m'),/Dependencia circular/);
+ assert.throws(()=>edit(c,'milestones','h',{requirements:['m:m2']},'m'),/Dependencia circular/);
+ const n=edit(c,'milestones','h',{optional:true,requirements:['m:m']},'m');
+ assert.equal(n.diary.missions[0].milestones[0].optional,true);
+ assert.throws(()=>edit(n,'milestones','h',{optional:false},'m'),/Dependencia circular/);
+ assert.deepEqual(c.diary.missions[0].milestones[0].requirements,[]);
+});
+test('existing cycles can be repaired and do not block independent edits',()=>{
+ const c=source();c.diary.missions.push({id:'m2',title:'Second',completeRequirements:['m:m']},{id:'m3',title:'Third',completeRequirements:[]});
+ c.diary.missions[0].completeRequirements=['m:m2'];
+ const edit=(id,patch)=>planStory(c,{action:'edit',kind:'missions',id,patch},'now').campaign;
+ assert.equal(edit('m',{title:'Renamed'}).diary.missions[0].title,'Renamed');
+ assert.deepEqual(edit('m3',{completeRequirements:['e:e']}).diary.missions[2].completeRequirements,['e:e']);
+ assert.deepEqual(edit('m',{completeRequirements:[]}).diary.missions[0].completeRequirements,[]);
+ assert.throws(()=>edit('m3',{completeRequirements:['m:m3']}));
+});

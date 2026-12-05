@@ -1,7 +1,7 @@
 /* Diary/History authoring on the same legacy records. No implicit deletion. */
 import {entityRef} from './entities.mjs';
 import {planSignal,STATUS_OPTIONS} from './narrative-engine.mjs';
-import {requirementsMet,guardStoryStatus,uniqueStoryMarkers,syncDiaryMarkerRefs} from './story-sync.mjs';
+import {requirementsMet,guardStoryStatus,uniqueStoryMarkers,syncDiaryMarkerRefs,guardNewStoryCycles} from './story-sync.mjs';
 export {requirementsMet,uniqueStoryMarkers};
 const check=(v,m)=>{if(!v)throw Error(m);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
@@ -71,6 +71,7 @@ export function planStory(campaign,op,now){
    if(r.atlasMarkerId&&r.atlasSceneId)check(uniqueStoryMarkers(c).some(m=>m.id===r.atlasMarkerId&&m.sceneId===r.atlasSceneId),'El marcador no pertenece a la escena seleccionada');
    if(Object.hasOwn(p,'atlasMarkerId'))syncDiaryMarkerRefs(c,op.owner,r.id,r.atlasMarkerId?[r.atlasMarkerId]:[]);
   }
+  if(op.kind==='missions'&&['appearRequirements','continueRequirements','completeRequirements'].some(k=>Object.hasOwn(p,k))||op.kind==='milestones'&&['requirements','optional'].some(k=>Object.hasOwn(p,k)))guardNewStoryCycles(campaign,c);
   if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
  }else if(op.action==='position'){
   check(op.kind==='historyEvents','Only events have positions');Object.assign(r,historyPosition(op.x,op.y));if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
