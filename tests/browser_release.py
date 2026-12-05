@@ -497,7 +497,7 @@ try:
         # Independently exercise nested records in the real candidate DB writer.
         nested_trash=page.evaluate("""async () => {
           const d=await import('./src/forja-db.mjs'),t=await import('./src/trash-service.mjs'),db=await d.openForjaDB('forja-db-candidate-trash-structures-test');
-          const profile={activeCampaignId:'c',campaigns:[{id:'c',entries:[],trash:[],atlas:{scenes:[{id:'scene-root',markers:[{id:'marker-one',name:'One'},{id:'marker-two',name:'Two'}],fogStrokes:[]}]},diary:{missions:[{id:'mission-root',milestones:[{id:'milestone-one',title:'Hito'}]}]},history:{chapters:[{id:'chapter-root'}],events:[{id:'event-one',chapterId:'chapter-root'}]},world:{characters:[{id:'person-one'}],organisations:[{id:'org-root',members:[{id:'member-one',characterId:'person-one',levelId:'rank-one'}],hierarchyLevels:[{id:'rank-one'}],objects:[{id:'object-one',memberIds:['member-one']}]}]}}]};
+          const profile={activeCampaignId:'c',campaigns:[{id:'c',entries:[],trash:[{id:'legacy-entry',kind:'notebookEntry',label:'Old entry',payload:{entries:[{id:'old-entry',name:'Old entry',extra:{keep:7}}]},deletedAt:'old'},{id:'legacy-marker',kind:'atlasMarker',label:'Old marker',payload:{sceneId:'legacy-owner',marker:{id:'old-marker',name:'Old marker',x:.4}},deletedAt:'old'},{id:'legacy-complex',kind:'notebookEntry',payload:{entries:[{id:'old-one'},{id:'old-two'}]}}],atlas:{scenes:[{id:'legacy-owner',markers:[]},{id:'scene-root',markers:[{id:'marker-one',name:'One'},{id:'marker-two',name:'Two'}],fogStrokes:[]}]},diary:{missions:[{id:'mission-root',milestones:[{id:'milestone-one',title:'Hito'}]}]},history:{chapters:[{id:'chapter-root'}],events:[{id:'event-one',chapterId:'chapter-root'}]},world:{characters:[{id:'person-one'}],organisations:[{id:'org-root',members:[{id:'member-one',characterId:'person-one',levelId:'rank-one'}],hierarchyLevels:[{id:'rank-one'}],objects:[{id:'object-one',memberIds:['member-one']}]}]}}]};
           try{
             await d.migrateCandidate(db,profile,[]);
             let s=await d.readCandidateProfile(db),count=0;
@@ -517,11 +517,17 @@ try:
             await round('historyEvents','event-one');
             let rejected=false;try{await t.archiveFicha(db,'c',s.revision,{campaignId:'c',kind:'chapters',id:'chapter-root',owner:''});}catch{rejected=true;}
             check(rejected,'Referenced chapter removal allowed');check(d.equal((await d.readCandidateProfile(db)).profile,profile),'Rejected operation changed data');
+            await t.restoreFicha(db,'c',s.revision,'legacy-entry');s=await d.readCandidateProfile(db);
+            check(d.equal(s.profile.campaigns[0].entries[0],profile.campaigns[0].trash[0].payload.entries[0]),'Legacy entry lost data');count++;
+            await t.restoreFicha(db,'c',s.revision,'legacy-marker');s=await d.readCandidateProfile(db);
+            check(d.equal(s.profile.campaigns[0].atlas.scenes.find(x=>x.id==='legacy-owner').markers.at(-1),profile.campaigns[0].trash[1].payload.marker),'Legacy marker lost data');count++;
+            const before=s;rejected=false;try{await t.restoreFicha(db,'c',s.revision,'legacy-complex');}catch{rejected=true;}
+            s=await d.readCandidateProfile(db);check(rejected&&s.revision===before.revision&&d.equal(s.profile,before.profile),'Unsupported legacy restore changed data');
             return count;
           }finally{db.close();}
         }""")
-        assert nested_trash == 7
-        print("Nested trash transactions, owner membership and exact restore checked", flush=True)
+        assert nested_trash == 9
+        print("Nested and legacy trash transactions, owner membership and exact restore checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planTrash,trashReferencePaths,trashReferenceReport,restorableTrash} from '../src/trash-model.mjs';
+import {planTrash,trashReferencePaths,trashReferenceReport,restorableTrash,legacyTrashDescriptor} from '../src/trash-model.mjs';
 import {splitProfile,joinProfile,imageRefs} from '../src/forja-db.mjs';
 const source=()=>({id:'c',entries:[{id:'one',name:'One'},{id:'target-ficha',name:'Target',imageId:'im',unknown:{secret:7},vendorItems:[{id:'row-001',name:'Rope'}]},{id:'three',name:'Three'}],world:{characters:[],creatures:[],creatureCategories:[],organisations:[]},trash:[{id:'legacy',kind:'old',label:'Old',payload:{keep:7}}]});
 const archive={action:'archive',kind:'entries',id:'target-ficha',trashId:'archived'};
@@ -85,4 +85,50 @@ test('reference report keeps every match and does not navigate archived sources'
  const c=source();c.future=Array.from({length:65},()=>({pointer:'target-ficha'}));
  const report=trashReferenceReport(c,'entries','target-ficha');
  assert.equal(report.length,65);assert.ok(report.every(x=>x.source===null));
+});
+
+const oldTrash=(kind,payload,id='legacy-new')=>({id,kind,label:'Antiguo',deletedAt:'old',payload});
+test('simple legacy payloads restore all stored record fields at the end of their original collection',()=>{
+ const fixtures=[
+  ['notebookEntry',{entries:[{id:'old-entry',parentId:'one',richHtml:'<p>Text</p>',imageId:'im',unknown:{keep:true}}]},'entries',''],
+  ['notebookEntry',{entry:{id:'old-entry',name:'Old'}},'entries',''],
+  ['worldCreature',{item:{id:'old-creature',extra:7}},'creatures',''],
+  ['worldCharacter',{item:{id:'old-person'},members:[]},'characters',''],
+  ['worldOrganisation',{item:{id:'old-org',members:[{id:'old-member',characterId:'person-one'}],extra:7}},'organisations',''],
+  ['atlasMarker',{sceneId:'scene-root',marker:{id:'old-marker',x:.5,extra:7}},'markers','scene-root'],
+  ['atlasScene',{scenes:[{id:'old-scene',parentSceneId:'scene-root',markers:[{id:'old-marker'}]}]},'scenes',''],
+  ['historyEvent',{event:{id:'old-event',chapterId:'chapter-root'}},'historyEvents',''],
+  ['historyChapter',{chapter:{id:'old-chapter'},events:[],missionIds:[],entryIds:[]},'chapters','']
+ ];
+ for(const [kind,payload,expectedKind,owner] of fixtures){
+  const c=structure();c.world.creatures=[];c.trash.push(oldTrash(kind,payload));
+  const descriptor=legacyTrashDescriptor(c.trash.at(-1)),before=structuredClone(c);
+  assert.ok(descriptor);const planned=planTrash(c,{action:'restore',trashId:'legacy-new'},'now');
+  assert.deepEqual(planned.ref,{campaignId:'c',kind:expectedKind,owner,id:descriptor.record.id});
+  const profile={activeCampaignId:'c',campaigns:[planned.campaign]},parts=splitProfile(profile);
+  assert.deepEqual(joinProfile(parts),profile);
+  const rec=parts.records.find(r=>r.kind===expectedKind&&r.owner===owner&&r.id===descriptor.record.id);
+  assert.ok(rec);assert.deepEqual(planned.campaign.trash,[c.trash[0]]);
+  assert.deepEqual(c,before);
+  const archived=planTrash(planned.campaign,{action:'archive',kind:expectedKind,owner,id:descriptor.record.id,trashId:'roundtrip'},'now').campaign;
+  assert.deepEqual(archived.trash.at(-1).record,descriptor.record);
+ }
+});
+test('legacy restoration rejects multi-record payloads, unknown data, lost owners and duplicate IDs without mutating trash',()=>{
+ for(const item of [
+  oldTrash('notebookEntry',{entries:[{id:'old-a'},{id:'old-b'}]}),
+  oldTrash('worldCharacter',{item:{id:'old-person'},members:[{orgId:'org-root',member:{id:'old-member'}}]}),
+  oldTrash('diaryMission',{mission:{id:'old-mission'},entry:{id:'old-entry'}}),
+  oldTrash('historyChapter',{chapter:{id:'old-chapter'},missionIds:['mission-root']}),
+  oldTrash('atlasScene',{scenes:[{id:'old-scene'},{id:'old-child'}]}),
+  oldTrash('worldCreature',{item:{id:'old-creature'},future:'unknown'}),
+  {...oldTrash('worldCreature',{item:{id:'old-creature'}}),future:true},
+  oldTrash('atlasMarker',{sceneId:'missing',marker:{id:'old-marker'}}),
+  oldTrash('notebookEntry',{entry:{id:'old-entry',parentId:'missing'}}),
+  oldTrash('notebookEntry',{entry:{id:'one'}})
+ ]){
+  const c=structure();c.trash.push(item);const before=structuredClone(c);
+  assert.throws(()=>planTrash(c,{action:'restore',trashId:'legacy-new'},'now'));
+  assert.deepEqual(c,before);
+ }
 });

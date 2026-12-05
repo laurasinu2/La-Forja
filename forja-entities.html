@@ -26,7 +26,7 @@ import {renderStory,renderStoryCreate} from './src/story-editor.mjs';
 import {saveStory} from './src/story-service.mjs';
 import {STORY_KINDS} from './src/story-model.mjs';
 import {archiveFicha,restoreFicha} from './src/trash-service.mjs';
-import {TRASH_KINDS,restorableTrash,trashReferenceReport} from './src/trash-model.mjs';
+import {TRASH_KINDS,restorableTrash,legacyTrashDescriptor,trashReferenceReport} from './src/trash-model.mjs';
 import {renderExpanded} from './src/ficha-editor.mjs';
 import {saveBasicFicha,saveExpandedFicha} from './src/developer-service.mjs';
 import {undoLatest} from './src/forja-db.mjs';
@@ -177,8 +177,10 @@ function renderTrash(){
   const label=document.createElement('strong');label.textContent=item.label||item.record?.name||item.id;
   const detail=document.createElement('p');detail.textContent=(labels[item.entityKind||item.kind]||item.kind||'Entrada antigua')+' · '+(item.deletedAt||'Sin fecha');
   card.append(label,detail);
-  if(restorableTrash(item)){
-   const b=document.createElement('button');b.type='button';b.textContent='Restaurar ficha';b.onclick=()=>{if(!canOrganize()||!confirm('¿Restaurar '+label.textContent+'?'))return;const id=$('campaign').value;action(async()=>{const result=await restoreFicha(db,id,snapshot.revision,item.id);await load(id,entityKey(result.ref));setStatus('Ficha restaurada · revisión '+snapshot.revision);});};card.append(b);
+  const legacy=legacyTrashDescriptor(item);
+  if(restorableTrash(item)||legacy){
+   if(legacy){const p=document.createElement('p');p.className='muted';p.textContent='Formato anterior compatible: se recuperará el registro guardado al final de su colección, sin reconstruir vínculos eliminados anteriormente.';card.append(p);}
+   const b=document.createElement('button');b.type='button';b.textContent='Restaurar ficha';b.onclick=()=>{if(!canOrganize()||!confirm('¿Restaurar '+label.textContent+'?'+(legacy?' No se recuperarán vínculos que no estén en el registro archivado.':'')))return;const id=$('campaign').value;action(async()=>{const result=await restoreFicha(db,id,snapshot.revision,item.id);await load(id,entityKey(result.ref));setStatus('Ficha restaurada · revisión '+snapshot.revision);});};card.append(b);
   }else{const p=document.createElement('p');p.textContent='Formato anterior: se conserva en la copia, sin restauración desde este editor.';card.append(p);}
   host.append(card);
  }

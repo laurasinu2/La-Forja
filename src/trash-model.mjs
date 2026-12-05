@@ -18,6 +18,55 @@ function collection(c,kind,owner=''){
  if(kind==='historyEvents')return c.history?.events;
  return c.world?.[kind];
 }
+// The original workspace stored deletion payloads, not candidate records.
+ // Only recover shapes which correspond to exactly one candidate record tree.
+ // Unknown metadata and multi-root operations are left intact for later migration.
+const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const keysOnly=(v,allowed)=>plain(v)&&Object.keys(v).every(k=>allowed.includes(k));
+const absentOrEmpty=v=>v===undefined||(Array.isArray(v)&&v.length===0);
+export function legacyTrashDescriptor(t){
+ if(!keysOnly(t,['id','kind','label','payload','deletedAt'])||typeof t.id!=='string'||!t.id||!plain(t.payload))return null;
+ const p=t.payload;let kind,owner='',record;
+ switch(t.kind){
+ case 'notebookEntry':
+  if(keysOnly(p,['entries'])&&Array.isArray(p.entries)&&p.entries.length===1)record=p.entries[0];
+  else if(keysOnly(p,['entry']))record=p.entry;
+  kind='entries';break;
+ case 'worldCreature':
+ case 'worldOrganisation':
+  if(!keysOnly(p,['item']))return null;
+  kind=t.kind==='worldCreature'?'creatures':'organisations';record=p.item;break;
+ case 'worldCharacter':
+  if(!keysOnly(p,['item','members'])||!absentOrEmpty(p.members))return null;
+  kind='characters';record=p.item;break;
+ case 'atlasMarker':
+  if(!keysOnly(p,['sceneId','marker'])||typeof p.sceneId!=='string'||!p.sceneId)return null;
+  kind='markers';owner=p.sceneId;record=p.marker;break;
+ case 'atlasScene':
+  if(!keysOnly(p,['scenes'])||!Array.isArray(p.scenes)||p.scenes.length!==1)return null;
+  kind='scenes';record=p.scenes[0];break;
+ case 'historyEvent':
+  if(!keysOnly(p,['event']))return null;
+  kind='historyEvents';record=p.event;break;
+ case 'historyChapter':
+  if(!keysOnly(p,['chapter','events','missionIds','entryIds'])||!['events','missionIds','entryIds'].every(k=>absentOrEmpty(p[k])))return null;
+  kind='chapters';record=p.chapter;break;
+ default:return null;
+ }
+ if(!plain(record)||typeof record.id!=='string'||!record.id)return null;
+ return {entityKind:kind,owner,record,position:Number.MAX_SAFE_INTEGER};
+}
+function checkLegacyParents(c,t){
+ const r=t.record;
+ const exists=(list,id)=>!id||(Array.isArray(list)&&list.some(x=>x.id===id));
+ if(t.entityKind==='entries'){
+  check(exists(c.entries,r.parentId),'No se encuentra la ficha superior original');
+  check(exists(c.history?.chapters,r.chapterId),'No se encuentra el capítulo original');
+ }
+ if(t.entityKind==='scenes')check(exists(c.atlas?.scenes,r.parentSceneId),'No se encuentra la escena superior original');
+ if(t.entityKind==='historyEvents')check(exists(c.history?.chapters,r.chapterId),'No se encuentra el capítulo original');
+ if(['characters','creatures'].includes(t.entityKind))check(exists(c.world?.creatureCategories,r.categoryId),'No se encuentra la categoría original');
+}
 export function restorableTrash(t){return t?.format===FORMAT&&TRASH_KINDS.includes(t.entityKind)&&typeof t.id==='string'&&typeof t.record?.id==='string'&&Number.isSafeInteger(t.position)&&t.position>=0&&(childKind(t.entityKind)?typeof t.owner==='string'&&!!t.owner:!t.owner);}
 // Locate the nearest editable live record for each conservative match.
  // The source is only a navigation hint, never permission to erase a field.
@@ -93,8 +142,11 @@ export function planTrash(campaign,op,now){
   list.splice(index,1);c.trash.push(entry);
   return {campaign:c,ref:{campaignId:c.id,kind:op.kind,owner,id:op.id},trashId:entry.id};
  }
- const index=c.trash.findIndex(t=>t.id===op.trashId),t=c.trash[index];check(restorableTrash(t),'Esta entrada antigua debe restaurarse con su formato original');
+ const index=c.trash.findIndex(t=>t.id===op.trashId),entry=c.trash[index];
+ const legacy=legacyTrashDescriptor(entry),t=restorableTrash(entry)?entry:legacy;
+ check(t,'Esta entrada antigua debe restaurarse con su formato original');
+ if(legacy)checkLegacyParents(c,legacy);
  const list=collection(c,t.entityKind,t.owner||'');check(Array.isArray(list)&&!list.some(r=>r.id===t.record.id),'La colección no existe o el ID ya está en uso');
  list.splice(Math.min(t.position,list.length),0,structuredClone(t.record));c.trash.splice(index,1);
- return {campaign:c,ref:{campaignId:c.id,kind:t.entityKind,owner:t.owner||'',id:t.record.id},trashId:t.id};
+ return {campaign:c,ref:{campaignId:c.id,kind:t.entityKind,owner:t.owner||'',id:t.record.id},trashId:entry.id};
 }
