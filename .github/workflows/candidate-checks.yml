@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +23,7 @@ jobs:
         run: node tests/roundtrip_phase2.mjs
       - name: Backup audit tests
         run: python -m unittest discover -s tests -p 'test_*.py'
+      # Pin Ubuntu to a release supported by Playwright 1.51.0.
       - name: Install Chromium test environment
         run: |
           python -m pip install playwright==1.51.0
