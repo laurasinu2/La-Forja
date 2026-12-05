@@ -79,7 +79,7 @@ function resizeMap(preserve=false,center=null){
  viewport.scrollLeft=p.x*stage.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=p.y*stage.offsetHeight-viewport.clientHeight/2;drawMarkers();
 }
 function rememberView(){if(scene&&!stage.hidden)views.set(viewKey(),{zoom,center:centerRatio()});}
-function navigate(id){if(busy||!campaign)return;if(id!==scene?.id&&playDesk&&!playDesk.canLeave()){$('scene').value=scene?.id||'';return;}playDesk?.pause();rememberView();renderScene(id);}
+function navigate(id){if(busy||!campaign)return;if(id!==scene?.id&&playDesk&&!playDesk.canLeave()){$('scene').value=scene?.id||'';return;}playDesk?.pause();rememberView();locked(()=>renderScene(id));}
 function sceneTools(){
  const path=scenePath(campaign,scene.id),host=$('breadcrumbs');host.replaceChildren();
  for(const s of path){button(host,s.name||s.id,()=>navigate(s.id));}
@@ -89,7 +89,7 @@ function sceneTools(){
 async function renderScene(id,keepSelected=null){
  const token=++request;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);if(oldScene!==scene?.id)projection?.beforeScene();const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
- playDesk?.render();if(!scene){lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
+ if(!scene){lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
  $('scene').value=scene.id;sceneTools();loadLighting();$('map-empty').textContent='Cargando mapa…';
  const view=views.get(viewKey());zoom=view?.zoom||1;
  let dynamic=[];
@@ -99,16 +99,17 @@ async function renderScene(id,keepSelected=null){
  tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:'Ficha móvil',visibility:'dm',token:t}));
  for(const m of all)$('marker-list').append(markerButton(m,false));for(const m of tokens)$('token-list').append(markerButton(m,false));
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){select(m);$('cards').hidden=!cardsOpen;}}
+ playDesk?.render();
  if(!scene.imageId){projection?.update();$('map-empty').textContent='Esta escena no tiene imagen de fondo.';return;}
  if(reuse){stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();return;}
  try{
   const image=await readCandidateMedia(db,scene.imageId);if(token!==request)return;
-  if(!image?.blob){$('map-empty').textContent='No se encontró la imagen de esta escena.';return;}
+  if(!image?.blob)throw Error('No se encontró la imagen de esta escena');
   url=URL.createObjectURL(image.blob);loadedImageId=scene.imageId;
-  img.onload=()=>{if(token!==request)return;stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();};
-  img.onerror=()=>{if(token!==request)return;release();$('map-empty').textContent='No se pudo mostrar la imagen.';};
   img.alt='Mapa de '+scene.name;img.src=url;
- }catch(e){if(token===request)$('map-empty').textContent='Error: '+e.message;}
+  await img.decode();if(token!==request)return;
+  stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();
+ }catch(e){if(token===request){release();stage.hidden=true;$('map-empty').hidden=false;$('map-empty').textContent='No se pudo mostrar la imagen: '+e.message;throw e;}}
 }
 function selectCampaign(id,sceneId,keepSelected){
  const previousCampaign=campaign?.id;campaign=snapshot.profile.campaigns.find(c=>c.id===id)||snapshot.profile.campaigns[0];
@@ -127,7 +128,7 @@ async function load(id,sceneId,keepSelected){
 }
 async function locked(fn){
  if(busy)return;busy=true;projection?.beforeWrite();$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
- try{await fn();}catch(e){projection?.beforeScene();status('Error: '+e.message);}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
+ try{await fn();}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
 }
 async function operate(op){
  if(!scene||busy)return;playDesk?.pause();const id=campaign.id,sid=scene.id,selection=selected;rememberView();

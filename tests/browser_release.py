@@ -14,6 +14,14 @@ try:
         context = browser.new_context(service_workers="block")
         page = context.new_page()
         errors = []
+        console_errors = []
+        page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
+        def wait_map():
+            try:
+                page.locator("#stage").wait_for(state="visible", timeout=10000)
+            except Exception as exc:
+                state = page.evaluate("""() => ({status:document.querySelector('#status')?.textContent,empty:document.querySelector('#map-empty')?.textContent,campaign:document.querySelector('#campaign')?.value,scene:document.querySelector('#scene')?.value,image:document.querySelector('#map')?.naturalWidth})""")
+                raise AssertionError((state, errors, console_errors)) from exc
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(base + "forja-db-lab.html")
         checks = page.evaluate("""async () => {
@@ -63,7 +71,7 @@ try:
             print("Loaded", route, flush=True)
         # Actual controls, not just module import and page load.
         page.goto(base + "forja-session.html?campaign=a&scene=s")
-        page.locator("#stage").wait_for(state="visible")
+        wait_map()
         page.locator("#lightingToggle").click()
         page.wait_for_function("document.querySelector('#lightingToggle').getAttribute('aria-expanded') === 'true'")
         assert page.locator("#lightEnabled").is_checked()
@@ -71,7 +79,7 @@ try:
         page.locator("#lightSave").click()
         page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
         page.reload()
-        page.locator("#stage").wait_for(state="visible")
+        wait_map()
         page.locator("#lightingToggle").click()
         assert page.locator("#lightMode").input_value() == "night", "Lighting mode persisted"
         page.locator("#lightMode").select_option("day")
