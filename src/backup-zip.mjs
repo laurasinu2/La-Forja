@@ -1,5 +1,5 @@
 /* Native, uncompressed La Forja ZIP. Strict validation; no network or extraction. */
-import {hashBlob,equal,imageRefs,readOriginal,readCandidate,readCandidateProfile,migrateCandidate} from './forja-db.mjs';
+import {hashBlob,equal,imageRefs,readOriginal,readCandidate,readCandidateProfile,migrateCandidate,restoreEmptyMedia} from './forja-db.mjs';
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const check=(ok,msg)=>{if(!ok)throw new Error(msg);};
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
@@ -44,7 +44,10 @@ export async function parseBackup(zip){
  check(Array.isArray(index),'Invalid media index');const media=[],ids=new Set();
  for(const [order,item] of index.entries()){
   check(item&&typeof item.id==='string'&&item.id&&!ids.has(item.id)&&item.path==='media/'+item.id&&typeof item.name==='string'&&typeof item.type==='string'&&files.has(item.path),'Invalid or missing media');ids.add(item.id);
-  const blob=files.get(item.path).slice(0,undefined,item.type);media.push({id:item.id,index:item,order,blob,sha256:await hashBlob(blob)});
+  const member=files.get(item.path),blob=member.slice(0,member.size,item.type);
+  check(blob.size===member.size,'Media slice length mismatch: '+item.id);
+  const sha256=await hashBlob(member);check(sha256===await hashBlob(blob),'Media slice digest mismatch: '+item.id);
+  media.push({id:item.id,index:item,order,blob,sha256});
  }
  check(files.size===index.length+2,'Unrecognized ZIP members; original must be preserved');for(const id of imageRefs(profile))check(ids.has(id),'Missing referenced image');return {profile,media};
 }
@@ -65,17 +68,36 @@ async function exportSnapshot({profile,media}){
 /* Integrity after edits is not equality with the initial migration. */
 export async function verifyCurrent(db){
  const snapshot=await readCandidate(db),ids=new Set(snapshot.media.map(m=>m.id));
+ const source=await readOriginal(db);
+ if(source.originalZip){const archived=await parseBackup(source.originalZip),current=new Map(snapshot.media.map(m=>[m.id,m]));for(const original of archived.media){const m=current.get(original.id);check(m&&m.blob.size===original.blob.size&&m.sha256===original.sha256,'Original media differs: '+original.id+'; use recovery if empty');}}
  check(ids.size===snapshot.media.length,'Duplicate media ID');
  for(const id of imageRefs(snapshot.profile))check(ids.has(id),'Missing referenced image: '+id);
  for(const m of snapshot.media)check(m.sha256===await hashBlob(m.blob),'Stored media digest mismatch: '+m.id);
  return {revision:snapshot.revision,campaigns:snapshot.profile.campaigns.length,media:snapshot.media.length};
 }
 export async function verifiedExport(db){
- const before=await readCandidate(db),zip=await exportSnapshot(before),parsed=await parseBackup(zip),after=await readCandidateProfile(db);
+ const verified=await verifyCurrent(db),before=await readCandidate(db);check(verified.revision===before.revision,'Campaign changed during validation; retry');const zip=await exportSnapshot(before),parsed=await parseBackup(zip),after=await readCandidateProfile(db);
  check(before.revision===after.revision,'Campaign changed during export; retry');
  check(equal(before.profile,parsed.profile),'Export profile differs');
  const originals=new Map(before.media.map(m=>[m.id,m]));
  check(parsed.media.length===originals.size,'Export media count differs');
  for(const m of parsed.media){const old=originals.get(m.id);check(old&&m.sha256===old.sha256&&equal(m.index,old.index??{id:old.id,name:old.name||old.id,type:old.type||old.blob.type,path:'media/'+old.id}),'Export media differs: '+m.id);}
  return zip;
+}
+
+/* Explicit recovery for earlier imports with zero-length media. No profile writes. */
+export async function recoverEmptyMedia(db){
+ const snapshot=await readCandidate(db),source=await readOriginal(db);
+ check(source.originalZip,'No archived original ZIP; retain your external backup');
+ const archived=await parseBackup(source.originalZip),current=new Map(snapshot.media.map(m=>[m.id,m])),repairs=[];
+ for(const original of archived.media){
+  const m=current.get(original.id);check(m&&equal(m.index,original.index),'Original media metadata differs: '+original.id);
+  const digest=await hashBlob(m.blob);check(digest===m.sha256,'Stored media digest mismatch: '+m.id);
+  if(m.blob.size===original.blob.size&&digest===original.sha256)continue;
+  check(m.blob.size===0&&original.blob.size>0,'Nonempty media differs; refusing automatic replacement: '+m.id);
+  repairs.push({before:m,after:{...m,blob:original.blob,sha256:original.sha256}});
+ }
+ if(!repairs.length)return {revision:snapshot.revision,recovered:0};
+ const revision=await restoreEmptyMedia(db,snapshot.revision,repairs);
+ return {revision,recovered:repairs.length};
 }

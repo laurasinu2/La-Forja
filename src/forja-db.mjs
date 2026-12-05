@@ -398,3 +398,25 @@ export async function undoGenerated(db,campaignId,expectedRevision){
   tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoGenerated',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
+
+// Recovery is restricted to empty binaries; the archived original is never changed.
+export async function restoreEmptyMedia(db,expectedRevision,repairs){
+ insist(Array.isArray(repairs)&&repairs.length>0,'No repairs');
+ const seen=new Set(),prepared=[];
+ for(const {before,after} of repairs){
+  insist(before.id===after.id&&!seen.has(before.id)&&before.blob instanceof Blob&&before.blob.size===0&&after.blob instanceof Blob&&after.blob.size>0,'Invalid empty media repair');
+  seen.add(before.id);
+  insist(equal(before.index,after.index)&&before.sha256===await hashBlob(before.blob)&&after.sha256===await hashBlob(after.blob),'Repair digest or metadata mismatch');
+  prepared.push({before,after});
+ }
+ return run(db,['meta','media','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),media=tx.objectStore('media'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  for(const {before,after} of prepared){
+   const current=await req(media.get(before.id));
+   insist(current&&current.blob instanceof Blob&&current.blob.size===0&&current.sha256===before.sha256&&equal(current.index,before.index),'Media changed; retry');
+   media.put(after);
+  }
+  const revision=head.revision+1;history.add({revision,kind:'recoverEmptyMedia',ids:[...seen],at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}

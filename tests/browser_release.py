@@ -32,6 +32,7 @@ try:
           const profile={version:5,activeCampaignId:'a',campaigns:[{id:'a',version:8,campaignName:'Prueba sintética',entries:[{id:'l',name:'Puerto',type:'locations',description:'Lugar'}],world:{characters:[],creatures:[],organisations:[]},diary:{missions:[]},history:{chapters:[],events:[]},gameCalendar:{currentDay:1,startMonth:0,daysPerMonth:30},atlas:{currentSceneId:'s',scenes:[{id:'s',name:'Mapa',imageId:'im',discovered:true,fogBase:'covered',fogZones:[{id:'z',x:0,y:0,width:.5,height:1,revealed:true}],fogStrokes:[],markers:[]}]},session:{pinnedMissionIds:[]}},{id:'b',campaignName:'Aislada',entries:[]}]};
           const source=await zip.writeZip(new Map([['profile.json',new Blob([JSON.stringify(profile)])],['media-index.json',new Blob([JSON.stringify([{id:'im',name:'fixture.png',type:'image/png',path:'media/im'}])])],['media/im',blob]]));
           localStorage.setItem('forja-narrador-profile-v3','legacy sentinel');
+          const parsedSource=await zip.parseBackup(source);check(parsedSource.media[0].blob.size===blob.size&&parsedSource.media[0].sha256===await dbm.hashBlob(blob),'ZIP extraction preserves independent original bytes');
           await zip.importBackup(db,source);check((await zip.verifyCandidate(db)).media===1,'original migration');
           let s=await dbm.readCandidateProfile(db),c=s.profile.campaigns[0];
           const refs=model.generatorContext(ent.buildRegistry(s.profile),'a',{location:ent.entityRef('a','entries','l')});
@@ -52,7 +53,15 @@ try:
           check(cm.clockForCampaign(c).seconds===before+6,'combat round clock');
           await combat.saveCombat(db,'a',s.revision,{type:'finish'});s=await dbm.readCandidateProfile(db);c=s.profile.campaigns[0];
           const stored=await dbm.readCandidateMedia(db,'im');check(stored.blob.size===blob.size&&await dbm.hashBlob(stored.blob)===await dbm.hashBlob(blob),'stored PNG bytes match original');
-          const image=new Image(),url=URL.createObjectURL(blob);image.src=url;await image.decode();
+          // Reproduce an old broken import after campaign edits, then recover.
+          const empty=new Blob([],{type:'image/png'}),emptyHash=await dbm.hashBlob(empty);
+          await new Promise((ok,no)=>{const tx=db.transaction('media','readwrite');tx.objectStore('media').put({...stored,blob:empty,sha256:emptyHash});tx.oncomplete=ok;tx.onabort=()=>no(tx.error);});
+          let refused=false;try{await zip.verifiedExport(db);}catch{refused=true;}check(refused,'export blocks truncated original media');
+          const recovered=await zip.recoverEmptyMedia(db);check(recovered.recovered===1,'empty media recovered from original archive');
+          const repaired=await dbm.readCandidateMedia(db,'im');check(repaired.blob.size===blob.size&&await dbm.hashBlob(repaired.blob)===await dbm.hashBlob(blob),'recovered bytes match independent original');
+          const afterRepair=await dbm.readCandidateProfile(db);check(dbm.equal(afterRepair.profile,s.profile),'recovery preserves edited campaign');s=afterRepair;
+          check((await zip.recoverEmptyMedia(db)).recovered===0,'recovery idempotent');
+          const image=new Image(),url=URL.createObjectURL(repaired.blob);image.src=url;await image.decode();
           const frame=await projection.makeProjection(c,c.atlas.scenes[0],image,{tokens:[],observer:null,names:false});
           const bitmap=await createImageBitmap(frame.frame);ctx.drawImage(bitmap,0,0);bitmap.close();URL.revokeObjectURL(url);
           check(ctx.getImageData(25,50,1,1).data[0]===255,'revealed pixel');

@@ -10,6 +10,8 @@ const fixture=new Map([['profile.json',new Blob([JSON.stringify(profile)])],['me
 const zip=await writeZip(fixture),parsed=await parseBackup(zip);
 assert.ok(equal(profile,joinProfile(splitProfile(parsed.profile))));
 assert.deepEqual(parsed.media[0].index,index[0]);
+assert.equal(await parsed.media[0].blob.text(),'fixture-image');
+assert.equal(parsed.media[0].blob.size,fixture.get('media/im').size);
 assert.equal(imageRefs(profile).size,1);
 const bytes=new Uint8Array(await zip.arrayBuffer());bytes[45]^=1;
 await assert.rejects(()=>readZip(new Blob([bytes])));
@@ -20,7 +22,7 @@ const separated=splitProfile(profile);assert.equal(separated.campaigns[0].prefer
 const revisions=[];const queue=createSaveQueue(null,1,async(_db,_key,rev)=>{revisions.push(rev);return rev+1;});
 await Promise.all([queue.save(['a'],{}),queue.save(['b'],{})]);assert.deepEqual(revisions,[1,2]);assert.equal(await queue.flush(),3);
 const failed=createSaveQueue(null,1,async()=>{throw Error('conflict');});await assert.rejects(()=>failed.save(['a'],{}));await assert.rejects(()=>failed.save(['b'],{}));await assert.rejects(()=>failed.flush());
-console.log('14 synthetic checks passed (no IndexedDB).');
+console.log('16 synthetic checks passed (no IndexedDB).');
 if(process.argv[2]){
  const source=await openAsBlob(process.argv[2]),{profile,media}=await parseBackup(source),parts=splitProfile(profile),restored=joinProfile(parts);
  assert.ok(equal(profile,restored));
