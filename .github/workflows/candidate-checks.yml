@@ -32,3 +32,5 @@ jobs:
         run: python tests/browser_phase2.py
       - name: Release integration
         run: python tests/browser_release.py
+      - name: Offline cache integration
+        run: python tests/browser_offline.py

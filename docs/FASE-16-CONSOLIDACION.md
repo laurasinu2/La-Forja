@@ -124,3 +124,7 @@ El Atlas permite editar la escena superior y requisito de Historia, rechaza cicl
 
 ## 16C · Gestión de campañas candidatas
 Se añade creación de campaña vacía desde Inicio, incluida inicialización explícita sin ZIP, renombrado, selección predeterminada persistente y deshacer acotado a la última revisión de gestión. La primera campaña requiere confirmación: inicializa una base nueva y no permite una importación inicial posterior en esa misma base. La creación posterior agrega una campaña con ID y mapa raíz nuevos, sin alterar las existentes ni la copia original. Deshacer creación posterior solo si es la última revisión; no se permite deshacer inicialización, duplicar ni borrar campañas. Se conserva el aislamiento de almacenamiento. Pruebas lógicas, de interfaz, persistencia y ZIP añadidas; pendiente CI. main intacta.
+
+
+## 16D · Comprobación offline real
+Se añade manifiesto a Inicio y una prueba Chromium independiente con service workers habilitados: instalación, caché de assets, rechazo de caché de consulta arbitraria, lectura de entidades y mapa local con servidor apagado y navegación sin red, preservación de caché ajena. La prueba usa exclusivamente datos sintéticos. Pendiente resultado CI; no equivale a validación de actualización entre versiones, PWA móvil ni proyección remota. main intacta.
