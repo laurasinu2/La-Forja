@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-16c-offline-check";
+const CACHE = "forja-narrador-candidate-16c-notebook-links";
 const ASSETS = [
   "./",
   "./index.html",

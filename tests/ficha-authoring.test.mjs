@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planManualFicha,planMoveFicha} from '../src/ficha-authoring.mjs';
+import {planManualFicha,planMoveFicha,planNotebookLink} from '../src/ficha-authoring.mjs';
 import {splitProfile,validateGeneratedAppend} from '../src/forja-db.mjs';
 import {campaignDocument} from '../src/entity-service.mjs';
 const source=()=>({activeCampaignId:'c',campaigns:[{id:'c',entries:[{id:'root',type:'locations',subtype:'world',name:'Mundo',parentId:null,order:0},{id:'town',type:'locations',subtype:'settlement',name:'Ciudad',parentId:'root',order:0,descriptionHtml:'<b>Texto</b>',descriptionMarkdown:'**Texto**',status:'encountered',imageId:'im',journal:[{id:'j',text:'historia'}],connections:[{id:'x',targetId:'root'}],vendorItems:[{id:'v',name:'Pan',priceAmount:2,currency:'gp',description:''}]}],world:{characters:[],creatures:[],organisations:[],creatureCategories:[]}},{id:'b',entries:[]}]});
@@ -11,3 +11,23 @@ test('create World cards and category, including empty world',()=>{const p=sourc
 test('reject invalid kind, subtype, parent, category or duplicate ID',()=>{const p=source(),op={kind:'entries',id:'new',type:'locations',subtype:'shop',name:'Tienda'};for(const bad of [{id:'root'},{parentId:'missing'},{subtype:'weapon'},{kind:'missions'}])assert.throws(()=>planManualFicha(p,'c',{...op,...bad},'now'));assert.throws(()=>planManualFicha(p,'c',{kind:'creatures',id:'x',name:'X',categoryId:'missing'},'now'));});
 test('move replaces only derived hierarchy relation, preserves manual links',()=>{const p=source(),c=p.campaigns[0];c.forjaEntities=campaignDocument(p,'c').document;const ref={campaignId:'c',kind:'entries',owner:'',id:'town'};c.forjaEntities.relations.push({id:'manual',from:ref,to:{...ref,id:'root'},type:'amistad',description:'Manual',direction:'directed',visibility:'dm'});const n=planMoveFicha(p,'c',ref,'','now').campaigns[0];assert.equal(n.entries[1].parentId,null);assert.ok(n.forjaEntities.relations.some(r=>r.id==='manual'));assert.ok(!n.forjaEntities.relations.some(r=>r.type==='ubicado en'&&r.from.id==='town'));assert.equal(c.entries[1].parentId,'root');});
 test('cycles and cross-campaign moves rejected',()=>{const p=source(),ref={campaignId:'c',kind:'entries',owner:'',id:'root'};assert.throws(()=>planMoveFicha(p,'c',ref,'town','now'));assert.throws(()=>planMoveFicha(p,'b',ref,'','now'));});
+
+test('original notebook connections synchronize derived links without touching manual ones',()=>{
+ const p=source(),c=p.campaigns[0],entry=c.entries[1];entry.connections[0].custom=7;entry.obtainableItems=[{id:'item',name:'Objeto',how:'Pista',relatedId:'root',extra:8}];
+ c.forjaEntities=campaignDocument(p,'c').document;
+ const old=c.forjaEntities.relations.find(r=>r.type==='conexión');c.forjaEntities.relations.push({...old,id:'manual'});
+ const change=(profile,op)=>planNotebookLink(profile,'c','town',op,'now');
+ const n=change(p,{action:'edit',id:'x',targetId:'root',label:'Camino'}),v=n.campaigns[0];
+ assert.equal(v.entries[1].connections[0].custom,7);assert.equal(v.entries[1].connections[0].label,'Camino');
+ assert.equal(v.forjaEntities.relations.find(r=>r.type==='conexión'&&r.id!=='manual').description,'Camino');
+ const unlinked=change(n,{action:'obtainable',id:'item',targetId:''});
+ assert.equal(unlinked.campaigns[0].entries[1].obtainableItems[0].extra,8);
+ assert.ok(!unlinked.campaigns[0].forjaEntities.relations.some(r=>r.type==='objeto obtenible'));
+ const removed=change(unlinked,{action:'remove',id:'x'});assert.deepEqual(removed.campaigns[0].entries[1].connections,[]);
+ assert.ok(removed.campaigns[0].forjaEntities.relations.some(r=>r.id==='manual'));
+ const added=change(removed,{action:'add',id:'new',targetId:'root',label:'Ruta'});
+ assert.equal(added.campaigns[0].entries[1].connections[0].id,'new');assert.equal(entry.connections[0].label,undefined);
+ assert.throws(()=>change(p,{action:'add',id:'new',targetId:'town',label:'Ciclo'}));
+ assert.throws(()=>change(p,{action:'edit',id:'x',targetId:'missing',label:'X'}));
+ assert.deepEqual(added.campaigns[1],p.campaigns[1]);
+});

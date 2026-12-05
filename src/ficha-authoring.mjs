@@ -71,3 +71,36 @@ export function planMoveFicha(profile,campaignId,ref,target,now){
  else{check(!target||(c.world.creatureCategories||[]).some(x=>x.id===target),'Unknown category');e.categoryId=target||'';}
  if(Object.hasOwn(e,'updatedAt'))e.updatedAt=now;return next;
 }
+
+/* Edit original notebook links, keeping independently authored relations. */
+export function planNotebookLink(profile,campaignId,entryId,op,now){
+ const next=structuredClone(profile),c=next.campaigns.find(x=>x.id===campaignId),e=c?.entries?.find(x=>x.id===entryId);
+ check(e&&op&&['add','edit','remove','obtainable'].includes(op.action)&&typeof op.id==='string'&&op.id&&op.id.length<=200,'Invalid notebook link');
+ const field=op.action==='obtainable'?'obtainableItems':'connections',type=field==='connections'?'conexión':'objeto obtenible';
+ const rows=e[field]??[];check(Array.isArray(rows)&&rows.every(r=>r&&typeof r.id==='string'&&r.id)&&new Set(rows.map(r=>r.id)).size===rows.length,'Formato anterior no compatible');
+ const index=rows.findIndex(r=>r.id===op.id);
+ if(op.action==='add')check(index<0,'Duplicate link ID');else check(index>=0,'Unknown link');
+ if(op.action==='remove')rows.splice(index,1);
+ else{
+  const target=op.targetId;check(typeof target==='string'&&target!==entryId&&((op.action==='obtainable'&&!target)||c.entries.some(x=>x.id===target)),'Destino inválido');
+  if(op.action==='obtainable')rows[index].relatedId=target;
+  else{
+   check(typeof op.label==='string'&&op.label.trim()&&op.label.length<=140,'Etiqueta obligatoria (máximo 140 caracteres)');
+   if(op.action==='add')rows.push({id:op.id,targetId:target,label:op.label.trim()});
+   else Object.assign(rows[index],{targetId:target,label:op.label.trim()});
+  }
+ }
+ e[field]=rows;if(Object.hasOwn(e,'updatedAt'))e.updatedAt=now;
+ if(c.forjaEntities){
+  const registry=buildRegistry(next),key=entityKey(entityRef(campaignId,'entries',entryId)),d=c.forjaEntities;
+  const matches=r=>{
+   if(r.type!==type||entityKey(r.from)!==key)return false;
+   try{const id=JSON.parse(r.id);return Array.isArray(id)&&id[0]==='legacy'&&id[1]===type&&id[2]===op.id&&id[3]===key;}catch{return false;}
+  };
+  d.relations=d.relations.filter(r=>!matches(r));
+  const derived=legacyExtensions(next,campaignId,registry).document,ids=new Set(d.relations.map(r=>r.id));
+  for(const r of derived.relations)if(matches(r)&&!ids.has(r.id))d.relations.push(r);
+  c.forjaEntities=validateCampaignDocument(registry,campaignId,d);
+ }
+ return next;
+}

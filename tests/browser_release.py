@@ -328,6 +328,24 @@ try:
         assert "Copia manual" not in page.locator("#list").inner_text()
         assert not errors, errors
         print("Manual notebook create, move, duplicate and undo checked", flush=True)
+        page.goto(base+"forja-entities.html?campaign=a&entity=%5B%22a%22%2C%22entries%22%2C%22%22%2C%22l%22%5D")
+        page.locator("#notebookLinks").get_by_role("button",name="Añadir conexión").wait_for(state="visible")
+        page.locator("#notebookLinks").get_by_label("Destino de conexión",exact=True).select_option(label="Tienda manual")
+        page.locator("#notebookLinks").get_by_label("Etiqueta de conexión",exact=True).fill("Camino comercial")
+        page.locator("#notebookLinks").get_by_role("button",name="Añadir conexión").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Vínculo guardado')")
+        page.reload()
+        page.locator("#notebookLinks").get_by_role("button",name="Guardar conexión").wait_for(state="visible")
+        assert page.locator("#notebookLinks").get_by_label("Etiqueta de conexión",exact=True).first.input_value()=="Camino comercial"
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#notebookLinks").get_by_role("button",name="Quitar conexión").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Vínculo guardado')")
+        assert page.locator("#notebookLinks").get_by_role("button",name="Guardar conexión").count()==0
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#manualUndo").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Organización restaurada')")
+        assert page.locator("#notebookLinks").get_by_role("button",name="Guardar conexión").count()==1
+        print("Original notebook link editing, persistence and undo checked", flush=True)
         # Manual organisation child records share existing entities.
         org_checks=page.evaluate("""async () => {
           const dbm=await import('./src/forja-db.mjs'),f=await import('./src/ficha-authoring-service.mjs'),o=await import('./src/organisation-service.mjs'),db=await dbm.openForjaDB();

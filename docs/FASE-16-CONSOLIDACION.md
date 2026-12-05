@@ -128,3 +128,7 @@ Se añade creación de campaña vacía desde Inicio, incluida inicialización ex
 
 ## 16D · Comprobación offline real
 Se añade manifiesto a Inicio y una prueba Chromium independiente con service workers habilitados: instalación, caché de assets, rechazo de caché de consulta arbitraria, lectura de entidades y mapa local con servidor apagado y navegación sin red, preservación de caché ajena. La prueba usa exclusivamente datos sintéticos. Pendiente resultado CI; no equivale a validación de actualización entre versiones, PWA móvil ni proyección remota. main intacta.
+
+
+## 16C · Conexiones originales del Cuaderno
+Edición de conexiones originales (crear, cambiar destino/etiqueta, retirar), y vínculos de objetos disponibles. Actualiza únicamente la relación derivada de la fila afectada; conserva metadatos de filas editadas, relaciones manuales y fichas de origen/destino. Revisión CAS y deshacer organización. Rechaza estructuras antiguas inválidas sin truncarlas. Pruebas lógicas y Chromium añadidas. Se prioriza paridad y generador; no se amplía offline. main intacta.
