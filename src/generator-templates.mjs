@@ -26,7 +26,7 @@ const baseTemplates={
  ]}
 };
 // Original weighted tables. All descriptions are private narrative seeds, not game rules.
-const field=(key,label,...rows)=>({key,label,generate:choose(table(...rows))});
+const field=(key,label,...rows)=>({key,label,...(key==='name'?{max:120}:{}),generate:choose(table(...rows)),...(rows.every(r=>!r[2])?{editableRows:rows.map(([value,weight=1])=>({value,weight}))}:{})});
 function spec(id,label,kind,subtype,names,fields,compose){
  return {id,label,kind,subtype,fields:[field('name','Nombre',...names),...fields,{key:'description',label:'Descripción',max:8000,generate:c=>compose(c)+(c.locationLabel?' Lugar vinculado: '+c.locationLabel+'.':'')+(c.organisationLabel?' Organización vinculada: '+c.organisationLabel+'.':'')}]};
 }
@@ -66,4 +66,46 @@ const expanded={
  trap:spec('trap','Peligro / trampa de mazmorra','entries','mechanic',[['Suelo de las Sombras',3],['Umbral Inestable',2],['Galería del Viento',2]],[field('warning','Aviso',['Marcas en el suelo',3],['Piedras desplazadas',2],['Un sonido irregular',2]),field('effect','Consecuencia narrativa',['Se cierra un acceso',3],['Se activa una alarma fantástica',2],['El grupo debe buscar otro camino',2]),field('avoidance','Alternativa',['Seguir las señales',3],['Consultar un plano',2],['Explorar una ruta secundaria',2])],c=>c.name+'. Aviso: '+c.warning+'. Consecuencia: '+c.effect+'. Alternativa: '+c.avoidance+'. Sin mecanismo ni daño predefinido.')
 };
 export const TEMPLATES=Object.freeze({...baseTemplates,...specialized,...expanded});
-export function templateFor(id){if(!Object.hasOwn(TEMPLATES,id))throw Error('Unknown template');return TEMPLATES[id];}
+const requireTable=(ok,message)=>{if(!ok)throw Error(message);};
+export function editableTables(){
+ return Object.values(TEMPLATES).flatMap(t=>t.fields.filter(f=>f.editableRows).map(f=>({templateId:t.id,key:f.key,label:t.label+' · '+f.label,rows:structuredClone(f.editableRows)})));
+}
+export function validateGeneratorTables(doc){
+ if(doc===undefined)return {version:1,tables:[]};
+ requireTable(doc&&Object.keys(doc).every(k=>['version','tables'].includes(k))&&doc.version===1&&Array.isArray(doc.tables)&&doc.tables.length<=200,'Formato de tablas incompatible');
+ const seen=new Set(),tables=[];
+ for(const item of doc.tables){
+  requireTable(item&&Object.keys(item).every(k=>['templateId','key','rows'].includes(k))&&Object.hasOwn(TEMPLATES,item.templateId),'Plantilla de tabla desconocida');
+  const field=TEMPLATES[item.templateId].fields.find(f=>f.key===item.key&&f.editableRows),id=JSON.stringify([item.templateId,item.key]);
+  requireTable(field&&!seen.has(id)&&Array.isArray(item.rows)&&item.rows.length>0&&item.rows.length<=100,'Tabla inválida o duplicada');
+  seen.add(id);const values=new Set(),rows=[];
+  for(const row of item.rows){
+   requireTable(row&&Object.keys(row).every(k=>['value','weight'].includes(k))&&typeof row.value==='string'&&row.value.trim()===row.value&&row.value.length>0&&row.value.length<=(item.key==='name'?120:160)&&!/[\r\n]/.test(row.value)&&Number.isSafeInteger(row.weight)&&row.weight>=1&&row.weight<=10000,'Cada fila requiere texto y peso entero de 1 a 10000');
+   const valueKey=row.value.normalize('NFC').toLocaleLowerCase('es');requireTable(!values.has(valueKey),'Valor duplicado en tabla');values.add(valueKey);
+   rows.push({value:row.value,weight:row.weight});
+  }
+  tables.push({templateId:item.templateId,key:item.key,rows});
+ }
+ return {version:1,tables};
+}
+export function editGeneratorTable(doc,templateId,key,rows){
+ const base=validateGeneratorTables(doc);
+ requireTable(editableTables().some(f=>f.templateId===templateId&&f.key===key),'Tabla no editable');
+ base.tables=base.tables.filter(t=>t.templateId!==templateId||t.key!==key);
+ if(rows!==null)base.tables.push({templateId,key,rows});
+ return validateGeneratorTables(base);
+}
+export function templateFor(id,doc){
+ if(!Object.hasOwn(TEMPLATES,id))throw Error('Unknown template');
+ const template=TEMPLATES[id];if(doc===undefined)return template;
+ const {tables}=validateGeneratorTables(doc),overrides=tables.filter(t=>t.templateId===id);
+ return {...template,fields:template.fields.map(f=>{const custom=overrides.find(t=>t.key===f.key);return custom?{...f,generate:choose(custom.rows)}:f;})};
+}
+export function parseTableText(text){
+ requireTable(typeof text==='string'&&text.length<=20000,'Tabla demasiado grande');
+ return text.split(/\r?\n/).filter(l=>l.trim()).map(line=>{
+  const i=line.indexOf('|');requireTable(i>0,'Usa una fila por línea: peso | texto');
+  const w=line.slice(0,i).trim();requireTable(/^\d+$/.test(w),'Peso entero obligatorio');
+  return {weight:Number(w),value:line.slice(i+1).trim()};
+ });
+}

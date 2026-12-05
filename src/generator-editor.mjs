@@ -1,6 +1,6 @@
-import {openForjaDB,readCandidateProfile,undoGenerated} from './forja-db.mjs';
+import {openForjaDB,readCandidateProfile,undoGenerated,writeGeneratorTable,undoGeneratorTable} from './forja-db.mjs';
 import {buildRegistry,entityKey} from './entities.mjs';
-import {TEMPLATES,templateFor} from './generator-templates.mjs';
+import {TEMPLATES,templateFor,editableTables,validateGeneratorTables,parseTableText,editGeneratorTable} from './generator-templates.mjs';
 import {generateDraft,validateDraft} from './generator-engine.mjs';
 import {generatorContext,planGenerated} from './generator-model.mjs';
 import {generateChain,planChain,reviseChain,CHAIN_TYPES} from './generator-chain.mjs';
@@ -9,7 +9,31 @@ import {entityLink} from './developer-model.mjs';
 const $=id=>document.getElementById(id);
 let db,snapshot,registry,campaignId,draft=null,batch=null,locks=[],busy=false,controls=new Map(),chainInputs=new Map();
 const status=s=>$('status').textContent=s;
-const template=()=>templateFor($('template').value);
+const tableDoc=()=>snapshot?.profile.campaigns.find(c=>c.id===campaignId)?.forjaGeneratorTables;
+const template=()=>templateFor($('template').value,tableDoc());
+const tableChoices=editableTables();let tableSelection='',tableDirty=false;
+function drawTable(){
+ const id=$('tableField').value,choice=tableChoices.find(t=>JSON.stringify([t.templateId,t.key])===id);
+ if(!choice)return;
+ tableSelection=id;
+ try{
+  const custom=validateGeneratorTables(tableDoc()).tables.find(t=>t.templateId===choice.templateId&&t.key===choice.key);
+  $('tableRows').value=(custom?.rows||choice.rows).map(r=>r.weight+' | '+r.value).join('\n');
+  $('tableHint').textContent=custom?'Tabla personalizada de esta campaña.':'Tabla original de la plantilla.';
+  $('tableRows').disabled=false;$('tableSave').disabled=false;$('tableRestore').disabled=!custom;
+ }catch(e){$('tableRows').value='';$('tableHint').textContent='Formato anterior conservado: '+e.message;$('tableRows').disabled=true;$('tableSave').disabled=true;$('tableRestore').disabled=true;}
+ tableDirty=false;
+}
+function allowTableDiscard(){return !tableDirty||confirm('¿Descartar cambios de tabla sin guardar?');}
+function saveTable(restore){
+ if(busy||!allowDiscard())return;
+ try{
+  const [templateId,key]=JSON.parse(tableSelection),rows=restore?null:parseTableText($('tableRows').value);
+  editGeneratorTable(tableDoc(),templateId,key,rows);
+  if(!confirm(restore?'¿Restaurar tabla original?':'¿Guardar tabla ponderada de esta campaña?'))return;
+  locked(async()=>{await writeGeneratorTable(db,campaignId,snapshot.revision,templateId,key,rows);await load(campaignId);status('Tabla guardada · revisión '+snapshot.revision);});
+ }catch(e){status('Error: '+e.message);}
+}
 function options(id,rows,selected=''){const e=$(id);e.replaceChildren();for(const [v,t] of rows)e.add(new Option(t,v));if(rows.some(r=>r[0]===selected))e.value=selected;}
 function context(){
  const refs={};for(const k of ['location','organisation','scene'])refs[k]=registry.get($(k).value)?.ref??null;
@@ -27,7 +51,7 @@ function draw(){
  $('save').disabled=false;
 }
 function generate(mode){
- if(busy)return;
+ if(busy)return;if(tableDirty){status('Guarda o descarta primero la tabla editada.');return;}
  if(batch){if(!allowDiscard())return;reset();}
  try{
   const seed=mode==='new'||!$('seed').value.trim()?crypto.randomUUID():$('seed').value;
@@ -45,27 +69,33 @@ function contextOptions(){
 async function load(id){
  snapshot=await readCandidateProfile(db);registry=buildRegistry(snapshot.profile);
  campaignId=snapshot.profile.campaigns.some(c=>c.id===id)?id:snapshot.profile.activeCampaignId;
- options('campaign',snapshot.profile.campaigns.map(c=>[c.id,c.campaignName||c.id]),campaignId);contextOptions();reset();$('work').hidden=false;status('Revisión '+snapshot.revision+' · generación privada');
+ options('campaign',snapshot.profile.campaigns.map(c=>[c.id,c.campaignName||c.id]),campaignId);contextOptions();reset();drawTable();$('work').hidden=false;status('Revisión '+snapshot.revision+' · generación privada');
 }
 async function locked(fn){if(busy)return;busy=true;$('work').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('work').inert=false;}}
 function allowDiscard(){return (!draft&&!batch)||confirm('Descartar borrador sin guardar?');}
-$('campaign').onchange=()=>{if(!allowDiscard()){$('campaign').value=campaignId;return;}campaignId=$('campaign').value;contextOptions();reset();$('saved').replaceChildren();};
+$('campaign').onchange=()=>{if(!allowDiscard()||!allowTableDiscard()){$('campaign').value=campaignId;return;}campaignId=$('campaign').value;contextOptions();reset();drawTable();$('saved').replaceChildren();};
+options('tableField',tableChoices.map(t=>[JSON.stringify([t.templateId,t.key]),t.label]));
+$('tableField').onchange=()=>{if(!allowTableDiscard()){$('tableField').value=tableSelection;return;}drawTable();};
+$('tableRows').oninput=()=>{tableDirty=true;$('tableHint').textContent='Cambios de tabla sin guardar.';};
+$('tableCancel').onclick=()=>{if(allowTableDiscard())drawTable();};$('tableSave').onclick=()=>saveTable(false);$('tableRestore').onclick=()=>saveTable(true);
+$('tableUndo').onclick=()=>{if(!allowDiscard()||!allowTableDiscard()||!confirm('¿Deshacer la última edición de tabla?'))return;locked(async()=>{await undoGeneratorTable(db,campaignId,snapshot.revision);await load(campaignId);status('Tabla restaurada · revisión '+snapshot.revision);});};
 let oldTemplate='character';options('template',Object.values(TEMPLATES).map(t=>[t.id,t.label]),oldTemplate);
 $('template').onchange=()=>{if(!allowDiscard()){$('template').value=oldTemplate;return;}oldTemplate=$('template').value;reset();};
 for(const id of ['location','organisation','scene'])$(id).onchange=()=>{if(batch){reset();status('Contexto cambiado. Genera un nuevo conjunto.');return;}if(draft){const old=draft.context[id];if(!allowDiscard()){$(id).value=old?entityKey(old):'';return;}reset();status('Contexto cambiado. Genera un nuevo borrador.');}};
 $('generate').onclick=()=>generate('new');$('same').onclick=()=>generate('same');$('fill').onclick=()=>generate('fill');
 $('discard').onclick=()=>{if(allowDiscard())reset();};
-$('refresh').onclick=()=>{if(allowDiscard())locked(()=>load(campaignId));};
-$('undo').onclick=()=>{if(allowDiscard()&&confirm('Deshacer último guardado de generación?'))locked(async()=>{await undoGenerated(db,campaignId,snapshot.revision);await load(campaignId);$('saved').replaceChildren();});};
-$('save').onclick=()=>{if(!draft||busy)return;try{
+$('refresh').onclick=()=>{if(allowDiscard()&&allowTableDiscard())locked(()=>load(campaignId));};
+$('undo').onclick=()=>{if(allowDiscard()&&allowTableDiscard()&&confirm('Deshacer último guardado de generación?'))locked(async()=>{await undoGenerated(db,campaignId,snapshot.revision);await load(campaignId);$('saved').replaceChildren();});};
+$('save').onclick=()=>{if(!draft||busy)return;if(tableDirty){status('Guarda o descarta primero la tabla editada.');return;}try{
  const approved=validateDraft(template(),{...draft,values:values()});planGenerated(snapshot.profile,campaignId,approved,crypto.randomUUID(),new Date().toISOString());
  if(!confirm('Crear esta ficha y sus vínculos en la campaña candidata?'))return;
  locked(async()=>{const result=await saveGenerated(db,campaignId,snapshot.revision,approved);reset();const a=document.createElement('a');a.textContent='Abrir ficha creada';a.href=entityLink(result.ref);$('saved').replaceChildren(a);await load(campaignId);status('Ficha guardada · revisión '+result.revision);});
  }catch(e){status('Error: '+e.message);}};
-window.addEventListener('beforeunload',e=>{if(draft||batch||busy){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(draft||batch||busy||tableDirty){e.preventDefault();e.returnValue='';}});
 options('chainTheme',Object.entries(CHAIN_TYPES),'trade');
 $('chainGenerate').onclick=()=>{
  if(busy||!allowDiscard())return;
+ if(tableDirty){status('Guarda o descarta primero la tabla editada.');return;}
  try{
   const seed=$('chainSeed').value.trim()||crypto.randomUUID(),ctx=context();
   const next=generateChain(snapshot.profile,campaignId,{seed,context:ctx,existing:$('chainExisting').checked,theme:$('chainTheme').value},()=>crypto.randomUUID(),new Date().toISOString());
@@ -81,7 +111,7 @@ $('chainGenerate').onclick=()=>{
  }catch(e){status('Error: '+e.message);}
 };
 $('chainDiscard').onclick=()=>{if(allowDiscard())reset();};
-$('chainSave').onclick=()=>{if(!batch||busy)return;
+$('chainSave').onclick=()=>{if(!batch||busy)return;if(tableDirty){status('Guarda o descarta primero la tabla editada.');return;}
  let approved;
  try{const edits=Object.fromEntries([...chainInputs].map(([id,fields])=>[id,Object.fromEntries([...fields].map(([k,input])=>[k,input.value]))]));approved=reviseChain(snapshot.profile,campaignId,batch,edits,new Date().toISOString());}
  catch(e){status('Error: '+e.message);return;}

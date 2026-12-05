@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {splitProfile,joinProfile,validateGeneratedAppend} from '../src/forja-db.mjs';
 import {buildRegistry,entityRef} from '../src/entities.mjs';
 import {generateDraft} from '../src/generator-engine.mjs';
-import {TEMPLATES} from '../src/generator-templates.mjs';
+import {TEMPLATES,templateFor,editGeneratorTable,validateGeneratorTables,editableTables,parseTableText} from '../src/generator-templates.mjs';
 import {generatorContext,planGenerated} from '../src/generator-model.mjs';
 import {generateChain,planChain,reviseChain,CHAIN_TYPES} from '../src/generator-chain.mjs';
 const source=()=>({activeCampaignId:'a',campaigns:[{id:'a',entries:[{id:'loc',type:'locations',name:'Puerto'}],world:{characters:[],organisations:[],creatures:[]},diary:{missions:[]},atlas:{scenes:[{id:'map',name:'Mapa',markers:[]}]},untouched:{x:1}},{id:'b',entries:[]}]});
@@ -32,4 +32,21 @@ test('editing chain drafts updates downstream labels, retains IDs and rejects in
  assert.equal(next.steps[1].draft.context.locationLabel,'Región editada');assert.equal(next.steps[1].draft.values.description,'Texto del DM');assert.deepEqual(next.links,b.links);
  assert.notEqual(b.steps[0].draft.values.name,'Región editada');assert.equal(planChain(p,'a',next,'now').refs.length,5);
  assert.throws(()=>reviseChain(p,'a',b,{[first.id]:{name:'Puerto'}},'now'));assert.throws(()=>reviseChain(p,'a',b,{bad:{name:'X'}},'now'));
+});
+
+test('custom weighted tables are campaign-specific, deterministic, and preserve the original definitions',()=>{
+ const p=source(),c=p.campaigns[0],rows=parseTableText('3 | Valle de prueba\n1 | Bosque de prueba');
+ const doc=editGeneratorTable(undefined,'region','name',rows);
+ c.forjaGeneratorTables=doc;
+ const a=generateDraft(templateFor('region',doc),{seed:'custom',context:ctx(p)});
+ assert.ok(rows.some(r=>r.value===a.values.name));assert.deepEqual(a,generateDraft(templateFor('region',doc),{seed:'custom',context:ctx(p)}));
+ assert.ok(!rows.some(r=>r.value===generateDraft(templateFor('region'),{seed:'custom',context:ctx(p)}).values.name));
+ let i=0;const b=generateChain(p,'a',{seed:'custom',context:ctx(p),theme:'exploration'},()=> 'custom'+(++i),'now');
+ assert.ok(rows.some(r=>r.value===b.steps[0].draft.values.name));assert.equal(planChain(p,'a',b,'now').refs.length,5);
+ assert.deepEqual(joinProfile(splitProfile(p)),p);
+ assert.equal(editGeneratorTable(doc,'region','name',null).tables.length,0);assert.equal(doc.tables.length,1);
+ assert.ok(editableTables().some(t=>t.templateId==='region'&&t.key==='name'));
+ for(const rows of [[],[{value:'X',weight:0}],[{value:'X',weight:1.5}],[{value:'X',weight:1},{value:'x',weight:2}],[{value:'x'.repeat(121),weight:1}]])assert.throws(()=>editGeneratorTable(doc,'region','name',rows));
+ assert.throws(()=>editGeneratorTable(doc,'character','ancestry',[{value:'X',weight:1}]));
+ assert.throws(()=>validateGeneratorTables({version:2,tables:[]}));assert.throws(()=>parseTableText('x | bad'));
 });

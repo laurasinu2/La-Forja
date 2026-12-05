@@ -1,4 +1,5 @@
 import {planTrash} from './trash-model.mjs';
+import {editGeneratorTable} from './generator-templates.mjs';
 import {blankCampaign,campaignName,newCampaignProfile} from './campaign-management.mjs';
 /* ForjaDB candidate v1. Never opens or writes legacy storage. */
 export const DB_NAME = 'forja-db-candidate-v1';
@@ -271,6 +272,25 @@ export function createSaveQueue(db,initialRevision,writer=updateRecord){
 
 // Campaign extensions live inside the candidate profile, so standard export preserves them.
 // Compare-and-swap is shared with record edits; the original snapshot is immutable.
+// Tables are configuration, separate from generated records. Keep them in campaign ZIPs.
+export async function writeGeneratorTable(db,campaignId,expectedRevision,templateId,key,rows){
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const tables=editGeneratorTable(before.value.forjaGeneratorTables,templateId,key,rows);
+  const revision=head.revision+1;campaigns.put({...before,value:{...before.value,forjaGeneratorTables:tables}});
+  history.add({revision,kind:'generatorTables',campaignId,before,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+export async function undoGeneratorTable(db,campaignId,expectedRevision){
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));insist(last?.kind==='generatorTables'&&last.campaignId===campaignId,'No latest table edit for this campaign');
+  const revision=head.revision+1;campaigns.put(last.before);history.add({revision,kind:'undoGeneratorTables',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
 export async function writeEntityExtensions(db,campaignId,expectedRevision,document){
  const value=copy(document);
  return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{

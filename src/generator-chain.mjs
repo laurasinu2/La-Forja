@@ -18,7 +18,7 @@ export function generateChain(profile,campaignId,{seed,context,existing=false,th
  const original=generatorContext(buildRegistry(profile),campaignId,context);
  check(!existing||original.location,'Select an existing settlement first');
  function add(type,refs,overrides={}){
-  const t=templateFor(type),ctx=generatorContext(buildRegistry(working),campaignId,refs);
+  const t=templateFor(type,working.campaigns.find(c=>c.id===campaignId)?.forjaGeneratorTables),ctx=generatorContext(buildRegistry(working),campaignId,refs);
   let d=generateDraft(t,{seed:seed+':'+steps.length,context:ctx,previous:overrides,locked:Object.keys(overrides)});
   const name=uniqueName(working,campaignId,t.kind,d.values.name);
   if(name!==d.values.name)d=generateDraft(t,{seed:d.seed,context:ctx,previous:{...d.values,name},locked:t.fields.filter(f=>f.key!=='description').map(f=>f.key)});

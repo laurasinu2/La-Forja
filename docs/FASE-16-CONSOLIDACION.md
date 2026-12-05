@@ -144,3 +144,7 @@ La ejecución 47561900617 validó el generador ampliado. Se recupera creación y
 
 ## 16C · Orden manual del Cuaderno
 Navegación por fichas hermanas y botones subir/bajar desde Entidades. Se reordena exclusivamente el grupo del mismo tipo y padre con el campo order original; empates respetan el orden físico y la normalización solo afecta al grupo editado. Sin mover registros, modificar jerarquías ni relaciones. Guardado por revisión y deshacer organización. Pruebas lógicas y Chromium con recarga y deshacer añadidas. No equivale todavía a vista completa de árbol. Pendiente CI. main intacta.
+
+
+## 16C · Tablas ponderadas personalizables
+Se exponen las tablas estáticas de opciones libres, editables por campaña con filas peso entero 1–10000 y texto (máximo 100 filas), validación de duplicados, restauración de tabla original y deshacer del último ajuste. Se guardan en la campaña y sus ZIP, sin modificar plantillas globales ni registros creados; generación individual y encadenada usan las mismas tablas. Las tablas dependientes y sus validadores originales se conservan; las semillas son reproducibles con la misma configuración. Formatos desconocidos se rechazan sin sustituirlos. Pruebas lógicas y Chromium con guardado, recarga y deshacer añadidas. Pendiente CI. main intacta.
