@@ -441,6 +441,55 @@ try:
         assert page.locator(".history-node").filter(has_text="Suceso visual B").get_attribute("data-state") == "available"
         assert not errors, errors
         print("History dependent state synchronization checked", flush=True)
+        # Reversible archive of a synthetic notebook entry with a real image.
+        ids=page.evaluate("""async () => {
+          const d=await import('./src/forja-db.mjs'),f=await import('./src/ficha-authoring-service.mjs'),i=await import('./src/ficha-image-service.mjs'),db=await d.openForjaDB();
+          try{
+            let s=await d.readCandidateProfile(db);
+            const parent=await f.createManualFicha(db,'a',s.revision,{kind:'entries',type:'things',subtype:'item',name:'Papelera padre'});
+            s=await d.readCandidateProfile(db);
+            const child=await f.createManualFicha(db,'a',s.revision,{kind:'entries',type:'things',subtype:'item',name:'Papelera ficha',parentId:parent.ref.id});
+            // A persisted hierarchy relation protects the child too; use an unrelated leaf.
+            s=await d.readCandidateProfile(db);
+            const leaf=await f.createManualFicha(db,'a',s.revision,{kind:'entries',type:'things',subtype:'item',name:'Papelera libre'});
+            s=await d.readCandidateProfile(db);
+            const canvas=document.createElement('canvas');canvas.width=12;canvas.height=12;canvas.getContext('2d').fillRect(0,0,12,12);
+            const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
+            await i.saveFichaImage(db,leaf.ref,s.revision,new File([blob],'trash.png',{type:'image/png'}));
+            s=await d.readCandidateProfile(db);
+            const record=s.profile.campaigns.find(c=>c.id==='a').entries.find(e=>e.id===leaf.ref.id);
+            return {parent:parent.ref.id,leaf:leaf.ref.id,record};
+          }finally{db.close();}
+        }""")
+        def entity_url(id):
+            return base+"forja-entities.html?campaign=a&entity="+__import__("urllib.parse",fromlist=["quote"]).quote(__import__("json").dumps(["a","entries","",id],separators=(",",":")))
+        page.goto(entity_url(ids["parent"]))
+        page.locator("#archiveCheck").click()
+        assert "Referencias detectadas" in page.locator("#archiveHint").inner_text()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#archiveFicha").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Error: Ficha referenciada')")
+        page.goto(entity_url(ids["leaf"]))
+        page.locator("#fichaImagePreview").wait_for(state="visible")
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#archiveFicha").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha en papelera')")
+        assert "Papelera libre" not in page.locator("#list").inner_text()
+        assert "Papelera libre" in page.locator("#trashList").inner_text()
+        archived=page.evaluate("""async (original) => {
+          const d=await import('./src/forja-db.mjs'),z=await import('./src/backup-zip.mjs'),db=await d.openForjaDB();
+          try{const p=await z.parseBackup(await z.verifiedExport(db));const c=p.profile.campaigns.find(c=>c.id==='a'),t=c.trash.find(t=>t.record?.id===original.id);return d.equal(t.record,original)&&p.media.some(m=>m.id===original.imageId)&&!c.entries.some(e=>e.id===original.id);}finally{db.close();}
+        }""",ids["record"])
+        assert archived
+        page.reload()
+        page.locator("#trashPanel summary").click()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#trashList article").filter(has_text="Papelera libre").get_by_role("button",name="Restaurar ficha").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ficha restaurada')")
+        page.locator("#fichaImagePreview").wait_for(state="visible")
+        assert "Papelera libre" in page.locator("#list").inner_text()
+        assert not errors, errors
+        print("Trash reference protection, ZIP archive, image retention and restore checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

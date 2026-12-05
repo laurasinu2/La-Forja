@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-16c-sync";
+const CACHE = "forja-narrador-candidate-16c-trash";
 const ASSETS = [
   "./",
   "./index.html",
@@ -62,6 +62,8 @@ const ASSETS = [
   "./src/dungeon-library.mjs",
   "./src/dungeon-service.mjs",
   "./src/forja-db.mjs",
+  "./src/trash-model.mjs",
+  "./src/trash-service.mjs",
   "./src/forja-theme.mjs",
   "./src/forja-ui.css",
   "./src/generator-chain.mjs",

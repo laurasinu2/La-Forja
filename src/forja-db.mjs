@@ -1,3 +1,4 @@
+import {planTrash} from './trash-model.mjs';
 /* ForjaDB candidate v1. Never opens or writes legacy storage. */
 export const DB_NAME = 'forja-db-candidate-v1';
 export const DB_VERSION = 1;
@@ -578,5 +579,33 @@ export async function appendStory(db,campaignId,revision,campaign,ref){
   const old=await req(records.index('byCampaign').getAll(campaignId)),{added,changed}=validateStoryAppend(before,old,next,parts.records,ref);
   for(const r of changed)records.put(parts.records.find(n=>equal(n.key,r.key)));records.add(added);campaigns.put(next);
   const nextRevision=revision+1;history.add({revision:nextRevision,kind:'storyAppend',campaignId,before,beforeRecords:changed,addedKeys:[added.key],at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
+ });
+}
+
+/* Plan from the committed snapshot inside the write transaction, not UI data.
+   Archive and restore are the only structural operations in this writer. */
+export async function writeTrash(db,campaignId,revision,op,now){
+ return run(db,['meta','campaigns','records','media','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const old=await req(records.index('byCampaign').getAll(campaignId));
+  const profile=joinProfile({root:{activeCampaignId:campaignId},campaignIds:[campaignId],campaigns:[before],records:old});
+  const planned=planTrash(profile.campaigns[0],op,now);
+  const nextProfile={...profile,campaigns:[planned.campaign]},parts=splitProfile(nextProfile),next=parts.campaigns[0];
+  insist(equal(joinProfile(parts),nextProfile),'Trash roundtrip failed');
+  const oldMap=new Map(old.map(r=>[JSON.stringify(r.key),r])),nextMap=new Map(parts.records.map(r=>[JSON.stringify(r.key),r]));
+  const removed=old.filter(r=>!nextMap.has(JSON.stringify(r.key))),added=parts.records.filter(r=>!oldMap.has(JSON.stringify(r.key)));
+  const targetKey=[campaignId,planned.ref.kind,'',planned.ref.id],trashKey=[campaignId,'trash','',planned.trashId];
+  insist(removed.length===1&&added.length===1&&equal(removed[0].key,op.action==='archive'?targetKey:trashKey)&&equal(added[0].key,op.action==='archive'?trashKey:targetKey),'Unexpected trash structure');
+  for(const id of imageRefs(added[0].value))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing image: '+id);
+  const changed=[];
+  for(const r of parts.records){
+   const prior=oldMap.get(JSON.stringify(r.key));
+   if(prior&&!equal(prior,r)){insist(equal({...prior,position:r.position},r),'Unexpected record change');changed.push(prior);records.put(r);}
+  }
+  records.delete(removed[0].key);records.add(added[0]);campaigns.put(next);
+  const nextRevision=revision+1;history.add({revision:nextRevision,kind:op.action==='archive'?'trashArchive':'trashRestore',campaignId,before,beforeRecords:[...changed,...removed],addedKeys:[added[0].key],at:Date.now()});meta.put({...head,revision:nextRevision});
+  return {revision:nextRevision,ref:planned.ref,trashId:planned.trashId};
  });
 }
