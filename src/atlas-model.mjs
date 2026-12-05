@@ -49,14 +49,25 @@ export function validateAtlas(c,doc){
  return clone(doc);
 }
 // Same persisted fog representation as the legacy Atlas.
+// Interpolate in map pixels; radius is relative to the shorter side.
+export function fogSegment(from,to,radius,width,height,limit=8000){
+ check(validPosition(from)&&validPosition(to)&&Number.isFinite(radius)&&radius>=.005&&radius<=1&&Number.isFinite(width)&&width>0&&Number.isFinite(height)&&height>0&&Number.isInteger(limit)&&limit>=0,'Invalid fog segment');
+ const distance=Math.hypot((to.x-from.x)*width,(to.y-from.y)*height);
+ if(distance===0)return [];
+ const spacing=radius*Math.min(width,height)*.28;
+ const steps=Math.ceil(distance/spacing);
+ check(steps<=limit,'Fog stroke limit reached');
+ return Array.from({length:steps},(_,i)=>({x:from.x+(to.x-from.x)*(i+1)/steps,y:from.y+(to.y-from.y)*(i+1)/steps}));
+}
 export function planFog(campaign,sceneId,op){
  const c=clone(campaign),scene=find(c.atlas?.scenes,sceneId);check(scene,'Unknown scene');
  const strokes=scene.fogStrokes??[],zones=scene.fogZones??[];
  check(Array.isArray(strokes)&&Array.isArray(zones),'Invalid existing fog data');
- if(op.action==='stroke'){
-  check(validPosition(op.position)&&['reveal','hide'].includes(op.mode)&&Number.isFinite(op.radius)&&op.radius>=.005&&op.radius<=1,'Invalid fog brush');
-  check(strokes.length<8000,'Fog stroke limit reached; reset deliberately instead of dropping old strokes');
-  scene.fogStrokes=[...strokes,{mode:op.mode,x:op.position.x,y:op.position.y,radius:op.radius}];
+ if(op.action==='stroke'||op.action==='brush'){
+  const points=op.action==='stroke'?[op.position]:op.points;
+  check(Array.isArray(points)&&points.length>0&&points.length<=8000&&points.every(validPosition)&&['reveal','hide'].includes(op.mode)&&Number.isFinite(op.radius)&&op.radius>=.005&&op.radius<=1,'Invalid fog brush');
+  check(strokes.length+points.length<=8000,'Fog stroke limit reached; reset deliberately instead of dropping old strokes');
+  scene.fogStrokes=[...strokes,...points.map(p=>({mode:op.mode,x:p.x,y:p.y,radius:op.radius}))];
  }else if(op.action==='zone'){
   check(typeof op.id==='string'&&op.id&&!zones.some(z=>z.id===op.id)&&validPosition(op.a)&&validPosition(op.b)&&op.a.x!==op.b.x&&op.a.y!==op.b.y&&zones.length<1000,'Invalid fog zone');
   check(typeof op.name==='string'&&op.name.trim()&&op.name.length<=100,'Invalid zone name');
