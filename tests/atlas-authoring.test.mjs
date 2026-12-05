@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planAtlasCreate,renameAtlas,editMarker,replaceSceneImage} from '../src/atlas-authoring.mjs';
+import {planAtlasCreate,renameAtlas,editMarker,editScene,canReparentScene,replaceSceneImage} from '../src/atlas-authoring.mjs';
 import {splitProfile,joinProfile,validateAtlasAppend} from '../src/forja-db.mjs';
 import {campaignDocument} from '../src/entity-service.mjs';
 const source=()=>({activeCampaignId:'c',campaigns:[{id:'c',entries:[{id:'e',name:'Taberna',type:'locations'}],atlas:{currentSceneId:'s',scenes:[{id:'s',name:'Mundo',imageId:'old',markers:[{id:'m',name:'Puerto',x:.3,y:.4,extra:'keep'}],fogStrokes:[{x:.2,y:.4,mode:'reveal',radius:.1}],extra:true}]}},{id:'other',entries:[]}]});
@@ -118,4 +118,25 @@ test('World marker link synchronizes only derived relations and appearances',()=
  assert.deepEqual(editMarker(k,patch({type:'organisation',id:'org',resetOverrides:true})).atlas.scenes[0].markers[0].worldCreatureOverrides,{});
  k.forjaEntities.appearances.find(a=>a.legacyMarker).routine={priority:2};
  assert.throws(()=>editMarker(k,patch({type:'',id:'',resetOverrides:true})));
+});
+
+test('scene hierarchy and requirement edits preserve map, children and manual links',()=>{
+ const p=source(),c=p.campaigns[0],s=c.atlas.scenes[0];
+ c.atlas.scenes.push({id:'town',name:'Ciudad',parentSceneId:'s',markers:[]},{id:'root',name:'Región',parentSceneId:'',markers:[]});
+ c.history={events:[{id:'gate',title:'Entrada'}]};c.forjaEntities=campaignDocument(p,'c').document;
+ const from={campaignId:'c',kind:'scenes',owner:'',id:'s'},to={...from,id:'root'};
+ c.forjaEntities.relations.push({id:'manual-scene',from,to,type:'subescena',description:'Manual',direction:'directed',visibility:'dm'});
+ assert.equal(canReparentScene(c,'s','town'),false);
+ assert.equal(canReparentScene(c,'s','s'),false);
+ assert.equal(canReparentScene(c,'s','missing'),false);
+ const n=editScene(c,{sceneId:'s',patch:{parentSceneId:'root',unlockEventId:'gate'}});
+ assert.deepEqual(n.atlas.scenes[0],{...s,parentSceneId:'root',unlockEventId:'gate'});
+ assert.deepEqual(n.atlas.scenes[1],c.atlas.scenes[1]);assert.equal(n.forjaEntities.relations.filter(r=>r.from.id==='s'&&r.type==='subescena').length,2);
+ const back=editScene(n,{sceneId:'s',patch:{parentSceneId:'',unlockEventId:''}});
+ assert.equal(back.forjaEntities.relations.filter(r=>r.from.id==='s'&&r.type==='subescena').length,1);
+ assert.equal(back.forjaEntities.relations.find(r=>r.from.id==='s'&&r.type==='subescena').id,'manual-scene');
+ assert.throws(()=>editScene(c,{sceneId:'s',patch:{parentSceneId:'town'}}));
+ assert.throws(()=>editScene(c,{sceneId:'s',patch:{unlockEventId:'missing'}}));
+ assert.throws(()=>editScene({...c,forjaCombat:{active:true}},{sceneId:'s',patch:{parentSceneId:'root'}}));
+ assert.throws(()=>editScene(c,{sceneId:'s',patch:{imageId:'bad'}}));
 });

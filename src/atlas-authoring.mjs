@@ -168,6 +168,34 @@ export function editMarker(campaign,op){
  }
  return c;
 }
+export function canReparentScene(campaign,sceneId,parentId){
+ const scenes=campaign.atlas?.scenes||[];
+ if(!find(scenes,sceneId)||typeof parentId!=='string')return false;
+ const seen=new Set([sceneId]);let id=parentId;
+ while(id){if(seen.has(id))return false;seen.add(id);const parent=find(scenes,id);if(!parent)return false;id=parent.parentSceneId||'';}
+ return true;
+}
+export function editScene(campaign,op){
+ const c=structuredClone(campaign),s=find(c.atlas?.scenes,op.sceneId),p=op.patch||{};
+ check(s&&Object.keys(p).every(k=>['parentSceneId','unlockEventId'].includes(k)),'Invalid scene edit');
+ const parentChanged=Object.hasOwn(p,'parentSceneId')&&p.parentSceneId!==(s.parentSceneId||'');
+ const requirementChanged=Object.hasOwn(p,'unlockEventId')&&p.unlockEventId!==(s.unlockEventId||'');
+ if(parentChanged||requirementChanged)check(!c.forjaCombat?.active,'Finaliza el combate antes de modificar requisitos o jerarquía');
+ if(parentChanged){check(canReparentScene(c,s.id,p.parentSceneId),'Escena superior inválida o ciclo de jerarquía');s.parentSceneId=p.parentSceneId;}
+ if(requirementChanged){
+  check(typeof p.unlockEventId==='string'&&(!p.unlockEventId||find(c.history?.events,p.unlockEventId)),'Unknown history event');
+  s.unlockEventId=p.unlockEventId;
+ }
+ if(parentChanged&&c.forjaEntities){
+  const profile={activeCampaignId:c.id,campaigns:[c]},registry=buildRegistry(profile),derived=legacyExtensions(profile,c.id,registry).document;
+  const key=entityKey({campaignId:c.id,kind:'scenes',owner:'',id:s.id}),d=c.forjaEntities;
+  const isDerived=r=>entityKey(r.from)===key&&r.type==='subescena'&&r.id.startsWith('["legacy","subescena",');
+  d.relations=d.relations.filter(r=>!isDerived(r));const ids=new Set(d.relations.map(r=>r.id));
+  for(const r of derived.relations)if(isDerived(r)&&!ids.has(r.id))d.relations.push(r);
+  c.forjaEntities=validateCampaignDocument(registry,c.id,d);
+ }
+ return c;
+}
 export function replaceSceneImage(campaign,sceneId,media){
  const c=structuredClone(campaign),s=find(c.atlas?.scenes,sceneId);check(s,'Unknown scene');
  check(s.sourceType!=='dungeon'&&!s.mapProject,'Edit the dungeon project separately');

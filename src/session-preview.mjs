@@ -6,7 +6,7 @@ import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment} from './atlas-model.mjs';
 import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
-import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData} from './atlas-authoring.mjs';
+import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData,canReparentScene} from './atlas-authoring.mjs';
 import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs';
 import {lightingFor} from './lighting.mjs';
 import {renderLighting,fogMask} from './lighting-render.mjs';
@@ -43,6 +43,8 @@ function select(m){
  else{
   button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
   markerEditForm(actions,m);
+  const markerEntity=document.createElement('a');markerEntity.textContent='Gestionar ficha del marcador y papelera';
+  markerEntity.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markers',owner:scene.id,id:m.id})});actions.append(markerEntity);
   if(canCreateMarkerSheet(m))button(actions,'Crear ficha interna',()=>{
    const name=prompt('Nombre de la nueva ficha interna',m.name||'Ficha');if(!name?.trim())return;
    createRecord({type:'createMarkerSheet',id:crypto.randomUUID(),sceneId:scene.id,markerId:m.id,name});
@@ -270,6 +272,14 @@ function loadAuthor(){
  options($('newSceneParent'),[{id:'',name:'Raíz'},...scenes],scene?.id||'',s=>s.name||s.id);
  options($('newMarkerTarget'),[empty,...scenes.filter(s=>s.id!==scene?.id)],'',s=>s.name||s.id);
  options($('newMarkerEntry'),[empty,...(campaign.entries||[])],'',s=>s.name||s.id);
+ const parents=[{id:'',name:'Raíz'},...scenes.filter(s=>scene&&canReparentScene(campaign,scene.id,s.id))];
+ const parentId=scene?.parentSceneId||'',eventId=scene?.unlockEventId||'';
+ if(!parents.some(p=>p.id===parentId))parents.push({id:parentId,name:'Referencia anterior · '+parentId});
+ const events=[{id:'',name:'Sin requisito'},...(campaign.history?.events||[]).map(e=>({id:e.id,name:e.title||e.id}))];
+ if(!events.some(e=>e.id===eventId))events.push({id:eventId,name:'Referencia anterior · '+eventId});
+ options($('editSceneParent'),parents,parentId,s=>s.name||s.id);options($('editSceneRequirement'),events,eventId,e=>e.name||e.id);
+ $('editSceneParent').disabled=!scene;$('editSceneRequirement').disabled=!scene;$('sceneSettings').inert=!scene;
+ $('sceneEntityLink').hidden=!scene;if(scene)$('sceneEntityLink').href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'scenes',owner:'',id:scene.id})});
  $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('openDungeon').disabled=!scene||(!scene.mapProject&&scene.sourceType!=='dungeon'&&!!scene.imageId)||!!scene.rotationQuarterTurns;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
  for(const id of ['newSceneParent','newMarkerTarget','newMarkerEntry'])$(id).disabled=false;
 }
@@ -300,6 +310,13 @@ $('duplicateScene').onclick=()=>{
  createRecord({type:'duplicateScene',id:crypto.randomUUID(),sourceId:scene.id,name,copyMarkers,markerIds:copyMarkers?(scene.markers||[]).map(()=>crypto.randomUUID()):[]});
 };
 $('openDungeon').onclick=()=>{if(!scene||busy)return;if(!playDesk?.canLeave())return;playDesk?.pause();projection?.beforeScene();location.assign('./forja-dungeon.html?'+new URLSearchParams({campaign:campaign.id,scene:scene.id}));};
+$('sceneSettings').onsubmit=e=>{
+ e.preventDefault();if(!scene||busy)return;
+ const patch={};if($('editSceneParent').value!==(scene.parentSceneId||''))patch.parentSceneId=$('editSceneParent').value;
+ if($('editSceneRequirement').value!==(scene.unlockEventId||''))patch.unlockEventId=$('editSceneRequirement').value;
+ if(!Object.keys(patch).length)return;
+ if(confirm('¿Guardar jerarquía y requisitos? Puede cambiar el acceso a esta escena y a sus descendientes. No se modificarán sus mapas ni descubrimiento.'))operate({type:'editScene',patch});
+};
 $('renameScene').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de escena',scene.name||'');if(name?.trim())operate({type:'renameScene',name});};
 $('markerCreate').onsubmit=e=>{e.preventDefault();if(!scene||busy)return;beginPlace({type:'createMarker',id:crypto.randomUUID(),sceneId:scene.id,name:$('newMarkerName').value,category:$('newMarkerCategory').value,visibility:$('newMarkerVisibility').value,targetSceneId:$('newMarkerTarget').value,entryId:$('newMarkerEntry').value},'nuevo marcador');};
 function loadFog(){

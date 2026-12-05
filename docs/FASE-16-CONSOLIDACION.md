@@ -116,3 +116,7 @@ Resultado 47560195500: lógica, ZIP, auditoría e IndexedDB superados; el navega
 
 ## 16C · Vínculos de Mundo en Atlas
 La ejecución 47560388781 superó todos los editores especializados. Propiedades del marcador permite elegir PNJ, criatura u organización existente o desvincularla, sin borrar fichas internas ni del Cuaderno. Se actualiza la relación derivada representa y la aparición derivada canónica; se conservan relaciones y apariciones manuales. Se rechazan apariciones derivadas con campos personalizados, cambios durante combate y cambios con datos locales de criatura sin confirmación de reinicio. Deshacer restaura el estado anterior. Pruebas lógicas y Chromium con datos sintéticos añadidas, pendiente CI. No se toca main.
+
+
+## 16C · Organización de escenas y acceso a Entidades
+El Atlas permite editar la escena superior y requisito de Historia, rechaza ciclos, padres inexistentes y modificaciones durante combate; conserva descubrimiento, mapa, hijos y medios. Sincroniza la relación derivada de jerarquía sin borrar relaciones manuales. Se avisa sobre el acceso heredado y se invalida la proyección durante el guardado. Se añaden enlaces directos de escenas/marcadores a Entidades para diagnóstico de referencias y papelera. Pruebas lógicas y Chromium con deshacer, pendientes de ejecución. No se altera main.

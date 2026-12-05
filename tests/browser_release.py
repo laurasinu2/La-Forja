@@ -629,6 +629,30 @@ try:
         page.wait_for_function("""async () => {const d=await import('./src/forja-db.mjs'),db=await d.openForjaDB();try{const s=await d.readCandidateProfile(db);return !s.profile.campaigns.find(x=>x.id==='a').atlas.scenes.find(x=>x.id==='s').markers.find(x=>x.id==='special-marker-secret').worldRefId;}finally{db.close();}}""")
         assert not errors, errors
         print("World reference edit, derived appearance and undo checked", flush=True)
+        page.goto(base+"forja-session.html?campaign=a&scene=s")
+        wait_map()
+        page.locator("#authorToggle").click()
+        # Create an independent root, then move the map below it.
+        page.locator("#newSceneParent").select_option("")
+        page.locator("#newSceneName").fill("Región de prueba")
+        page.locator("#sceneCreate button").first.click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        region=page.locator("#scene").input_value()
+        page.locator("#scene").select_option("s")
+        wait_map()
+        if not page.locator("#authorPanel").evaluate("(e)=>e.open"):
+            page.locator("#authorToggle").click()
+        page.locator("#editSceneParent").select_option(region)
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#sceneSettings button").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        assert page.locator("#editSceneParent").input_value()==region
+        assert page.locator("#sceneEntityLink").get_attribute("href").startswith("./forja-entities.html?")
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#undoAtlas").click()
+        page.wait_for_function("document.querySelector('#editSceneParent').value==='' && !document.querySelector('#atlasTools').inert")
+        assert not errors, errors
+        print("Scene hierarchy editor, navigation link and undo checked", flush=True)
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
         assert page.locator("a[href='./legacy.html']").count() == 1
