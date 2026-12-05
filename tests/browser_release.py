@@ -313,6 +313,32 @@ try:
         assert "Copia manual" not in page.locator("#list").inner_text()
         assert not errors, errors
         print("Manual notebook create, move, duplicate and undo checked", flush=True)
+        # Manual organisation child records share existing entities.
+        org_checks=page.evaluate("""async () => {
+          const dbm=await import('./src/forja-db.mjs'),f=await import('./src/ficha-authoring-service.mjs'),o=await import('./src/organisation-service.mjs'),db=await dbm.openForjaDB();
+          try{
+            let s=await dbm.readCandidateProfile(db);const create=async(op)=>{const r=await f.createManualFicha(db,'a',s.revision,op);s=await dbm.readCandidateProfile(db);return r.ref.id;};
+            const character=await create({kind:'characters',name:'Maestre'}),org=await create({kind:'organisations',name:'Gremio de prueba'}),thing=await create({kind:'entries',type:'things',subtype:'item',name:'Sello'});
+            const save=async op=>{await o.saveOrganisation(db,'a',s.revision,org,op);s=await dbm.readCandidateProfile(db);};
+            await save({type:'levelAdd',id:'rank1',name:'Maestre'});
+            await save({type:'memberAdd',id:'member1',characterId:character,levelId:'rank1',role:'Jefe',mode:'none',parents:[]});
+            await save({type:'objectAdd',id:'orgObject',entryId:thing,relationship:'symbol',members:['member1'],purpose:'Identificar',finding:'Cofre',notes:''});
+            const data=s.profile.campaigns.find(c=>c.id==='a').world.organisations.find(o=>o.id===org);
+            if(data.members[0].characterId!==character||data.objects[0].notebookEntryId!==thing)throw Error('Organisation links not persisted');
+            await dbm.undoFichaOrganization(db,'a',s.revision);s=await dbm.readCandidateProfile(db);
+            if(s.profile.campaigns.find(c=>c.id==='a').world.organisations.find(o=>o.id===org).objects.length!==0)throw Error('Organisation undo failed');
+            return {org,character,thing};
+          }finally{db.close();}
+        }""")
+        page.goto(base + "forja-entities.html?campaign=a&entity=" + __import__("urllib.parse", fromlist=["quote"]).quote(__import__("json").dumps(["a","organisations","",org_checks["org"]],separators=(",",":"))))
+        page.locator("#orgStructure").wait_for(state="visible")
+        assert "Maestre" in page.locator("#orgStructure").inner_text()
+        page.locator("#orgStructure").get_by_label("Nombre del nuevo rango").fill("Aprendiz")
+        page.locator("#orgStructure").get_by_role("button",name="Añadir rango",exact=True).click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Organización guardada')")
+        assert "Aprendiz" in page.locator("#orgStructure").inner_text()
+        assert not errors, errors
+        print("Organisation child transactions, undo and rank editor checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

@@ -489,8 +489,48 @@ export async function undoFichaOrganization(db,campaignId,expectedRevision){
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),records=tx.objectStore('records');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
-  const last=await req(history.get(head.revision));insist(last&&['manualFicha','fichaMove'].includes(last.kind)&&last.campaignId===campaignId,'No latest manual organization change');
+  const last=await req(history.get(head.revision));insist(last&&['manualFicha','fichaMove','organisationStructure'].includes(last.kind)&&last.campaignId===campaignId,'No latest manual organization change');
   tx.objectStore('campaigns').put(last.before);for(const r of last.beforeRecords||[])records.put(r);for(const key of last.addedKeys||[])records.delete(key);
   const revision=head.revision+1;history.add({revision,kind:'undoFichaOrganization',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+
+/* Scoped structural writes: only one organisation and its child records. */
+export function validateOrganisationWrite(before,old,next,all,orgId){
+ insist(before.id===next.id&&equal(before.collections,next.collections)&&equal(before.preferences,next.preferences)&&equal(before.playState,next.playState),'Unexpected campaign structure');
+ const a=copy(before.value),b=copy(next.value);delete a.forjaEntities;delete b.forjaEntities;insist(equal(a,b),'Unexpected campaign fields');
+ const map=new Map(all.map(r=>[JSON.stringify(r.key),r])),prior=new Map(old.map(r=>[JSON.stringify(r.key),r]));
+ const inOrg=r=>r.campaignId===before.id&&(r.kind==='organisations'&&r.id===orgId&&r.owner===''||['organisation.members','organisation.hierarchyLevels','organisation.objects'].includes(r.kind)&&r.owner===orgId);
+ insist(map.size===all.length&&prior.size===old.length,'Duplicate record');
+ const changed=[],added=[];
+ for(const r of old){
+  const n=map.get(JSON.stringify(r.key));insist(n,'Deletion not supported');
+  if(equal(r,n))continue;
+  insist(inOrg(r)&&inOrg(n)&&r.kind===n.kind&&r.id===n.id&&r.owner===n.owner&&r.position===n.position,'Unrelated record change');
+  insist(Object.keys(r.value).every(k=>own(n.value,k)),'Existing fields omitted');
+  if(r.kind==='organisations'){const v=copy(n.value);if(own(r.value,'updatedAt'))v.updatedAt=r.value.updatedAt;insist(equal(v,r.value),'Unrelated organisation field');}
+  else insist(equal(r.children,n.children),'Unexpected child collections');
+  changed.push(r);
+ }
+ for(const r of all)if(!prior.has(JSON.stringify(r.key))){insist(inOrg(r)&&r.kind!=='organisations'&&!Object.keys(r.children).length,'Unexpected new record');added.push(r);}
+ insist(added.length<=1,'Only one new child per edit');
+ const key=JSON.stringify([before.id,'organisations','',orgId]),o=prior.get(key),n=map.get(key);insist(o&&n,'Unknown organisation');
+ for(const field of ['members','hierarchyLevels','objects']){
+  const expected=[...(o.children[field]||[]),...added.filter(r=>r.kind==='organisation.'+field).map(r=>r.id)];
+  insist(equal(n.children[field]||[],expected),'Unexpected child membership');
+ }
+ return {changed,added};
+}
+export async function writeOrganisation(db,campaignId,revision,campaign,orgId){
+ const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
+ return run(db,['meta','campaigns','records','revisions','media'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const old=await req(records.index('byCampaign').getAll(campaignId)),{changed,added}=validateOrganisationWrite(before,old,next,parts.records,orgId);
+  for(const r of [...added,...changed.map(r=>parts.records.find(n=>equal(n.key,r.key)))])for(const id of imageRefs(r.value))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing media');
+  for(const r of changed)records.put(parts.records.find(n=>equal(n.key,r.key)));
+  for(const r of added)records.add(r);
+  campaigns.put(next);const nextRevision=revision+1;history.add({revision:nextRevision,kind:'organisationStructure',campaignId,before,beforeRecords:changed,addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
  });
 }
