@@ -276,7 +276,7 @@ export async function readCandidateMedia(db,id){
 
 // Save rule effects and campaign extensions in one transaction. No structural changes here.
 export async function writeNarrativeCampaign(db,campaignId,expectedRevision,campaign,kind='narrative'){
- insist(campaign.id===campaignId&&['narrative','clock','agenda','atlas','combat','session','fichaMove'].includes(kind),'Invalid narrative write');
+ insist(campaign.id===campaignId&&['narrative','clock','agenda','atlas','combat','session','fichaMove','storyEdit'].includes(kind),'Invalid narrative write');
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
@@ -489,7 +489,7 @@ export async function undoFichaOrganization(db,campaignId,expectedRevision){
  return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),records=tx.objectStore('records');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
-  const last=await req(history.get(head.revision));insist(last&&['manualFicha','fichaMove','organisationStructure'].includes(last.kind)&&last.campaignId===campaignId,'No latest manual organization change');
+  const last=await req(history.get(head.revision));insist(last&&['manualFicha','fichaMove','organisationStructure','storyAppend','storyEdit'].includes(last.kind)&&last.campaignId===campaignId,'No latest manual organization change');
   tx.objectStore('campaigns').put(last.before);for(const r of last.beforeRecords||[])records.put(r);for(const key of last.addedKeys||[])records.delete(key);
   const revision=head.revision+1;history.add({revision,kind:'undoFichaOrganization',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });
@@ -548,5 +548,35 @@ export async function writeFichaImage(db,key,revision,imageId,media=null){
   }else if(imageId)insist(await req(images.getKey(imageId))!==undefined,'Unknown image');
   const value={...before.value,imageId};records.put({...before,value});
   const next=revision+1;history.add({revision:next,kind:'edit',campaignId:before.campaignId,key,before,addedMedia:media?[media.id]:[],at:Date.now()});meta.put({...head,revision:next});return next;
+ });
+}
+
+export function validateStoryAppend(before,old,next,all,ref){
+ const paths={chapters:'history.chapters',historyEvents:'history.events',missions:'diary.missions'};
+ insist(before.id===next.id&&ref.campaignId===before.id&&([...Object.keys(paths),'milestones'].includes(ref.kind)),'Invalid story append');
+ const key=JSON.stringify([ref.campaignId,ref.kind,ref.owner||'',ref.id]),map=new Map(all.map(r=>[JSON.stringify(r.key),r])),added=map.get(key);
+ insist(added&&all.length===old.length+1&&map.size===all.length&&!old.some(r=>JSON.stringify(r.key)===key),'Expected one new story record');
+ const collections=copy(before.collections),changed=[];
+ if(ref.kind==='milestones')insist(ref.owner&&Object.keys(added.children).length===0,'Invalid milestone');
+ else{insist(!ref.owner&&Object.values(added.children).every(x=>x.length===0),'Invalid root record');const path=paths[ref.kind];collections[path]??=[];collections[path].push(ref.id);}
+ for(const r of old){
+  const expected=copy(r);
+  if(ref.kind==='milestones'&&r.kind==='missions'&&r.id===ref.owner){expected.children.milestones??=[];expected.children.milestones.push(ref.id);changed.push(r);}
+  insist(equal(expected,map.get(JSON.stringify(r.key))),'Existing record modified');
+ }
+ insist(ref.kind!=='milestones'||changed.length===1,'Missing mission');
+ insist(equal(collections,next.collections)&&equal(before.preferences,next.preferences)&&equal(before.playState,next.playState),'Unexpected collection change');
+ const a=copy(before.value),b=copy(next.value);for(const k of ['diary','history'])if(!own(a,k)&&equal(b[k],{}))delete b[k];insist(equal(a,b),'Unexpected campaign change');
+ return {added,changed};
+}
+export async function appendStory(db,campaignId,revision,campaign,ref){
+ const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
+ return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const old=await req(records.index('byCampaign').getAll(campaignId)),{added,changed}=validateStoryAppend(before,old,next,parts.records,ref);
+  for(const r of changed)records.put(parts.records.find(n=>equal(n.key,r.key)));records.add(added);campaigns.put(next);
+  const nextRevision=revision+1;history.add({revision:nextRevision,kind:'storyAppend',campaignId,before,beforeRecords:changed,addedKeys:[added.key],at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
  });
 }

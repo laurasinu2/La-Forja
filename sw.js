@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-16c-rich-images";
+const CACHE = "forja-narrador-candidate-16c-story";
 const ASSETS = [
   "./",
   "./index.html",
@@ -39,6 +39,9 @@ const ASSETS = [
   "./src/developer-model.mjs",
   "./src/ficha-model.mjs",
   "./src/ficha-editor.mjs",
+  "./src/story-model.mjs",
+  "./src/story-service.mjs",
+  "./src/story-editor.mjs",
   "./src/rich-description.mjs",
   "./src/ficha-image-service.mjs",
   "./src/ficha-authoring.mjs",
