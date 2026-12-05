@@ -120,3 +120,7 @@ La ejecución 47560388781 superó todos los editores especializados. Propiedades
 
 ## 16C · Organización de escenas y acceso a Entidades
 El Atlas permite editar la escena superior y requisito de Historia, rechaza ciclos, padres inexistentes y modificaciones durante combate; conserva descubrimiento, mapa, hijos y medios. Sincroniza la relación derivada de jerarquía sin borrar relaciones manuales. Se avisa sobre el acceso heredado y se invalida la proyección durante el guardado. Se añaden enlaces directos de escenas/marcadores a Entidades para diagnóstico de referencias y papelera. Pruebas lógicas y Chromium con deshacer, pendientes de ejecución. No se altera main.
+
+
+## 16C · Gestión de campañas candidatas
+Se añade creación de campaña vacía desde Inicio, incluida inicialización explícita sin ZIP, renombrado, selección predeterminada persistente y deshacer acotado a la última revisión de gestión. La primera campaña requiere confirmación: inicializa una base nueva y no permite una importación inicial posterior en esa misma base. La creación posterior agrega una campaña con ID y mapa raíz nuevos, sin alterar las existentes ni la copia original. Deshacer creación posterior solo si es la última revisión; no se permite deshacer inicialización, duplicar ni borrar campañas. Se conserva el aislamiento de almacenamiento. Pruebas lógicas, de interfaz, persistencia y ZIP añadidas; pendiente CI. main intacta.

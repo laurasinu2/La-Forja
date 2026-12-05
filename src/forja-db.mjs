@@ -1,4 +1,5 @@
 import {planTrash} from './trash-model.mjs';
+import {blankCampaign,campaignName,newCampaignProfile} from './campaign-management.mjs';
 /* ForjaDB candidate v1. Never opens or writes legacy storage. */
 export const DB_NAME = 'forja-db-candidate-v1';
 export const DB_VERSION = 1;
@@ -151,6 +152,59 @@ export async function migrateCandidate(db,profile,media,originalZip=null){
   s('revisions').add({revision:1,kind:'migration',at:Date.now()});
   s('meta').add({key:'head',revision:1,schema:DB_VERSION,activated:false});
   return {revision:1,campaigns:parts.campaigns.length,records:parts.records.length,media:binaries.length};
+ });
+}
+export async function candidateRevision(db){
+ return run(db,['meta'],'readonly',async tx=>(await req(tx.objectStore('meta').get('head')))?.revision??null);
+}
+// Create a blank installation only on explicit request; append never replaces imported campaigns.
+export async function manageCampaign(db,expectedRevision,op){
+ insist(op&&['create','rename','activate'].includes(op.type),'Invalid campaign operation');
+ const now=new Date().toISOString();
+ const created=op.type==='create'?blankCampaign(op.id,op.sceneId,op.name,now):null;
+ if(expectedRevision===null){
+  insist(created,'Create the first campaign before editing');
+  const r=await migrateCandidate(db,newCampaignProfile(created),[]);
+  return {revision:r.revision,campaignId:created.id};
+ }
+ const label=op.type==='rename'?campaignName(op.name):null;
+ return run(db,['meta','profiles','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),profiles=tx.objectStore('profiles'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head')),before=await req(profiles.get('main'));
+  insist(head&&head.revision===expectedRevision&&before,'Revision conflict');
+  const id=created?.id||op.campaignId;insist(typeof id==='string'&&id,'Invalid campaign ID');
+  const existing=await req(campaigns.get(id));let priorCampaign=null,addedKeys=[];
+  if(created){
+   insist(!existing&&!before.campaignIds.includes(id),'Duplicate campaign ID');
+   const parts=splitProfile(newCampaignProfile(created));campaigns.add(parts.campaigns[0]);
+   for(const record of parts.records){records.add(record);addedKeys.push(record.key);}
+   profiles.put({...before,root:{...before.root,activeCampaignId:id},campaignIds:[...before.campaignIds,id]});
+  }else{
+   insist(existing&&before.campaignIds.includes(id),'Unknown campaign');
+   if(op.type==='rename'){
+    priorCampaign=existing;campaigns.put({...existing,value:{...existing.value,campaignName:label,updatedAt:now}});
+   }else profiles.put({...before,root:{...before.root,activeCampaignId:id}});
+  }
+  const revision=head.revision+1;
+  history.add({revision,kind:'campaignManage',campaignId:id,action:op.type,beforeProfile:before,beforeCampaign:priorCampaign,addedKeys,at:Date.now()});
+  meta.put({...head,revision});return {revision,campaignId:id};
+ });
+}
+export async function undoCampaignManagement(db,expectedRevision){
+ return run(db,['meta','profiles','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),history=tx.objectStore('revisions'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records');
+  const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
+  const last=await req(history.get(head.revision));insist(last?.kind==='campaignManage'&&last.beforeProfile,'No latest campaign management operation');
+  if(last.action==='create'){
+   const existing=await req(records.index('byCampaign').getAll(last.campaignId));
+   insist(existing.length===last.addedKeys.length&&existing.every(r=>last.addedKeys.some(k=>equal(k,r.key))),'Campaign has additional records');
+   for(const key of last.addedKeys)records.delete(key);
+   campaigns.delete(last.campaignId);
+  }else if(last.action==='rename'){insist(last.beforeCampaign,'Missing prior campaign');campaigns.put(last.beforeCampaign);}
+  else insist(last.action==='activate','Invalid undo action');
+  tx.objectStore('profiles').put(last.beforeProfile);
+  const revision=head.revision+1;history.add({revision,kind:'undoCampaignManage',undoes:last.revision,at:Date.now()});
+  meta.put({...head,revision});return {revision,campaignId:last.beforeProfile.root.activeCampaignId};
  });
 }
 export async function readCandidate(db){

@@ -656,6 +656,41 @@ try:
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
         assert page.locator("a[href='./legacy.html']").count() == 1
+        page.locator("#devCreateName").fill("Campaña adicional")
+        page.locator("#devCreate button").click()
+        page.wait_for_function("document.querySelector('#devStatus').textContent.startsWith('Guardado confirmado')")
+        assert page.locator("#devName").inner_text()=="Campaña adicional"
+        new_id=page.locator("#devSelect").input_value()
+        page.locator("#devRenameName").fill("Campaña renombrada")
+        page.locator("#devRename button").first.click()
+        page.wait_for_function("document.querySelector('#devStatus').textContent.startsWith('Guardado confirmado')")
+        assert page.locator("#devName").inner_text()=="Campaña renombrada"
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#devUndoManage").click()
+        page.wait_for_function("document.querySelector('#devStatus').textContent.startsWith('Deshacer confirmado')")
+        assert page.locator("#devName").inner_text()=="Campaña adicional"
+        page.locator("#devSelect").select_option("a")
+        page.locator("#devActivate").click()
+        page.wait_for_function("document.querySelector('#devStatus').textContent.startsWith('Guardado confirmado')")
+        assert page.evaluate("""async id => {
+          const d=await import('./src/forja-db.mjs'),z=await import('./src/backup-zip.mjs'),db=await d.openForjaDB();
+          try{const p=await z.parseBackup(await z.verifiedExport(db));return p.profile.activeCampaignId==='a'&&p.profile.campaigns.find(c=>c.id===id).entries.length===0&&p.profile.campaigns.find(c=>c.id==='a').entries.length>0;}finally{db.close();}
+        }""",new_id)
+        # New installation is independent of the imported campaign fixture.
+        blank=browser.new_context(service_workers="block")
+        fresh=blank.new_page()
+        fresh.goto(base+"index.html")
+        fresh.locator("#devCreateName").fill("Primera campaña")
+        fresh.once("dialog",lambda d:d.accept())
+        fresh.locator("#devCreate button").click()
+        fresh.wait_for_function("document.querySelector('#devStatus').textContent.startsWith('Guardado confirmado')")
+        assert fresh.locator("#devName").inner_text()=="Primera campaña"
+        fresh.reload()
+        fresh.wait_for_function("document.querySelector('#devName').textContent==='Primera campaña'")
+        assert fresh.evaluate("""async () => {const d=await import('./src/forja-db.mjs'),z=await import('./src/backup-zip.mjs'),db=await d.openForjaDB();try{return (await z.verifyCurrent(db)).campaigns===1;}finally{db.close();}}""")
+        blank.close()
+        print("Campaign creation, rename, undo, default selection and empty initialization checked", flush=True)
+        assert not errors, errors
         context.close()
         browser.close()
 finally:

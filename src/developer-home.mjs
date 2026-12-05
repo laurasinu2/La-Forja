@@ -1,8 +1,8 @@
-import {openForjaDB,readCandidateProfile} from './forja-db.mjs';
+import {openForjaDB,readCandidateProfile,candidateRevision,manageCampaign,undoCampaignManagement} from './forja-db.mjs';
 import {buildRegistry,ENTITY_KINDS} from './entities.mjs';
 import {KIND_LABELS,searchLibrary,overview,entityLink} from './developer-model.mjs';
 const $=id=>document.getElementById(id);
-let db,snapshot,registry,campaign,busy=false;
+let db,snapshot,registry,campaign,busy=false,revision,ready=false;
 function text(host,t,tag='p'){const e=document.createElement(tag);e.textContent=t;host.append(e);return e;}
 function link(host,t,url){const a=document.createElement('a');a.textContent=t;a.href=url;host.append(a);return a;}
 function search(){
@@ -15,6 +15,8 @@ function search(){
 function render(){
  campaign=snapshot.profile.campaigns.find(c=>c.id===$('devSelect').value);if(!campaign)return;
  $('devName').textContent=campaign.campaignName||'Campaña';$('devStatus').textContent='Revisión '+snapshot.revision+' · preparación privada';
+ $('devRenameName').value=campaign.campaignName||'';$('devActivate').disabled=campaign.id===snapshot.profile.activeCampaignId;
+ $('devActiveLabel').textContent=campaign.id===snapshot.profile.activeCampaignId?'Campaña predeterminada':'No es la campaña predeterminada';
  const o=overview(campaign,registry),stats=$('devStats'),alerts=$('devAlerts');stats.replaceChildren();alerts.replaceChildren();
  for(const kind of ['entries','scenes','characters','creatures','organisations','missions','historyEvents']){
   const panel=document.createElement('div');panel.className='f-panel';text(panel,String(o.counts[kind]||0),'h2');text(panel,KIND_LABELS[kind],'small');stats.append(panel);}
@@ -26,15 +28,40 @@ function render(){
  $('devAtlas').href='./forja-session.html?'+new URLSearchParams({campaign:campaign.id});
  search();
 }
-async function load(){
- if(busy)return;busy=true;$('devRefresh').disabled=true;
- try{db??=await openForjaDB();const old=$('devSelect').value;snapshot=await readCandidateProfile(db);registry=buildRegistry(snapshot.profile);
- $('devSelect').replaceChildren();for(const c of snapshot.profile.campaigns)$('devSelect').add(new Option(c.campaignName||c.id,c.id));
- $('devSelect').value=snapshot.profile.campaigns.some(c=>c.id===old)?old:snapshot.profile.activeCampaignId;
- for(const id of ['devSelect','devSearch','devKind'])$(id).disabled=false;render();
- }catch(e){$('devStatus').textContent='No hay campaña candidata disponible: '+e.message;link($('devStatus'),' · Importar copia','./forja-db-lab.html');}
- finally{busy=false;$('devRefresh').disabled=false;}
+function controls(){
+ $('devRefresh').disabled=busy;$('devManage').inert=busy;
+ $('devCreate').inert=!ready;$('devRename').inert=!snapshot;$('devUndoManage').disabled=!snapshot;
+ for(const id of ['devSelect','devSearch','devKind'])$(id).disabled=busy||!snapshot;
 }
+async function refresh(preferred){
+ db??=await openForjaDB();const old=preferred||$('devSelect').value;ready=false;snapshot=null;campaign=null;revision=await candidateRevision(db);
+ if(revision===null){
+  ready=true;$('devSelect').replaceChildren();$('devName').textContent='Tu taller';
+  $('devStatus').textContent='No hay campaña candidata. Importa una copia o crea una campaña vacía.';link($('devStatus'),' · Importar copia','./forja-db-lab.html');return;
+ }
+ snapshot=await readCandidateProfile(db);revision=snapshot.revision;registry=buildRegistry(snapshot.profile);ready=true;
+ $('devSelect').replaceChildren();for(const c of snapshot.profile.campaigns)$('devSelect').add(new Option(c.campaignName||c.id,c.id));
+ $('devSelect').value=snapshot.profile.campaigns.some(c=>c.id===old)?old:snapshot.profile.activeCampaignId;render();
+}
+async function work(fn){
+ if(busy)return;busy=true;controls();
+ try{await fn();}catch(e){$('devStatus').textContent='Error: '+e.message;}
+ finally{busy=false;controls();}
+}
+const load=()=>work(()=>refresh());
+function change(op){
+ if(!ready||busy)return;
+ return work(async()=>{const r=await manageCampaign(db,revision,op);await refresh(r.campaignId);$('devStatus').textContent='Guardado confirmado · revisión '+r.revision;});
+}
+$('devCreate').onsubmit=e=>{
+ e.preventDefault();if(!ready||busy)return;
+ if(revision===null&&!confirm('¿Iniciar una base candidata vacía? Si quieres recuperar campañas antiguas, importa primero su ZIP. La importación inicial no estará disponible en esta base después de crearla.'))return;
+ const name=$('devCreateName').value;
+ change({type:'create',id:crypto.randomUUID(),sceneId:crypto.randomUUID(),name});
+};
+$('devRename').onsubmit=e=>{e.preventDefault();if(campaign)change({type:'rename',campaignId:campaign.id,name:$('devRenameName').value});};
+$('devActivate').onclick=()=>{if(campaign)change({type:'activate',campaignId:campaign.id});};
+$('devUndoManage').onclick=()=>{if(!snapshot||busy||!confirm('¿Deshacer la última operación de gestión de campañas? Solo si sigue siendo la última revisión.'))return;work(async()=>{const r=await undoCampaignManagement(db,revision);await refresh(r.campaignId);$('devStatus').textContent='Deshacer confirmado · revisión '+r.revision;});};
 $('devKind').add(new Option('Todas',''));for(const k of ENTITY_KINDS)$('devKind').add(new Option(KIND_LABELS[k]||k,k));
 $('devSelect').onchange=render;$('devKind').onchange=search;$('devSearch').oninput=search;$('devRefresh').onclick=load;
 await load();
