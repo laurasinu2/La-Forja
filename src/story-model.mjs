@@ -1,7 +1,8 @@
 /* Diary/History authoring on the same legacy records. No implicit deletion. */
-import {entityRef} from './entities.mjs';
+import {entityRef,entityKey,buildRegistry} from './entities.mjs';
+import {legacyExtensions,validateCampaignDocument} from './entity-service.mjs';
 import {planSignal,STATUS_OPTIONS} from './narrative-engine.mjs';
-import {requirementsMet,guardStoryStatus,uniqueStoryMarkers,syncDiaryMarkerRefs,guardNewStoryCycles} from './story-sync.mjs';
+import {requirementsMet,guardStoryStatus,uniqueStoryMarkers,syncDiaryMarkerRefs,guardNewStoryCycles,syncMissionStatus} from './story-sync.mjs';
 export {requirementsMet,uniqueStoryMarkers};
 const check=(v,m)=>{if(!v)throw Error(m);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
@@ -29,6 +30,27 @@ export function storyRequirements(c){
  return [...(c.diary?.missions||[]).flatMap(m=>[{key:'m:'+m.id,label:m.title},...(m.milestones||[]).map(h=>({key:'h:'+m.id+':'+h.id,label:m.title+' · '+h.title}))]),...(c.history?.events||[]).map(e=>({key:'e:'+e.id,label:e.title}))];
 }
 function refs(values,allowed){check(Array.isArray(values)&&values.length<=500&&new Set(values).size===values.length&&values.every(x=>allowed.has(x)),'Referencia no válida');return [...values];}
+function linkMissionEntry(c,m,id,now){
+ check(typeof id==='string','Invalid notebook reference');
+ const entries=c.entries||[],missions=c.diary?.missions||[],old=find(entries,m.entryId),target=find(entries,id);
+ check(!id||target?.type==='quests','Selecciona una ficha de misión del Cuaderno');
+ if(id){
+  check(!target.diaryMissionId||target.diaryMissionId===m.id,'La ficha ya está vinculada a otra misión');
+  check(!missions.some(x=>x.id!==m.id&&x.entryId===id),'Otra misión utiliza esta ficha');
+ }
+ check(!entries.some(e=>e.diaryMissionId===m.id&&e.id!==m.entryId&&e.id!==id),'Hay vínculos antiguos ambiguos; revisa las fichas antes de continuar');
+ if(old&&old.id!==id&&old.diaryMissionId===m.id){old.diaryMissionId='';if(Object.hasOwn(old,'updatedAt'))old.updatedAt=now;}
+ m.entryId=id;
+ if(target&&id){target.diaryMissionId=m.id;if(Object.hasOwn(target,'updatedAt'))target.updatedAt=now;syncMissionStatus(c,m,now);}
+}
+function syncMissionRelations(c,m,types){
+ if(!c.forjaEntities||!types.size)return;
+ const p={activeCampaignId:c.id,campaigns:[c]},registry=buildRegistry(p),derived=legacyExtensions(p,c.id,registry).document,key=entityKey(entityRef(c.id,'missions',m.id)),d=c.forjaEntities;
+ const matches=r=>entityKey(r.from)===key&&types.has(r.type)&&r.id.startsWith('["legacy",'+JSON.stringify(r.type)+',');
+ d.relations=d.relations.filter(r=>!matches(r));const ids=new Set(d.relations.map(r=>r.id));
+ for(const r of derived.relations)if(matches(r)&&!ids.has(r.id))d.relations.push(r);
+ c.forjaEntities=validateCampaignDocument(registry,c.id,d);
+}
 export function planStory(campaign,op,now){
  let c=structuredClone(campaign);check(typeof now==='string'&&STORY_KINDS.includes(op.kind),'Invalid operation');
  const ref=entityRef(c.id,op.kind,op.id,op.owner||'');
@@ -43,7 +65,7 @@ export function planStory(campaign,op,now){
  }
  check(r,'Unknown story record');
  if(op.action==='edit'){
-  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode','nodeType','linkedEntryIds','linkedSceneIds','linkedMarkerRefs'],missions:['title','description','chapterId','type','playerText','infoText','reward','notes','allowEarlyDiscovery','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode','atlasSceneIds','atlasMarkerIds','historyEventIds','objectEntryIds'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode','atlasSceneId','atlasMarkerId','historyEventId','notebookEntryId']}[op.kind];
+  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode','nodeType','linkedEntryIds','linkedSceneIds','linkedMarkerRefs'],missions:['title','description','chapterId','type','playerText','infoText','reward','notes','allowEarlyDiscovery','entryId','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode','atlasSceneIds','atlasMarkerIds','historyEventIds','objectEntryIds'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode','atlasSceneId','atlasMarkerId','historyEventId','notebookEntryId']}[op.kind];
   for(const [k,v] of Object.entries(p)){
    check(fields.includes(k),'Field not editable');
    if(k==='title')r[k]=title(v);
@@ -52,6 +74,7 @@ export function planStory(campaign,op,now){
    else if(k==='linkedEntryIds')r[k]=refs(v,new Set((c.entries||[]).map(e=>e.id)));
    else if(k==='linkedSceneIds')r[k]=refs(v,new Set((c.atlas?.scenes||[]).map(e=>e.id)));
    else if(k==='linkedMarkerRefs')r[k]=refs(v,new Set((c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>s.id+'::'+m.id))));
+   else if(k==='entryId')linkMissionEntry(c,r,v,now);
    else if(k==='atlasSceneIds')r[k]=refs(v,new Set((c.atlas?.scenes||[]).map(s=>s.id)));
    else if(k==='atlasMarkerIds'){r[k]=refs(v,new Set(uniqueStoryMarkers(c).map(m=>m.id)));syncDiaryMarkerRefs(c,r.id,'',r[k]);}
    else if(k==='historyEventIds')r[k]=refs(v,new Set((c.history?.events||[]).map(e=>e.id)));
@@ -71,6 +94,7 @@ export function planStory(campaign,op,now){
    if(r.atlasMarkerId&&r.atlasSceneId)check(uniqueStoryMarkers(c).some(m=>m.id===r.atlasMarkerId&&m.sceneId===r.atlasSceneId),'El marcador no pertenece a la escena seleccionada');
    if(Object.hasOwn(p,'atlasMarkerId'))syncDiaryMarkerRefs(c,op.owner,r.id,r.atlasMarkerId?[r.atlasMarkerId]:[]);
   }
+  if(op.kind==='missions')syncMissionRelations(c,r,new Set([['entryId','ficha de misión'],['atlasSceneIds','escena de misión'],['historyEventIds','suceso de misión']].filter(([k])=>Object.hasOwn(p,k)).map(([,t])=>t)));
   if(op.kind==='missions'&&['appearRequirements','continueRequirements','completeRequirements'].some(k=>Object.hasOwn(p,k))||op.kind==='milestones'&&['requirements','optional'].some(k=>Object.hasOwn(p,k)))guardNewStoryCycles(campaign,c);
   if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
  }else if(op.action==='position'){

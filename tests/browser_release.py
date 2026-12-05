@@ -460,6 +460,24 @@ try:
         assert page.locator("#storyPanel").get_by_label("Estado narrativo").input_value() == "pending"
         assert not errors, errors
         print("Diary chapter, mission, milestone creation and status undo checked", flush=True)
+        quest=page.evaluate("""async () => {
+          const d=await import('./src/forja-db.mjs'),f=await import('./src/ficha-authoring-service.mjs'),db=await d.openForjaDB();
+          try{const s=await d.readCandidateProfile(db);return (await f.createManualFicha(db,'a',s.revision,{kind:'entries',type:'quests',subtype:'secondary',name:'Ficha misión vinculada'})).ref.id;}finally{db.close();}
+        }""")
+        mission_id=page.evaluate("""async () => {const d=await import('./src/forja-db.mjs'),db=await d.openForjaDB();try{return (await d.readCandidateProfile(db)).profile.campaigns.find(c=>c.id==='a').diary.missions.find(m=>m.title==='Misión de prueba').id;}finally{db.close();}}""")
+        def story_url(kind,ident):
+            return base+"forja-entities.html?campaign=a&entity="+__import__("urllib.parse",fromlist=["quote"]).quote(__import__("json").dumps(["a",kind,"",ident],separators=(",",":")))
+        page.goto(story_url("missions",mission_id))
+        page.locator("#storyPanel").get_by_label("Ficha de misión del Cuaderno",exact=True).select_option(quest)
+        page.locator("#storyPanel").get_by_role("button",name="Guardar registro narrativo").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Registro narrativo guardado')")
+        page.goto(story_url("entries",quest))
+        page.locator("#notebookLinks").get_by_label("Estado de la misión vinculada").select_option("active")
+        page.locator("#notebookLinks").get_by_role("button",name="Cambiar estado desde Cuaderno").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Estado de misión guardado')")
+        page.locator("#notebookLinks").get_by_role("button",name="Abrir misión del Diario").click()
+        assert page.locator("#storyPanel").get_by_label("Estado narrativo").input_value()=="active"
+        print("Reciprocal mission notebook linking and status update checked", flush=True)
         page.goto(base + "forja-history.html?campaign=a")
         page.locator("#historyChapter").select_option(label="Capítulo revisado")
         page.once("dialog",lambda d:d.accept("Suceso visual A"))

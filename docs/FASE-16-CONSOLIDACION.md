@@ -152,3 +152,7 @@ Se exponen las tablas estáticas de opciones libres, editables por campaña con 
 
 ## 16C · Guardas de dependencias narrativas
 La ejecución 47563659669 confirma las tablas personalizables y las funciones de jugadores y orden del Cuaderno anteriores. Las nuevas dependencias de misión e hito se comprueban mediante grafo de finalización, incluidos hitos obligatorios implícitos. Se rechazan ciclos nuevos, incluso en modo cualquiera (criterio estructural conservador); las dependencias circulares importadas pueden repararse y no bloquean ediciones ajenas. No se modifican estados ni ejecutan reglas al editar requisitos. Pruebas lógicas añadidas; pendiente CI. Sin nuevos trabajos offline ni cambios en main.
+
+
+## 16C · Vínculo recíproco Diario–Cuaderno
+Ejecución 47564563877 superada. El editor de misión permite vincular o desvincular una ficha de tipo quests existente, mantiene referencias recíprocas, rechaza conflictos y sincroniza el estado desde Diario. Desde Cuaderno se cambia el estado narrativo a través del mismo servicio con requisitos y reglas; conserva las descripciones y medios de ambos registros. Se actualizan relaciones derivadas de misión a ficha/escena/suceso y se conservan las manuales. No se crean fichas automáticamente ni se sincroniza texto. Pruebas lógicas e integración añadidas; pendiente CI. main intacta.

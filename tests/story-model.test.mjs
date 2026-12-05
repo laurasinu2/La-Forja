@@ -81,3 +81,18 @@ test('existing cycles can be repaired and do not block independent edits',()=>{
  assert.deepEqual(edit('m',{completeRequirements:[]}).diary.missions[0].completeRequirements,[]);
  assert.throws(()=>edit('m3',{completeRequirements:['m:m3']}));
 });
+
+test('mission notebook link is reciprocal, preserves descriptions and syncs status',()=>{
+ const c=source();c.entries.push({id:'q2',name:'Quest two',type:'quests',status:'failed',descriptionHtml:'<p>Keep</p>',imageId:'im',extra:7});c.history.events[0].status='occurred';c.diary.missions[0].status='active';
+ const edit=(campaign,id)=>planStory(campaign,{action:'edit',kind:'missions',id:'m',patch:{entryId:id}},'now').campaign;
+ const n=edit(c,'q2');assert.equal(n.entries[0].diaryMissionId,'');assert.equal(n.entries[1].diaryMissionId,'m');assert.equal(n.entries[1].status,'active');assert.equal(n.entries[1].descriptionHtml,'<p>Keep</p>');assert.equal(n.entries[1].extra,7);
+ const done=planStory(n,{action:'status',kind:'missions',id:'m',value:'completed'},'now').campaign;assert.equal(done.entries[1].status,'completed');
+ const unlinked=edit(done,'');assert.equal(unlinked.entries[1].diaryMissionId,'');assert.equal(unlinked.entries[1].status,'completed');assert.equal(c.entries[0].diaryMissionId,'m');
+});
+test('linking refuses occupied and invalid notebook entries and preserves manual relations',async()=>{
+ const {campaignDocument}=await import('../src/entity-service.mjs'),c=source();c.entries.push({id:'q2',name:'Quest',type:'quests'},{id:'obj',type:'things',name:'Object'});c.forjaEntities=campaignDocument({activeCampaignId:'c',campaigns:[c]},'c').document;
+ c.forjaEntities.relations.push({...c.forjaEntities.relations[0],id:'manual'});
+ const edit=id=>planStory(c,{action:'edit',kind:'missions',id:'m',patch:{entryId:id}},'now').campaign;
+ const n=edit('q2');assert.equal(n.forjaEntities.relations.find(r=>r.type==='ficha de misión'&&r.id!=='manual').to.id,'q2');assert.ok(n.forjaEntities.relations.some(r=>r.id==='manual'));
+ assert.throws(()=>edit('obj'));assert.throws(()=>edit('missing'));c.entries[1].diaryMissionId='other';assert.throws(()=>edit('q2'));delete c.entries[1].diaryMissionId;c.diary.missions.push({id:'other',entryId:'q2'});assert.throws(()=>edit('q2'));
+});

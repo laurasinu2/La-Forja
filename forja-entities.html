@@ -149,6 +149,21 @@ function renderNotebookLinks(e){
  const host=$('notebookLinks');host.replaceChildren();host.hidden=e?.ref.kind!=='entries';if(host.hidden)return;
  const title=document.createElement('h2');title.textContent='Conexiones originales del Cuaderno';host.append(title);
  const entries=(campaignNow().entries||[]).filter(x=>x.id!==e.ref.id);
+ if(e.data.type==='quests'){
+  const c=campaignNow(),missions=c.diary?.missions||[],linked=missions.filter(m=>m.entryId===e.ref.id),back=missions.find(m=>m.id===e.data.diaryMissionId);
+  const title=document.createElement('h3');title.textContent='Misión del Diario';host.append(title);
+  const reciprocal=linked.length===1&&linked[0]===back;
+  if(reciprocal){
+   const f=document.createElement('form'),l=document.createElement('label'),s=document.createElement('select');l.textContent='Estado de la misión vinculada';s.setAttribute('aria-label',l.textContent);
+   const statuses={undiscovered:'Sin descubrir',available:'Disponible',active:'Activa',info:'Información parcial',completed:'Completada',failed:'Fallida'};
+   for(const [v,t] of Object.entries(statuses))opt(s,v,t);s.value=back.status;l.append(s);f.append(l);
+   const b=document.createElement('button');b.textContent='Cambiar estado desde Cuaderno';f.append(b);
+   f.onsubmit=ev=>{ev.preventDefault();if(!canOrganize())return;const id=$('campaign').value,key=selected;action(async()=>{await saveStory(db,id,snapshot.revision,{action:'status',kind:'missions',id:back.id,value:s.value});await load(id,key);setStatus('Estado de misión guardado · revisión '+snapshot.revision);});};host.append(f);
+   const a=document.createElement('button');a.type='button';a.textContent='Abrir misión del Diario';a.onclick=()=>{if(!canOrganize())return;selected=JSON.stringify([c.id,'missions','',back.id]);$('kind').value='';$('search').value='';populate();};host.append(a);
+  }else{
+   const p=document.createElement('p');p.textContent=linked.length||e.data.diaryMissionId?'Vínculo antiguo incompleto o ambiguo. Revísalo desde Diario.':'Sin misión vinculada. Selecciona esta ficha desde el editor de Diario.';host.append(p);
+  }
+ }
  function save(op){if(!canOrganize())return;const id=$('campaign').value,key=selected;action(async()=>{await saveNotebookLink(db,id,snapshot.revision,e.ref.id,op);await load(id,key);setStatus('Vínculo guardado · revisión '+snapshot.revision);});}
  function form(row,obtainable=false){
   const f=document.createElement('form'),label=document.createElement('label'),target=document.createElement('select');

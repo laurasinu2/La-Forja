@@ -33,6 +33,8 @@ export function renderStory(host,c,item,save,changed,discard,open){
  const req=storyRequirements(c).filter(x=>x.key!==(ref.kind==='missions'?'m:'+r.id:'h:'+ref.owner+':'+r.id)).map(x=>[x.key,x.label]);
  const sceneOpts=(c.atlas?.scenes||[]).map(s=>[s.id,s.name||s.id]),markerOpts=uniqueStoryMarkers(c).map(m=>[m.id,m.label]),eventOpts=(c.history?.events||[]).map(e=>[e.id,e.title]),entryOpts=(c.entries||[]).map(e=>[e.id,e.name||e.id]);
  if(ref.kind==='missions'){
+  pick('entryId','Ficha de misión del Cuaderno',[['','Sin ficha'],...(c.entries||[]).filter(e=>e.type==='quests'&&(!e.diaryMissionId||e.diaryMissionId===r.id)&&!(c.diary?.missions||[]).some(m=>m.id!==r.id&&m.entryId===e.id)).map(e=>[e.id,e.name||e.id])]);
+  form.append(el('p','El vínculo sincroniza el estado desde Diario; conserva el texto, imágenes y resto de datos de ambas fichas.'));
   pick('atlasSceneIds','Escenas de la misión',sceneOpts,true);pick('atlasMarkerIds','Marcadores de la misión',markerOpts,true);pick('historyEventIds','Sucesos de la misión',eventOpts,true);pick('objectEntryIds','Objetos de la misión',(c.entries||[]).filter(e=>e.type==='things').map(e=>[e.id,e.name||e.id]),true);
   pick('type','Tipo de misión',[['main','Principal'],['secondary','Secundaria'],['task','Tarea']]);for(const [k,l] of [['playerText','Texto para jugadores'],['infoText','Información parcial'],['reward','Recompensa'],['notes','Notas DM']])field(k,l,true,8000);flag('allowEarlyDiscovery','Permitir descubrimiento temprano');
   for(const [k,l] of [['appear','Aparición'],['continue','Continuación'],['complete','Finalización']]){pick(k+'Requirements','Requisitos de '+l,req,true);pick(k+'Mode','Modo de '+l,modes);}
