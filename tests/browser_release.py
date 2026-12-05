@@ -61,6 +61,47 @@ try:
             assert response and response.ok, route
             assert not errors, (route, errors)
             print("Loaded", route, flush=True)
+        # Actual controls, not just module import and page load.
+        page.goto(base + "forja-session.html?campaign=a&scene=s")
+        page.locator("#stage").wait_for(state="visible")
+        page.locator("#lightingToggle").click()
+        page.wait_for_function("document.querySelector('#lightingToggle').getAttribute('aria-expanded') === 'true'")
+        assert page.locator("#lightEnabled").is_checked()
+        page.locator("#lightMode").select_option("night")
+        page.locator("#lightSave").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        page.reload()
+        page.locator("#stage").wait_for(state="visible")
+        page.locator("#lightingToggle").click()
+        assert page.locator("#lightMode").input_value() == "night", "Lighting mode persisted"
+        page.locator("#lightMode").select_option("day")
+        page.locator("#lightSave").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Guardado confirmado')")
+        page.locator("#lightingToggle").click()
+        page.locator("#projectOpen").click()
+        with page.expect_popup() as popup:
+            page.locator("#projectStart").click()
+        player = popup.value
+        player.on("pageerror", lambda e: errors.append(str(e)))
+        page.wait_for_function("!document.querySelector('#projectPublish').disabled")
+        page.locator("#projectTokens input[value='t']").check()
+        page.locator("#projectControl").select_option("t")
+        page.locator("#projectPublish").click()
+        player.locator("#playerMap").wait_for(state="visible")
+        player.wait_for_function("document.querySelector('#playerMap').naturalWidth > 0")
+        assert player.locator("#publicTime").inner_text() == ""
+        assert player.locator("#playerMove").is_visible()
+        player.locator("#playerMove").click()
+        player.locator("#playerMap").click(position={"x": 20, "y": 20})
+        page.locator("#projectRequests").get_by_role("button", name="Rechazar", exact=True).wait_for(state="visible")
+        page.locator("#projectRequests").get_by_role("button", name="Rechazar", exact=True).click()
+        page.locator("#projectTokens input[value='t']").uncheck()
+        player.locator("#playerMove").wait_for(state="hidden")
+        page.locator("#campaign").select_option("b")
+        player.locator("#playerMap").wait_for(state="hidden")
+        page.locator("#projectStop").click()
+        assert not errors, errors
+        print("Lighting controls, persistence, popup, revoked token and campaign isolation checked", flush=True)
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
         assert page.locator("a[href='./legacy.html']").count() == 1

@@ -126,8 +126,8 @@ async function load(id,sceneId,keepSelected){
  status('Revisión '+snapshot.revision+' · Atlas privado de DM.');
 }
 async function locked(fn){
- if(busy)return;busy=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
- try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
+ if(busy)return;busy=true;projection?.beforeWrite();$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;$('lightingPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
+ try{await fn();}catch(e){projection?.beforeScene();status('Error: '+e.message);}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;$('lightingPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
 }
 async function operate(op){
  if(!scene||busy)return;playDesk?.pause();const id=campaign.id,sid=scene.id,selection=selected;rememberView();

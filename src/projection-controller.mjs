@@ -7,7 +7,8 @@ export function createProjection({getState,move}){
  const status=s=>$('projectStatus').textContent=s;
  function send(data){if(port)try{port.postMessage(data);}catch{const broken=port;port=null;broken.close();stop();}}
  function clearRequest(){request=null;$('projectRequests').replaceChildren();}
- function hide(){published=false;generation++;frameId='';controlId=null;revision=null;clearRequest();send({type:'clear'});status(port?'Pantalla oculta':'Sin conexión');}
+ function invalidate(){generation++;frameId='';controlId=null;revision=null;clearRequest();send({type:'clear'});}
+ function hide(){published=false;invalidate();status(port?'Pantalla oculta':'Sin conexión');}
  function stop(){hide();if(port){port.close();port=null;}if(popup&&!popup.closed)popup.close();popup=null;nonce='';buttons();}
  function buttons(){for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectStop').disabled=!popup||popup.closed;$('projectStart').disabled=!!popup&&!popup.closed;}
  function options(){
@@ -22,12 +23,12 @@ export function createProjection({getState,move}){
  function settings(){return {tokens:[...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value),observer:$('projectObserver').value,names:$('projectNames').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
  async function publish(){
   if(!port||!published)return;
-  if(rendering){pending=true;return;}
-  const s=getState();if(scope!==key(s)||!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth){hide();return;}
+  if(rendering){invalidate();pending=true;return;}
+  const s=getState();if(s.busy)return;if(scope!==key(s)||!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth){hide();return;}
   const g=++generation,rev=s.snapshot.revision,config=settings();rendering=true;clearRequest();frameId='';controlId=null;send({type:'clear'});
   try{
    const {frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config);
-   const now=getState();if(!published||g!==generation||scope!==key(now)||rev!==now.snapshot?.revision){pending=published;return;}
+   const now=getState();if(!published||now.busy||g!==generation||scope!==key(now)||rev!==now.snapshot?.revision){pending=published;return;}
    frameId=crypto.randomUUID();revision=rev;controlId=visibleIds.includes(config.control)?config.control:null;
    send({type:'frame',id:frameId,image:frame,time:publicHeader(s.campaign,config.showTime),canMove:!!controlId});
    status('Escena proyectada · revisión '+rev);
@@ -54,8 +55,8 @@ export function createProjection({getState,move}){
  $('projectHide').onclick=hide;$('projectStop').onclick=stop;
  $('projectOpen').onclick=()=>{$('projectPanel').open=!$('projectPanel').open;};
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
- $('projectPanel').onchange=e=>{if(e.target.closest('#projectTokens'))options();if(published)publish();};
+ $('projectPanel').onchange=e=>{if(e.target.closest('#projectTokens'))options();if(published){invalidate();publish();}};
  setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
  window.addEventListener('pagehide',stop);
- return {update(){options();if(published)publish();},beforeScene(){hide();},stop};
+ return {update(){options();if(published)publish();},beforeScene(){hide();},beforeWrite(){if(published)invalidate();},stop};
 }

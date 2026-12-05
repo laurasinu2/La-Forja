@@ -24,3 +24,7 @@ No se elimina ningún módulo legado. No hay sincronización bidireccional de da
 
 ## 16B · Primera ejecución real
 En el commit 99d5196, GitHub Actions confirmó 170/170 pruebas nativas Node, 14 comprobaciones ZIP y 23/23 pruebas Python. Chromium no se instaló: ubuntu-latest pasó a 26.04, no compatible con Playwright 1.51.0. Se fija ubuntu-24.04; la segunda ejecución deberá confirmar IndexedDB y navegador. No se declaran superadas las pruebas omitidas. El despliegue de Pages de esa revisión terminó correctamente, pero no equivale a una validación funcional.
+
+La revisión 16B añade una prueba de interacción del botón de iluminación, persistencia tras recargar, conexión entre ventanas, retirada de permiso y ocultación al cambiar campaña. La proyección invalida el fotograma y las solicitudes al cambiar opciones o iniciar guardado; evita aceptar solicitudes anteriores y publicar un fotograma compuesto con permisos anteriores. Pendiente resultado de Chromium.
+
+Resultado verificado del commit fd1ed8e: ejecución 47531060431, éxito completo. 170 pruebas Node, 14 comprobaciones ZIP, 23 Python, 18 comprobaciones IndexedDB, 10 de integración Canvas/servicios y carga de 11 rutas. Datos sintéticos únicamente. Se añade a continuación la prueba de interacción de controles y revocación, que requiere nueva ejecución. No equivale a paridad, prueba de copia privada ni validación de seguridad remota.
