@@ -1,6 +1,8 @@
 /* Diary/History authoring on the same legacy records. No implicit deletion. */
 import {entityRef} from './entities.mjs';
 import {planSignal,STATUS_OPTIONS} from './narrative-engine.mjs';
+import {requirementsMet,guardStoryStatus,uniqueStoryMarkers,syncDiaryMarkerRefs} from './story-sync.mjs';
+export {requirementsMet,uniqueStoryMarkers};
 const check=(v,m)=>{if(!v)throw Error(m);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
 export const STORY_KINDS=['chapters','historyEvents','missions','milestones'];
@@ -26,14 +28,6 @@ export function storyRecord(c,ref){
 export function storyRequirements(c){
  return [...(c.diary?.missions||[]).flatMap(m=>[{key:'m:'+m.id,label:m.title},...(m.milestones||[]).map(h=>({key:'h:'+m.id+':'+h.id,label:m.title+' · '+h.title}))]),...(c.history?.events||[]).map(e=>({key:'e:'+e.id,label:e.title}))];
 }
-export function requirementsMet(c,keys,mode='all'){
- const checks=(keys||[]).map(k=>{
-  if(k.startsWith('m:'))return find(c.diary?.missions,k.slice(2))?.status==='completed';
-  if(k.startsWith('e:'))return find(c.history?.events,k.slice(2))?.status==='occurred';
-  if(k.startsWith('h:')){const [,m,h]=k.split(':');return find(find(c.diary?.missions,m)?.milestones,h)?.status==='completed';}return false;
- });
- return !checks.length|| (mode==='any'?checks.some(Boolean):checks.every(Boolean));
-}
 function refs(values,allowed){check(Array.isArray(values)&&values.length<=500&&new Set(values).size===values.length&&values.every(x=>allowed.has(x)),'Referencia no válida');return [...values];}
 export function planStory(campaign,op,now){
  let c=structuredClone(campaign);check(typeof now==='string'&&STORY_KINDS.includes(op.kind),'Invalid operation');
@@ -49,7 +43,7 @@ export function planStory(campaign,op,now){
  }
  check(r,'Unknown story record');
  if(op.action==='edit'){
-  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode','nodeType','linkedEntryIds','linkedSceneIds','linkedMarkerRefs'],missions:['title','description','chapterId','type','playerText','infoText','reward','notes','allowEarlyDiscovery','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode']}[op.kind];
+  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode','nodeType','linkedEntryIds','linkedSceneIds','linkedMarkerRefs'],missions:['title','description','chapterId','type','playerText','infoText','reward','notes','allowEarlyDiscovery','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode','atlasSceneIds','atlasMarkerIds','historyEventIds','objectEntryIds'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode','atlasSceneId','atlasMarkerId','historyEventId','notebookEntryId']}[op.kind];
   for(const [k,v] of Object.entries(p)){
    check(fields.includes(k),'Field not editable');
    if(k==='title')r[k]=title(v);
@@ -58,6 +52,14 @@ export function planStory(campaign,op,now){
    else if(k==='linkedEntryIds')r[k]=refs(v,new Set((c.entries||[]).map(e=>e.id)));
    else if(k==='linkedSceneIds')r[k]=refs(v,new Set((c.atlas?.scenes||[]).map(e=>e.id)));
    else if(k==='linkedMarkerRefs')r[k]=refs(v,new Set((c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>s.id+'::'+m.id))));
+   else if(k==='atlasSceneIds')r[k]=refs(v,new Set((c.atlas?.scenes||[]).map(s=>s.id)));
+   else if(k==='atlasMarkerIds'){r[k]=refs(v,new Set(uniqueStoryMarkers(c).map(m=>m.id)));syncDiaryMarkerRefs(c,r.id,'',r[k]);}
+   else if(k==='historyEventIds')r[k]=refs(v,new Set((c.history?.events||[]).map(e=>e.id)));
+   else if(k==='objectEntryIds')r[k]=refs(v,new Set((c.entries||[]).filter(e=>e.type==='things').map(e=>e.id)));
+   else if(['atlasSceneId','atlasMarkerId','historyEventId','notebookEntryId'].includes(k)){
+    const allowed=k==='atlasSceneId'?(c.atlas?.scenes||[]):k==='atlasMarkerId'?uniqueStoryMarkers(c):k==='historyEventId'?(c.history?.events||[]):(c.entries||[]);
+    check(v===''||allowed.some(e=>e.id===v),'Referencia no válida');r[k]=v;
+   }
    else if(k==='type'){check(['main','secondary','task'].includes(v),'Invalid mission type');r[k]=v;}
    else if(k.endsWith('Mode'))r[k]=mode(v);
    else if(k==='requirementIds'){r[k]=refs(v,new Set((c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>e.id)));const visiting=new Set(),done=new Set();function visit(id){if(done.has(id))return;check(!visiting.has(id),'Dependencia circular');visiting.add(id);for(const x of find(c.history.events,id)?.requirementIds||[])visit(x);visiting.delete(id);done.add(id);}visit(r.id);}
@@ -65,22 +67,21 @@ export function planStory(campaign,op,now){
    else if(['optional','secret','allowEarlyDiscovery'].includes(k)){check(typeof v==='boolean','Invalid flag');r[k]=v;}
    else r[k]=text(v,k==='description'?12000:8000);
   }
+  if(op.kind==='milestones'&&(Object.hasOwn(p,'atlasSceneId')||Object.hasOwn(p,'atlasMarkerId'))){
+   if(r.atlasMarkerId&&r.atlasSceneId)check(uniqueStoryMarkers(c).some(m=>m.id===r.atlasMarkerId&&m.sceneId===r.atlasSceneId),'El marcador no pertenece a la escena seleccionada');
+   if(Object.hasOwn(p,'atlasMarkerId'))syncDiaryMarkerRefs(c,op.owner,r.id,r.atlasMarkerId?[r.atlasMarkerId]:[]);
+  }
   if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
  }else if(op.action==='position'){
   check(op.kind==='historyEvents','Only events have positions');Object.assign(r,historyPosition(op.x,op.y));if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
  }else if(op.action==='status'){
   check(STATUS_OPTIONS[op.kind]?.includes(op.value),'Invalid status');
   if(r.status===op.value)return {campaign:c,ref};
-  if(op.kind==='historyEvents'&&['occurred','inProgress','available'].includes(op.value))check(requirementsMet(c,(r.requirementIds||[]).map(id=>'e:'+id),r.requirementMode),'Requisitos del suceso pendientes');
-  if(op.kind==='missions'){
-   if(['available','active','completed'].includes(op.value))check(requirementsMet(c,r.appearRequirements,r.appearMode),'Requisitos de aparición pendientes');
-   if(['active','completed'].includes(op.value))check(requirementsMet(c,r.continueRequirements,r.continueMode),'Requisitos de continuación pendientes');
-   if(op.value==='completed')check(requirementsMet(c,r.completeRequirements,r.completeMode)&&(r.milestones||[]).every(h=>h.optional||h.status==='completed'),'Requisitos o hitos obligatorios pendientes');
-  }
-  if(op.kind==='milestones'&&op.value==='completed')check(requirementsMet(c,r.requirements,r.requirementMode),'Requisitos del hito pendientes');
+  guardStoryStatus(c,op.kind,r,op.value);
   r.status=op.value;if(Object.hasOwn(r,'updatedAt'))r.updatedAt=now;
-  if(c.forjaNarrative)c=planSignal(c,{type:'status',ref,value:op.value,key:op.signalKey,at:now}).campaign;
-  for(const m of c.diary?.missions||[]){const old=find(campaign.diary?.missions,m.id);if(!old||old.status===m.status)continue;const e=find(c.entries,m.entryId);if(e?.type==='quests'&&e.diaryMissionId===m.id){e.status=m.status==='completed'?'completed':m.status==='failed'?'failed':['active','info'].includes(m.status)?'active':'notStarted';if(Object.hasOwn(e,'updatedAt'))e.updatedAt=now;}}
+  const hadNarrative=!!c.forjaNarrative;
+  c=planSignal(c,{type:'status',ref,value:op.value,key:op.signalKey||JSON.stringify(['story',op.kind,op.owner||'',op.id,op.value,now]),at:now}).campaign;
+  if(!hadNarrative&&!c.forjaNarrative.history.length)delete c.forjaNarrative;
  }else throw Error('Unknown story operation');
  return {campaign:c,ref};
 }

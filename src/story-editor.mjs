@@ -1,9 +1,9 @@
-import {STORY_KINDS,storyRequirements,storyRecord,HISTORY_TYPES} from './story-model.mjs';
+import {STORY_KINDS,storyRequirements,storyRecord,HISTORY_TYPES,uniqueStoryMarkers} from './story-model.mjs';
 import {STATUS_OPTIONS} from './narrative-engine.mjs';
 const labels={chapters:'Capítulo',historyEvents:'Suceso',missions:'Misión',milestones:'Hito'};
 const statusLabels={undiscovered:'Sin descubrir',available:'Disponible',active:'Activa',info:'Información parcial',completed:'Completado',failed:'Fallido',pending:'Pendiente',locked:'Bloqueado',occurred:'Ocurrido',inProgress:'En curso',discarded:'Descartado'};
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
-function select(host,label,opts,value,multi=false){const l=el('label',label),s=el('select');s.multiple=multi;if(multi)s.size=Math.min(8,Math.max(3,opts.length));for(const [v,t] of opts)s.add(new Option(t,v));if(multi){for(const o of s.options)o.selected=(value||[]).includes(o.value);}else s.value=value??'';l.append(s);host.append(l);return s;}
+function select(host,label,opts,value,multi=false){const l=el('label',label),s=el('select');s.setAttribute('aria-label',label);s.multiple=multi;if(multi)s.size=Math.min(8,Math.max(3,opts.length));for(const [v,t] of opts)s.add(new Option(t,v));if(multi){for(const o of s.options)o.selected=(value||[]).includes(o.value);}else s.value=value??'';l.append(s);host.append(l);return s;}
 function input(host,label,value,max=180,area=false){const l=el('label',label),n=el(area?'textarea':'input');n.value=value??'';n.maxLength=max;l.append(n);host.append(l);return n;}
 function submit(form,label,fn){const b=el('button',label);form.append(b);form.onsubmit=e=>{e.preventDefault();fn();};}
 export function renderStoryCreate(host,c,save){
@@ -31,11 +31,13 @@ export function renderStory(host,c,item,save,changed,discard,open){
  const modes=[['all','Todos'],['any','Cualquiera']];
  if(ref.kind==='historyEvents'){pick('nodeType','Tipo de suceso',HISTORY_TYPES.map((k,i)=>[k,['Suceso','Combate','Investigación','Conversación','Objetivo','Decisión','Descubrimiento','Evento importante'][i]]));pick('linkedEntryIds','Fichas vinculadas',(c.entries||[]).map(e=>[e.id,e.name]),true);pick('linkedSceneIds','Escenas vinculadas',(c.atlas?.scenes||[]).map(s=>[s.id,s.name]),true);pick('linkedMarkerRefs','Marcadores vinculados',(c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>[s.id+'::'+m.id,s.name+' · '+(m.name||m.alias||m.id)])),true);pick('requirementIds','Sucesos necesarios',(c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>[e.id,e.title]),true);pick('requirementMode','Modo de requisitos',modes);}
  const req=storyRequirements(c).filter(x=>x.key!==(ref.kind==='missions'?'m:'+r.id:'h:'+ref.owner+':'+r.id)).map(x=>[x.key,x.label]);
+ const sceneOpts=(c.atlas?.scenes||[]).map(s=>[s.id,s.name||s.id]),markerOpts=uniqueStoryMarkers(c).map(m=>[m.id,m.label]),eventOpts=(c.history?.events||[]).map(e=>[e.id,e.title]),entryOpts=(c.entries||[]).map(e=>[e.id,e.name||e.id]);
  if(ref.kind==='missions'){
+  pick('atlasSceneIds','Escenas de la misión',sceneOpts,true);pick('atlasMarkerIds','Marcadores de la misión',markerOpts,true);pick('historyEventIds','Sucesos de la misión',eventOpts,true);pick('objectEntryIds','Objetos de la misión',(c.entries||[]).filter(e=>e.type==='things').map(e=>[e.id,e.name||e.id]),true);
   pick('type','Tipo de misión',[['main','Principal'],['secondary','Secundaria'],['task','Tarea']]);for(const [k,l] of [['playerText','Texto para jugadores'],['infoText','Información parcial'],['reward','Recompensa'],['notes','Notas DM']])field(k,l,true,8000);flag('allowEarlyDiscovery','Permitir descubrimiento temprano');
   for(const [k,l] of [['appear','Aparición'],['continue','Continuación'],['complete','Finalización']]){pick(k+'Requirements','Requisitos de '+l,req,true);pick(k+'Mode','Modo de '+l,modes);}
  }
- if(ref.kind==='milestones'){flag('optional','Opcional');flag('secret','Secreto');field('infoText','Información parcial',true,3000);pick('requirements','Requisitos del hito',req,true);pick('requirementMode','Modo de requisitos',modes);}
+ if(ref.kind==='milestones'){pick('atlasSceneId','Escena del hito',[['','Sin escena'],...sceneOpts]);pick('atlasMarkerId','Marcador del hito',[['','Sin marcador'],...markerOpts]);pick('historyEventId','Suceso del hito',[['','Sin suceso'],...eventOpts]);pick('notebookEntryId','Ficha del hito',[['','Sin ficha'],...entryOpts]);flag('optional','Opcional');flag('secret','Secreto');field('infoText','Información parcial',true,3000);pick('requirements','Requisitos del hito',req,true);pick('requirementMode','Modo de requisitos',modes);}
  submit(form,'Guardar registro narrativo',()=>{for(const k of Object.keys(patch))delete patch[k];for(const read of readers)read();if(Object.keys(patch).length)save({action:'edit',kind:ref.kind,id:ref.id,owner:ref.owner,patch});});
  const cancel=el('button','Descartar cambios narrativos');cancel.type='button';cancel.onclick=discard;form.append(cancel);
  if(STATUS_OPTIONS[ref.kind]){

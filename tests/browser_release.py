@@ -430,6 +430,17 @@ try:
         assert page.locator("#historyEdges path").count() == 1
         assert not errors, errors
         print("Visual History chapter, prerequisite edge, keyboard move and persistence checked", flush=True)
+        page.locator(".history-node").filter(has_text="Suceso visual B").click()
+        page.locator("#historyEditor").get_by_label("Estado narrativo",exact=True).select_option("locked")
+        page.locator("#historyEditor").get_by_role("button",name="Cambiar estado").click()
+        page.wait_for_function("document.querySelector('#historyStatus').textContent.startsWith('Guardado confirmado')")
+        page.locator(".history-node").filter(has_text="Suceso visual A").click()
+        page.locator("#historyEditor").get_by_label("Estado narrativo",exact=True).select_option("occurred")
+        page.locator("#historyEditor").get_by_role("button",name="Cambiar estado").click()
+        page.wait_for_function("document.querySelector('#historyStatus').textContent.startsWith('Guardado confirmado')")
+        assert page.locator(".history-node").filter(has_text="Suceso visual B").get_attribute("data-state") == "available"
+        assert not errors, errors
+        print("History dependent state synchronization checked", flush=True)
         assert not errors, errors
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")

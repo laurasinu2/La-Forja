@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {planStory,requirementsMet,historyGraph,historyPosition} from '../src/story-model.mjs';
 import {splitProfile,validateStoryAppend} from '../src/forja-db.mjs';
-import {emptyNarrative,saveRuleDraft} from '../src/narrative-engine.mjs';
+import {emptyNarrative,saveRuleDraft,planSignal,decideApproval} from '../src/narrative-engine.mjs';
 const source=()=>({id:'c',entries:[{id:'q',type:'quests',diaryMissionId:'m',status:'notStarted',descriptionHtml:'<b>Preserve</b>'}],history:{chapters:[{id:'ch',title:'Chapter',order:0}],events:[{id:'e',title:'Event',chapterId:'ch',status:'available',requirementIds:[],requirementMode:'all'}]},diary:{missions:[{id:'m',title:'Mission',status:'undiscovered',entryId:'q',appearRequirements:['e:e'],appearMode:'all',continueRequirements:[],completeRequirements:[],milestones:[]}]}});
 function validate(c,n){const p=x=>splitProfile({activeCampaignId:'c',campaigns:[x]});const a=p(c),b=p(n.campaign);return validateStoryAppend(a.campaigns[0],a.records,b.campaigns[0],b.records,n.ref);}
 test('append chapter, event, mission and milestone without changing existing records',()=>{for(const [kind,more] of [['chapters',{}],['historyEvents',{chapterId:'ch'}],['missions',{chapterId:'ch'}],['milestones',{owner:'m'}]]){const c=source(),n=planStory(c,{action:'create',kind,id:'new',title:'New',...more},'now');assert.equal(validate(c,n).added.id,'new');}});
@@ -29,4 +29,33 @@ test('history links are scoped and do not change map unlocks',()=>{
 test('legacy history progress and discarded states accepted',()=>{
  const c=source();const n=planStory(c,{action:'status',kind:'historyEvents',id:'e',value:'inProgress'},'now').campaign;
  assert.equal(n.history.events[0].status,'inProgress');assert.equal(planStory(n,{action:'status',kind:'historyEvents',id:'e',value:'discarded'},'now').campaign.history.events[0].status,'discarded');
+});
+
+test('actual event transition unlocks dependent event and makes mission available',()=>{
+ const c=source();c.history.events.push({id:'child',title:'Child',status:'locked',requirementIds:['e']});
+ const n=planStory(c,{action:'status',kind:'historyEvents',id:'e',value:'occurred'},'now').campaign;
+ assert.equal(n.history.events[1].status,'available');assert.equal(n.diary.missions[0].status,'available');assert.equal(c.diary.missions[0].status,'undiscovered');assert.equal(n.forjaNarrative.history.filter(h=>h.kind==='automaticStatus').length,2);
+});
+test('rule cannot complete mission with pending prerequisite or mandatory milestone',()=>{
+ const c=source(),ref={campaignId:'c',kind:'missions',owner:'',id:'m'};
+ const r={id:'r',title:'Complete',enabled:true,once:false,mode:'auto',trigger:{type:'manual'},condition:{op:'all',items:[]},actions:[{type:'flag',key:'test',value:true},{type:'status',ref,value:'completed'}]};
+ let p=saveRuleDraft(c,r);assert.throws(()=>planSignal(p,{type:'manual',ruleId:'r',key:'a'}));assert.deepEqual(p.forjaNarrative.flags,[]);
+ p.history.events[0].status='occurred';p.diary.missions[0].milestones=[{id:'h',status:'pending'}];assert.throws(()=>planSignal(p,{type:'manual',ruleId:'r',key:'b'}));
+ p.diary.missions[0].milestones[0].status='completed';const n=planSignal(p,{type:'manual',ruleId:'r',key:'c'}).campaign;assert.equal(n.entries[0].status,'completed');assert.equal(n.entries[0].descriptionHtml,'<b>Preserve</b>');
+});
+test('approval rechecks completion requirements and retains pending approval on failure',()=>{
+ const c=source(),ref={campaignId:'c',kind:'missions',owner:'',id:'m'};
+ const p=planSignal(saveRuleDraft(c,{id:'r',title:'Approve',enabled:true,once:false,mode:'confirm',trigger:{type:'manual'},condition:{op:'all',items:[]},actions:[{type:'status',ref,value:'completed'}]}),{type:'manual',ruleId:'r',key:'a'}).campaign;
+ assert.throws(()=>decideApproval(p,p.forjaNarrative.pending[0].id,true));assert.equal(p.forjaNarrative.pending.length,1);assert.equal(p.diary.missions[0].status,'undiscovered');
+});
+test('mission and milestone marker links synchronize independently and reject ambiguous IDs',()=>{
+ let c=source();c.atlas={scenes:[{id:'s',markers:[{id:'mk',diaryRefs:[{missionId:'other',milestoneId:'',extra:7}]},{id:'amb'}]},{id:'s2',markers:[{id:'amb'}]}]};
+ c=planStory(c,{action:'create',kind:'milestones',owner:'m',id:'h',title:'H'},'now').campaign;
+ c=planStory(c,{action:'edit',kind:'missions',id:'m',patch:{atlasMarkerIds:['mk'],atlasSceneIds:['s']}},'now').campaign;
+ c=planStory(c,{action:'edit',kind:'milestones',owner:'m',id:'h',patch:{atlasMarkerId:'mk',atlasSceneId:'s'}},'now').campaign;
+ assert.equal(c.atlas.scenes[0].markers[0].diaryRefs.length,3);
+ assert.throws(()=>planStory(c,{action:'edit',kind:'missions',id:'m',patch:{atlasMarkerIds:['amb']}},'now'));
+ assert.throws(()=>planStory(c,{action:'edit',kind:'milestones',owner:'m',id:'h',patch:{atlasSceneId:'s2'}},'now'));
+ const n=planStory(c,{action:'edit',kind:'missions',id:'m',patch:{atlasMarkerIds:[]}},'now').campaign;
+ assert.deepEqual(n.atlas.scenes[0].markers[0].diaryRefs,[{missionId:'other',milestoneId:'',extra:7},{missionId:'m',milestoneId:'h'}]);
 });

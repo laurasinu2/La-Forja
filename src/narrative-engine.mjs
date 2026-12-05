@@ -1,5 +1,6 @@
 /* Phase 5: deterministic rules; changes are planned on a copy, never on live data. */
 import {entityKey,entityRef} from './entities.mjs';
+import {guardStoryStatus,syncMissionStatus,dependentTransitions} from './story-sync.mjs';
 const clone=v=>structuredClone(v),check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const STATUS={missions:['undiscovered','available','active','info','completed','failed'],historyEvents:['locked','available','inProgress','occurred','discarded'],milestones:['pending','active','completed','failed','info']};
@@ -78,7 +79,8 @@ function execute(c,d,r,s,queue,root){
   const item=record(c,a.ref);
   if(a.type==='unlock'){const before=unlocked(c,d,a.ref);setValue(d.unlocks,entityKey(a.ref),{ref:a.ref,value:a.value},x=>entityKey(x.ref));changes.push({type:a.type,ref:a.ref,before,after:a.value});continue;}
   const field=a.type==='discover'?'discovered':'status',before=item[field]??null;
-  item[field]=a.value;changes.push({type:a.type,ref:a.ref,before,after:a.value});
+  if(a.type==='status'&&before!==a.value)guardStoryStatus(c,a.ref.kind,item,a.value);
+  item[field]=a.value;if(a.type==='status'&&before!==a.value&&a.ref.kind==='missions')syncMissionStatus(c,item,s.at);changes.push({type:a.type,ref:a.ref,before,after:a.value});
   if(a.type==='status'&&before!==a.value)queue.push({type:'status',ref:a.ref,value:a.value,key:JSON.stringify([root,r.id,entityKey(a.ref),a.value]),at:s.at});
  }
  log(d,'applied',r,s,{changes});return changes;
@@ -88,6 +90,20 @@ function drain(c,d,queue,root,used=new Set()){
  while(queue.length){
   check(++count<=500,'Narrative cascade limit exceeded; nothing saved');
   const s=queue.shift();
+  if(s.type==='status'){
+   const item=record(c,s.ref);
+   // Ignore superseded signals, but preserve explicit rule cycle detection.
+   if(item.status===s.value){
+    if(s.ref.kind==='missions')syncMissionStatus(c,item,s.at);
+    for(const t of dependentTransitions(c,s.ref)){
+     const target=record(c,t.ref),before=target.status;guardStoryStatus(c,t.ref.kind,target,t.value);target.status=t.value;
+     if(typeof s.at==='string'&&own(target,'updatedAt'))target.updatedAt=s.at;
+     if(t.ref.kind==='missions')syncMissionStatus(c,target,s.at);
+     d.history.push({kind:'automaticStatus',title:target.title||target.name||t.ref.id,ref:t.ref,before,after:t.value,changes:[{type:'status',ref:t.ref,before,after:t.value}],signalKey:s.key,at:s.at??null});
+     queue.push({type:'status',ref:t.ref,value:t.value,key:JSON.stringify([root,'automatic',entityKey(t.ref),t.value]),at:s.at});
+    }
+   }
+  }
   for(const r of d.rules){
    if(!r.enabled||!matches(r,s))continue;
    const id=receiptId(r,s);

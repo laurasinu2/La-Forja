@@ -5,7 +5,7 @@ const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 export function sessionMissions(c,sceneId){
  const scene=c.atlas?.scenes?.find(s=>s.id===sceneId),markerIds=new Set((scene?.markers||[]).map(m=>m.id)),refs=new Set((scene?.markers||[]).flatMap(m=>(m.diaryRefs||[]).map(r=>r.missionId)));
  const pinned=new Set(c.session?.pinnedMissionIds||[]);
- return (c.diary?.missions||[]).filter(m=>pinned.has(m.id)||refs.has(m.id)||(m.atlasSceneIds||[]).includes(sceneId)||(m.atlasMarkerIds||[]).some(id=>markerIds.has(id))).map(m=>({id:m.id,title:m.title||m.id,status:m.status,pinned:pinned.has(m.id),milestones:(m.milestones||[]).map(h=>({id:h.id,title:h.title||h.name||h.id,status:h.status}))}));
+ return (c.diary?.missions||[]).filter(m=>pinned.has(m.id)||refs.has(m.id)||(m.atlasSceneIds||[]).includes(sceneId)||(m.atlasMarkerIds||[]).some(id=>markerIds.has(id))||(m.milestones||[]).some(h=>h.atlasSceneId===sceneId||markerIds.has(h.atlasMarkerId))).map(m=>({id:m.id,title:m.title||m.id,status:m.status,pinned:pinned.has(m.id),milestones:(m.milestones||[]).map(h=>({id:h.id,title:h.title||h.name||h.id,status:h.status}))}));
 }
 export function sessionCombat(c,sceneId){
  const b=combatFor(c);
