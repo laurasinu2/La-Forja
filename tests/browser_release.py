@@ -86,6 +86,16 @@ try:
           s=await dbm.readCandidateProfile(db);const unlinked=s.profile.campaigns[0].atlas.scenes[0].markers[0];
           check(unlinked.sheetMode===''&&unlinked.primaryEntryId===''&&unlinked.relatedEntryIds.length===0,'marker links cleared');
           await dbm.undoAtlas(db,'a',s.revision);s=await dbm.readCandidateProfile(db);check(dbm.equal(s.profile,linkBefore.profile),'marker link undo preserves full profile');
+          await atlas.saveAtlas(db,'a',s.revision,{type:'editMarker',sceneId:'s',markerId:'newmarker',patch:{category:'merchant',sheetLink:{mode:'',id:''}}});
+          s=await dbm.readCandidateProfile(db);const unlinkedBeforeSheet=s;
+          const createdSheet=await atlas.createAtlasRecord(db,'a',s.revision,{type:'createMarkerSheet',id:'merchant-sheet',sceneId:'s',markerId:'newmarker',name:'Mercader'});
+          s=await dbm.readCandidateProfile(db);
+          check(s.profile.campaigns[0].atlas.markerSheets.find(x=>x.id==='merchant-sheet')?.kind==='creature','internal sheet stored');
+          check(s.profile.campaigns[0].atlas.scenes[0].markers[0].internalSheetId==='merchant-sheet','sheet link stored');
+          await dbm.undoAtlas(db,'a',createdSheet.revision);s=await dbm.readCandidateProfile(db);check(dbm.equal(s.profile,unlinkedBeforeSheet.profile),'undo sheet and marker link');
+          // Restore fixture explicitly: undo is deliberately limited to the last revision.
+          await atlas.saveAtlas(db,'a',s.revision,{type:'editMarker',sceneId:'s',markerId:'newmarker',patch:{category:'tavern',sheetLink:{mode:'notebook',id:'l'}}});
+          s=await dbm.readCandidateProfile(db);check(s.profile.campaigns[0].atlas.scenes[0].markers[0].primaryEntryId==='l','fixture linked again');
           const replacementScene=await atlas.createAtlasRecord(db,'a',s.revision,{type:'createScene',id:'replacement-test',name:'Map test'},new File([blob],'original.png',{type:'image/png'}));
           s=await dbm.readCandidateProfile(db);const oldMap=s.profile.campaigns[0].atlas.scenes.find(x=>x.id==='replacement-test').imageId;
           const beforeReplace=s;

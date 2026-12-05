@@ -6,12 +6,32 @@ const check=(v,m)=>{if(!v)throw Error(m);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
 const name=v=>{check(typeof v==='string'&&v.trim()&&v.trim().length<=100,'Nombre inválido');return v.trim();};
 export const MARKER_TYPES=Object.freeze({world:'◉',city:'♜',shop:'⚖',tavern:'♨',castle:'♖',tower:'♝',ruins:'⚿',dungeon:'⌘',road:'⤳',port:'⚓',temple:'☩',camp:'⌂',treasure:'▣',danger:'⚠',combat:'⚔',creature:'◆',npc:'●',merchant:'⚖',secret:'✦',mission:'⚑',chest:'▤',portal:'◈',poi:'✦',place:'⌖'});
+export const MARKER_SHEET_KINDS=Object.freeze({npc:'creature',merchant:'creature',creature:'creature',enemy:'creature',ally:'creature',secret:'secret',mission:'mission',treasure:'container',chest:'container'});
+export function canCreateMarkerSheet(marker){
+ return !!marker&&Object.hasOwn(MARKER_SHEET_KINDS,marker.category)&&!marker.sheetMode&&!marker.primaryEntryId&&!marker.internalSheetId;
+}
+function newMarkerSheet(id,category,label,now){
+ return {id,markerId:'',category,kind:MARKER_SHEET_KINDS[category],name:name(label),imageId:'',description:'',communication:'',personality:{traits:[],fullEnabled:false},
+  stats:Object.fromEntries(['hp','maxhp','ac','speed','initiative','proficiency','str','dex','con','int','wis','cha'].map(k=>[k,''])),
+  modifiers:'',abilities:'',combatStyle:'',nonAggression:'',actions:'',reactions:'',
+  secret:{reveal:'',clues:'',checkType:'perception',dc:'',success:'',failure:'',discovered:false},
+  mission:{status:'notStarted',giver:'',objective:'',secondary:'',reward:'',notes:'',stages:[]},
+  container:{cp:0,sp:0,gp:0,pp:0,locked:false,lockDc:'',key:'',trapped:false,trapCheck:'perception',trapDc:'',trapEffect:'',disarmDc:''},
+  loot:[],vendorItems:[],createdAt:now,updatedAt:now,orphanedAt:''};
+}
 export function planAtlasCreate(profile,campaignId,op,now){
  const next=structuredClone(profile),c=find(next.campaigns,campaignId);check(c,'Unknown campaign');
  c.atlas??={scenes:[]};c.atlas.scenes??=[];
  check(typeof op.id==='string'&&op.id&&typeof now==='string','Invalid ID/date');
  let ref;
- if(op.type==='duplicateScene'){
+ if(op.type==='createMarkerSheet'){
+  const s=find(c.atlas.scenes,op.sceneId),m=find(s?.markers,op.markerId);
+  check(canCreateMarkerSheet(m),'El marcador debe admitir una ficha interna y no tener ficha principal. Desvincula la anterior explícitamente.');
+  c.atlas.markerSheets??=[];check(Array.isArray(c.atlas.markerSheets)&&!find(c.atlas.markerSheets,op.id),'Invalid sheet ID');
+  c.atlas.markerSheets.push(newMarkerSheet(op.id,m.category,op.name,now));
+  Object.assign(m,{sheetMode:'internal',primaryEntryId:'',internalSheetId:op.id});
+  ref={campaignId,kind:'markerSheets',owner:'',id:op.id,linkMarker:{sceneId:s.id,markerId:m.id}};
+ }else if(op.type==='duplicateScene'){
   const source=find(c.atlas.scenes,op.sourceId);
   check(source&&!find(c.atlas.scenes,op.id),'Invalid source or new scene ID');
   check(source.sourceType!=='dungeon'&&!source.mapProject,'Duplicate dungeon projects in their own editor');
@@ -53,9 +73,10 @@ export function planAtlasCreate(profile,campaignId,op,now){
   const registry=buildRegistry(next),derived=legacyExtensions(next,campaignId,registry).document;
   const keys=new Set([entityKey(ref)]),ids=new Set(c.forjaEntities.relations.map(r=>r.id));
   if(ref.kind==='scenes')for(const m of find(c.atlas.scenes,ref.id).markers||[])keys.add(entityKey({campaignId,kind:'markers',owner:ref.id,id:m.id}));
-  for(const r of derived.relations)if(keys.has(entityKey(r.from))&&!ids.has(r.id)){c.forjaEntities.relations.push(r);ids.add(r.id);}
+  if(ref.kind==='markerSheets')keys.add(entityKey({campaignId,kind:'markers',owner:ref.linkMarker.sceneId,id:ref.linkMarker.markerId}));
+  for(const r of derived.relations)if(keys.has(entityKey(r.from))&&!ids.has(r.id)&&(ref.kind!=='markerSheets'||r.type==='ficha interna'&&r.to.id===ref.id)){c.forjaEntities.relations.push(r);ids.add(r.id);}
   const appearanceIds=new Set(c.forjaEntities.appearances.map(a=>a.id));
-  for(const a of derived.appearances)if(a.legacyMarker&&keys.has(entityKey(a.legacyMarker))&&!appearanceIds.has(a.id)){c.forjaEntities.appearances.push(a);appearanceIds.add(a.id);}
+  for(const a of derived.appearances)if(ref.kind!=='markerSheets'&&a.legacyMarker&&keys.has(entityKey(a.legacyMarker))&&!appearanceIds.has(a.id)){c.forjaEntities.appearances.push(a);appearanceIds.add(a.id);}
   c.forjaEntities=validateCampaignDocument(registry,campaignId,c.forjaEntities);
  }
  return {profile:next,ref};

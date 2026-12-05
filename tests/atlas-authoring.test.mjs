@@ -66,3 +66,27 @@ test('marker sheet links switch between existing notebook and internal sheets wi
  assert.throws(()=>editMarker(c,{sceneId:'s',markerId:'m',patch:{relatedEntryIds:['unknown']}}));
  assert.throws(()=>editMarker(c,{sceneId:'s',markerId:'m',patch:{relatedEntryIds:['e','e']}}));
 });
+
+test('create and link internal marker sheet in one additive operation',()=>{
+ const p=source(),c=p.campaigns[0],m=c.atlas.scenes[0].markers[0];
+ m.category='merchant';m.relatedEntryIds=['e'];c.forjaEntities=campaignDocument(p,'c').document;
+ const op={type:'createMarkerSheet',sceneId:'s',markerId:'m',id:'inner',name:'Mercader'};
+ const n=planAtlasCreate(p,'c',op,'now'),v=validate(p,n),next=n.profile.campaigns[0],sheet=next.atlas.markerSheets[0];
+ assert.equal(v.added.id,'inner');assert.equal(v.changed.length,1);assert.equal(sheet.kind,'creature');assert.equal(sheet.markerId,'');assert.deepEqual(sheet.vendorItems,[]);
+ assert.deepEqual(next.atlas.scenes[0].markers[0],{...m,sheetMode:'internal',primaryEntryId:'',internalSheetId:'inner'});
+ assert.deepEqual(next.entries,c.entries);assert.ok(next.forjaEntities.relations.some(r=>r.type==='ficha interna'&&r.to.id==='inner'));
+ assert.equal(c.atlas.markerSheets,undefined);
+ assert.throws(()=>planAtlasCreate(n.profile,'c',{...op,id:'second'},'now'));
+ assert.throws(()=>planAtlasCreate(p,'c',{...op,markerId:'missing'},'now'));
+ const bad=structuredClone(n);bad.profile.campaigns[0].atlas.scenes[0].markers[0].x=.9;assert.throws(()=>validate(p,bad));
+ const noLink=structuredClone(n);noLink.profile.campaigns[0].atlas.scenes[0].markers[0].internalSheetId='';assert.throws(()=>validate(p,noLink));
+});
+test('internal sheet creation supports specialised categories and refuses unsupported or occupied markers',()=>{
+ for(const [category,kind] of [['secret','secret'],['mission','mission'],['chest','container'],['creature','creature']]){
+  const p=source();p.campaigns[0].atlas.scenes[0].markers[0].category=category;
+  const n=planAtlasCreate(p,'c',{type:'createMarkerSheet',sceneId:'s',markerId:'m',id:'inner',name:'Ficha'},'now');
+  assert.equal(n.profile.campaigns[0].atlas.markerSheets[0].kind,kind);validate(p,n);
+ }
+ const p=source(),m=p.campaigns[0].atlas.scenes[0].markers[0],op={type:'createMarkerSheet',sceneId:'s',markerId:'m',id:'inner',name:'Ficha'};
+ m.category='city';assert.throws(()=>planAtlasCreate(p,'c',op,'now'));m.category='npc';m.primaryEntryId='e';assert.throws(()=>planAtlasCreate(p,'c',op,'now'));
+});

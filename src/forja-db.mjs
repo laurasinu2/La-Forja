@@ -427,7 +427,7 @@ export async function restoreEmptyMedia(db,expectedRevision,repairs){
 
 /* Narrow structural writer: one new scene or marker, optionally one new image. */
 export function validateAtlasAppend(before,old,next,all,ref){
- insist(before.id===next.id&&ref.campaignId===before.id&&['scenes','markers'].includes(ref.kind),'Invalid Atlas append');
+ insist(before.id===next.id&&ref.campaignId===before.id&&['scenes','markers','markerSheets'].includes(ref.kind),'Invalid Atlas append');
  const key=JSON.stringify([ref.campaignId,ref.kind,ref.owner||'',ref.id]),map=new Map(all.map(r=>[JSON.stringify(r.key),r])),added=map.get(key);
  const childIds=ref.kind==='scenes'?(added?.children?.markers||[]):[],extraKeys=new Set([key,...childIds.map(id=>JSON.stringify([ref.campaignId,'markers',ref.id,id]))]);
  insist(added&&childIds.length<=500&&extraKeys.size===1+childIds.length&&all.length===old.length+extraKeys.size&&map.size===all.length&&!old.some(r=>extraKeys.has(JSON.stringify(r.key))),'Unexpected new records');
@@ -435,13 +435,20 @@ export function validateAtlasAppend(before,old,next,all,ref){
  insist(addedRecords.length===extraKeys.size&&addedRecords.every(r=>r===added||(r.kind==='markers'&&r.owner===ref.id&&r.campaignId===ref.campaignId&&Object.keys(r.children).length===0)),'Invalid duplicate scene children');
  const collections=copy(before.collections),changed=[];
  if(ref.kind==='scenes'){insist(!ref.owner&&Object.keys(added.children).every(k=>k==='markers'),'Invalid scene record');collections['atlas.scenes']??=[];collections['atlas.scenes'].push(ref.id);}
- else insist(ref.owner&&Object.keys(added.children).length===0,'Invalid marker record');
+ else if(ref.kind==='markerSheets'){
+  insist(!ref.owner&&Object.keys(added.children).length===0&&typeof ref.linkMarker?.sceneId==='string'&&typeof ref.linkMarker?.markerId==='string','Invalid sheet record');
+  collections['atlas.markerSheets']??=[];collections['atlas.markerSheets'].push(ref.id);
+ }else insist(ref.owner&&Object.keys(added.children).length===0,'Invalid marker record');
  for(const r of old){
   const expected=copy(r);
   if(ref.kind==='markers'&&r.kind==='scenes'&&r.id===ref.owner){expected.children.markers??=[];expected.children.markers.push(ref.id);changed.push(r);}
+  if(ref.kind==='markerSheets'&&r.kind==='markers'&&r.owner===ref.linkMarker.sceneId&&r.id===ref.linkMarker.markerId){
+   insist(!r.value.sheetMode&&!r.value.primaryEntryId&&!r.value.internalSheetId&&added.value.category===r.value.category,'Existing sheet link or category mismatch');
+   Object.assign(expected.value,{sheetMode:'internal',primaryEntryId:'',internalSheetId:ref.id});changed.push(r);
+  }
   insist(equal(expected,map.get(JSON.stringify(r.key))),'Existing record modified');
  }
- insist(ref.kind!=='markers'||changed.length===1,'Missing marker owner');
+ insist(!['markers','markerSheets'].includes(ref.kind)||changed.length===1,'Missing marker owner');
  insist(equal(collections,next.collections)&&equal(before.preferences,next.preferences)&&equal(before.playState,next.playState),'Unexpected campaign change');
  const a=copy(before.value),b=copy(next.value);delete a.forjaEntities;delete b.forjaEntities;if(!own(a,'atlas')&&equal(b.atlas,{}))delete b.atlas;
  insist(equal(a,b),'Unexpected campaign fields');

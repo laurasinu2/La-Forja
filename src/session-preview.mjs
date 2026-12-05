@@ -6,7 +6,7 @@ import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment} from './atlas-model.mjs';
 import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
-import {MARKER_TYPES} from './atlas-authoring.mjs';
+import {MARKER_TYPES,canCreateMarkerSheet} from './atlas-authoring.mjs';
 import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs';
 import {lightingFor} from './lighting.mjs';
 import {renderLighting,fogMask} from './lighting-render.mjs';
@@ -43,6 +43,15 @@ function select(m){
  else{
   button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
   markerEditForm(actions,m);
+  if(canCreateMarkerSheet(m))button(actions,'Crear ficha interna',()=>{
+   const name=prompt('Nombre de la nueva ficha interna',m.name||'Ficha');if(!name?.trim())return;
+   createRecord({type:'createMarkerSheet',id:crypto.randomUUID(),sceneId:scene.id,markerId:m.id,name});
+  });
+  if(m.internalSheetId&&(campaign.atlas?.markerSheets||[]).some(s=>s.id===m.internalSheetId)){
+   const a=document.createElement('a');a.textContent='Editar ficha interna en Entidades';
+   a.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markerSheets',owner:'',id:m.internalSheetId})});
+   actions.append(a);
+  }
   button(actions,'Duplicar marcador',()=>{const name=prompt('Nombre de la copia',(m.name||'Marcador')+' (copia)');if(!name?.trim())return;beginPlace({type:'duplicateMarker',id:crypto.randomUUID(),sourceId:m.id,sceneId:scene.id,name},'colocar copia privada');});
   button(actions,'Mover marcador',()=>beginPlace({type:'place',markerId:m.id},m.name||'Marcador'));
   button(actions,'Desbloquear marcador',()=>{if(confirm('Ignorar el requisito propio del marcador? Los requisitos de su escena destino permanecen.'))operate({type:'unlock',markerId:m.id,value:true});});
@@ -259,7 +268,7 @@ async function createRecord(op,file=null){
  if(!campaign||busy)return;playDesk?.pause();const id=campaign.id,sid=scene?.id;rememberView();
  await locked(async()=>{
   const result=await createAtlasRecord(db,id,snapshot.revision,op,file);
-  await load(id,result.ref.kind==='scenes'?result.ref.id:sid,result.ref.kind==='markers'?result.ref.id:null);
+  await load(id,result.ref.kind==='scenes'?result.ref.id:sid,result.ref.kind==='markers'?result.ref.id:result.ref.kind==='markerSheets'?op.markerId:null);
   $('newSceneName').value='';$('newSceneFile').value='';$('newMarkerName').value='';
   status('Guardado confirmado · revisión '+result.revision);
  });
