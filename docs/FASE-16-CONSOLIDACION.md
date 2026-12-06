@@ -160,3 +160,7 @@ Ejecución 47564563877 superada. El editor de misión permite vincular o desvinc
 
 ## Bloque 1 · Árbol y clasificación del Cuaderno
 La ejecución 47564899323 confirmó la sincronización Diario–Cuaderno. Se recupera navegación jerárquica por tipo, expansión/plegado, orden entre hermanos, selección directa y visualización no destructiva de referencias huérfanas/cíclicas. Edición de subtipo, capítulo y estados originales con deshacer; las misiones vinculadas mantienen la gestión de estado de Diario. Sin modificar el generador ni añadir objetivos. Pruebas lógicas e integración añadidas; pendiente CI.
+
+
+## Bloque 1 · Notas y misiones fijadas de DM Partida
+Se recuperan los campos session.note y session.pinnedMissionIds originales, edición de nota privada, fijar/desfijar misiones incluso fuera de la escena, persistencia por revisión, preservación de campos existentes y detección de nota concurrente. La nota no se envía al jugador. El borrador se mantiene durante cambios de estado de la misma campaña y se pide confirmación al abandonar la escena o campaña. Pruebas lógicas e integración añadidas; pendiente CI. Sin ampliaciones del generador ni offline.

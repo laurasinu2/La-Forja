@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sessionMissions,sessionCombat,sessionClock,diceResult,recordSessionRoll,quickLog} from '../src/play-model.mjs';
+import {sessionMissions,sessionCombat,sessionClock,diceResult,recordSessionRoll,quickLog,editSession} from '../src/play-model.mjs';
 import {defaultClock} from '../src/campaign-clock.mjs';
 import {planCombat} from '../src/combat.mjs';
 const base=()=>({id:'c',gameCalendar:{currentDay:1},atlas:{scenes:[{id:'s',markers:[{id:'m',diaryRefs:[{missionId:'r'}]}]},{id:'z'}]},diary:{missions:[{id:'a',title:'A',atlasSceneIds:['s'],milestones:[{id:'h',title:'H',status:'pending'}]},{id:'b',atlasMarkerIds:['m']},{id:'r'},{id:'p'},{id:'other',atlasSceneIds:['z']}]},session:{pinnedMissionIds:['p']}});
@@ -11,3 +11,14 @@ test('active combat blocks normal clock',()=>{const c=planCombat(base(),{type:'s
 test('dice total, modifier and validation',()=>{const r=diceResult(2,20,-2,()=>10);assert.equal(r.total,18);assert.deepEqual(r.rolls,[10,10]);assert.throws(()=>diceResult(1,20,0,()=>21));assert.throws(()=>diceResult(0,20,0,()=>1));});
 test('roll stored without overwriting original session',()=>{const c=base(),r=diceResult(1,6,2,()=>4),n=recordSessionRoll(c,r);assert.deepEqual(n.session,c.session);assert.equal(n.forjaSession.rolls[0].total,6);assert.equal(c.forjaSession,undefined);assert.throws(()=>recordSessionRoll(c,{...r,total:100}));});
 test('history merges narrative combat and dice without data mutation',()=>{let c=recordSessionRoll(base(),diceResult(1,6,0,()=>3));c.forjaNarrative={history:[{kind:'applied',title:'Ritual',at:10}]};c.forjaCombat={history:[{kind:'roundEnd',round:1,at:20}]};const list=quickLog(c);assert.equal(list.length,3);assert.ok(list[0].label.includes('= 3'));});
+
+test('session pin and note editing preserves old fields and does not change missions',()=>{
+ const c=base();c.session.note='Anterior';c.session.extra={keep:true};
+ const n=editSession(c,{type:'pin',id:'other',pinned:true});
+ assert.deepEqual(n.session.pinnedMissionIds,['p','other']);assert.ok(sessionMissions(n,'s').some(m=>m.id==='other'&&m.pinned));
+ const v=editSession(n,{type:'note',note:'Nota nueva',previous:'Anterior'});
+ assert.deepEqual(v.session.extra,c.session.extra);assert.equal(v.session.note,'Nota nueva');assert.deepEqual(v.diary,c.diary);
+ assert.deepEqual(editSession(v,{type:'pin',id:'other',pinned:false}).session.pinnedMissionIds,['p']);
+ assert.equal(c.session.note,'Anterior');assert.throws(()=>editSession(v,{type:'note',note:'X',previous:'Anterior'}));
+ assert.throws(()=>editSession(c,{type:'pin',id:'missing',pinned:true}));
+});

@@ -5,14 +5,14 @@ import {commitNarrative} from './narrative-service.mjs';
 import {entityRef} from './entities.mjs';
 import {entityLink} from './developer-model.mjs';
 import {sessionMissions,sessionCombat,sessionClock,diceResult,quickLog} from './play-model.mjs';
-import {saveSessionRoll} from './play-service.mjs';
+import {saveSessionRoll,saveSessionDetails} from './play-service.mjs';
 const $=id=>document.getElementById(id);
 function text(el,s,tag='p'){const n=document.createElement(tag);n.textContent=s;el.append(n);return n;}
 function button(el,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;el.append(b);return b;}
 function link(el,label,url){const a=document.createElement('a');a.textContent=label;a.href=url;el.append(a);}
 function randomDie(sides){const max=2**32-(2**32%sides),v=new Uint32Array(1);do{crypto.getRandomValues(v);}while(v[0]>=max);return v[0]%sides+1;}
 export function createPlayDesk({getState,status,transact,navigate}){
- let running=false,last=0,fraction=0,saving=false,draft=[],draftKey='';
+ let running=false,last=0,fraction=0,saving=false,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false;
  function pause(){running=false;last=0;fraction=0;renderClock();}
  function renderClock(){
   const {campaign,busy}=getState();if(!campaign)return;
@@ -31,6 +31,13 @@ export function createPlayDesk({getState,status,transact,navigate}){
   finally{saving=false;renderClock();}
  }
  async function clockOp(op,auto=false){const c=getState().campaign;if(!c)return false;try{const next=sessionClock(c,op);return run((db,id,rev)=>saveClock(db,id,rev,next),auto);}catch(e){pause();status(e.message);return false;}}
+ function renderNote(c){
+  const current=c.session?.note??'',valid=typeof current==='string';
+  if(noteScope!==c.id||!noteDirty){noteScope=c.id;noteBase=current;$('playNote').value=valid?current:'';noteDirty=false;}
+  $('playNote').disabled=!valid;$('playNoteSave').disabled=!valid||!noteDirty||noteBase!==current;
+  $('playNoteDiscard').disabled=!noteDirty;
+  $('playNoteState').textContent=!valid?'Formato anterior no editable.':noteDirty?(noteBase!==current?'La nota guardada cambió. Descarta este borrador antes de editar.':'Nota sin guardar.'):'Nota privada de campaña.';
+ }
  function render(){
   const {campaign:c,scene}=getState();if(!c)return;renderClock();
   const q=new URLSearchParams({campaign:c.id,scene:scene?.id||''});
@@ -60,7 +67,10 @@ export function createPlayDesk({getState,status,transact,navigate}){
    for(const approve of [true,false])button(row,approve?'Aprobar':'Rechazar',()=>{if(confirm(approve?'Aplicar consecuencias?':'Rechazar regla?'))run((db,id,rev)=>commitNarrative(db,id,rev,{type:'approval',id:p.id,approve}));});notices.append(row);
   }
   if(!notices.children.length)text(notices,'Sin avisos pendientes.');
-  const missions=$('playMissions');missions.replaceChildren();for(const m of sessionMissions(c,scene?.id)){const row=document.createElement('article');link(row,m.title,entityLink(entityRef(c.id,'missions',m.id)));text(row,String(m.status)+(m.pinned?' · Fijada':''),'small');for(const h of m.milestones)text(row,h.title+' · '+h.status,'small');missions.append(row);}if(!missions.children.length)text(missions,'Sin misiones vinculadas.');
+  const missions=$('playMissions');missions.replaceChildren();for(const m of sessionMissions(c,scene?.id)){const row=document.createElement('article');link(row,m.title,entityLink(entityRef(c.id,'missions',m.id)));text(row,String(m.status)+(m.pinned?' · Fijada':''),'small');for(const h of m.milestones)text(row,h.title+' · '+h.status,'small');button(row,m.pinned?'Desfijar misión':'Fijar misión',()=>run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'pin',id:m.id,pinned:!m.pinned})));missions.append(row);}if(!missions.children.length)text(missions,'Sin misiones vinculadas.');
+  const pinned=new Set(c.session?.pinnedMissionIds||[]),picker=$('playPinSelect'),previous=picker.value;
+  picker.replaceChildren(new Option('Seleccionar misión',''));for(const m of c.diary?.missions||[])if(!pinned.has(m.id))picker.add(new Option(m.title||m.id,m.id));if([...picker.options].some(o=>o.value===previous))picker.value=previous;
+  $('playPinAdd').disabled=!picker.value;renderNote(c);
   const rolls=c.forjaSession?.rolls||[],lastRoll=rolls.at(-1);$('playDiceResult').textContent=lastRoll?lastRoll.rolls.join(', ')+' + ('+lastRoll.modifier+') = '+lastRoll.total:'Sin tiradas.';
   $('playLog').replaceChildren();for(const h of quickLog(c))text($('playLog'),h.label,'small');
  }
@@ -85,6 +95,13 @@ export function createPlayDesk({getState,status,transact,navigate}){
  $('playPause').onclick=pause;
  $('playActivity').onchange=()=>clockOp({type:'activity',activity:$('playActivity').value});
  for(const [id,seconds] of [['play15',900],['playHour',3600],['playRest',28800]])$(id).onclick=()=>clockOp({type:'advance',seconds});
+ $('playPinSelect').onchange=()=>{$('playPinAdd').disabled=!$('playPinSelect').value;};
+ $('playPinAdd').onclick=()=>{const id=$('playPinSelect').value;if(id)run((db,cid,rev)=>saveSessionDetails(db,cid,rev,{type:'pin',id,pinned:true}));};
+ $('playNote').oninput=()=>{pause();noteDirty=$('playNote').value!==noteBase;renderNote(getState().campaign);};
+ $('playNoteDiscard').onclick=()=>{if(confirm('¿Descartar cambios de nota?')){noteDirty=false;renderNote(getState().campaign);}};
+ $('playNoteForm').onsubmit=async e=>{e.preventDefault();if(!noteDirty||saving||getState().busy)return;const note=$('playNote').value,previous=noteBase;
+  const ok=await run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'note',note,previous}));if(ok){noteDirty=false;renderNote(getState().campaign);}
+ };
  $('playDice').onsubmit=e=>{e.preventDefault();try{const r=diceResult(Number($('diceCount').value),Number($('diceSides').value),Number($('diceModifier').value),randomDie);run((db,id,rev)=>saveSessionRoll(db,id,rev,r));}catch(e){status(e.message);}};
  setInterval(async()=>{
   if(!running||saving)return;const {campaign,busy,placing,pan}=getState();if(!campaign||document.hidden||campaign.forjaCombat?.active||placing||$('lightingPanel').open){pause();return;}
@@ -94,6 +111,6 @@ export function createPlayDesk({getState,status,transact,navigate}){
   if(seconds){await clockOp({type:'advance',seconds,reason:'auto'},true);last=performance.now();}
  },5000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
- window.addEventListener('pagehide',pause);window.addEventListener('beforeunload',e=>{if(saving||draft.length){e.preventDefault();e.returnValue='';}});
- return {render,pause,canLeave:()=>!draft.length||confirm('Descartar participantes aún sin guardar?')};
+ window.addEventListener('pagehide',pause);window.addEventListener('beforeunload',e=>{if(saving||draft.length||noteDirty){e.preventDefault();e.returnValue='';}});
+ return {render,pause,canLeave:()=>{if(draft.length&&!confirm('Descartar participantes aún sin guardar?'))return false;if(noteDirty&&!confirm('¿Descartar nota sin guardar?'))return false;noteDirty=false;if(getState().campaign)renderNote(getState().campaign);return true;}};
 }

@@ -36,3 +36,21 @@ export function quickLog(c){
  for(const h of c.forjaSession?.rolls||[])items.push({at:h.at,label:h.count+'d'+h.sides+(h.modifier>=0?'+':'')+h.modifier+' = '+h.total});
  return items.sort((a,b)=>b.at-a.at).slice(0,30);
 }
+
+/* Original session fields are edited explicitly and remain DM-private. */
+export function editSession(c,op){
+ const next=structuredClone(c);next.session??={};
+ check(next.session&&typeof next.session==='object'&&!Array.isArray(next.session),'Formato anterior de sesión no compatible');
+ if(op.type==='note'){
+  check(typeof op.note==='string'&&op.note.length<=20000,'Nota demasiado larga');
+  check((next.session.note??'')===op.previous,'La nota cambió: descarta el borrador y vuelve a cargarla');
+  next.session.note=op.note;
+ }else if(op.type==='pin'){
+  check(typeof op.id==='string'&&op.id&&typeof op.pinned==='boolean','Misión no válida');
+  const ids=next.session.pinnedMissionIds??[];
+  check(Array.isArray(ids)&&ids.every(id=>typeof id==='string'),'Formato anterior de misiones fijadas no compatible');
+  if(op.pinned){check((next.diary?.missions||[]).some(m=>m.id===op.id),'Misión desconocida');next.session.pinnedMissionIds=ids.includes(op.id)?ids:[...ids,op.id];}
+  else next.session.pinnedMissionIds=ids.filter(id=>id!==op.id);
+ }else throw Error('Unknown session action');
+ return next;
+}
