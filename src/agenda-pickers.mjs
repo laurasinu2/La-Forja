@@ -6,7 +6,7 @@ function make(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.
 function button(txt,fn){const b=make('button',txt);b.type='button';b.onclick=fn;return b;}
 function modal(id,title){const d=make('dialog');d.id=id;d.className='agenda-dialog';const header=make('header'),h=make('h2',title);header.append(h,button('×',()=>d.close()));d.append(header);document.body.append(d);return {d,h};}
 export function mountAgendaPickers(getState,change){
- const scene=$('scene'),sceneLabel=scene.parentElement,sceneButton=button('Elegir escena',()=>{drawScenes();sceneModal.d.showModal();});scene.hidden=true;sceneLabel.append(sceneButton);
+ const scene=$('scene'),sceneLabel=scene.parentElement,sceneButton=button('Elegir escena',()=>{drawScenes();sceneModal.d.showModal();});scene.hidden=true;scene.required=false;sceneLabel.append(sceneButton);
  const sceneModal=modal('agendaScenes','Elegir escena'),sceneTree=make('div');sceneTree.id='agendaSceneTree';sceneModal.d.append(sceneTree);
  const x=$('x'),y=$('y'),positionRow=x.closest('.f-grid');positionRow.hidden=true;
  const positionLabel=make('p'),mapButton=button('⌖ Colocar en mapa',openMap),clear=button('Quitar posición',()=>{x.value='';y.value='';change();refreshLabels();});positionRow.after(positionLabel,mapButton,clear);

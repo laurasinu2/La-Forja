@@ -230,3 +230,5 @@ Se agrupa la biblioteca por tipos y categorías, con jerarquía del Cuaderno, se
 Agendas: selector de escenas en árbol, modal de mapa privado con coordenadas normalizadas por clic y confirmación; al cambiar escena se retira la posición anterior. Horas y minutos por selectores, incluido fin de día 24:00 y duración de día personalizada. No se modifican las operaciones del motor. Pendiente CI.
 
 Agendas: calendario mensual basado en las fechas de campaña originales, rango inclusivo coloreado con dos clics, día individual para planes, eventos existentes y recurrencias visibles. Se reorganizan biblioteca y dos columnas de apariciones/planes. Pruebas de calendario y Chromium añadidas. No se modifica la pantalla principal de calendario todavía. Pendiente CI.
+
+Corrección de arranque: inicializar el selector DOM antes de registrar cancelación de modales (errores de 47672360661 y 47672482069). Se limpia el mensaje de error al reabrir editores y se valida la escena por el motor, evitando controles ocultos inválidos que no pueden recibir foco.
