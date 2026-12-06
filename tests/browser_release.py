@@ -497,6 +497,7 @@ try:
         assert page.locator("#storyPanel").get_by_label("Estado narrativo").input_value()=="active"
         print("Reciprocal mission notebook linking and status update checked", flush=True)
         page.goto(base + "forja-history.html?campaign=a")
+        page.locator("#historySettings summary").click()
         page.locator("#historyChapter").select_option(label="Capítulo revisado")
         page.once("dialog",lambda d:d.accept("Suceso visual A"))
         page.locator("#historyNewEvent").click()
@@ -506,7 +507,9 @@ try:
         page.once("dialog",lambda d:d.accept("Suceso visual B"))
         page.locator("#historyNewEvent").click()
         page.wait_for_function("document.querySelector('#historySelection').textContent.startsWith('Suceso visual B')")
-        page.locator("#historyEditor").get_by_label("Sucesos necesarios",exact=True).select_option(first_id)
+        page.locator('[data-choice="Sucesos necesarios"] > summary').click()
+        page.locator('[data-choice="Sucesos necesarios"] details summary').filter(has_text="Capítulo revisado").click()
+        page.locator('[data-choice="Sucesos necesarios"]').get_by_label("Suceso visual A",exact=True).check()
         page.locator("#historyEditor").get_by_role("button",name="Guardar registro narrativo").click()
         page.wait_for_function("document.querySelectorAll('#historyEdges path').length === 1")
         second=page.locator(".history-node").filter(has_text="Suceso visual B")
@@ -517,11 +520,26 @@ try:
         page.wait_for_function("(x)=>[...document.querySelectorAll('.history-node')].find(n=>n.textContent.includes('Suceso visual B'))?.style.left === (x+24)+'px'",arg=x)
         page.wait_for_function("document.querySelector('#historyStatus').textContent.startsWith('Guardado confirmado')")
         page.reload()
+        page.locator("#historySettings summary").click()
         page.locator("#historyChapter").select_option(label="Capítulo revisado")
         assert second.evaluate("(n)=>parseFloat(n.style.left)") == x+24
         assert page.locator("#historyEdges path").count() == 1
         assert not errors, errors
         print("Visual History chapter, prerequisite edge, keyboard move and persistence checked", flush=True)
+        assert page.locator("#historyDetails").is_hidden()
+        page.locator(".history-node").filter(has_text="Suceso visual B").click()
+        page.locator("#historyEntity").click()
+        assert page.locator("#historyFichaModal").is_visible()
+        assert page.locator("#historyFichaTitle").inner_text()=="Suceso visual B"
+        page.locator("#historyFichaClose").click()
+        page.locator("#historyClose").click()
+        assert page.locator("#historyDetails").is_hidden()
+        page.locator("#historyZoomIn").click()
+        assert page.locator("#historyZoom").input_value()=="1.25"
+        page.locator("#historyZoomOut").click()
+        assert page.locator("#historyZoom").input_value()=="1"
+        assert page.evaluate("document.documentElement.scrollHeight<=innerHeight+2")
+        print("History full-height canvas, collapsible inspector, zoom and ficha modal checked",flush=True)
         page.locator(".history-node").filter(has_text="Suceso visual B").click()
         page.locator("#historyEditor").get_by_label("Estado narrativo",exact=True).select_option("locked")
         page.locator("#historyEditor").get_by_role("button",name="Cambiar estado").click()

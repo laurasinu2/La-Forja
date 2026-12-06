@@ -210,3 +210,7 @@ La ejecución 47662004805 confirma Inicio compacto. Cuaderno y Mundo tienen entr
 
 ## Revisión visual · Cabecera de una fila
 Marca, pestañas, modo DM, tema y salida comparten una fila en escritorio. La navegación tiene scroll horizontal propio cuando no caben todas las pestañas, sin aumentar la altura; en móvil puede bajar. Se corrige el redibujado del árbol de Cuaderno al perder foco el buscador, que podía interceptar el clic de selección (fallo de la ejecución 47664322242). Se conserva la selección y se simplifica el plegado de grupos de Mundo. Prueba de cabecera a 1920, 1366 y 1280 px. Pendiente CI.
+
+
+## Revisión visual · Historia
+Lienzo a ancho y alto disponible; campaña y capítulo en menú superior, icono de deshacer, zoom y centrar flotantes. Panel del suceso oculto hasta selección, plegable o mediante clic en fondo (protege borradores). Se puede arrastrar el fondo para navegar. Vínculos de fichas, escenas, marcadores y requisitos en árboles de selección plegables. Ficha y relaciones consultables en diálogo local de solo lectura, con navegación de relaciones dentro del mismo modal. Se conserva el motor de sucesos, guardado, teclas y transiciones. Pendiente CI. No se toca Tramas ni main.
