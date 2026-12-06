@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-agenda-ready";
+const CACHE = "forja-narrador-candidate-agenda-scene-tree";
 const ASSETS = [
   "./",
   "./index.html",

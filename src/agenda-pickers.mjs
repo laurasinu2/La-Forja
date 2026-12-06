@@ -17,8 +17,9 @@ export function mountAgendaPickers(getState,change){
  function drawScenes(){
   sceneTree.replaceChildren();const rows=getState().campaign.atlas?.scenes||[],ids=new Set(rows.map(s=>s.id)),seen=new Set(),children=new Map();
   for(const s of rows){const key=ids.has(s.parentSceneId)?s.parentSceneId:'';if(!children.has(key))children.set(key,[]);children.get(key).push(s);}
+  const ancestors=new Set();let current=rows.find(s=>s.id===scene.value);while(current&&!ancestors.has(current.id)){ancestors.add(current.id);current=rows.find(s=>s.id===current.parentSceneId);}
   function visit(parent,s,depth=0){if(seen.has(s.id))return;seen.add(s.id);const kids=children.get(s.id)||[],choose=button(s.name||s.id,()=>{if(scene.value!==s.id){scene.value=s.id;x.value='';y.value='';change();refreshLabels();}sceneModal.d.close();});
-   if(kids.length&&depth<32){const details=make('details');details.append(make('summary',s.name||s.id),choose);parent.append(details);for(const k of kids)visit(details,k,depth+1);}else parent.append(choose);
+   if(kids.length&&depth<32){const details=make('details');details.open=ancestors.has(s.id);details.append(make('summary',s.name||s.id),choose);parent.append(details);for(const k of kids)visit(details,k,depth+1);}else parent.append(choose);
   }for(const s of children.get('')||[])visit(sceneTree,s);for(const s of rows)if(!seen.has(s.id))visit(sceneTree,s);
  }
  function cleanup(){generation++;if(url)URL.revokeObjectURL(url);url=null;image.hidden=true;image.removeAttribute('src');point=null;dot.hidden=true;confirm.disabled=true;}

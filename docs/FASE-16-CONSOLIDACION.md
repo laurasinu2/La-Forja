@@ -232,3 +232,5 @@ Agendas: selector de escenas en árbol, modal de mapa privado con coordenadas no
 Agendas: calendario mensual basado en las fechas de campaña originales, rango inclusivo coloreado con dos clics, día individual para planes, eventos existentes y recurrencias visibles. Se reorganizan biblioteca y dos columnas de apariciones/planes. Pruebas de calendario y Chromium añadidas. No se modifica la pantalla principal de calendario todavía. Pendiente CI.
 
 Corrección de arranque: inicializar el selector DOM antes de registrar cancelación de modales (errores de 47672360661 y 47672482069). Se limpia el mensaje de error al reabrir editores y se valida la escena por el motor, evitando controles ocultos inválidos que no pueden recibir foco.
+
+Agendas: abrir automáticamente la rama de la escena seleccionada en el árbol, evitando que el botón de selección quede oculto (47672707732). Se mantiene el plegado manual de las otras ramas.
