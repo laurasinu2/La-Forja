@@ -53,7 +53,7 @@ function drawBoard(restore=false){
   const dot=document.createElement('span');dot.className='t-type-dot';dot.style.background=typeColor(n.ref.kind);dot.title=labels[n.ref.kind]||n.ref.kind;card.append(dot);
   text(card,label(n.ref),'strong');if(n.notes||group?.name)text(card,n.notes||group.name,'small');
   for(const side of ['top','right','bottom','left']){const port=document.createElement('span');port.className='t-port t-port-'+side;port.dataset.node=n.id;port.dataset.side=side;port.title='Arrastrar para conectar';card.append(port);
-   port.onpointerdown=e=>{if(e.button!==0||busy)return;e.preventDefault();e.stopPropagation();selected=n.id;updateSelection();const p=point(e.clientX,e.clientY);edgeDrag={pointer:e.pointerId,from:n.id,x:p.x,y:p.y};port.setPointerCapture(e.pointerId);drawEdges();};
+   port.onclick=e=>{e.preventDefault();e.stopPropagation();};port.onpointerdown=e=>{if(e.button!==0||busy)return;e.preventDefault();e.stopPropagation();selected=n.id;updateSelection();const p=point(e.clientX,e.clientY);edgeDrag={pointer:e.pointerId,from:n.id,x:p.x,y:p.y};port.setPointerCapture(e.pointerId);drawEdges();};
    port.onpointermove=e=>{if(edgeDrag?.pointer!==e.pointerId)return;const p=point(e.clientX,e.clientY);drawEdges();$('edges').append(svg('line',{x1:edgeDrag.x,y1:edgeDrag.y,x2:p.x,y2:p.y,class:'t-edge-preview'}));};
    port.onpointerup=e=>{if(edgeDrag?.pointer!==e.pointerId)return;e.stopPropagation();const d=edgeDrag;edgeDrag=null;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.t-port');drawEdges();if(target&&target.dataset.node!==d.from){selected=d.from;connectTo(target.dataset.node);}};
    port.onpointercancel=()=>{edgeDrag=null;drawEdges();};port.onlostpointercapture=()=>{if(edgeDrag){edgeDrag=null;drawEdges();}};
@@ -61,7 +61,7 @@ function drawBoard(restore=false){
   card.oncontextmenu=e=>{e.preventDefault();if(!busy)openMenu(n,e.clientX,e.clientY);};
   card.ondblclick=()=>{selected=n.id;editNode();};
   card.onkeydown=e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();const r=card.getBoundingClientRect();openMenu(n,r.left,r.bottom);}};
-  card.onclick=()=>{selected=n.id;updateSelection();};
+  card.onclick=()=>{if($('edgeDialog').open)return;selected=n.id;updateSelection();};
   card.onpointerdown=e=>{if(e.button!==0||busy)return;e.stopPropagation();selected=n.id;updateSelection();const p=point(e.clientX,e.clientY);drag={type:'node',id:n.id,dx:p.x-n.x,dy:p.y-n.y,startX:e.clientX,startY:e.clientY,x:n.x,y:n.y,card,pointer:e.pointerId};card.setPointerCapture(e.pointerId);};
   $('nodes').append(card);
  }
