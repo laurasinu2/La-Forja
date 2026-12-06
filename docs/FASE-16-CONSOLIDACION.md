@@ -238,3 +238,7 @@ Agendas: abrir automáticamente la rama de la escena seleccionada en el árbol, 
 
 ## Revisión visual · Reloj interactivo
 Selector Reloj/Calendario, franja de tiempo por clic y arrastre con avance hacia la próxima hora elegida, sin reescribir el pasado; respeta avisos y bloqueo de combate. Saltos +15 min, +1/+4/+8 horas, amanecer/anochecer, actividad segmentada; inicio y pausa solo en modo partida, sin ronda de prueba. Ajustes, programación, avisos e historial plegados. El calendario conserva su editor anterior en la vista separada hasta el siguiente ajuste de cuadrícula. Se preserva modo partida en enlaces compartidos. Pendiente CI. main intacta.
+
+
+## Revisión visual · Calendario mensual
+Se recupera la cuadrícula de siete columnas de main, con días de campaña, mes/año, navegación, día actual, notas y acontecimientos programados. Se reutiliza campaign-calendar.mjs, compartido con Agendas. Crear/editar nota en modal, conservar vínculos, papelera y programación explícita. Lista anterior plegada como acceso complementario. Se corrige el nombre accesible de los botones de fecha de Agendas (fallo 47673512965). Pruebas de calendario y controles de reloj actualizadas. Pendiente CI. main intacta.

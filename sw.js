@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-clock-workspace";
+const CACHE = "forja-narrador-candidate-clock-calendar";
 const ASSETS = [
   "./",
   "./index.html",

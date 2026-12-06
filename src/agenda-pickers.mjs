@@ -54,7 +54,7 @@ export function mountAgendaPickers(getState,change){
  const apply=button('Confirmar selección',()=>{if(first===null||last===null)return;if(dateMode==='single')day.value=first;else{firstDay.value=Math.min(first,last);lastDay.value=Math.max(first,last);}change();refreshDates();date.d.close();});
  apply.id='agendaDateConfirm';date.d.append(nav,weekdays,grid,selection,apply);
  const rangeButton=button('Elegir días',()=>openDates('range')),dayButton=button('Elegir día',()=>openDates('single')),noEnd=button('Sin fin',()=>{lastDay.value='';change();refreshDates();});
- for(const input of [firstDay,lastDay,day])input.type='hidden';
+ rangeButton.setAttribute('aria-label','Elegir días');dayButton.setAttribute('aria-label','Elegir día');noEnd.setAttribute('aria-label','Sin fin');for(const input of [firstDay,lastDay,day])input.type='hidden';
  firstDay.parentElement.firstChild.textContent='Fechas';firstDay.after(rangeLabel,rangeButton,noEnd);lastDay.parentElement.hidden=true;day.parentElement.firstChild.textContent='Fecha';day.after(dayLabel,dayButton);
  function refreshDates(){const {clock}=getState(),s=clock.settings;rangeLabel.textContent=formatCampaignDay(s,Number(firstDay.value))+(lastDay.value?' – '+formatCampaignDay(s,Number(lastDay.value)):' · sin fecha final');dayLabel.textContent=formatCampaignDay(s,Number(day.value));}
  function openDates(mode){dateMode=mode;const {clock}=getState(),n=Number((mode==='single'?day:firstDay).value)||clockDate(clock).day;offset=Math.floor((n-1)/clock.settings.daysPerMonth);first=null;last=null;date.h.textContent=mode==='single'?'Elegir día del plan':'Elegir rango de días';drawDates();date.d.showModal();}
