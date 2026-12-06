@@ -214,3 +214,7 @@ Marca, pestañas, modo DM, tema y salida comparten una fila en escritorio. La na
 
 ## Revisión visual · Historia
 Lienzo a ancho y alto disponible; campaña y capítulo en menú superior, icono de deshacer, zoom y centrar flotantes. Panel del suceso oculto hasta selección, plegable o mediante clic en fondo (protege borradores). Se puede arrastrar el fondo para navegar. Vínculos de fichas, escenas, marcadores y requisitos en árboles de selección plegables. Ficha y relaciones consultables en diálogo local de solo lectura, con navegación de relaciones dentro del mismo modal. Se conserva el motor de sucesos, guardado, teclas y transiciones. Pendiente CI. No se toca Tramas ni main.
+
+
+## Revisión visual · Tramas
+Historia validada en 47670137337. Tramas pasa a lienzo completo con biblioteca compacta plegable por tipos, jerarquía del Cuaderno y grupos por categoría/propietario; arrastre sin botón Añadir (Enter/Espacio como alternativa accesible). Mini leyenda de tipos y borde completo por grupo. Menú contextual y doble clic para notas, grupo, conectar y retirar; ficha original consultable sin salir. Cuatro puntos de anclaje por nodo, arrastre de conexión y diálogo con destino preseleccionado, relación, descripción y switch bidireccional. Las nuevas conexiones no asignan reglas; referencias anteriores conservadas. Lienzo fijo 20000 × 20000 dentro de límites existentes; no cambia coordenadas guardadas ni tamaño lógico de nodos. Pruebas de integración añadidas; pendiente CI. main intacta.

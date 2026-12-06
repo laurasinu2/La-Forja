@@ -21,4 +21,4 @@ test('rules must exist in campaign',()=>{const b=addEdge(two(),{...edge,ruleId:'
 test('arrangement is nonoverlapping and preserves edges',()=>{const b=addEdge(two(),edge),n=arrange(b);assert.equal(overlaps(n.nodes[0],n.nodes[1]),false);assert.deepEqual(n.edges,b.edges);});
 test('viewport and legend roundtrip',()=>{const b=two();b.viewport={x:123,y:45,zoom:1.6};b.groups=[{id:'g',name:'Peligro',color:'#ff0000'}];b.nodes[0].groupId='g';assert.deepEqual(validateBoards(reg,'a',{version:1,boards:[b]}).boards[0],b);});
 test('legacy mindmap not modified by board snapshot',()=>{const before=JSON.stringify(p);boardSnapshot(p,'a');assert.equal(JSON.stringify(p),before);});
-test('canvas grows with distant cards',()=>{const b=moveNode(two(),'n2',5000,3000);assert.ok(extent(b).width>5000);assert.ok(extent(b).height>3000);});
+test('canvas provides space beyond existing cards, including empty boards',()=>{const b=newBoard('empty','Vacío');assert.deepEqual(extent(b),{width:20000,height:20000});const distant=moveNode(two(),'n2',19000,19000);assert.deepEqual(extent(distant),extent(b));assert.equal(distant.nodes[1].x,19000);});

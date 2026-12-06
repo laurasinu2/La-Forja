@@ -87,4 +87,4 @@ export function importRelations(board,relations,idFactory){
  return b;
 }
 export function removeGroup(board,id){const b=clone(board);b.groups=b.groups.filter(g=>g.id!==id);for(const n of b.nodes)if(n.groupId===id)n.groupId=null;return b;}
-export function extent(board){return {width:Math.max(1600,...board.nodes.map(n=>n.x+CARD.width+200)),height:Math.max(1100,...board.nodes.map(n=>n.y+CARD.height+200))};}
+export function extent(board){return {width:LIMIT,height:LIMIT};}
