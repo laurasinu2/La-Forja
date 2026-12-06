@@ -4,7 +4,7 @@ import {saveCombat} from './combat-service.mjs';
 import {commitNarrative} from './narrative-service.mjs';
 import {entityRef} from './entities.mjs';
 import {entityLink} from './developer-model.mjs';
-import {sessionMissions,sessionCombat,sessionClock,diceResult,quickLog} from './play-model.mjs';
+import {sessionMissions,sessionCombat,sessionClock,diceResult,quickLog,formulaResult,rollText,rollFormula} from './play-model.mjs';
 import {saveSessionRoll,saveSessionDetails} from './play-service.mjs';
 const $=id=>document.getElementById(id);
 function text(el,s,tag='p'){const n=document.createElement(tag);n.textContent=s;el.append(n);return n;}
@@ -71,7 +71,12 @@ export function createPlayDesk({getState,status,transact,navigate}){
   const pinned=new Set(c.session?.pinnedMissionIds||[]),picker=$('playPinSelect'),previous=picker.value;
   picker.replaceChildren(new Option('Seleccionar misión',''));for(const m of c.diary?.missions||[])if(!pinned.has(m.id))picker.add(new Option(m.title||m.id,m.id));if([...picker.options].some(o=>o.value===previous))picker.value=previous;
   $('playPinAdd').disabled=!picker.value;renderNote(c);
-  const rolls=c.forjaSession?.rolls||[],lastRoll=rolls.at(-1);$('playDiceResult').textContent=lastRoll?lastRoll.rolls.join(', ')+' + ('+lastRoll.modifier+') = '+lastRoll.total:'Sin tiradas.';
+  const rolls=c.forjaSession?.rolls||[],lastRoll=rolls.at(-1);
+  $('playDiceResult').textContent=lastRoll?rollText(lastRoll):c.dice?.lastRoll?String(c.dice.lastRoll.breakdown)+' = '+String(c.dice.lastRoll.result):'Sin tiradas.';
+  const history=$('playDiceHistory');history.replaceChildren();
+  for(const r of rolls.slice(-20).reverse())button(history,rollFormula(r)+' = '+r.total,()=>{$('diceFormula').value=rollFormula(r);});
+  for(const r of (Array.isArray(c.dice?.history)?c.dice.history:[]).slice(0,20))if(typeof r.expression==='string'&&r.expression.length<=160)button(history,'Anterior · '+r.expression+' = '+String(r.result),()=>{$('diceFormula').value=r.expression;});
+  if(!history.children.length)text(history,'Sin historial de dados.','small');
   $('playLog').replaceChildren();for(const h of quickLog(c))text($('playLog'),h.label,'small');
  }
  function addParticipant(c,scene,combat){
@@ -102,6 +107,7 @@ export function createPlayDesk({getState,status,transact,navigate}){
  $('playNoteForm').onsubmit=async e=>{e.preventDefault();if(!noteDirty||saving||getState().busy)return;const note=$('playNote').value,previous=noteBase;
   const ok=await run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'note',note,previous}));if(ok){noteDirty=false;renderNote(getState().campaign);}
  };
+ $('playFormula').onsubmit=e=>{e.preventDefault();try{const r=formulaResult($('diceFormula').value,randomDie);run((db,id,rev)=>saveSessionRoll(db,id,rev,r));}catch(e){status(e.message);}};
  $('playDice').onsubmit=e=>{e.preventDefault();try{const r=diceResult(Number($('diceCount').value),Number($('diceSides').value),Number($('diceModifier').value),randomDie);run((db,id,rev)=>saveSessionRoll(db,id,rev,r));}catch(e){status(e.message);}};
  setInterval(async()=>{
   if(!running||saving)return;const {campaign,busy,placing,pan}=getState();if(!campaign||document.hidden||campaign.forjaCombat?.active||placing||$('lightingPanel').open){pause();return;}

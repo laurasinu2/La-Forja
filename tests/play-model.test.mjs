@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sessionMissions,sessionCombat,sessionClock,diceResult,recordSessionRoll,quickLog,editSession} from '../src/play-model.mjs';
+import {sessionMissions,sessionCombat,sessionClock,diceResult,recordSessionRoll,quickLog,editSession,parseDiceFormula,formulaResult,rollText,rollFormula} from '../src/play-model.mjs';
 import {defaultClock} from '../src/campaign-clock.mjs';
 import {planCombat} from '../src/combat.mjs';
 const base=()=>({id:'c',gameCalendar:{currentDay:1},atlas:{scenes:[{id:'s',markers:[{id:'m',diaryRefs:[{missionId:'r'}]}]},{id:'z'}]},diary:{missions:[{id:'a',title:'A',atlasSceneIds:['s'],milestones:[{id:'h',title:'H',status:'pending'}]},{id:'b',atlasMarkerIds:['m']},{id:'r'},{id:'p'},{id:'other',atlasSceneIds:['z']}]},session:{pinnedMissionIds:['p']}});
@@ -21,4 +21,16 @@ test('session pin and note editing preserves old fields and does not change miss
  assert.deepEqual(editSession(v,{type:'pin',id:'other',pinned:false}).session.pinnedMissionIds,['p']);
  assert.equal(c.session.note,'Anterior');assert.throws(()=>editSession(v,{type:'note',note:'X',previous:'Anterior'}));
  assert.throws(()=>editSession(c,{type:'pin',id:'missing',pinned:true}));
+});
+
+test('mixed signed dice formulas support original syntax and strict bounded parsing',()=>{
+ const r=formulaResult('2d6 + d4 − 2 + 1d1000',()=>3);
+ assert.equal(r.total,10);assert.equal(r.terms.length,4);assert.equal(rollText(r),'(3 + 3) + 3 − 2 + 3 = 10');
+ assert.equal(formulaResult('1d6-1d4',()=>2).total,0);
+ for(const x of ['','2+2','1d1','0d6','101d6','1d10001','1d6 junk','1d6++2','1d6+1000001','100d6+100d6+100d6+100d6+100d6+1d6'])assert.throws(()=>parseDiceFormula(x));
+ assert.throws(()=>formulaResult('1d6',()=>7));
+ const c=base(),old=diceResult(1,6,0,()=>2);c.dice={history:[{expression:'1d8',result:4}]};
+ const n=recordSessionRoll(recordSessionRoll(c,old),r);assert.deepEqual(n.dice,c.dice);assert.equal(n.forjaSession.rolls.length,2);
+ assert.ok(quickLog(n).some(x=>x.label.includes('2d6')));assert.equal(rollFormula(old),'1d6+0');
+ assert.throws(()=>recordSessionRoll(c,{...r,total:11}));assert.throws(()=>recordSessionRoll(c,{...r,terms:r.terms.map((t,i)=>i===0?{...t,sides:100}:t)}));
 });

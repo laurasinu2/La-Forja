@@ -22,9 +22,47 @@ export function diceResult(count,sides,modifier,random){
  const rolls=Array.from({length:count},()=>{const v=random(sides);check(Number.isInteger(v)&&v>=1&&v<=sides,'Invalid roll');return v;});
  return {count,sides,modifier,rolls,total:rolls.reduce((sum,v)=>sum+v,modifier)};
 }
+export function parseDiceFormula(expression){
+ check(typeof expression==='string'&&expression.length<=160,'Fórmula de dados inválida (máximo 160 caracteres)');
+ const source=expression.trim().replace(/[−–—]/g,'-').replace(/\s+/g,'');
+ check(source,'Escribe una fórmula con dados');
+ const normalized=/^[+-]/.test(source)?source:'+'+source,pattern=/([+-])(?:(\d*)d(\d+)|(\d+))/gi,terms=[];
+ let cursor=0,totalDice=0,match;
+ while((match=pattern.exec(normalized))){
+  check(match.index===cursor,'Fórmula inválida: usa, por ejemplo, 2d6 + 1d4 - 2');
+  const sign=match[1]==='-'?-1:1;
+  if(match[3]){
+   const count=Number(match[2]||1),sides=Number(match[3]);
+   check(Number.isInteger(count)&&count>=1&&count<=100&&Number.isInteger(sides)&&sides>=2&&sides<=10000,'Cada término admite 1–100 dados de 2–10000 caras');
+   totalDice+=count;check(totalDice<=500,'Máximo 500 dados por fórmula');terms.push({kind:'dice',sign,count,sides});
+  }else{
+   const value=Number(match[4]);check(Number.isSafeInteger(value)&&value<=1000000,'Modificador demasiado grande');terms.push({kind:'number',sign,value});
+  }
+  cursor=pattern.lastIndex;
+ }
+ check(cursor===normalized.length&&totalDice>0,'La fórmula debe contener al menos un dado');return terms;
+}
+export function formulaResult(expression,random){
+ const terms=parseDiceFormula(expression).map(t=>t.kind==='number'?t:{...t,rolls:Array.from({length:t.count},()=>{const v=random(t.sides);check(Number.isInteger(v)&&v>=1&&v<=t.sides,'Invalid roll');return v;})});
+ const total=terms.reduce((s,t)=>s+t.sign*(t.kind==='number'?t.value:t.rolls.reduce((a,b)=>a+b,0)),0);
+ return {format:'formula-v1',expression:expression.trim(),terms,total};
+}
+export function rollText(roll){
+ if(roll.format==='formula-v1')return roll.terms.map((t,i)=>(t.sign<0?'− ':i?'+ ':'')+(t.kind==='number'?t.value:t.rolls.length===1?t.rolls[0]:'('+t.rolls.join(' + ')+')')).join(' ')+' = '+roll.total;
+ return roll.rolls.join(', ')+' + ('+roll.modifier+') = '+roll.total;
+}
+export function rollFormula(roll){return roll.format==='formula-v1'?roll.expression:roll.count+'d'+roll.sides+(roll.modifier>=0?'+':'')+roll.modifier;}
 export function recordSessionRoll(c,roll){
- const expected=diceResult(roll.count,roll.sides,roll.modifier,(()=>{let i=0;return ()=>roll.rolls[i++];})());
- check(expected.total===roll.total&&roll.rolls.length===roll.count,'Invalid roll result');
+ let expected;
+ if(roll.format==='formula-v1'){
+  check(Array.isArray(roll.terms),'Invalid formula terms');
+  const rolls=roll.terms.flatMap(t=>t?.kind==='dice'&&Array.isArray(t.rolls)?t.rolls:[]);
+  let i=0;expected=formulaResult(roll.expression,()=>rolls[i++]);
+  check(i===rolls.length&&JSON.stringify(expected.terms)===JSON.stringify(roll.terms)&&expected.total===roll.total,'Invalid formula roll result');
+ }else{
+  expected=diceResult(roll.count,roll.sides,roll.modifier,(()=>{let i=0;return ()=>roll.rolls[i++];})());
+  check(expected.total===roll.total&&roll.rolls.length===roll.count,'Invalid roll result');
+ }
  const next=structuredClone(c),doc=next.forjaSession??{version:1,rolls:[]};
  check(doc.version===1&&Array.isArray(doc.rolls),'Invalid session log');
  doc.rolls.push({...expected,at:clockForCampaign(c).seconds});doc.rolls=doc.rolls.slice(-100);next.forjaSession=doc;return next;
@@ -33,7 +71,7 @@ export function quickLog(c){
  const items=[];
  for(const h of c.forjaNarrative?.history||[])items.push({at:h.at??0,label:(h.title||'Regla')+' · '+h.kind});
  for(const h of c.forjaCombat?.history||[])items.push({at:h.at??0,label:'Combate · Ronda '+h.round+' · '+h.kind});
- for(const h of c.forjaSession?.rolls||[])items.push({at:h.at,label:h.count+'d'+h.sides+(h.modifier>=0?'+':'')+h.modifier+' = '+h.total});
+ for(const h of c.forjaSession?.rolls||[])items.push({at:h.at,label:rollFormula(h)+' = '+h.total});
  return items.sort((a,b)=>b.at-a.at).slice(0,30);
 }
 

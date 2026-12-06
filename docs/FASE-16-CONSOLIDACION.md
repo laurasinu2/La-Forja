@@ -172,3 +172,7 @@ Se recupera presentación local de imágenes de fichas de la campaña con vista 
 
 ## Bloque 1 · Calendario original
 La ejecución 47640372903 valida la presentación local. Se recupera creación y edición de eventos del calendario anterior, con día, hora opcional, descripción y ficha vinculada, más archivo y restauración desde Entidades. Se preservan metadatos desconocidos y se valida la revisión. Los avisos ya programados son independientes; el escaneo conservador impide retirar eventos referenciados. No se convierte ni ejecuta automáticamente un evento de calendario. Pruebas lógicas e integración añadidas; pendiente CI. Sin cambios de generador, offline o main.
+
+
+## Bloque 1 · Fórmulas e historial de dados
+Se recuperan fórmulas con varios dados, sumas/restas y modificadores, dados de 2–10000 caras, límites de 100 dados por término y 500 por fórmula. Se valida el resultado al guardar y se conserva la compatibilidad con las tiradas rápidas candidatas previas. Historial de fórmulas reutilizable sin lanzamiento automático; tiradas antiguas de dice visibles y conservadas, sin reescribir datos originales. Pruebas lógicas e integración añadidas; pendiente CI. No se toca el generador ni main.
