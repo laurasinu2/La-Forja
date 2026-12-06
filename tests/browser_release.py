@@ -831,6 +831,34 @@ try:
         page.wait_for_function("""async id => {const d=await import('./src/forja-db.mjs'),db=await d.openForjaDB();try{const s=await d.readCandidateProfile(db);return s.profile.campaigns.find(c=>c.id==='a').session.pinnedMissionIds.includes(id);}finally{db.close();}}""",arg=mission_id)
         assert page.locator("#playMissions").get_by_role("button",name="Desfijar misión",exact=True).count()>0
         print("Private session note and pinned mission persisted",flush=True)
+        page.evaluate("""async () => {
+          const d=await import('./src/forja-db.mjs'),f=await import('./src/ficha-image-service.mjs'),db=await d.openForjaDB();
+          try{const s=await d.readCandidateProfile(db),c=document.createElement('canvas');c.width=18;c.height=12;c.getContext('2d').fillRect(0,0,18,12);const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));await f.saveFichaImage(db,{campaignId:'a',kind:'entries',owner:'',id:'l'},s.revision,blob);}finally{db.close();}
+        }""")
+        page.reload()
+        wait_map()
+        page.locator("#projectOpen").click()
+        with page.expect_popup() as popup:
+            page.locator("#projectStart").click()
+        player=popup.value
+        player.on("pageerror",lambda e: errors.append(str(e)))
+        page.wait_for_function("!document.querySelector('#projectPublish').disabled")
+        page.locator("#projectPicture").select_option(__import__("json").dumps(["entries","","l"],separators=(",",":")))
+        page.wait_for_function("!document.querySelector('#projectPicturePublish').disabled")
+        assert player.locator("#playerMap").is_hidden()
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#projectPicturePublish").click()
+        player.wait_for_function("!document.querySelector('#playerMap').hidden && document.querySelector('#playerMap').naturalWidth===18")
+        assert player.locator("#playerMove").is_hidden()
+        page.locator("#projectHide").click()
+        player.locator("#playerMap").wait_for(state="hidden")
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#projectPicturePublish").click()
+        player.wait_for_function("!document.querySelector('#playerMap').hidden && document.querySelector('#playerMap').naturalWidth===18")
+        page.locator("#campaign").select_option("b")
+        player.locator("#playerMap").wait_for(state="hidden")
+        page.locator("#projectStop").click()
+        print("Explicit illustration preview, presentation, hide and campaign isolation checked",flush=True)
         page.goto(base+"forja-generator.html?campaign=a")
         page.locator("#work").wait_for(state="visible")
         page.locator("#template").select_option("region")

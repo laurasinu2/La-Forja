@@ -164,3 +164,7 @@ La ejecución 47564899323 confirmó la sincronización Diario–Cuaderno. Se rec
 
 ## Bloque 1 · Notas y misiones fijadas de DM Partida
 Se recuperan los campos session.note y session.pinnedMissionIds originales, edición de nota privada, fijar/desfijar misiones incluso fuera de la escena, persistencia por revisión, preservación de campos existentes y detección de nota concurrente. La nota no se envía al jugador. El borrador se mantiene durante cambios de estado de la misma campaña y se pide confirmación al abandonar la escena o campaña. Pruebas lógicas e integración añadidas; pendiente CI. Sin ampliaciones del generador ni offline.
+
+
+## Bloque 1 · Presentación de ilustraciones al jugador
+Se recupera presentación local de imágenes de fichas de la campaña con vista previa privada, confirmación explícita de imagen completa, composición PNG sin metadatos originales, sin controles de movimiento. Excluye fondos de escena de cualquier campaña; no reutiliza ni activa presentaciones antiguas automáticamente. Ocultar, cambiar escena/campaña y guardar invalidan la autorización. No hay acceso remoto ni envío de ficha o medio original. Pruebas lógicas e integración añadidas; pendiente CI.

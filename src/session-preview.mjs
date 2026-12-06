@@ -390,6 +390,6 @@ playDesk=createPlayDesk({getState:()=>({db,snapshot,campaign,scene,busy,placing,
  await locked(async()=>{await fn(db,id,snapshot.revision);await load(id,sid,selection);ok=true;});
  return ok;
 },navigate});
-projection=createProjection({getState:()=>({campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
+projection=createProjection({getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
 const initialParams=new URLSearchParams(location.search);
 await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene')));

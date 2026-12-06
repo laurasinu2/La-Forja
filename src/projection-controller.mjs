@@ -1,19 +1,35 @@
-import {publicTokens,publicHeader,movementRequest} from './projection-model.mjs';
-import {makeProjection} from './projection-render.mjs';
+import {publicTokens,publicHeader,movementRequest,presentationChoices} from './projection-model.mjs';
+import {makeProjection,makePresentation} from './projection-render.mjs';
+import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
 export function createProjection({getState,move}){
- let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null;
+ let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,previewGeneration=0,previewURL=null;
  const key=s=>JSON.stringify([s.campaign?.id,s.scene?.id]);
  const status=s=>$('projectStatus').textContent=s;
  function send(data){if(port)try{port.postMessage(data);}catch{const broken=port;port=null;broken.close();stop();}}
  function clearRequest(){request=null;$('projectRequests').replaceChildren();}
  function invalidate(){generation++;frameId='';controlId=null;revision=null;clearRequest();send({type:'clear'});}
- function hide(){published=false;invalidate();status(port?'Pantalla oculta':'Sin conexión');}
+ function hide(){published=false;picture=null;invalidate();status(port?'Pantalla oculta':'Sin conexión');}
+ function clearPreview(){previewGeneration++;if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;$('projectPicturePreview').hidden=true;$('projectPicturePreview').removeAttribute('src');$('projectPicturePublish').disabled=true;}
+ function choices(s){return presentationChoices(s.snapshot?.profile,s.campaign?.id);}
+ async function previewPicture(){
+  clearPreview();const s=getState(),choice=choices(s).find(x=>x.key===$('projectPicture').value),g=previewGeneration;
+  if(!choice)return;
+  try{const media=await readCandidateMedia(s.db,choice.imageId);if(!media)throw Error('Imagen no disponible');
+   const frame=await makePresentation(media.blob);
+   if(g!==previewGeneration||scope!==key(getState())||getState().snapshot?.revision!==s.snapshot?.revision)return;
+   previewURL=URL.createObjectURL(frame);$('projectPicturePreview').src=previewURL;$('projectPicturePreview').hidden=false;
+   $('projectPicturePublish').disabled=!port;
+  }catch(e){if(g===previewGeneration)status('Imagen no disponible: '+e.message);}
+ }
  function stop(){hide();if(port){port.close();port=null;}if(popup&&!popup.closed)popup.close();popup=null;nonce='';buttons();}
- function buttons(){for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectStop').disabled=!popup||popup.closed;$('projectStart').disabled=!!popup&&!popup.closed;}
+ function buttons(){for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectPicturePublish').disabled=!port||!previewURL;$('projectStop').disabled=!popup||popup.closed;$('projectStart').disabled=!!popup&&!popup.closed;}
  function options(){
   const s=getState(),next=key(s);
-  if(scope!==next){hide();scope=next;$('projectObjects').checked=false;$('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));}
+  if(scope!==next){hide();clearPreview();$('projectPicture').value='';scope=next;$('projectObjects').checked=false;$('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));}
+  const oldPicture=$('projectPicture').value,items=choices(s);$('projectPicture').replaceChildren(new Option('Seleccionar ilustración',''));
+  for(const item of items)$('projectPicture').add(new Option(item.label,item.key));if(items.some(x=>x.key===oldPicture))$('projectPicture').value=oldPicture;
+  clearPreview();if($('projectPicture').value)previewPicture();
   const ts=publicTokens(s.campaign||{},s.scene?.id,(s.campaign?.forjaAtlas?.tokens||[]).map(t=>t.id)),old=new Set([...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value)),obs=$('projectObserver').value,ctrl=$('projectControl').value;
   $('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));
   for(const t of ts){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=t.id;input.checked=old.has(t.id);label.append(input,document.createTextNode(t.name));$('projectTokens').append(label);$('projectObserver').add(new Option(t.name,t.id));if(input.checked)$('projectControl').add(new Option(t.name,t.id));}
@@ -24,14 +40,18 @@ export function createProjection({getState,move}){
  async function publish(){
   if(!port||!published)return;
   if(rendering){invalidate();pending=true;return;}
-  const s=getState();if(s.busy)return;if(scope!==key(s)||!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth){hide();return;}
-  const g=++generation,rev=s.snapshot.revision,config=settings();rendering=true;clearRequest();frameId='';controlId=null;send({type:'clear'});
+  const s=getState();if(s.busy)return;const presenting=published==='image';
+  if(scope!==key(s)||!s.snapshot||(!presenting&&(!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth))){hide();return;}
+  if(presenting&&(!picture||picture.revision!==s.snapshot.revision||!choices(s).some(x=>x.key===picture.key&&x.imageId===picture.imageId))){hide();return;}
+  const g=++generation,rev=s.snapshot.revision,config=settings(),chosen=picture;rendering=true;clearRequest();frameId='';controlId=null;send({type:'clear'});
   try{
-   const {frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config);
+   let frame,visibleIds=[];
+   if(presenting){const media=await readCandidateMedia(s.db,chosen.imageId);if(!media)throw Error('Imagen no disponible');frame=await makePresentation(media.blob);}
+   else ({frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config));
    const now=getState();if(!published||now.busy||g!==generation||scope!==key(now)||rev!==now.snapshot?.revision){pending=published;return;}
    frameId=crypto.randomUUID();revision=rev;controlId=visibleIds.includes(config.control)?config.control:null;
-   send({type:'frame',id:frameId,image:frame,time:publicHeader(s.campaign,config.showTime),canMove:!!controlId});
-   status('Escena proyectada · revisión '+rev);
+   send({type:'frame',id:frameId,image:frame,time:presenting?'':publicHeader(s.campaign,config.showTime),canMove:!presenting&&!!controlId});
+   status((presenting?'Imagen presentada':'Escena proyectada')+' · revisión '+rev);
   }catch(e){hide();status('Proyección oculta: '+e.message);}
   finally{rendering=false;if(pending){pending=false;if(published)publish();}}
  }
@@ -51,12 +71,17 @@ export function createProjection({getState,move}){
   popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();
  });
  $('projectStart').onclick=()=>{stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return;}status('Conectando…');buttons();};
- $('projectPublish').onclick=()=>{const s=getState();if(s.busy||!s.scene)return;published=true;scope=key(s);publish();};
+ $('projectPublish').onclick=()=>{const s=getState();if(s.busy||!s.scene)return;hide();published='map';scope=key(s);publish();};
+ $('projectPicture').onchange=()=>{if(published==='image')hide();previewPicture();};
+ $('projectPicturePublish').onclick=()=>{const s=getState(),choice=choices(s).find(x=>x.key===$('projectPicture').value);
+  if(!port||s.busy||!previewURL||!choice||!confirm('¿Mostrar esta ilustración completa a los jugadores? No se aplica la niebla. Comprueba que no contiene información privada.'))return;
+  hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();
+ };
  $('projectHide').onclick=hide;$('projectStop').onclick=stop;
  $('projectOpen').onclick=()=>{$('projectPanel').open=!$('projectPanel').open;};
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
- $('projectPanel').onchange=e=>{if(e.target.closest('#projectTokens'))options();if(published){invalidate();publish();}};
+ $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture')return;if(e.target.closest('#projectTokens'))options();if(published==='map'){invalidate();publish();}};
  setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
- window.addEventListener('pagehide',stop);
- return {update(){options();if(published)publish();},beforeScene(){hide();},beforeWrite(){if(published)invalidate();},stop};
+ window.addEventListener('pagehide',()=>{clearPreview();stop();});
+ return {update(){options();if(published)publish();},beforeScene(){hide();clearPreview();},beforeWrite(){if(published==='image')hide();else if(published)invalidate();clearPreview();},stop};
 }

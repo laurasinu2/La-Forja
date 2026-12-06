@@ -29,3 +29,15 @@ export async function makeProjection(c,scene,image,settings){
  const frame=await new Promise((resolve,reject)=>output.toBlob(b=>b?resolve(b):reject(Error('No se pudo componer la proyección')),'image/png'));
  return {frame,visibleIds};
 }
+
+export async function makePresentation(blob){
+ if(!(blob instanceof Blob)||blob.size<1||blob.size>50*1024*1024||!['image/png','image/jpeg','image/webp','image/avif'].includes(blob.type))throw Error('Imagen de presentación no compatible');
+ const bitmap=await createImageBitmap(blob);
+ try{
+  if(!bitmap.width||!bitmap.height||bitmap.width*bitmap.height>100000000)throw Error('Dimensiones de imagen inválidas');
+  const scale=Math.min(1,1400/Math.max(bitmap.width,bitmap.height)),w=Math.max(1,Math.round(bitmap.width*scale)),h=Math.max(1,Math.round(bitmap.height*scale));
+  const output=canvas(w,h),ctx=output.getContext('2d',{alpha:false});ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.drawImage(bitmap,0,0,w,h);
+  const frame=await new Promise((ok,no)=>output.toBlob(b=>b?ok(b):no(Error('No se pudo componer la imagen')),'image/png'));
+  return frame;
+ }finally{bitmap.close();}
+}

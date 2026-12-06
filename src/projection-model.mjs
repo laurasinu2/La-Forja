@@ -22,3 +22,18 @@ export function redactPixels(data,light,fog){
  for(let i=0;i<data.length;i+=4){if(!visiblePixel(light[i+3],fog[i+3])){data[i]=0;data[i+1]=0;data[i+2]=0;}data[i+3]=255;}
  return data;
 }
+
+/* Only explicit portraits/illustrations of the current campaign.
+   Never offer a scene's background as an unmasked presentation. */
+export function presentationChoices(profile,campaignId){
+ const c=profile?.campaigns?.find(c=>c.id===campaignId);if(!c)return [];
+ const maps=new Set((profile.campaigns||[]).flatMap(x=>(x.atlas?.scenes||[]).map(s=>s.imageId))),out=[];
+ function add(kind,list,owner=''){
+  for(const item of list||[])if(typeof item.imageId==='string'&&item.imageId&&!maps.has(item.imageId)&&typeof item.id==='string'&&item.id){
+   out.push({key:JSON.stringify([kind,owner,item.id]),imageId:item.imageId,label:String(item.name||item.characterName||item.id).slice(0,160)});
+  }
+ }
+ add('entries',c.entries);add('players',c.players);add('characters',c.world?.characters);add('creatures',c.world?.creatures);add('organisations',c.world?.organisations);add('markerSheets',c.atlas?.markerSheets);
+ for(const o of c.world?.organisations||[])add('organisation.objects',o.objects,o.id);
+ return out.sort((a,b)=>a.label.localeCompare(b.label,'es')||a.key.localeCompare(b.key));
+}
