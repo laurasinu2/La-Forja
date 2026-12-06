@@ -242,3 +242,7 @@ Selector Reloj/Calendario, franja de tiempo por clic y arrastre con avance hacia
 
 ## Revisión visual · Calendario mensual
 Se recupera la cuadrícula de siete columnas de main, con días de campaña, mes/año, navegación, día actual, notas y acontecimientos programados. Se reutiliza campaign-calendar.mjs, compartido con Agendas. Crear/editar nota en modal, conservar vínculos, papelera y programación explícita. Lista anterior plegada como acceso complementario. Se corrige el nombre accesible de los botones de fecha de Agendas (fallo 47673512965). Pruebas de calendario y controles de reloj actualizadas. Pendiente CI. main intacta.
+
+
+## Revisión visual · Reglas
+Agendas, Reloj y Calendario validados por ejecución 47673978427. Reglas recupera espacio de trabajo compacto: biblioteca lateral por desencadenante con búsqueda, editor con tres pasos plegables, aprobaciones/indicadores/historial en vistas separadas y simulación en modal. Referencias elegibles en árbol por tipo y propietario, con búsqueda, sin modificar claves del registro. Se conserva motor, validación, confirmación y guardado transaccional. Grupos avanzados anidados siguen protegidos contra edición destructiva. Prueba Chromium añadida. Pendiente CI. No se toca main ni la asociación de reglas a Tramas.

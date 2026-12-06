@@ -6,6 +6,27 @@ import {commitNarrative} from './narrative-service.mjs';
 const $=id=>document.getElementById(id);
 let db,snapshot,campaign,registry,doc,editing=null,preview=null,busy=false,dirty=false;
 const status=s=>$('status').textContent=s;
+let referenceControl=null,referenceTypes=[],ruleOpen=new Set();
+function switchTab(tab){if(dirty&&tab!=='rules'&&!confirm('¿Descartar cambios sin guardar?'))return;if(dirty&&tab!=='rules')closeEditor();document.querySelector('.rule-layout').hidden=tab!=='rules';for(const [id,key] of [['rulePendingPanel','pending'],['ruleStatePanel','state'],['ruleHistoryPanel','history']])$(id).hidden=tab!==key;for(const b of document.querySelectorAll('[data-rule-tab]'))b.setAttribute('aria-pressed',String(b.dataset.ruleTab===tab));}
+for(const b of document.querySelectorAll('[data-rule-tab]'))b.onclick=()=>switchTab(b.dataset.ruleTab);
+$('closeSimulation').onclick=()=>$('ruleSimulation').close();
+$('closeReference').onclick=()=>$('ruleReference').close();
+function showSimulation(){if(!$('ruleSimulation').open)$('ruleSimulation').showModal();}
+function updateCounts(){$('conditionCount').textContent=$('conditions').children.length;$('actionCount').textContent=$('actions').children.length;}
+function drawReferences(){
+ const host=$('referenceTree'),q=$('referenceSearch').value.trim().toLocaleLowerCase('es');host.replaceChildren();
+ const rows=[...registry.values()].filter(e=>e.ref.campaignId===campaign.id&&referenceTypes.includes(e.ref.kind)&&(!q||e.label.toLocaleLowerCase('es').includes(q)));
+ const groups=new Map();for(const e of rows){if(!groups.has(e.ref.kind))groups.set(e.ref.kind,[]);groups.get(e.ref.kind).push(e);}
+ function branch(parent,title,expanded=false){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=title;d.open=expanded;d.append(s);parent.append(d);return d;}
+ function leaf(parent,e){const key=entityKey(e.ref),b=button(parent,e.label,()=>{referenceControl.value=key;referenceControl.dispatchEvent(new Event('change',{bubbles:true}));dirty=true;$('ruleReference').close();});b.className='rule-reference-leaf';b.setAttribute('aria-current',String(referenceControl.value===key));}
+ for(const [kind,items] of groups){const d=branch(host,kinds[kind]||kind,!!q||groups.size===1);
+  const owners=new Map();for(const e of items){const owner=e.ref.owner||e.data.chapterId||e.data.parentSceneId||'';if(!owners.has(owner))owners.set(owner,[]);owners.get(owner).push(e);}
+  for(const [owner,items] of owners){let container=d;if(owner){const parent=[...registry.values()].find(e=>e.ref.campaignId===campaign.id&&e.ref.id===owner&&['missions','chapters','scenes'].includes(e.ref.kind));container=branch(d,parent?.label||'Grupo anterior',!!q);}for(const e of items)leaf(container,e);}
+ }
+ if(!rows.length)text(host,'Sin coincidencias.');
+}
+$('referenceSearch').oninput=drawReferences;
+
 const kinds={missions:'Misión',milestones:'Hito',historyEvents:'Historia',scenes:'Escena',markers:'Marcador'};
 const names={manual:'Manual',clock:'Reloj',status:'Cambio de estado',flag:'Indicador',discovered:'Escena descubierta',unlocked:'Desbloqueo',discover:'Descubrir escena',unlock:'Desbloquear / bloquear',notice:'Aviso al DM'};
 const label=r=>registry?.get(entityKey(r))?.label||r.id;
@@ -17,7 +38,7 @@ function bool(value=true){return select([['true','Sí / verdadero'],['false','No
 function button(parent,text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;parent.append(b);return b;}
 function text(parent,s){const p=document.createElement('p');p.textContent=s;parent.append(p);return p;}
 function refs(types){return [...registry.values()].filter(e=>e.ref.campaignId===campaign.id&&types.includes(e.ref.kind)).map(e=>[entityKey(e.ref),(kinds[e.ref.kind]||e.ref.kind)+' · '+e.label]);}
-function refControl(parent,types,ref){const s=select([['','Seleccionar ficha'],...refs(types)],ref?entityKey(ref):'');s.required=true;field(parent,'Ficha',s);return s;}
+function refControl(parent,types,ref){const s=select([['','Seleccionar ficha'],...refs(types)],ref?entityKey(ref):'');s.hidden=true;field(parent,'Ficha',s);const b=button(s.parentElement,'Elegir ficha',()=>{referenceControl=s;referenceTypes=types;$('referenceSearch').value='';drawReferences();$('ruleReference').showModal();});function sync(){b.textContent=s.selectedOptions[0]?.textContent||'Elegir ficha';}s.addEventListener('change',sync);sync();return s;}
 function chosen(el){const e=registry.get(el.value);if(!e)throw Error('Selecciona una ficha');return e.ref;}
 function statusControl(parent,ref,value){const s=select([]);field(parent,'Estado',s);
  function fill(){const r=registry.get(ref.value)?.ref;s.replaceChildren();for(const v of STATUS_OPTIONS[r?.kind]||[])opt(s,v,v);if(value)s.value=value;}
@@ -39,7 +60,7 @@ function addRow(action,initial){
  let read=buildFields(inner,type.value,initial||{},action);
  type.onchange=()=>{read=buildFields(inner,type.value,{},action);};
  row.read=()=>{const v=read();return invert?.checked?{op:'not',item:v}:v;};
- button(row,'Quitar',()=>{row.remove();dirty=true;});host.append(row);
+ button(row,'Quitar',()=>{row.remove();dirty=true;updateCounts();}).className='rule-remove';host.append(row);updateCounts();
 }
 let readTrigger;
 function triggerFields(initial={}){
@@ -58,7 +79,7 @@ function edit(r){
  $('title').value=initial.title;$('enabled').checked=initial.enabled;$('once').checked=initial.once;$('mode').value=initial.mode;
  $('trigger').value=initial.trigger.type;triggerFields(initial.trigger);$('group').value=initial.condition.op;
  $('conditions').replaceChildren();$('actions').replaceChildren();for(const c of initial.condition.items)addRow(false,c);for(const a of initial.actions)addRow(true,a);
- if(!initial.actions.length)addRow(true);clearPreview();
+ if(!initial.actions.length)addRow(true);clearPreview();updateCounts();for(const d of $('editor').querySelectorAll('.rule-step'))d.open=d!==$('conditions').closest('details')||initial.condition.items.length>0;
 }
 function readRule(){return validateRule(campaign,{id:editing,title:$('title').value.trim(),enabled:$('enabled').checked,once:$('once').checked,mode:$('mode').value,trigger:readTrigger(),condition:{op:$('group').value,items:[...$('conditions').children].map(r=>r.read())},actions:[...$('actions').children].map(r=>r.read())});}
 function describeChanges(changes){
@@ -73,11 +94,18 @@ function simulate(rule){
  try{const r=planSignal(campaign,signal);describeChanges(r.changes);if(t.type==='manual'&&r.changes.length){preview={signal,revision:snapshot.revision};$('apply').hidden=false;}}
  catch(e){status('Simulación no realizada: '+e.message);}
 }
+function drawRules(){
+ const host=$('rules'),q=$('ruleSearch').value.trim().toLocaleLowerCase('es');host.replaceChildren();let count=0;
+ for(const type of ['manual','clock','status']){const rows=doc.rules.filter(r=>r.trigger.type===type&&(!q||r.title.toLocaleLowerCase('es').includes(q)));if(!rows.length)continue;count+=rows.length;
+ const d=document.createElement('details'),s=document.createElement('summary');s.textContent=names[type]+' · '+rows.length;d.open=!!q||ruleOpen.has(type);d.append(s);s.onclick=e=>{e.preventDefault();if(q)return;if(ruleOpen.has(type))ruleOpen.delete(type);else ruleOpen.add(type);drawRules();};
+ for(const r of rows){const a=document.createElement('article');a.className='rule-list-row';const title=button(a,r.title,()=>edit(r));title.className='rule-name';title.setAttribute('aria-label','Editar '+r.title);const small=document.createElement('small');small.textContent=(r.enabled?'● Activa':'○ Desactivada')+' · '+(r.mode==='auto'?'Automática':'Confirmación');a.append(small);
+ const controls=document.createElement('div');controls.className='rule-row-controls';button(controls,'Simular',()=>{if(!busy&&!dirty){simulate(r);showSimulation();}});button(controls,r.enabled?'Desactivar':'Activar',()=>{if(!dirty)operate({type:'enable',id:r.id,enabled:!r.enabled});});a.append(controls);d.append(a);}host.append(d);}
+ if(!count)text(host,q?'Sin coincidencias.':'No hay reglas todavía.');
+}
+$('ruleSearch').oninput=()=>{if(doc)drawRules();};
 function render(){
- doc=narrativeFor(campaign);for(const id of ['rules','pending','state','history'])$(id).replaceChildren();
- for(const r of doc.rules){const a=document.createElement('article');text(a,r.title+' · '+(r.enabled?'Activa':'Desactivada')+' · '+names[r.trigger.type]+' · '+(r.mode==='auto'?'Automática':'Con confirmación'));button(a,'Editar',()=>edit(r));button(a,'Simular',()=>{if(!busy&&!dirty)simulate(r);});button(a,r.enabled?'Desactivar':'Activar',()=>{if(!dirty)operate({type:'enable',id:r.id,enabled:!r.enabled});});$('rules').append(a);}
- if(!doc.rules.length)text($('rules'),'No hay reglas todavía.');
- for(const p of doc.pending){const a=document.createElement('article');text(a,p.rule.title+' · '+p.signal.type);button(a,'Previsualizar aprobación',()=>{if(!busy&&!dirty){clearPreview();try{describeChanges(decideApproval(campaign,p.id,true).changes);}catch(e){status(e.message);}}});button(a,'Confirmar',()=>{if(!dirty&&confirm('Aplicar las consecuencias?'))operate({type:'approval',id:p.id,approve:true});});button(a,'Rechazar',()=>{if(!dirty&&confirm('Rechazar este acontecimiento?'))operate({type:'approval',id:p.id,approve:false});});$('pending').append(a);}
+ doc=narrativeFor(campaign);for(const id of ['rules','pending','state','history'])$(id).replaceChildren();drawRules();$('pendingCount').textContent=doc.pending.length?String(doc.pending.length):'';
+ for(const p of doc.pending){const a=document.createElement('article');text(a,p.rule.title+' · '+p.signal.type);button(a,'Previsualizar aprobación',()=>{if(!busy&&!dirty){clearPreview();try{describeChanges(decideApproval(campaign,p.id,true).changes);showSimulation();}catch(e){status(e.message);}}});button(a,'Confirmar',()=>{if(!dirty&&confirm('Aplicar las consecuencias?'))operate({type:'approval',id:p.id,approve:true});});button(a,'Rechazar',()=>{if(!dirty&&confirm('Rechazar este acontecimiento?'))operate({type:'approval',id:p.id,approve:false});});$('pending').append(a);}
  if(!doc.pending.length)text($('pending'),'Sin aprobaciones pendientes.');
  for(const f of doc.flags)text($('state'),f.key+': '+String(f.value));for(const u of doc.unlocks)text($('state'),label(u.ref)+': '+(u.value?'Desbloqueo manual':'Bloqueo manual'));
  for(const h of doc.history.slice(-60).reverse())text($('history'),h.title+' · '+h.kind);
@@ -88,9 +116,9 @@ async function load(id){
  registry=buildRegistry(snapshot.profile);$('campaign').replaceChildren();for(const c of snapshot.profile.campaigns)opt($('campaign'),c.id,c.campaignName||c.id);$('campaign').value=campaign.id;$('campaign').disabled=false;syncCampaignNavigation(campaign.id,campaign.campaignName);
  closeEditor();render();status('Revisión '+snapshot.revision+' · '+doc.rules.length+' reglas.');
 }
-async function locked(fn){if(busy)return;busy=true;$('campaign').disabled=true;$('editor').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('campaign').disabled=!campaign;$('editor').inert=false;}}
+async function locked(fn){if(busy)return;busy=true;$('campaign').disabled=true;$('editor').inert=true;try{await fn();}catch(e){status('Error: '+e.message);if($('ruleSimulation').open)text($('simulation'),'Error: '+e.message);}finally{busy=false;$('campaign').disabled=!campaign;$('editor').inert=false;}}
 async function operate(operation){
- if(!campaign)return;await locked(async()=>{const result=await commitNarrative(db,campaign.id,snapshot.revision,operation);await load(campaign.id);describeChanges(result.changes);status('Guardado confirmado · revisión '+result.revision);});
+ if(!campaign)return;await locked(async()=>{const result=await commitNarrative(db,campaign.id,snapshot.revision,operation);await load(campaign.id);if(operation.type==='rule'){ruleOpen.add(operation.rule.trigger.type);drawRules();}describeChanges(result.changes);if(result.changes.length)showSimulation();else if($('ruleSimulation').open)$('ruleSimulation').close();status('Guardado confirmado · revisión '+result.revision);});
 }
 $('new').onclick=()=>edit();
 $('trigger').onchange=()=>triggerFields();
