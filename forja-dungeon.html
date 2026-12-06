@@ -1,4 +1,11 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de mazmorras · La Forja</title><link rel="stylesheet" href="./styles.css?v=2.15.7"><style>body{margin:0;display:block;overflow:auto}#dungeonView{height:calc(100dvh - 45px)}#candidateDungeonStatus{margin:0;padding:10px 16px;min-height:45px}#dungeonView[hidden]{display:none!important}</style></head><body><p id="candidateDungeonStatus" role="status">Abriendo proyecto privado… <a id="candidateDungeonBack" href="./forja-session.html">Volver al Atlas</a></p><main class="dungeon-view" id="dungeonView" hidden>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de mazmorras · La Forja</title><link rel="stylesheet" href="./styles.css?v=2.15.7"><script type="module" src="./src/forja-theme.mjs"></script><style>
+body[data-page=dungeon]{margin:0;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.candidate-dungeon-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:0 0 auto;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.candidate-dungeon-header img{width:30px;height:30px}.candidate-dungeon-header a{color:var(--accent-2);text-underline-offset:3px}
+#candidateDungeonStatus{margin:0;flex:1 1 200px;min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--muted)}
+#dungeonView{height:auto;flex:1;min-height:0}#dungeonView[hidden]{display:none!important}
+:root[data-theme=light]{--bg:#e6e5df;--surface:#faf8f3;--surface-2:#eeeae2;--surface-3:#fffdf9;--line:#b8b4ac;--text:#242724;--muted:#595e58;--accent:#a64b18;--accent-2:#795523}
+</style></head><body data-page="dungeon"><div class="candidate-dungeon-header"><img src="./assets/icon.svg" alt=""><p id="candidateDungeonStatus" role="status">Abriendo proyecto privado… <a id="candidateDungeonBack" href="./forja-session.html">Volver al Atlas</a></p><button class="button button--quiet" type="button" data-forja-theme-toggle>Tema claro</button></div><main class="dungeon-view" id="dungeonView" hidden>
       <section class="dungeon-shell">
         <header class="dungeon-topbar">
           <div class="dungeon-topbar__identity">

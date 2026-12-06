@@ -210,6 +210,9 @@ try:
         player.locator("#playerMap").wait_for(state="visible")
         player.wait_for_function("document.querySelector('#playerMap').naturalWidth > 0")
         assert player.locator("#publicTime").inner_text() == ""
+        assert player.locator(".player-brand").inner_text()=="La Forja · Jugador"
+        assert player.locator(".f-shell").count()==0
+        assert player.locator("[data-forja-theme-toggle]").count()==0
         assert player.locator("#playerMove").is_visible()
         player.locator("#playerMove").click()
         player.locator("#playerMap").click(position={"x": 20, "y": 20})
@@ -240,6 +243,10 @@ try:
         page.locator("#openDungeon").click()
         page.wait_for_url("**/forja-dungeon.html?*")
         page.locator("#dungeonView").wait_for(state="visible")
+        page.locator("[data-forja-theme-toggle]").click()
+        assert page.locator("html").get_attribute("data-theme")=="light"
+        page.locator("[data-forja-theme-toggle]").click()
+        assert page.locator("html").get_attribute("data-theme")=="dark"
         page.locator("[data-dungeon-tool='room']").click()
         overlay = page.locator("#dungeonOverlayCanvas").bounding_box()
         assert overlay and overlay["width"] > 0 and overlay["height"] > 0

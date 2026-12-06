@@ -187,3 +187,6 @@ La ejecución 47645878969 valida el cierre del generador. Cabecera compartida de
 
 
 La navegación compartida conserva campaña seleccionada y, entre Atlas y Combate, escena actual. No cambia la campaña predeterminada. Se respeta el contexto explícito de los enlaces a fichas, y la pantalla Jugador no recibe parámetros privados. Pruebas de navegación entre campañas, tema y ancho móvil en Chromium; pendiente CI.
+
+
+Se integra el tema candidato en el editor de mazmorras mediante adaptación de variables sin cargar estilos globales que interfieran con el lienzo. Jugador comparte la identidad visual y tokens de diseño, permanece oscuro e independiente, sin módulo de navegación, campaña, lectura de almacenamiento ni controles privados. Se mantiene la lógica de proyección. Pruebas de tema del editor y aislamiento de Jugador añadidas. No se toca el motor de mazmorras, styles.css antiguo ni main. Pendiente CI.

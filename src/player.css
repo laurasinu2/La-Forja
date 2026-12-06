@@ -1,1 +1,10 @@
-*{box-sizing:border-box}body{margin:0;background:#101214;color:#ece9df;font:16px system-ui;display:flex;flex-direction:column;height:100dvh}header{display:flex;gap:8px;align-items:center;padding:8px;flex-wrap:wrap;background:#22262a}header span{flex:1;color:#e4c487}button{background:#292c2e;color:inherit;border:1px solid #85734f;border-radius:6px;padding:8px;cursor:pointer}main{flex:1;min-height:0;display:grid;place-items:center;overflow:auto}#playerMap{display:block;max-width:100%;max-height:calc(100dvh - 65px);object-fit:contain;user-select:none}#playerMap[data-full=true]{max-width:none;max-height:none}#playerMap[data-move=true]{cursor:crosshair}[hidden]{display:none!important}#playerStatus{text-align:center;padding:24px;color:#b9b5ab}
+/* Player shares the candidate's visual tokens, not its private navigation or state. */
+:root{color-scheme:dark}body[data-page=player]{margin:0;background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100dvh;min-height:0;overflow:hidden}
+body[data-page=player]>header{display:flex;gap:8px;align-items:center;padding:8px 12px;flex-wrap:wrap;background:var(--surface);border-bottom:1px solid var(--line);flex:0 0 auto}
+.player-brand{display:inline-flex;align-items:center;gap:8px;font:600 1rem Georgia,serif;color:var(--text)}.player-brand img{width:28px;height:28px}
+#publicTime{flex:1;color:var(--gold);font-variant-numeric:tabular-nums}body[data-page=player] button{margin:0}
+body[data-page=player]>main{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;position:relative}
+#playerMap{display:block;max-width:100%;max-height:100%;object-fit:contain;user-select:none;min-width:0;min-height:0}
+#playerMap[data-full=true]{max-width:none;max-height:none;place-self:start}#playerMap[data-move=true]{cursor:crosshair}
+#playerStatus{text-align:center;padding:24px;color:var(--muted)}
+@media(max-width:600px){.player-brand{flex-basis:100%}body[data-page=player] button{font-size:.85rem}}

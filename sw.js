@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-unified-navigation";
+const CACHE = "forja-narrador-candidate-unified-views";
 const ASSETS = [
   "./",
   "./index.html",
