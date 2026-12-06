@@ -994,7 +994,7 @@ try:
         page.locator("#devSelect").select_option("a")
         page.locator(".f-nav").get_by_role("link",name="Reglas",exact=True).click()
         page.wait_for_function("document.querySelector('#campaign').value==='a'")
-        for name in ["Tramas","Agendas","Cuaderno y Mundo"]:
+        for name in ["Tramas","Agendas","Cuaderno"]:
             page.locator(".f-nav").get_by_role("link",name=name,exact=True).click()
             page.wait_for_function("document.querySelector('#campaign').value==='a'")
         page.locator("[data-forja-theme-toggle]").click()
@@ -1045,6 +1045,25 @@ try:
         assert visitor.locator("#devCampaign").count()==0
         guest.close()
         print("Role choice, password verification, remember device, logout and player isolation checked",flush=True)
+        page.goto(base+"forja-entities.html?campaign=a&library=notebook")
+        page.locator("#libraryTree").wait_for(state="visible")
+        assert page.locator("#libraryEmpty").is_visible()
+        assert page.locator("#listRow").is_hidden()
+        page.locator("#libraryTabs").get_by_role("button",name=__import__("re").compile("Localizaciones")).click()
+        page.locator("#search").fill("Orden A")
+        page.locator("#libraryTree").get_by_role("button",name="Orden A",exact=True).click()
+        assert page.locator("#title").inner_text()=="Orden A"
+        page.locator("[data-sheet-tab=relations]").click()
+        assert page.locator("#relationForm").is_visible() and page.locator("#basicForm").is_hidden()
+        page.locator("[data-sheet-tab=ficha]").click()
+        assert page.locator("#basicForm").is_visible()
+        page.locator(".f-nav").get_by_role("link",name="Mundo",exact=True).click()
+        page.locator("#libraryTabs").get_by_role("button",name=__import__("re").compile("Bestiario")).wait_for()
+        assert page.locator("#campaign").input_value()=="a"
+        assert page.locator("body").get_attribute("data-library")=="world"
+        page.locator("#libraryTabs").get_by_role("button",name=__import__("re").compile("Personajes")).click()
+        assert page.locator("#manualKind").input_value()=="characters"
+        print("Separate notebook and world views, tree search, sheet tabs and context checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()

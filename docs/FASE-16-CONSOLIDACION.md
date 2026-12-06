@@ -202,3 +202,7 @@ Se recupera la pantalla DM/Jugador inspirada en main, contraseña de bloqueo loc
 
 ## Revisión visual solicitada · Inicio compacto
 Resumen en una franja de métricas, herramientas compactas en cuadrícula de cinco columnas en portátil, gestión y recuperación plegables, buscador sin resultados hasta introducir texto, resultados superpuestos acotados a 40 y cerrables. Se conservan las operaciones de campaña y todos los accesos existentes; la separación Cuaderno/Mundo y el Atlas de desarrollo se abordarán en su rediseño específico. Prueba Chromium de ausencia de resultados iniciales y altura 1366×768. main intacta.
+
+
+## Revisión visual solicitada · Cuaderno y Mundo
+La ejecución 47662004805 confirma Inicio compacto. Cuaderno y Mundo tienen entradas independientes y espacios de trabajo basados en las colecciones y raíles de main. Cuaderno recupera categorías, árbol plegable, búsqueda jerárquica y orden original; Mundo separa Bestiario, Personajes y Organizaciones, agrupados por categoría/organización. El panel de ficha reutiliza los formularios existentes y organiza sus funciones por pestañas, conservando el guardado explícito. Registro central conserva acceso directo para enlaces técnicos y otros tipos. Se mantienen los motores y datos; no se copia app.js. Se incluyen pruebas Chromium de navegación, búsqueda y pestañas. Pendiente validación; no es aún una reproducción exacta de cada ficha especializada anterior. main intacta.
