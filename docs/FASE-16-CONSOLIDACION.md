@@ -246,3 +246,7 @@ Se recupera la cuadrícula de siete columnas de main, con días de campaña, mes
 
 ## Revisión visual · Reglas
 Agendas, Reloj y Calendario validados por ejecución 47673978427. Reglas recupera espacio de trabajo compacto: biblioteca lateral por desencadenante con búsqueda, editor con tres pasos plegables, aprobaciones/indicadores/historial en vistas separadas y simulación en modal. Referencias elegibles en árbol por tipo y propietario, con búsqueda, sin modificar claves del registro. Se conserva motor, validación, confirmación y guardado transaccional. Grupos avanzados anidados siguen protegidos contra edición destructiva. Prueba Chromium añadida. Pendiente CI. No se toca main ni la asociación de reglas a Tramas.
+
+
+## Revisión visual · Generador
+Reglas validadas por ejecución 47674987373. Se reorganiza el generador con selector Ficha/Conjunto, plantillas agrupadas por temática, vínculos y tablas ponderadas plegables, previsualización editable en cuadrícula, título vivo, bloqueo individual compacto y acciones de guardado siempre accesibles dentro del panel. Se conservan semilla, determinismo, campos bloqueados, generación encadenada, tablas por campaña y confirmaciones de descarte. Se adapta la prueba Chromium existente y se comprueba bloqueo y altura de portátil. Pendiente CI. main intacta.

@@ -10,6 +10,21 @@ import {entityLink} from './developer-model.mjs';
 const $=id=>document.getElementById(id);
 let db,snapshot,registry,campaignId,draft=null,batch=null,locks=[],busy=false,controls=new Map(),chainInputs=new Map(),acceptedContext={};
 const status=s=>$('status').textContent=s;
+let viewMode='single';
+function paintMode(){
+ const single=viewMode==='single';$('singleMode').setAttribute('aria-pressed',String(single));$('chainMode').setAttribute('aria-pressed',String(!single));$('singleControls').hidden=!single;$('chainControls').hidden=single;
+ $('singlePreview').hidden=!draft;$('chainPanel').hidden=!batch;$('genEmpty').hidden=!!draft||!!batch;$('genEmptyHint').textContent=single?'Elige una plantilla y pulsa Generar.':'Elige un tipo de conjunto y pulsa Preparar conjunto.';
+}
+function switchMode(mode){if(busy||mode===viewMode)return;if(!allowDiscard()||!allowTableDiscard())return;if(tableDirty)drawTable();reset();viewMode=mode;paintMode();}
+$('singleMode').onclick=()=>switchMode('single');$('chainMode').onclick=()=>switchMode('chain');
+function contextCount(){const count=['location','organisation','scene'].filter(k=>$(k).value).length;$('genContextCount').textContent=count?'· '+count:'';}
+function templateOptions(){
+ const groups=[['Personajes y criaturas',['character','villain','creature']],['Lugares y exploración',['settlement','city','region','route','shop','tavern','castle','temple','dungeon','cave']],['Organizaciones',['organisation','family','army','religion']],['Objetos y tesoros',['loot','treasure','weapon','armour','potion','document']],['Historias y aventuras',['deity','rumor','news','mission','encounter','pursuit','puzzle','trap']]];
+ const host=$('template'),seen=new Set();host.replaceChildren();
+ for(const [name,ids] of groups){const g=document.createElement('optgroup');g.label=name;for(const id of ids){if(!TEMPLATES[id])continue;g.append(new Option(TEMPLATES[id].label,id));seen.add(id);}if(g.children.length)host.append(g);}
+ const rest=Object.values(TEMPLATES).filter(t=>!seen.has(t.id));if(rest.length){const g=document.createElement('optgroup');g.label='Otras plantillas';for(const t of rest)g.append(new Option(t.label,t.id));host.append(g);}host.value='character';
+}
+
 const tableDoc=()=>snapshot?.profile.campaigns.find(c=>c.id===campaignId)?.forjaGeneratorTables;
 const template=()=>templateFor($('template').value,tableDoc());
 const tableChoices=editableTables();let tableSelection='',tableDirty=false;
@@ -41,24 +56,25 @@ function context(){
  return generatorContext(registry,campaignId,refs);
 }
 function values(){return Object.fromEntries([...controls].map(([k,e])=>[k,e.value]));}
-function rememberContext(){acceptedContext=Object.fromEntries(['location','organisation','scene'].map(id=>[id,$(id).value]));}
+function rememberContext(){acceptedContext=Object.fromEntries(['location','organisation','scene'].map(id=>[id,$(id).value]));contextCount();}
 function showChainLinks(){
  const host=$('chainLinks');host.replaceChildren();if(!batch)return;
- const title=document.createElement('p');title.textContent='Relaciones privadas propuestas entre las fichas del conjunto:';host.append(title);
+ const title=document.createElement('p');title.textContent='Vínculos privados entre las fichas del conjunto';host.append(title);
  const names=new Map(batch.steps.map(s=>[s.id,chainInputs.get(s.id)?.get('name')?.value||s.draft.values.name]));
  const list=document.createElement('ul');
  for(const link of batch.links){const li=document.createElement('li');li.textContent=(names.get(link.from.id)||link.from.id)+' → '+link.type+' → '+(names.get(link.to.id)||link.to.id);list.append(li);}
  host.append(list);
 }
-function reset(){chainInputs.clear();batch=null;$('chainPanel').hidden=true;$('chainPreview').replaceChildren();$('chainLinks').replaceChildren();$('chainInfo').textContent='';draft=null;locks=[];controls.clear();$('fields').replaceChildren();$('save').disabled=true;$('context').textContent='';}
+function reset(){chainInputs.clear();batch=null;$('chainPanel').hidden=true;$('chainPreview').replaceChildren();$('chainLinks').replaceChildren();$('chainInfo').textContent='';draft=null;locks=[];controls.clear();$('fields').replaceChildren();$('save').disabled=true;$('context').textContent='';paintMode();}
 function draw(){
  const oldLocks=new Set(locks);controls.clear();$('fields').replaceChildren();
  for(const f of template().fields){
-  const block=document.createElement('article'),label=document.createElement('label'),input=document.createElement(f.key==='description'?'textarea':'input');label.textContent=f.label;input.value=draft.values[f.key];input.maxLength=f.max||500;label.append(input);block.append(label);controls.set(f.key,input);
-  const lock=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.checked=oldLocks.has(f.key);lock.append(cb,document.createTextNode(' Conservar al regenerar'));block.append(lock);cb.onchange=()=>{locks=cb.checked?[...new Set([...locks,f.key])]:locks.filter(k=>k!==f.key);};$('fields').append(block);
+  const block=document.createElement('article'),label=document.createElement('label'),input=document.createElement(f.key==='description'?'textarea':'input');block.className='gen-field'+(['name','description'].includes(f.key)?' gen-field-wide':'');label.textContent=f.label;input.value=draft.values[f.key];input.maxLength=f.max||500;label.append(input);block.append(label);controls.set(f.key,input);
+  const lock=document.createElement('label'),cb=document.createElement('input'),icon=document.createElement('span');lock.className='gen-lock';lock.title='Conservar '+f.label+' al regenerar';cb.type='checkbox';cb.checked=oldLocks.has(f.key);cb.setAttribute('aria-label','Conservar '+f.label+' al regenerar');icon.setAttribute('aria-hidden','true');icon.textContent=cb.checked?'🔒':'🔓';lock.append(cb,icon);block.append(lock);cb.onchange=()=>{locks=cb.checked?[...new Set([...locks,f.key])]:locks.filter(k=>k!==f.key);icon.textContent=cb.checked?'🔒':'🔓';};$('fields').append(block);
+  if(f.key==='name')input.addEventListener('input',()=>{$('previewTitle').textContent=input.value||'Ficha sin nombre';});
  }
  $('context').textContent='Contexto: '+[draft.context.locationLabel,draft.context.organisationLabel,registry.get($('scene').value)?.label].filter(Boolean).join(' · ');
- $('save').disabled=false;
+ $('save').disabled=false;$('previewType').textContent=template().label;$('previewTitle').textContent=draft.values.name||'Ficha sin nombre';paintMode();
 }
 function generate(mode){
  if(busy)return;if(tableDirty){status('Guarda o descarta primero la tabla editada.');return;}
@@ -90,7 +106,7 @@ $('tableField').onchange=()=>{if(!allowTableDiscard()){$('tableField').value=tab
 $('tableRows').oninput=()=>{tableDirty=true;$('tableHint').textContent='Cambios de tabla sin guardar.';};
 $('tableCancel').onclick=()=>{if(allowTableDiscard())drawTable();};$('tableSave').onclick=()=>saveTable(false);$('tableRestore').onclick=()=>saveTable(true);
 $('tableUndo').onclick=()=>{if(!allowDiscard()||!allowTableDiscard()||!confirm('¿Deshacer la última edición de tabla?'))return;locked(async()=>{await undoGeneratorTable(db,campaignId,snapshot.revision);await load(campaignId);status('Tabla restaurada · revisión '+snapshot.revision);});};
-let oldTemplate='character';options('template',Object.values(TEMPLATES).map(t=>[t.id,t.label]),oldTemplate);
+let oldTemplate='character';templateOptions();
 $('template').onchange=()=>{if(!allowDiscard()){$('template').value=oldTemplate;return;}oldTemplate=$('template').value;reset();};
 for(const id of ['location','organisation','scene'])$(id).onchange=()=>{
  if(draft||batch){
@@ -117,8 +133,8 @@ $('chainGenerate').onclick=()=>{
   const seed=$('chainSeed').value.trim()||crypto.randomUUID(),ctx=context();
   const next=generateChain(snapshot.profile,campaignId,{seed,context:ctx,existing:$('chainExisting').checked,theme:$('chainTheme').value},()=>crypto.randomUUID(),new Date().toISOString());
   planChain(snapshot.profile,campaignId,next,new Date().toISOString());
-  reset();batch=next;$('chainSeed').value=seed;$('chainPanel').hidden=false;
-  $('chainInfo').textContent=CHAIN_TYPES[next.theme]+' · Semilla: '+seed+' · '+next.steps.length+' fichas nuevas'+($('chainExisting').checked?' · reutiliza '+ctx.locationLabel:'');
+  reset();batch=next;$('chainSeed').value=seed;paintMode();
+  $('chainInfo').textContent=CHAIN_TYPES[next.theme]+' · '+next.steps.length+' fichas nuevas'+($('chainExisting').checked?' · reutiliza '+ctx.locationLabel:'');
   for(const s of batch.steps){
    const row=document.createElement('details'),title=document.createElement('summary');title.textContent=templateFor(s.draft.templateId).label+' · '+s.draft.values.name;row.append(title);
    const fields=new Map();chainInputs.set(s.id,fields);
