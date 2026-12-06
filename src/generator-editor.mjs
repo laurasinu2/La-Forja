@@ -98,7 +98,7 @@ async function load(id){
  campaignId=snapshot.profile.campaigns.some(c=>c.id===id)?id:snapshot.profile.activeCampaignId;
  options('campaign',snapshot.profile.campaigns.map(c=>[c.id,c.campaignName||c.id]),campaignId);contextOptions();reset();drawTable();$('work').hidden=false;status('Revisión '+snapshot.revision+' · generación privada');
 }
-async function locked(fn){if(busy)return;busy=true;$('work').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('work').inert=false;}}
+async function locked(fn){if(busy)return;busy=true;const toolbar=document.querySelector('.gen-toolbar');toolbar.inert=true;$('work').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;toolbar.inert=false;$('work').inert=false;}}
 function allowDiscard(){return (!draft&&!batch)||confirm('Descartar borrador sin guardar?');}
 $('campaign').onchange=()=>{if(!allowDiscard()||!allowTableDiscard()){$('campaign').value=campaignId;return;}campaignId=$('campaign').value;contextOptions();reset();drawTable();$('saved').replaceChildren();};
 options('tableField',tableChoices.map(t=>[JSON.stringify([t.templateId,t.key]),t.label]));
