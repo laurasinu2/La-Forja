@@ -1,5 +1,5 @@
 /* Conservative reversible removal. No cascading deletion or media disposal. */
-export const TRASH_KINDS=Object.freeze(['entries','characters','creatures','creatureCategories','organisations','scenes','markers','markerSheets','missions','milestones','chapters','historyEvents','organisation.members','organisation.hierarchyLevels','organisation.objects','players']);
+export const TRASH_KINDS=Object.freeze(['entries','characters','creatures','creatureCategories','organisations','scenes','markers','markerSheets','missions','milestones','chapters','historyEvents','organisation.members','organisation.hierarchyLevels','organisation.objects','players','calendarEvents']);
 const check=(v,m)=>{if(!v)throw Error(m);};
 const FORMAT='forja-ficha-trash-v1';
 function childKind(kind){return kind==='markers'||kind==='milestones'||kind.startsWith('organisation.');}
@@ -11,7 +11,7 @@ function collection(c,kind,owner=''){
   return c.world?.organisations?.find(o=>o.id===owner)?.[kind.split('.')[1]];
  }
  if(owner)return undefined;
- if(kind==='entries'||kind==='players')return c[kind];
+ if(['entries','players','calendarEvents'].includes(kind))return c[kind];
  if(['scenes','markerSheets'].includes(kind))return c.atlas?.[kind];
  if(kind==='missions')return c.diary?.missions;
  if(kind==='chapters')return c.history?.chapters;
@@ -84,7 +84,6 @@ function referenceSources(c){
   }
  }
  for(const kind of TRASH_KINDS)if(!childKind(kind))add(kind,collection(c,kind));
- add('calendarEvents',c.calendarEvents);
  const doc=c.forjaEntities;
  for(const [field,endpoint] of [['relations','from'],['appearances','entity'],['details','entity']]){
   if(!Array.isArray(doc?.[field]))continue;

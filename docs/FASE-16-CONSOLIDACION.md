@@ -168,3 +168,7 @@ Se recuperan los campos session.note y session.pinnedMissionIds originales, edic
 
 ## Bloque 1 · Presentación de ilustraciones al jugador
 Se recupera presentación local de imágenes de fichas de la campaña con vista previa privada, confirmación explícita de imagen completa, composición PNG sin metadatos originales, sin controles de movimiento. Excluye fondos de escena de cualquier campaña; no reutiliza ni activa presentaciones antiguas automáticamente. Ocultar, cambiar escena/campaña y guardar invalidan la autorización. No hay acceso remoto ni envío de ficha o medio original. Pruebas lógicas e integración añadidas; pendiente CI.
+
+
+## Bloque 1 · Calendario original
+La ejecución 47640372903 valida la presentación local. Se recupera creación y edición de eventos del calendario anterior, con día, hora opcional, descripción y ficha vinculada, más archivo y restauración desde Entidades. Se preservan metadatos desconocidos y se valida la revisión. Los avisos ya programados son independientes; el escaneo conservador impide retirar eventos referenciados. No se convierte ni ejecuta automáticamente un evento de calendario. Pruebas lógicas e integración añadidas; pendiente CI. Sin cambios de generador, offline o main.

@@ -108,3 +108,24 @@ export function importReminder(clock,reminder){
  check(reminder.at!==null,'An untimed reminder needs an explicit hour');
  return addEvent(clock,{id:'calendar:'+reminder.id,title:reminder.title,description:reminder.description,at:reminder.at,repeatDays:0,blocking:false});
 }
+
+/* Legacy dated notes are independent of scheduled clock occurrences. */
+export function planCalendarReminder(campaign,op){
+ const c=structuredClone(campaign),clock=clockForCampaign(c);
+ check(op&&['create','edit'].includes(op.action)&&typeof op.id==='string'&&op.id&&op.id.length<=200,'Operación de calendario inválida');
+ check(c.calendarEvents===undefined||Array.isArray(c.calendarEvents),'Formato antiguo de calendario no compatible');
+ c.calendarEvents??=[];const existing=c.calendarEvents.find(e=>e.id===op.id);
+ check(op.action==='create'?!existing:!!existing,'ID de calendario inválido');
+ const p=op.patch;
+ check(p&&Object.keys(p).every(k=>['day','time','title','description','entryId'].includes(k)),'Campo de calendario inválido');
+ const record={...(existing||{id:op.id,day:clockDate(clock).day,time:'',title:'',description:'',entryId:''}),...p};
+ check(integer(record.day,1,100000000),'Día de campaña inválido');
+ check(typeof record.title==='string'&&record.title.trim()&&record.title.trim().length<=180,'Título obligatorio (máximo 180 caracteres)');
+ check(typeof record.description==='string'&&record.description.length<=12000,'Descripción inválida');
+ const time=/^(\d{2}):(\d{2})$/.exec(record.time);
+ check(record.time===''||time&&+time[1]<clock.settings.hoursPerDay&&+time[2]<60,'Hora inválida');
+ if(!existing||Object.hasOwn(p,'entryId'))check(typeof record.entryId==='string'&&(!record.entryId||(c.entries||[]).some(e=>e.id===record.entryId)),'Ficha de calendario no válida');
+ if(!existing||Object.hasOwn(p,'title'))record.title=record.title.trim();
+ if(existing)Object.assign(existing,record);else c.calendarEvents.push(record);
+ return {campaign:c,ref:{campaignId:c.id,kind:'calendarEvents',owner:'',id:op.id}};
+}

@@ -12,19 +12,35 @@
 <section><h2>Acontecimientos pendientes</h2><p class="muted">Las reglas vinculadas se evalúan al confirmar el guardado del reloj. Consulta las consecuencias y las aprobaciones en <a href="./forja-narrative.html">Reglas narrativas</a>.</p><div id="pending"></div></section>
 <section><h2>Ajustes de tiempo</h2><form id="settings"><div class="grid" id="speeds"></div><div class="grid"><label>Días por mes<input id="monthDays" type="number" min="1" max="366" required></label><label>Mes inicial (1–12)<input id="startMonth" type="number" min="1" max="12" required></label><label>Hora del amanecer<input id="dawnHour" type="number" min="0" max="23" required></label><label>Hora del anochecer<input id="duskHour" type="number" min="1" max="24" required></label><label>Segundos por ronda<input id="roundSeconds" type="number" min="1" max="600" required></label></div><button>Aplicar ajustes</button></form></section>
 <section><h2>Programación</h2><form id="event"><label>Título<input id="eventTitle" required></label><label>Descripción<textarea id="eventText"></textarea></label><div class="grid"><label>Día de campaña<input id="eventDay" type="number" min="1" required></label><label>Hora<input id="eventHour" type="number" min="0" max="23" required value="12"></label><label>Minuto<input id="eventMinute" type="number" min="0" max="59" required value="0"></label><label>Repetir cada N días (0 = único)<input id="repeat" type="number" min="0" max="1000000" required value="0"></label></div><label><input id="blocking" type="checkbox" style="width:auto;display:inline"> Pausar el reloj al llegar</label><button>Programar</button></form><div id="events"></div></section>
-<section><h2>Calendario anterior</h2><small>Se conservan todos los eventos originales. Los futuros con hora pueden incorporarse explícitamente; no se inventan horarios ni se ejecutan eventos pasados.</small><div id="legacy"></div></section>
+<section><h2>Calendario anterior</h2><small>Se conservan todos los eventos originales. Los futuros con hora pueden incorporarse explícitamente; no se inventan horarios ni se ejecutan eventos pasados.</small><form id="calendarReminderForm"><h3 id="calendarReminderHeading">Nuevo evento del calendario</h3><label>Título del evento<input id="calendarReminderTitle" maxlength="180" required></label><label>Día de campaña del evento<input id="calendarReminderDay" type="number" min="1" max="100000000" required></label><label>Hora del evento (opcional, HH:MM)<input id="calendarReminderTime" placeholder="14:30" maxlength="5"></label><label>Descripción del evento<textarea id="calendarReminderText" maxlength="12000"></textarea></label><label>Ficha vinculada<select id="calendarReminderEntry" aria-label="Ficha vinculada al evento"></select></label><button id="calendarReminderSave">Guardar evento del calendario</button><button type="button" id="calendarReminderCancel">Cancelar edición</button><p class="muted">Editar una nota del calendario no cambia automáticamente los avisos ya programados en el reloj. Para retirar eventos se usa la papelera.</p></form><div id="legacy"></div><a id="calendarTrashLink" href="./forja-entities.html">Papelera y restauración en Entidades</a></section>
 <section><h2>Historial temporal</h2><div id="log"></div></section></main>
 <script type="module">
 import {openForjaDB,readCandidateProfile,undoCampaignClock} from './src/forja-db.mjs';
 import {SPEEDS,clockForCampaign,clockDate,configureClock,setActivity,advanceClock,advanceRound,waitUntil,timestamp,addEvent,disableEvent,acknowledge,legacyReminders,importReminder,daySeconds} from './src/campaign-clock.mjs';
-import {saveClock} from './src/clock-service.mjs';
+import {saveClock,saveCalendarReminder} from './src/clock-service.mjs';
+import {archiveFicha} from './src/trash-service.mjs';
 const $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0');
-let db,snapshot,campaign,clock,running=false,dirty=false,saving=false,blocked=false,last=0,fraction=0,lastSaved=0;
+let db,snapshot,campaign,clock,running=false,dirty=false,saving=false,blocked=false,last=0,fraction=0,lastSaved=0,calendarEdit=null,calendarDirty=false;
 const names={conversation:'Conversación',interior:'Interior',exploration:'Exploración',travel:'Viaje',fastTravel:'Viaje rápido'};
 const status=s=>$('status').textContent=s;
 function pause(){running=false;fraction=0;last=0;}
 function dateAt(at){const d=clockDate({...clock,seconds:at});return 'Día '+d.day+' · '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);}
 function line(host,txt,label,fn){const a=document.createElement('article');a.append(document.createTextNode(txt));if(fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>act(fn);a.append(b);}host.append(a);}
+function calendarForm(record=null){
+ calendarEdit=record;calendarDirty=false;
+ $('calendarReminderHeading').textContent=record?'Editar evento del calendario':'Nuevo evento del calendario';
+ $('calendarReminderTitle').value=record?.title||'';$('calendarReminderDay').value=record?.day||clockDate(clock).day;$('calendarReminderTime').value=record?.time||'';$('calendarReminderText').value=record?.description||'';
+ const s=$('calendarReminderEntry');s.replaceChildren(new Option('Sin ficha',''));for(const e of campaign.entries||[])s.add(new Option(e.name||e.id,e.id));
+ if(record?.entryId&&![...s.options].some(o=>o.value===record.entryId))s.add(new Option('Referencia anterior · '+record.entryId,record.entryId));s.value=record?.entryId||'';
+}
+function calendarReady(){if(saving||blocked||!campaign)return false;pause();if(dirty){status('Guarda primero los cambios del reloj.');paint();return false;}return true;}
+async function calendarWrite(fn){
+ if(!calendarReady())return;
+ saving=true;$('main').inert=true;
+ try{await fn();await load(campaign.id);status('Calendario guardado · revisión '+snapshot.revision);}
+ catch(e){status('Error: '+e.message);}
+ finally{saving=false;$('main').inert=false;paint();}
+}
 function paint(full=false){
  if(!clock)return;const d=clockDate(clock);
  $('clock').textContent=pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second)+(d.night?' ☾':' ☀');
@@ -40,7 +56,17 @@ function paint(full=false){
  for(const p of clock.pending)line($('pending'),dateAt(p.at)+' · '+p.title+' · '+p.description+(p.blocking?' · REQUIERE DM':''),'Confirmar aviso',()=>{clock=acknowledge(clock,p.key);changed();});
  if(!clock.pending.length)$('pending').textContent='No hay avisos pendientes.';
  for(const e of clock.events)line($('events'),e.title+' · '+(e.enabled?(e.nextAt===null?'Finalizado':dateAt(e.nextAt)):'Desactivado')+(e.repeatDays?' · cada '+e.repeatDays+' días':''),e.enabled&&e.nextAt!==null?'Desactivar':null,e.enabled&&e.nextAt!==null?()=>{clock=disableEvent(clock,e.id);changed();}:null);
- for(const r of legacyReminders(campaign,clock)){const can=r.at!==null&&r.at>=clock.seconds&&!clock.events.some(e=>e.id==='calendar:'+r.id);line($('legacy'),'Día '+r.day+' · '+(r.time||'Sin hora')+' · '+r.title,can?'Programar':null,can?()=>{clock=importReminder(clock,r);changed();}:null);}
+ for(const r of legacyReminders(campaign,clock)){
+  const can=r.at!==null&&r.at>=clock.seconds&&!clock.events.some(e=>e.id==='calendar:'+r.id);
+  const a=document.createElement('article');a.append(document.createTextNode('Día '+r.day+' · '+(r.time||'Sin hora')+' · '+r.title));
+  if(r.description){const p=document.createElement('p');p.textContent=r.description;a.append(p);}
+  if(r.entryId){const e=(campaign.entries||[]).find(x=>x.id===r.entryId);if(e){const link=document.createElement('a');link.textContent=e.name||e.id;link.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:JSON.stringify([campaign.id,'entries','',e.id])});a.append(link);}}
+  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;a.append(b);}
+  if(can)button('Programar',()=>act(()=>{clock=importReminder(clock,r);changed();}));
+  button('Editar evento',()=>{if(calendarReady()&&(!calendarDirty||confirm('¿Descartar edición de calendario?')))calendarForm(campaign.calendarEvents.find(x=>x.id===r.id));});
+  button('Mover evento a papelera',()=>{if(calendarDirty){status('Guarda o descarta la edición de calendario primero.');return;}if(calendarReady()&&confirm('¿Archivar este evento? No se eliminarán avisos programados ni referencias.'))calendarWrite(()=>archiveFicha(db,campaign.id,snapshot.revision,{campaignId:campaign.id,kind:'calendarEvents',owner:'',id:r.id}));});
+  $('legacy').append(a);
+ }
  for(const h of clock.history.slice(-60).reverse())line($('log'),dateAt(h.at)+' · '+h.kind+(h.reason?' · '+h.reason:'')+(h.eventId?' · '+h.eventId:''));
 }
 function changed(){dirty=true;paint(true);}
@@ -58,7 +84,7 @@ async function load(id){
  pause();snapshot=await readCandidateProfile(db);
  campaign=snapshot.profile.campaigns.find(c=>c.id===(id||snapshot.profile.activeCampaignId));if(!campaign)throw Error('Campaña inexistente');
  $('campaign').replaceChildren();for(const c of snapshot.profile.campaigns){const o=document.createElement('option');o.value=c.id;o.textContent=c.campaignName||c.id;$('campaign').append(o);}
- $('campaign').value=campaign.id;clock=clockForCampaign(campaign);dirty=false;blocked=false;lastSaved=performance.now();populateSettings();$('main').hidden=false;status('Revisión '+snapshot.revision+' · reloj cargado en pausa.');paint(true);
+ $('campaign').value=campaign.id;clock=clockForCampaign(campaign);dirty=false;blocked=false;lastSaved=performance.now();populateSettings();calendarForm();$('calendarTrashLink').href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id});$('main').hidden=false;status('Revisión '+snapshot.revision+' · reloj cargado en pausa.');paint(true);
 }
 async function persist(){
  if(!dirty||saving||blocked)return;saving=true;$('save').disabled=true;const captured=structuredClone(clock);
@@ -66,11 +92,11 @@ async function persist(){
  catch(e){pause();blocked=true;status('Guardado no confirmado: '+e.message+'. Recarga para resolver el conflicto; conserva los cambios pendientes.');}
  finally{saving=false;paint();}
 }
-async function reload(id){if(saving)return;pause();if(dirty&&!confirm('Descartar cambios pendientes?')){$('campaign').value=campaign.id;paint();return;}try{await load(id);}catch(e){status('Error: '+e.message);}}
+async function reload(id){if(saving)return;pause();if((dirty||calendarDirty)&&!confirm('Descartar cambios pendientes?')){$('campaign').value=campaign.id;paint();return;}try{await load(id);}catch(e){status('Error: '+e.message);}}
  $('campaign').onchange=()=>{if(saving){$('campaign').value=campaign.id;return;}reload($('campaign').value);};
  $('reload').onclick=()=>reload(campaign?.id);
  $('save').onclick=persist;
- $('undo').onclick=async()=>{if(!clock||dirty||saving||blocked)return;pause();if(!confirm('Deshacer el último guardado temporal de esta campaña?'))return;try{await undoCampaignClock(db,campaign.id,snapshot.revision);await load(campaign.id);}catch(e){status('Error: '+e.message);}};
+ $('undo').onclick=async()=>{if(!clock||dirty||calendarDirty||saving||blocked)return;pause();if(!confirm('Deshacer el último guardado temporal de esta campaña?'))return;try{await undoCampaignClock(db,campaign.id,snapshot.revision);await load(campaign.id);}catch(e){status('Error: '+e.message);}};
  $('start').onclick=()=>act(()=>{if(clock.pending.some(p=>p.blocking))return;running=true;last=performance.now();paint();});
  $('pause').onclick=()=>{pause();paint();persist();};
  $('activity').onchange=()=>act(()=>{clock=setActivity(clock,$('activity').value);fraction=0;changed();});
@@ -80,6 +106,14 @@ async function reload(id){if(saving)return;pause();if(dirty&&!confirm('Descartar
  $('dusk').onclick=()=>act(()=>{pause();apply(waitUntil(clock,clock.settings.duskHour%clock.settings.hoursPerDay));});
  $('round').onclick=()=>act(()=>{pause();apply(advanceRound(clock));});
  $('settings').onsubmit=e=>{e.preventDefault();act(()=>{pause();clock=configureClock(clock,{daysPerMonth:Number($('monthDays').value),startMonth:Number($('startMonth').value)-1,dawnHour:Number($('dawnHour').value),duskHour:Number($('duskHour').value),roundSeconds:Number($('roundSeconds').value),speeds:Object.fromEntries(Object.keys(SPEEDS).map(k=>[k,Number($('speed-'+k).value)]))});changed();});};
+ $('calendarReminderForm').oninput=()=>{calendarDirty=true;pause();paint();};
+ $('calendarReminderForm').onchange=()=>{calendarDirty=true;pause();paint();};
+ $('calendarReminderCancel').onclick=()=>{if(!calendarDirty||confirm('¿Descartar edición de calendario?'))calendarForm();};
+ $('calendarReminderForm').onsubmit=e=>{e.preventDefault();if(!calendarReady())return;
+  const patch={day:Number($('calendarReminderDay').value),time:$('calendarReminderTime').value.trim(),title:$('calendarReminderTitle').value,description:$('calendarReminderText').value,entryId:$('calendarReminderEntry').value};
+  if(calendarEdit&&patch.entryId===(calendarEdit.entryId||''))delete patch.entryId;
+  const op={action:calendarEdit?'edit':'create',id:calendarEdit?.id,patch};calendarWrite(()=>saveCalendarReminder(db,campaign.id,snapshot.revision,op));
+ };
  $('event').onsubmit=e=>{e.preventDefault();act(()=>{clock=addEvent(clock,{id:crypto.randomUUID(),title:$('eventTitle').value,description:$('eventText').value,at:timestamp(clock.settings,Number($('eventDay').value),Number($('eventHour').value),Number($('eventMinute').value)),repeatDays:Number($('repeat').value),blocking:$('blocking').checked});changed();$('eventTitle').value='';$('eventText').value='';});};
  setInterval(()=>{
   if(!clock||blocked||saving)return;
@@ -87,6 +121,6 @@ async function reload(id){if(saving)return;pause();if(dirty&&!confirm('Descartar
   if(dirty&&performance.now()-lastSaved>=5000)persist().finally(()=>{if(running)last=performance.now();});
  },250);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();paint();persist();}});
- window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue='';}});
+ window.addEventListener('beforeunload',e=>{if(dirty||saving||calendarDirty){e.preventDefault();e.returnValue='';}});
  try{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));}catch(e){status('Error: '+e.message+'. Importa primero una copia en el laboratorio de migración.');}
 </script></body></html>

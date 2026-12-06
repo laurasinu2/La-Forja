@@ -435,7 +435,7 @@ export async function undoCombat(db,campaignId,expectedRevision){
 // Append-only generation, including atomic batches. No existing records may change.
 export function validateGeneratedAppend(before,old,next,all,newRefs,mode='generated'){
  insist(['generated','manualFicha'].includes(mode),'Invalid append mode');
- const paths={entries:'entries',characters:'world.characters',creatures:'world.creatures',organisations:'world.organisations',...(mode==='manualFicha'?{creatureCategories:'world.creatureCategories',players:'players'}:{missions:'diary.missions'})};
+ const paths={entries:'entries',characters:'world.characters',creatures:'world.creatures',organisations:'world.organisations',...(mode==='manualFicha'?{creatureCategories:'world.creatureCategories',players:'players',calendarEvents:'calendarEvents'}:{missions:'diary.missions'})};
  insist(Array.isArray(newRefs)&&newRefs.length>0&&newRefs.length<=50,'Invalid generation batch');
  const map=new Map(all.map(r=>[JSON.stringify(r.key),r])),keys=new Set(newRefs.map(r=>JSON.stringify([r.campaignId,r.kind,r.owner||'',r.id])));
  insist(keys.size===newRefs.length&&all.length===old.length+keys.size&&map.size===all.length,'Unexpected record count');

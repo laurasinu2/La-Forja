@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {defaultClock,clockDate,timestamp,advanceClock,advanceRound,waitUntil,addEvent,acknowledge,disableEvent,configureClock,legacyReminders,importReminder,setActivity,validateClock} from '../src/campaign-clock.mjs';
+import {defaultClock,clockDate,timestamp,advanceClock,advanceRound,waitUntil,addEvent,acknowledge,disableEvent,configureClock,legacyReminders,importReminder,setActivity,validateClock,planCalendarReminder} from '../src/campaign-clock.mjs';
 const initial=()=>defaultClock({gameCalendar:{currentDay:12,daysPerMonth:30,startMonth:11}});
 const event=(clock,id,offset,blocking=false,repeatDays=0)=>addEvent(clock,{id,title:id,description:'',at:clock.seconds+offset,blocking,repeatDays});
 test('existing calendar date retained',()=>{const d=clockDate(initial());assert.equal(d.day,12);assert.equal(d.month,12);assert.equal(d.hour,8);});
@@ -21,3 +21,14 @@ test('night and activity selection',()=>{const c=advanceClock(initial(),14*3600)
 test('automatic log coalesced without dropping elapsed time',()=>{let c=advanceClock(initial(),3,'auto').clock;c=advanceClock(c,5,'auto').clock;assert.equal(c.history.length,1);assert.equal(c.history[0].to-c.history[0].from,8);});
 test('event at current time occurs once',()=>{const c=event(initial(),'now',0);const r=advanceClock(c,0);assert.equal(r.clock.pending.length,1);assert.equal(advanceClock(r.clock,0).clock.pending.length,1);});
 test('large recurring backlog bounded',()=>{const c=event(initial(),'daily',0,false,1);assert.throws(()=>advanceClock(c,1001*86400));assert.equal(c.pending.length,0);});
+
+test('legacy calendar reminders support untimed entries, explicit links and preserved unknown fields',()=>{
+ const c={id:'c',entries:[{id:'e'}],calendarEvents:[{id:'old',day:2,time:'',title:'Nota',description:'',entryId:'e',extra:7}]};
+ const n=planCalendarReminder(c,{action:'create',id:'n',patch:{day:1,time:'',title:' Anotación ',description:'Texto',entryId:'e'}});
+ assert.equal(n.campaign.calendarEvents[1].title,'Anotación');assert.equal(n.campaign.calendarEvents[1].time,'');
+ const v=planCalendarReminder(n.campaign,{action:'edit',id:'old',patch:{day:4,time:'14:30'}});
+ assert.equal(v.campaign.calendarEvents[0].extra,7);assert.equal(v.campaign.calendarEvents[0].entryId,'e');
+ assert.equal(c.calendarEvents[0].day,2);assert.equal(v.campaign.forjaTime,undefined);
+ for(const patch of [{day:0},{time:'25:00'},{entryId:'missing'},{title:' '},{other:true}])assert.throws(()=>planCalendarReminder(c,{action:'edit',id:'old',patch}));
+ assert.throws(()=>planCalendarReminder(c,{action:'create',id:'old',patch:{title:'X'}}));
+});
