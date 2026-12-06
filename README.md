@@ -1,10 +1,10 @@
 # La Forja del Narrador · versión candidata (rama nuevoestilo_04122026)
 
-**Estado: integración en curso, no preparada para reemplazar la instalación de producción.**
+**Estado: candidata integrada; pendiente validación con una copia real y publicación definitiva.**
 
-La nueva entrada es `index.html`. La interfaz anterior se conserva en `legacy.html` y mantiene su almacenamiento independiente. No importar copias candidatas en el legado. Para probar en local, ejecutar `python -m http.server 8000`, abrir `http://localhost:8000/` e importar una copia ZIP en Datos y copias. No usar una copia privada en GitHub Actions.
+La nueva entrada es `index.html`. La interfaz anterior se conserva en `legacy.html` y mantiene su almacenamiento independiente. Sus seis scripts exclusivos se archivan bajo `compat/` sin alterar su contenido. `dungeon.js` y `styles.css` siguen siendo dependencias compartidas por el editor de mazmorras. No importar copias candidatas en el legado. Para probar en local, ejecutar `python -m http.server 8000`, abrir `http://localhost:8000/` e importar una copia ZIP en Datos y copias. No usar una copia privada en GitHub Actions.
 
-Consulta [la puerta de lanzamiento y paridad pendiente](docs/FASE-16-CONSOLIDACION.md). Las fases 1–15 tienen implementaciones iniciales; faltan pruebas reales y sustitutos completos de varias herramientas originales. No se debe eliminar el legado hasta validar paridad y recuperación.
+Consulta [la puerta de lanzamiento y paridad pendiente](docs/FASE-16-CONSOLIDACION.md). El alcance local de recuperación, el generador y la interfaz han superado la integración sintética. La conexión remota no está migrada y la copia privada aún requiere validación local. No se retira la vía de recuperación hasta que se cumplan esas condiciones.
 
 ---
 

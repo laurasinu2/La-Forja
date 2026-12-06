@@ -988,6 +988,20 @@ try:
         page.locator("[data-forja-theme-toggle]").click()
         page.set_viewport_size({"width":1280,"height":900})
         print("Unified navigation, selected campaign, scene, theme and mobile shell checked",flush=True)
+        # Legacy runtime is a separate recovery path; never load it in the candidate context.
+        fallback=browser.new_context(service_workers="block")
+        legacy=fallback.new_page()
+        loaded=[]
+        legacy.on("response",lambda response: loaded.append((response.url,response.status)))
+        legacy.goto(base+"legacy.html",wait_until="load")
+        for name in ["app.js","atlas.js","diary.js","history.js","workspace.js","world.js"]:
+            assert any("/compat/"+name+"?" in url and status==200 for url,status in loaded),name
+        assert legacy.evaluate("typeof window.ForjaApp")== "object"
+        legacy.goto(base+"index.html?projection=1",wait_until="load")
+        legacy.wait_for_url("**/legacy.html?projection=1")
+        fallback.close()
+        assert page.evaluate("typeof window.ForjaApp")=="undefined"
+        print("Legacy scripts isolated, original recovery path and old projection URL checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()

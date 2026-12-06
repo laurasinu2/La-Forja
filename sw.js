@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-unified-views";
+const CACHE = "forja-narrador-candidate-legacy-isolated";
 const ASSETS = [
   "./",
   "./index.html",
@@ -89,12 +89,12 @@ const ASSETS = [
   "./src/session-model.mjs",
   "./src/session-preview.mjs",
   "./styles.css?v=2.15.7",
-  "./app.js?v=2.15.7",
-  "./history.js?v=2.15.7",
-  "./diary.js?v=2.15.7",
-  "./workspace.js?v=2.15.7",
-  "./world.js?v=2.15.7",
-  "./atlas.js?v=2.15.7",
+  "./compat/app.js?v=2.15.7",
+  "./compat/history.js?v=2.15.7",
+  "./compat/diary.js?v=2.15.7",
+  "./compat/workspace.js?v=2.15.7",
+  "./compat/world.js?v=2.15.7",
+  "./compat/atlas.js?v=2.15.7",
   "./dungeon.js?v=2.15.7",
   "./manifest.webmanifest",
   "./assets/icon.svg",
