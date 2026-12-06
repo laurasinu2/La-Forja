@@ -1,3 +1,4 @@
+import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,undoFichaOrganization} from './forja-db.mjs';
 import {saveStory} from './story-service.mjs';
 import {historyGraph,historyPosition,HISTORY_SIZE} from './story-model.mjs';
@@ -50,7 +51,7 @@ async function load(campaignId,chapterId,eventId){
  db??=await openForjaDB();snapshot=await readCandidateProfile(db);
  const campaigns=snapshot.profile.campaigns;
  campaign=campaigns.find(c=>c.id===campaignId)||campaigns.find(c=>c.id===snapshot.profile.activeCampaignId)||campaigns[0];if(!campaign)throw Error('No hay campaña candidata');
- $('historyCampaign').replaceChildren();for(const c of campaigns)option($('historyCampaign'),c.id,c.campaignName||c.id);$('historyCampaign').value=campaign.id;
+ $('historyCampaign').replaceChildren();for(const c of campaigns)option($('historyCampaign'),c.id,c.campaignName||c.id);$('historyCampaign').value=campaign.id;syncCampaignNavigation(campaign.id,campaign.campaignName);
  const chapters=[...(campaign.history?.chapters||[])].sort((a,b)=>(a.order||0)-(b.order||0));chapter=chapters.some(c=>c.id===chapterId)?chapterId:chapters[0]?.id||'';
  $('historyChapter').replaceChildren();for(const c of chapters)option($('historyChapter'),c.id,c.title);$('historyChapter').value=chapter;
  selected=eventId||'';dirty=false;render();status('Revisión '+snapshot.revision+' · '+graph.nodes.length+' sucesos');

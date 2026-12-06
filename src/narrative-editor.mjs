@@ -1,3 +1,4 @@
+import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,undoNarrative} from './forja-db.mjs';
 import {buildRegistry,entityKey} from './entities.mjs';
 import {narrativeFor,STATUS_OPTIONS,planSignal,decideApproval,validateRule} from './narrative-engine.mjs';
@@ -84,7 +85,7 @@ function render(){
 }
 async function load(id){
  snapshot=await readCandidateProfile(db);campaign=snapshot.profile.campaigns.find(c=>c.id===(id||snapshot.profile.activeCampaignId));if(!campaign)throw Error('Campaña inexistente');
- registry=buildRegistry(snapshot.profile);$('campaign').replaceChildren();for(const c of snapshot.profile.campaigns)opt($('campaign'),c.id,c.campaignName||c.id);$('campaign').value=campaign.id;$('campaign').disabled=false;
+ registry=buildRegistry(snapshot.profile);$('campaign').replaceChildren();for(const c of snapshot.profile.campaigns)opt($('campaign'),c.id,c.campaignName||c.id);$('campaign').value=campaign.id;$('campaign').disabled=false;syncCampaignNavigation(campaign.id,campaign.campaignName);
  closeEditor();render();status('Revisión '+snapshot.revision+' · '+doc.rules.length+' reglas.');
 }
 async function locked(fn){if(busy)return;busy=true;$('campaign').disabled=true;$('editor').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('campaign').disabled=!campaign;$('editor').inert=false;}}
@@ -103,4 +104,4 @@ $('campaign').onchange=()=>{if(dirty&&!confirm('Descartar cambios?')){$('campaig
 $('refresh').onclick=()=>{if(!dirty||confirm('Descartar cambios?'))locked(()=>load(campaign?.id));};
 $('undo').onclick=()=>{if(!dirty&&confirm('Deshacer último guardado narrativo de esta campaña?'))locked(async()=>{await undoNarrative(db,campaign.id,snapshot.revision);await load(campaign.id);});};
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
-await locked(async()=>{db=await openForjaDB();await load();});
+await locked(async()=>{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));});

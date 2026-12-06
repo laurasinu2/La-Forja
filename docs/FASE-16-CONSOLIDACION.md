@@ -184,3 +184,6 @@ Se fija el alcance en las 31 plantillas y tres conjuntos existentes. Se corrige 
 
 ## Bloque 3 · Interfaz común
 La ejecución 47645878969 valida el cierre del generador. Cabecera compartida de once páginas privadas con navegación de preparación y partida, tema persistente, acceso por teclado y ajustes de formularios y móvil. Se conservan IDs de controles y lógica de negocio. Funciones locales del bloque 1 validadas; conexión remota no recuperada, no se declara paridad completa. No se toca main, legacy ni se elimina código anterior. Pendiente CI.
+
+
+La navegación compartida conserva campaña seleccionada y, entre Atlas y Combate, escena actual. No cambia la campaña predeterminada. Se respeta el contexto explícito de los enlaces a fichas, y la pantalla Jugador no recibe parámetros privados. Pruebas de navegación entre campañas, tema y ancho móvil en Chromium; pendiente CI.

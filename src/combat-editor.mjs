@@ -1,3 +1,4 @@
+import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,undoCombat} from './forja-db.mjs';
 import {combatFor,ordered} from './combat.mjs';
 import {saveCombat} from './combat-service.mjs';
@@ -31,12 +32,12 @@ async function load(id,sceneId){
  $('campaign').replaceChildren();for(const x of snapshot.profile.campaigns)opt($('campaign'),x.id,x.campaignName||x.id);$('campaign').value=c.id;
  $('scene').replaceChildren();for(const s of c.atlas?.scenes||[])opt($('scene'),s.id,s.name||s.id);
  const chosen=b.active?b.sceneId:sceneId||c.atlas?.currentSceneId;if([...$('scene').options].some(o=>o.value===chosen))$('scene').value=chosen;
- render();status('Revisión '+snapshot.revision);
+ syncCampaignNavigation(c.id,c.campaignName,$('scene').value);render();status('Revisión '+snapshot.revision);
 }
 async function locked(fn){if(busy)return;busy=true;$('form').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('form').inert=false;render();}}
 async function operate(op){if(!c)return;await locked(async()=>{const rev=await saveCombat(db,c.id,snapshot.revision,op);if(op.type==='start')draft=[];await load(c.id,$('scene').value);status('Guardado confirmado · revisión '+rev);});}
 $('campaign').onchange=()=>{if(draft.length&&!confirm('Descartar participantes sin guardar?')){$('campaign').value=c.id;return;}draft=[];locked(()=>load($('campaign').value));};
-$('scene').onchange=()=>{draft=[];render();};
+$('scene').onchange=()=>{draft=[];syncCampaignNavigation(c.id,c.campaignName,$('scene').value);render();};
 $('token').onchange=()=>{const t=tokens().find(t=>t.id===$('token').value);if(t)$('name').value=t.name;};
 $('form').onsubmit=e=>{e.preventDefault();if(!c||busy)return;const p={id:crypto.randomUUID(),name:$('name').value.trim(),initiative:Number($('initiative').value),maxHp:Number($('maxHp').value),hp:Number($('maxHp').value),tokenId:$('token').value||null,condition:''};if(!p.name)return;if(b.active)operate({type:'add',participant:p});else{draft.push(p);render();}$('name').value='';};
 $('start').onclick=()=>operate({type:'start',sceneId:$('scene').value,participants:draft});

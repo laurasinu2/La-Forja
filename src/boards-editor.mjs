@@ -1,3 +1,4 @@
+import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,undoBoards} from './forja-db.mjs';
 import {entityKey,ENTITY_KINDS} from './entities.mjs';
 import {boardSnapshot,saveBoards} from './board-service.mjs';
@@ -84,7 +85,7 @@ function captureViewport(){const b=board(),v=$('viewport');if(!b)return;const x=
 async function load(id,preferred){
  snapshot=await readCandidateProfile(db);const campaignId=id||snapshot.profile.activeCampaignId;
  state=boardSnapshot(snapshot.profile,campaignId);doc=state.boards;additions=[];dirty=false;
- $('campaign').replaceChildren();for(const c of snapshot.profile.campaigns)opt($('campaign'),c.id,c.campaignName||c.id);$('campaign').value=campaignId;$('campaign').disabled=false;
+ $('campaign').replaceChildren();for(const c of snapshot.profile.campaigns)opt($('campaign'),c.id,c.campaignName||c.id);$('campaign').value=campaignId;$('campaign').disabled=false;syncCampaignNavigation(campaignId,state.campaign.campaignName);
  $('newBoard').disabled=false;$('undo').disabled=false;$('saveBoards').disabled=true;chooseBoard(doc.boards.some(b=>b.id===preferred)?preferred:doc.boards[0]?.id);status('Revisión '+snapshot.revision+' · '+doc.boards.length+' tableros · '+state.warnings.length+' avisos de vínculos previos.');
 }
 async function locked(fn){if(busy)return;busy=true;$('workspace').inert=true;$('campaign').disabled=true;$('board').disabled=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('workspace').inert=false;$('campaign').disabled=!state;$('board').disabled=!doc?.boards.length;$('saveBoards').disabled=!dirty;}}
@@ -120,4 +121,4 @@ $('reload').onclick=()=>{if(!dirty||confirm('Descartar cambios?'))locked(()=>loa
 $('undo').onclick=()=>{if(!dirty&&confirm('Deshacer último guardado de Tramas?'))locked(async()=>{await undoBoards(db,state.campaign.id,snapshot.revision);await load(state.campaign.id,boardId);});};
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
 opt($('kind'),'','Todas');for(const k of ENTITY_KINDS)opt($('kind'),k,labels[k]||k);
-await locked(async()=>{db=await openForjaDB();await load();});
+await locked(async()=>{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));});

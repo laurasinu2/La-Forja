@@ -1,3 +1,4 @@
+import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,undoGenerated,writeGeneratorTable,undoGeneratorTable} from './forja-db.mjs';
 import {buildRegistry,entityKey} from './entities.mjs';
 import {TEMPLATES,templateFor,editableTables,validateGeneratorTables,parseTableText,editGeneratorTable} from './generator-templates.mjs';
@@ -74,7 +75,7 @@ function contextOptions(){
  for(const [id,kind] of [['location','entries'],['organisation','organisations'],['scene','scenes']]){
   options(id,[['','Sin vínculo'],...rows.filter(e=>e.ref.kind===kind&&(id!=='location'||e.data.type==='locations')).map(e=>[entityKey(e.ref),e.label]).sort((a,b)=>a[1].localeCompare(b[1],'es'))],$(id).value);
  }
- rememberContext();
+ rememberContext();syncCampaignNavigation(campaignId,snapshot.profile.campaigns.find(c=>c.id===campaignId)?.campaignName);
 }
 async function load(id){
  snapshot=await readCandidateProfile(db);registry=buildRegistry(snapshot.profile);

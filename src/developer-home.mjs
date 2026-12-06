@@ -1,3 +1,4 @@
+import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,candidateRevision,manageCampaign,undoCampaignManagement} from './forja-db.mjs';
 import {buildRegistry,ENTITY_KINDS} from './entities.mjs';
 import {KIND_LABELS,searchLibrary,overview,entityLink} from './developer-model.mjs';
@@ -26,7 +27,7 @@ function render(){
  if(o.combat)link(alerts,'Combate activo','./forja-combat.html');
  $('devHistory').href='./forja-history.html?'+new URLSearchParams({campaign:campaign.id});
  $('devAtlas').href='./forja-session.html?'+new URLSearchParams({campaign:campaign.id});
- search();
+ syncCampaignNavigation(campaign.id,campaign.campaignName);search();
 }
 function controls(){
  $('devRefresh').disabled=busy;$('devManage').inert=busy;
@@ -36,7 +37,7 @@ function controls(){
 async function refresh(preferred){
  db??=await openForjaDB();const old=preferred||$('devSelect').value;ready=false;snapshot=null;campaign=null;revision=await candidateRevision(db);
  if(revision===null){
-  ready=true;$('devSelect').replaceChildren();$('devName').textContent='Tu taller';
+  ready=true;syncCampaignNavigation('');$('devSelect').replaceChildren();$('devName').textContent='Tu taller';
   $('devStatus').textContent='No hay campaña candidata. Importa una copia o crea una campaña vacía.';link($('devStatus'),' · Importar copia','./forja-db-lab.html');return;
  }
  snapshot=await readCandidateProfile(db);revision=snapshot.revision;registry=buildRegistry(snapshot.profile);ready=true;
@@ -48,7 +49,7 @@ async function work(fn){
  try{await fn();}catch(e){$('devStatus').textContent='Error: '+e.message;}
  finally{busy=false;controls();}
 }
-const load=()=>work(()=>refresh());
+const load=()=>work(()=>refresh($('devSelect').value||new URLSearchParams(location.search).get('campaign')));
 function change(op){
  if(!ready||busy)return;
  return work(async()=>{const r=await manageCampaign(db,revision,op);await refresh(r.campaignId);$('devStatus').textContent='Guardado confirmado · revisión '+r.revision;});

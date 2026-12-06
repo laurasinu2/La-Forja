@@ -949,6 +949,38 @@ try:
         page.locator("#same").click()
         assert page.locator("#fields input:not([type=checkbox])").evaluate_all("(xs)=>xs.map(x=>x.value)")==original
         print("Generator final preview, cancel context change and deterministic seed checked",flush=True)
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#discard").click()
+        # Unified private navigation carries campaign selection, never changes the default.
+        page.goto(base+"index.html?campaign=b")
+        page.wait_for_function("document.querySelector('#devSelect').value==='b'")
+        assert page.locator("#forjaScope").inner_text().endswith("Aislada")
+        page.locator(".f-nav").get_by_role("link",name="Generador",exact=True).click()
+        page.wait_for_function("document.querySelector('#campaign').value==='b'")
+        page.locator(".f-nav").get_by_role("link",name="Historia",exact=True).click()
+        page.wait_for_function("document.querySelector('#historyCampaign').value==='b'")
+        assert page.locator(".f-nav a[aria-current=page]").inner_text()=="Historia"
+        page.locator(".f-nav").get_by_role("link",name="Inicio",exact=True).click()
+        page.wait_for_function("document.querySelector('#devSelect').value==='b'")
+        page.locator("#devSelect").select_option("a")
+        page.locator(".f-nav").get_by_role("link",name="Reglas",exact=True).click()
+        page.wait_for_function("document.querySelector('#campaign').value==='a'")
+        for name in ["Tramas","Agendas","Cuaderno y Mundo"]:
+            page.locator(".f-nav").get_by_role("link",name=name,exact=True).click()
+            page.wait_for_function("document.querySelector('#campaign').value==='a'")
+        page.locator("[data-forja-theme-toggle]").click()
+        assert page.locator("html").get_attribute("data-forja-theme")=="light"
+        page.locator(".f-modes").get_by_role("link",name="DM Partida",exact=True).click()
+        wait_map()
+        assert page.locator("html").get_attribute("data-forja-theme")=="light"
+        assert "campaign=a" in page.locator(".f-nav").get_by_role("link",name="Combate",exact=True).get_attribute("href")
+        assert "scene=" in page.locator(".f-nav").get_by_role("link",name="Combate",exact=True).get_attribute("href")
+        assert "?" not in page.locator(".f-modes").get_by_role("link",name="Jugador",exact=True).get_attribute("href")
+        page.set_viewport_size({"width":390,"height":844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),"Mobile shell overflows"
+        page.locator("[data-forja-theme-toggle]").click()
+        page.set_viewport_size({"width":1280,"height":900})
+        print("Unified navigation, selected campaign, scene, theme and mobile shell checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()

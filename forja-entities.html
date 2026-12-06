@@ -12,6 +12,8 @@
 <h2>Detalles ampliados</h2><div id="details"></div><form id="detailForm"><label>Sección<select id="field"><option value="motivations">Motivaciones</option><option value="secrets">Secretos</option><option value="knowledge">Conocimientos</option><option value="family">Familia</option><option value="inventory">Inventario</option></select></label><label>Descripción<textarea id="detailText" required></textarea></label><label>Ficha vinculada (opcional)<select id="detailTarget"></select></label><button>Añadir detalle privado</button></form>
 </div></section></main>
 <script type="module">
+import {syncCampaignNavigation} from "./src/forja-theme.mjs";
+
 import {openForjaDB,readCandidateProfile,readCandidate,readCandidateMedia,undoEntityExtensions} from './src/forja-db.mjs';
 import {ENTITY_KINDS,entityKey,resolveEntity,searchEntities,validateRelation,validateAppearance} from './src/entities.mjs';
 import {campaignDocument,saveCampaignDocument,relationsFor,appearancesFor,upsertDetail,editDetailItem,isEmptyDetailRecord,removeEmptyDetailRecord,mediaLibrary} from './src/entity-service.mjs';
@@ -74,7 +76,7 @@ function render(){
  options($('detailTarget'),items,'Sin vínculo');
 }
 function chooseCampaign(){
- const result=campaignDocument(snapshot.profile,$('campaign').value);registry=result.registry;doc=result.document;dirty=false;selected=null;$('save').disabled=true;
+ const result=campaignDocument(snapshot.profile,$('campaign').value);syncCampaignNavigation($('campaign').value,snapshot.profile.campaigns.find(c=>c.id===$('campaign').value)?.campaignName);registry=result.registry;doc=result.document;dirty=false;selected=null;$('save').disabled=true;
  setStatus('Revisión '+snapshot.revision+' · '+doc.relations.length+' relaciones · '+doc.appearances.length+' apariciones · '+result.warnings.length+' avisos de referencias antiguas.');
  populate();renderTrash();manualOptions();renderStoryCreate($('storyCreate'),campaignNow(),storySave);
 }

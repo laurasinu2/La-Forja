@@ -1,3 +1,4 @@
+import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,undoAgenda} from './forja-db.mjs';
 import {entityKey,entityRef} from './entities.mjs';
 import {clockForCampaign,clockDate} from './campaign-clock.mjs';
@@ -57,7 +58,7 @@ function library(preferred){
 async function load(id,preferred){
  snapshot=await readCandidateProfile(db);const campaignId=id||snapshot.profile.activeCampaignId;state=agendaSnapshot(snapshot.profile,campaignId);clock=clockForCampaign(state.campaign);
  const d=clockDate(clock);$('clock').textContent='Día '+d.day+' · '+String(d.hour).padStart(2,'0')+':'+String(d.minute).padStart(2,'0');
- values('campaign',snapshot.profile.campaigns.map(c=>[c.id,c.campaignName||c.id]),campaignId);
+ values('campaign',snapshot.profile.campaigns.map(c=>[c.id,c.campaignName||c.id]),campaignId);syncCampaignNavigation(campaignId,state.campaign.campaignName);
  values('scene',(state.campaign.atlas?.scenes||[]).map(s=>[s.id,s.name||s.id]));values('event',[['','Seleccionar suceso'],...(state.campaign.history?.events||[]).map(e=>[e.id,e.title||e.id])]);
  $('start').max=clock.settings.hoursPerDay*60-1;$('end').max=clock.settings.hoursPerDay*60;$('hour').max=clock.settings.hoursPerDay-1;$('day').value=d.day;
  $('workspace').hidden=false;$('undo').disabled=false;library(preferred);status('Revisión '+snapshot.revision+' · reloj guardado · '+state.warnings.length+' avisos de vínculos previos.');
@@ -75,4 +76,4 @@ $('taskForm').onsubmit=e=>{e.preventDefault();try{if(dirty&&!confirm('Programar 
 $('refresh').onclick=()=>{if(!dirty||confirm('Descartar edición?'))locked(()=>load(state?.campaign.id,selected));};
 $('undo').onclick=()=>{if(!dirty&&confirm('Deshacer último guardado de agendas?'))locked(async()=>{await undoAgenda(db,state.campaign.id,snapshot.revision);await load(state.campaign.id,selected);});};
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
-await locked(async()=>{db=await openForjaDB();await load();});
+await locked(async()=>{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));});

@@ -15,6 +15,8 @@
 <section><h2>Calendario anterior</h2><small>Se conservan todos los eventos originales. Los futuros con hora pueden incorporarse explícitamente; no se inventan horarios ni se ejecutan eventos pasados.</small><form id="calendarReminderForm"><h3 id="calendarReminderHeading">Nuevo evento del calendario</h3><label>Título del evento<input id="calendarReminderTitle" maxlength="180" required></label><label>Día de campaña del evento<input id="calendarReminderDay" type="number" min="1" max="100000000" required></label><label>Hora del evento (opcional, HH:MM)<input id="calendarReminderTime" placeholder="14:30" maxlength="5"></label><label>Descripción del evento<textarea id="calendarReminderText" maxlength="12000"></textarea></label><label>Ficha vinculada<select id="calendarReminderEntry" aria-label="Ficha vinculada al evento"></select></label><button id="calendarReminderSave">Guardar evento del calendario</button><button type="button" id="calendarReminderCancel">Cancelar edición</button><p class="muted">Editar una nota del calendario no cambia automáticamente los avisos ya programados en el reloj. Para retirar eventos se usa la papelera.</p></form><div id="legacy"></div><a id="calendarTrashLink" href="./forja-entities.html">Papelera y restauración en Entidades</a></section>
 <section><h2>Historial temporal</h2><div id="log"></div></section></main>
 <script type="module">
+import {syncCampaignNavigation} from "./src/forja-theme.mjs";
+
 import {openForjaDB,readCandidateProfile,undoCampaignClock} from './src/forja-db.mjs';
 import {SPEEDS,clockForCampaign,clockDate,configureClock,setActivity,advanceClock,advanceRound,waitUntil,timestamp,addEvent,disableEvent,acknowledge,legacyReminders,importReminder,daySeconds} from './src/campaign-clock.mjs';
 import {saveClock,saveCalendarReminder} from './src/clock-service.mjs';
@@ -84,7 +86,7 @@ async function load(id){
  pause();snapshot=await readCandidateProfile(db);
  campaign=snapshot.profile.campaigns.find(c=>c.id===(id||snapshot.profile.activeCampaignId));if(!campaign)throw Error('Campaña inexistente');
  $('campaign').replaceChildren();for(const c of snapshot.profile.campaigns){const o=document.createElement('option');o.value=c.id;o.textContent=c.campaignName||c.id;$('campaign').append(o);}
- $('campaign').value=campaign.id;clock=clockForCampaign(campaign);dirty=false;blocked=false;lastSaved=performance.now();populateSettings();calendarForm();$('calendarTrashLink').href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id});$('main').hidden=false;status('Revisión '+snapshot.revision+' · reloj cargado en pausa.');paint(true);
+ $('campaign').value=campaign.id;syncCampaignNavigation(campaign.id,campaign.campaignName);clock=clockForCampaign(campaign);dirty=false;blocked=false;lastSaved=performance.now();populateSettings();calendarForm();$('calendarTrashLink').href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id});$('main').hidden=false;status('Revisión '+snapshot.revision+' · reloj cargado en pausa.');paint(true);
 }
 async function persist(){
  if(!dirty||saving||blocked)return;saving=true;$('save').disabled=true;const captured=structuredClone(clock);
