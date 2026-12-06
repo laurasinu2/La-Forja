@@ -118,7 +118,7 @@ function render(restore=false){
  $('workspace').hidden=!b;$('groupsOpen').disabled=!b;if(!b){$('legend').replaceChildren();return;}
  if(!node())selected=null;drawBoard(restore);drawLibrary();drawInspector();
 }
-function chooseBoard(id){closeDialogs();boardId=id;selected=null;render(true);}
+function chooseBoard(id){$('boardSettings').open=false;closeDialogs();boardId=id;selected=null;render(true);}
 function captureViewport(){const b=board(),v=$('viewport');if(!b)return;const x=v.scrollLeft,y=v.scrollTop;if(b.viewport.x!==x||b.viewport.y!==y){b.viewport.x=x;b.viewport.y=y;mark();}}
 async function load(id,preferred){
  snapshot=await readCandidateProfile(db);const campaignId=id||snapshot.profile.activeCampaignId;

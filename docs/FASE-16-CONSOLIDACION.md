@@ -218,3 +218,5 @@ Lienzo a ancho y alto disponible; campaña y capítulo en menú superior, icono 
 
 ## Revisión visual · Tramas
 Historia validada en 47670137337. Tramas pasa a lienzo completo con biblioteca compacta plegable por tipos, jerarquía del Cuaderno y grupos por categoría/propietario; arrastre sin botón Añadir (Enter/Espacio como alternativa accesible). Mini leyenda de tipos y borde completo por grupo. Menú contextual y doble clic para notas, grupo, conectar y retirar; ficha original consultable sin salir. Cuatro puntos de anclaje por nodo, arrastre de conexión y diálogo con destino preseleccionado, relación, descripción y switch bidireccional. Las nuevas conexiones no asignan reglas; referencias anteriores conservadas. Lienzo fijo 20000 × 20000 dentro de límites existentes; no cambia coordenadas guardadas ni tamaño lógico de nodos. Pruebas de integración añadidas; pendiente CI. main intacta.
+
+Corrección de integración: cerrar el menú de tablero al seleccionar/crear uno para no interceptar el arrastre de la biblioteca (47670676231). Los anclajes en el límite del lienzo conservan su área visible.
