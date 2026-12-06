@@ -28,7 +28,7 @@ function render(){
  if(o.notices)link(alerts,o.notices+' avisos del reloj','./forja-clock.html');
  if(o.combat)link(alerts,'Combate activo','./forja-combat.html');
  $('devHistory').href='./forja-history.html?'+new URLSearchParams({campaign:campaign.id});
- $('devAtlas').href='./forja-session.html?'+new URLSearchParams({campaign:campaign.id});
+ $('devAtlas').href='./forja-session.html?'+new URLSearchParams({campaign:campaign.id,mode:'desarrollador'});
  syncCampaignNavigation(campaign.id,campaign.campaignName);search();
 }
 function controls(){

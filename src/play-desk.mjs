@@ -41,7 +41,7 @@ export function createPlayDesk({getState,status,transact,navigate}){
  function render(){
   const {campaign:c,scene}=getState();if(!c)return;renderClock();
   const q=new URLSearchParams({campaign:c.id,scene:scene?.id||''});
-  $('playCombatAdvanced').href='./forja-combat.html?'+q;$('advancedClock').href='./forja-clock.html?'+q;
+  $('playCombatAdvanced').href='./forja-combat.html?'+q;$('advancedClock').href='./forja-clock.html?'+q+(document.body.dataset.atlasMode==='desarrollador'?'':'&mode=partida');
   const combat=sessionCombat(c,scene?.id),clock=clockForCampaign(c),host=$('playCombat');host.replaceChildren();
   const key=JSON.stringify([c.id,scene?.id]);if(draftKey!==key){draft=[];draftKey=key;}
   if(!combat.active){
@@ -92,7 +92,7 @@ export function createPlayDesk({getState,status,transact,navigate}){
   const p={id:crypto.randomUUID(),name:name.trim(),initiative,maxHp,hp:maxHp,condition:'',tokenId:token?.id||null};
   if(combat.active)run((db,id,rev)=>saveCombat(db,id,rev,{type:'add',participant:p}));else{if(draft.length>=200){status('Límite de participantes');return;}draft.push(p);render();}
  }
- function open(){pause();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');$('playPanel').scrollIntoView({block:'nearest'});}
+ function open(){pause();if($('atlasRightBody')?.hidden)$('layerRailToggle').click();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');$('playPanel').scrollIntoView({block:'nearest'});}
  $('playSidebar').onclick=()=>{if($('playPanel').hidden)open();else $('playClose').click();};$('playCombatOpen').onclick=open;
  $('playClose').onclick=()=>{$('playPanel').hidden=true;$('workspace').dataset.desk='closed';$('playSidebar').setAttribute('aria-expanded','false');};
  $('playFocus').onclick=()=>{const active=document.body.dataset.immersive!=='true';document.body.dataset.immersive=String(active);$('playFocus').setAttribute('aria-pressed',String(active));$('playFocus').textContent=active?'Salir de modo inmersivo':'Modo inmersivo';};

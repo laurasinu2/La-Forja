@@ -1270,6 +1270,35 @@ try:
         assert fresh_page.locator("#import").is_disabled()
         fresh_backup.close()
         print("Backup UI: verified downloads, initial import and overwrite protection checked",flush=True)
+        page.goto(base+"index.html?campaign=a")
+        page.locator("#devAtlas").click()
+        wait_map()
+        assert page.locator("#dmMode").input_value()=="index.html"
+        assert page.locator(".f-nav").get_by_role("link",name="Atlas",exact=True).get_attribute("aria-current")=="page"
+        assert page.locator("#playStart").is_hidden()
+        page.set_viewport_size({"width":1366,"height":768})
+        assert page.evaluate("document.documentElement.scrollHeight<=innerHeight+2")
+        assert page.locator("#sceneTree .atlas-scene-choice[aria-current=true]").count()==1
+        before=page.locator("#mapViewport").bounding_box()
+        page.locator("#lightingToggle").click()
+        page.locator("#lightingPanel").wait_for(state="visible")
+        assert page.locator("#lightEnabled").is_visible()
+        after=page.locator("#mapViewport").bounding_box()
+        assert abs(before["height"]-after["height"])<2
+        page.locator("#lightingToggle").click()
+        page.locator("#sceneRailToggle").click()
+        assert page.locator("#sceneRailBody").is_hidden()
+        assert page.locator("#mapViewport").bounding_box()["width"]>before["width"]
+        page.locator("#sceneRailToggle").click()
+        page.locator("#layerRailToggle").click()
+        assert page.locator("#atlasRightBody").is_hidden()
+        page.locator("#layerRailToggle").click()
+        page.locator("#dmMode").select_option("forja-session.html")
+        wait_map()
+        assert page.locator("#dmMode").input_value()=="forja-session.html"
+        assert page.locator("#playStart").is_visible()
+        assert page.locator("#scene").input_value()
+        print("Atlas developer and session navigation, three-pane workspace, collapsible rails and lighting checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()
