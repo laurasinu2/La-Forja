@@ -1,3 +1,4 @@
+import {mountRoleGate,lockDM} from './role-gate.mjs';
 /* One shell and theme for private candidate screens. No campaign writes. */
 const key='forja-candidate-theme-v1';
 let theme='dark';
@@ -9,11 +10,12 @@ const routes=new Set([...devRoutes,...sessionRoutes].map(([file])=>file));
 const session=['forja-session.html','forja-combat.html'].includes(page);
 function make(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
 function anchor(file,label,current=false){const a=make('a','',label);a.href='./'+file;if(current)a.setAttribute('aria-current','page');return a;}
+const modeTargets=new Map();
 const shell=document.querySelector('[data-forja-shell]');
 if(shell){
  const inner=make('div','f-shell-inner'),brand=anchor('index.html','');brand.className='f-brand';const img=make('img');img.src='./assets/icon.svg';img.alt='';brand.append(img,document.createTextNode('La Forja del Narrador'));inner.append(brand);
- const modes=make('nav','f-modes');modes.setAttribute('aria-label','Modos');modes.append(anchor('index.html','DM Desarrollador',!session),anchor('forja-session.html','DM Partida',session),anchor('forja-player-preview.html','Jugador'));inner.append(modes);
- const b=make('button','f-theme','Tema claro');b.type='button';b.setAttribute('data-forja-theme-toggle','');inner.append(b);
+ const modes=make('div','f-modes');const mode=make('select');mode.id='dmMode';mode.setAttribute('aria-label','Modo de DM');mode.add(new Option('DM Desarrollador','index.html'));mode.add(new Option('DM Partida','forja-session.html'));mode.value=session?'forja-session.html':'index.html';mode.onchange=()=>location.assign(modeTargets.get(mode.value)||('./'+mode.value));modes.append(mode);inner.append(modes);
+ const b=make('button','f-theme','Tema claro');b.type='button';b.setAttribute('data-forja-theme-toggle','');inner.append(b);const exit=make('button','f-theme','Salir');exit.type='button';exit.id='dmExit';exit.onclick=lockDM;inner.append(exit);
  const nav=make('nav','f-nav');nav.setAttribute('aria-label',session?'Herramientas de partida':'Herramientas de desarrollo');
  for(const [file,label] of session?sessionRoutes:devRoutes)nav.append(anchor(file,label,page===file));
  const notice=make('p','f-notice',session?'Área privada del DM. Abre la pantalla del jugador desde la proyección autorizada.':'Entorno candidato · Usa una copia de seguridad. La instalación original no se modifica.');
@@ -32,6 +34,7 @@ button?.addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';try{lo
 window.addEventListener('storage',e=>{if(e.key===key){theme=e.newValue==='light'?'light':'dark';apply();}});
 const baseLinks=new WeakMap();
 export function syncCampaignNavigation(campaignId,label='',sceneId=''){
+ for(const file of ['index.html','forja-session.html']){const p=new URLSearchParams();if(campaignId)p.set('campaign',campaignId);if(file==='forja-session.html'&&sceneId)p.set('scene',sceneId);modeTargets.set(file,'./'+file+(p.size?'?'+p:''));}
  const scope=document.getElementById('forjaScope');if(scope)scope.textContent=campaignId?' · Campaña: '+(label||campaignId):'';
  for(const a of document.querySelectorAll('a[href]')){
   let file=baseLinks.get(a);
@@ -47,3 +50,5 @@ export function syncCampaignNavigation(campaignId,label='',sceneId=''){
   a.href='./'+file+(params.size?'?'+params:'');
  }
 }
+
+mountRoleGate();

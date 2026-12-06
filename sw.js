@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-legacy-isolated";
+const CACHE = "forja-narrador-candidate-role-choice";
 const ASSETS = [
   "./",
   "./index.html",
@@ -66,6 +66,8 @@ const ASSETS = [
   "./src/trash-model.mjs",
   "./src/trash-service.mjs",
   "./src/forja-theme.mjs",
+  "./src/role-gate.mjs",
+  "./src/role-gate.css",
   "./src/forja-ui.css",
   "./src/generator-chain.mjs",
   "./src/generator-editor.mjs",

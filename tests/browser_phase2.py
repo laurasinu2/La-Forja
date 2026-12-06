@@ -2,6 +2,16 @@
 import sys, tempfile, pathlib, hashlib, threading, functools, os, shutil
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
+def unlock(page, remember=False):
+    page.locator("#chooseDmRole").click()
+    page.locator("#dmPassword").fill("Forja-sintetica-2026")
+    if page.locator("#dmPasswordConfirm").is_visible():
+        page.locator("#dmPasswordConfirm").fill("Forja-sintetica-2026")
+    if remember:
+        page.locator("#rememberDmDevice").check()
+    page.locator("#dmAuthForm button[type=submit]").click()
+    page.locator("#roleGate").wait_for(state="detached")
+
 root=pathlib.Path(__file__).resolve().parents[1]
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
@@ -12,6 +22,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     browser=p.chromium.launch(**({'executable_path':binary} if binary else {}))
     page=browser.new_page(accept_downloads=True)
     page.goto(f'http://127.0.0.1:{server.server_port}/forja-db-lab.html')
+    unlock(page)
     result=page.evaluate('''async()=>{
       const d=await import('./src/forja-db.mjs'), z=await import('./src/backup-zip.mjs');
       const db=await d.openForjaDB('forja-db-candidate-test'), db2=await d.openForjaDB('forja-db-candidate-test');

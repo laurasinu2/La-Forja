@@ -4,6 +4,16 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
 from playwright.sync_api import sync_playwright
+def unlock(page, remember=False):
+    page.locator("#chooseDmRole").click()
+    page.locator("#dmPassword").fill("Forja-sintetica-2026")
+    if page.locator("#dmPasswordConfirm").is_visible():
+        page.locator("#dmPasswordConfirm").fill("Forja-sintetica-2026")
+    if remember:
+        page.locator("#rememberDmDevice").check()
+    page.locator("#dmAuthForm button[type=submit]").click()
+    page.locator("#roleGate").wait_for(state="detached")
+
 ROOT=Path(__file__).resolve().parents[1]
 server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(ROOT)))
 Thread(target=server.serve_forever,daemon=True).start()
@@ -16,6 +26,7 @@ try:
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
         page.goto(base+"forja-db-lab.html")
+        unlock(page)
         page.evaluate("""async () => {
           const d=await import('./src/forja-db.mjs'),db=await d.openForjaDB();
           const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;

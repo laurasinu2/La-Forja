@@ -4,6 +4,16 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
 from playwright.sync_api import sync_playwright
+def unlock(page, remember=False):
+    page.locator("#chooseDmRole").click()
+    page.locator("#dmPassword").fill("Forja-sintetica-2026")
+    if page.locator("#dmPasswordConfirm").is_visible():
+        page.locator("#dmPasswordConfirm").fill("Forja-sintetica-2026")
+    if remember:
+        page.locator("#rememberDmDevice").check()
+    page.locator("#dmAuthForm button[type=submit]").click()
+    page.locator("#roleGate").wait_for(state="detached")
+
 ROOT = Path(__file__).resolve().parents[1]
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
 Thread(target=server.serve_forever, daemon=True).start()
@@ -24,6 +34,7 @@ try:
                 raise AssertionError((state, errors, console_errors)) from exc
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(base + "forja-db-lab.html")
+        unlock(page,remember=True)
         checks = page.evaluate("""async () => {
           const dbm=await import('./src/forja-db.mjs'),zip=await import('./src/backup-zip.mjs'),gen=await import('./src/generator-service.mjs'),chain=await import('./src/generator-chain.mjs'),model=await import('./src/generator-model.mjs'),ent=await import('./src/entities.mjs'),atlas=await import('./src/atlas-service.mjs'),clock=await import('./src/clock-service.mjs'),cm=await import('./src/campaign-clock.mjs'),combat=await import('./src/combat-service.mjs'),projection=await import('./src/projection-render.mjs'),lights=await import('./src/lighting.mjs');
           const checks=[];function check(v,n){if(!v)throw Error(n);checks.push(n);}
@@ -746,6 +757,7 @@ try:
         blank=browser.new_context(service_workers="block")
         fresh=blank.new_page()
         fresh.goto(base+"index.html")
+        unlock(fresh)
         fresh.locator("#devCreateName").fill("Primera campaña")
         fresh.once("dialog",lambda d:d.accept())
         fresh.locator("#devCreate button").click()
@@ -977,12 +989,13 @@ try:
             page.wait_for_function("document.querySelector('#campaign').value==='a'")
         page.locator("[data-forja-theme-toggle]").click()
         assert page.locator("html").get_attribute("data-forja-theme")=="light"
-        page.locator(".f-modes").get_by_role("link",name="DM Partida",exact=True).click()
+        page.locator("#dmMode").select_option("forja-session.html")
         wait_map()
         assert page.locator("html").get_attribute("data-forja-theme")=="light"
         assert "campaign=a" in page.locator(".f-nav").get_by_role("link",name="Combate",exact=True).get_attribute("href")
         assert "scene=" in page.locator(".f-nav").get_by_role("link",name="Combate",exact=True).get_attribute("href")
-        assert "?" not in page.locator(".f-modes").get_by_role("link",name="Jugador",exact=True).get_attribute("href")
+        assert page.locator("#dmMode option").count()==2
+        assert page.locator("#dmMode").input_value()=="forja-session.html"
         page.set_viewport_size({"width":390,"height":844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),"Mobile shell overflows"
         page.locator("[data-forja-theme-toggle]").click()
@@ -1002,6 +1015,26 @@ try:
         fallback.close()
         assert page.evaluate("typeof window.ForjaApp")=="undefined"
         print("Legacy scripts isolated, original recovery path and old projection URL checked",flush=True)
+        remembered=context.new_page()
+        remembered.goto(base+"index.html")
+        remembered.locator("#chooseDmRole").click()
+        remembered.locator("#roleGate").wait_for(state="detached")
+        remembered.locator("#dmExit").click()
+        remembered.locator("#chooseDmRole").click()
+        remembered.locator("#dmPassword").fill("Incorrecta-2026")
+        remembered.locator("#dmAuthForm button[type=submit]").click()
+        remembered.locator("#dmAuthError").get_by_text("La contraseña no es correcta.",exact=True).wait_for()
+        remembered.locator("#dmPassword").fill("Forja-sintetica-2026")
+        remembered.locator("#dmAuthForm button[type=submit]").click()
+        remembered.locator("#roleGate").wait_for(state="detached")
+        remembered.close()
+        guest=browser.new_context(service_workers="block")
+        visitor=guest.new_page();visitor.goto(base+"index.html")
+        visitor.locator("#choosePlayerRole").click()
+        visitor.wait_for_url("**/forja-player-preview.html")
+        assert visitor.locator("#devCampaign").count()==0
+        guest.close()
+        print("Role choice, password verification, remember device, logout and player isolation checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()

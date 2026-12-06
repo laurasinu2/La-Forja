@@ -1,3 +1,4 @@
+@import url("./role-gate.css");
 /* Shared candidate UI. Independent from legacy styles.css. */
 :root{color-scheme:dark;--bg:#101214;--surface:#181b1e;--raised:#22262a;--input:#2b3035;--line:#3b4147;--text:#eef0eb;--muted:#a9b0ad;--accent:#d8782f;--gold:#e4c487;--primary:#c56427;--on-primary:#101214;--radius:10px;--space:16px;--shadow:0 12px 30px #0005;font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 :root[data-forja-theme=light]{color-scheme:light;--bg:#e6e5df;--surface:#faf8f3;--raised:#eeeae2;--input:#fffdf9;--line:#b8b4ac;--text:#242724;--muted:#595e58;--accent:#a64b18;--gold:#795523;--primary:#a64b18;--on-primary:#fff;--shadow:0 12px 30px #28201818}
@@ -22,3 +23,5 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:1rem;hei
 @media(max-width:850px){.f-nav{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;overscroll-behavior-inline:contain}.f-nav a{flex:none;white-space:nowrap}.f-modes{flex:1 1 100%;order:3}.f-theme{margin-inline-start:auto}.f-shell-inner{gap:6px 12px}.f-notice{font-size:.8rem}.f-page{padding-top:16px}}
 @media(max-width:480px){.f-brand{font-size:1rem}.f-brand img{width:28px;height:28px}.f-modes a,.f-nav a{font-size:.85rem;min-height:40px}.f-panel{padding:12px}.f-row{gap:8px}.f-row>label{max-width:100%}button{min-height:44px}.f-marker{min-height:30px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+.f-modes select{width:auto;margin:0;font-weight:600}.f-shell-inner .f-theme{min-height:34px}.f-modes{flex:0 0 auto;margin-left:auto;order:0}@media(max-width:620px){.f-modes{flex:1 1 100%;order:3;margin:0}.f-modes select{width:100%}.f-theme{margin-inline-start:0}}
