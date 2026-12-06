@@ -176,3 +176,7 @@ La ejecución 47640372903 valida la presentación local. Se recupera creación y
 
 ## Bloque 1 · Fórmulas e historial de dados
 Se recuperan fórmulas con varios dados, sumas/restas y modificadores, dados de 2–10000 caras, límites de 100 dados por término y 500 por fórmula. Se valida el resultado al guardar y se conserva la compatibilidad con las tiradas rápidas candidatas previas. Historial de fórmulas reutilizable sin lanzamiento automático; tiradas antiguas de dice visibles y conservadas, sin reescribir datos originales. Pruebas lógicas e integración añadidas; pendiente CI. No se toca el generador ni main.
+
+
+## Bloque 2 · Cierre del generador procedimental
+Se fija el alcance en las 31 plantillas y tres conjuntos existentes. Se corrige el descarte de borradores al cambiar contexto (incluidos conjuntos) y al fallar una generación, se muestran semilla, tema, relaciones propuestas y nombres editados, y se completan las tablas libres de las plantillas base sin alterar restricciones dependientes. La semilla requiere idénticos contexto, tablas y bloqueos; los conjuntos ajustan nombres repetidos. Prueba de matriz de 744 casos (31 plantillas, 12 semillas, con/sin contexto), coherencia de relaciones, personalización, aislamiento, y pruebas Chromium de cancelación y repetición. El texto libre sigue siendo revisable por el DM; no se asignan estadísticas ni se añaden IA o plantillas nuevas. Cierre sujeto a CI; main intacta.

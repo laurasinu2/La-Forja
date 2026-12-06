@@ -925,6 +925,30 @@ try:
         page.wait_for_function("document.querySelector('#status').textContent.startsWith('Tabla restaurada')")
         assert "Región personalizada" not in page.locator("#tableRows").input_value()
         print("Campaign-specific custom weighted tables, reload and undo checked",flush=True)
+        page.locator("#chainTheme").select_option("intrigue")
+        page.locator("#chainSeed").fill("cierre-generador")
+        page.locator("#chainGenerate").click()
+        page.locator("#chainPanel").wait_for(state="visible")
+        assert "Intriga" in page.locator("#chainInfo").inner_text()
+        assert page.locator("#chainLinks li").count()==4
+        page.locator("#chainPreview summary").first.click()
+        page.locator("#chainPreview details").first.get_by_label("Nombre",exact=True).fill("Nombre de cierre")
+        assert "Nombre de cierre" in page.locator("#chainPreview summary").first.inner_text()
+        page.once("dialog",lambda d:d.dismiss())
+        page.locator("#location").select_option(index=1)
+        assert page.locator("#location").input_value()==""
+        assert page.locator("#chainPanel").is_visible()
+        assert page.locator("#chainPreview details").first.get_by_label("Nombre",exact=True).input_value()=="Nombre de cierre"
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#location").select_option(index=1)
+        assert page.locator("#chainPanel").is_hidden()
+        page.locator("#template").select_option("character")
+        page.locator("#seed").fill("cierre-semilla")
+        page.locator("#same").click()
+        original=page.locator("#fields input:not([type=checkbox])").evaluate_all("(xs)=>xs.map(x=>x.value)")
+        page.locator("#same").click()
+        assert page.locator("#fields input:not([type=checkbox])").evaluate_all("(xs)=>xs.map(x=>x.value)")==original
+        print("Generator final preview, cancel context change and deterministic seed checked",flush=True)
         assert not errors, errors
         context.close()
         browser.close()

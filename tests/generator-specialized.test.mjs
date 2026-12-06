@@ -50,3 +50,38 @@ test('custom weighted tables are campaign-specific, deterministic, and preserve 
  assert.throws(()=>editGeneratorTable(doc,'character','ancestry',[{value:'X',weight:1}]));
  assert.throws(()=>validateGeneratorTables({version:2,tables:[]}));assert.throws(()=>parseTableText('x | bad'));
 });
+
+test('release matrix: every template works with and without context across varied seeds',()=>{
+ for(const t of Object.values(TEMPLATES))for(let i=0;i<12;i++)for(const linked of [true,false]){
+  const p=source(),context=linked?ctx(p):generatorContext(buildRegistry(p),'a',{}),seed='release-'+i;
+  const d=generateDraft(t,{seed,context});
+  assert.deepEqual(d,generateDraft(t,{seed,context}));
+  const n=planGenerated(p,'a',d,'new','now');
+  assert.equal(checkAppend(p,n.profile,[n.ref]).length,1);assert.deepEqual(n.profile.campaigns[1],p.campaigns[1]);
+ }
+});
+test('base template free tables customize jobs, motives and settlements without changing global defaults',()=>{
+ const defaults=editableTables(),p=source(),context=ctx(p);
+ let doc=editGeneratorTable(undefined,'character','job',[{value:'Cartógrafo',weight:1}]);
+ doc=editGeneratorTable(doc,'character','motive',[{value:'Dibujar una costa',weight:1}]);
+ doc=editGeneratorTable(doc,'settlement','name',[{value:'Valle de tinta',weight:1}]);
+ for(let i=0;i<24;i++){
+  const d=generateDraft(templateFor('character',doc),{seed:String(i),context});
+  assert.equal(d.values.job,'Cartógrafo');assert.equal(d.values.motive,'Dibujar una costa');assert.notEqual(d.values.problem,'Los suministros se han encarecido');
+ }
+ assert.equal(generateDraft(templateFor('settlement',doc),{seed:'custom',context}).values.name,'Valle de tinta');
+ assert.deepEqual(editableTables(),defaults);
+ assert.throws(()=>editGeneratorTable(doc,'character','ancestry',[{value:'Otro',weight:1}]));
+ assert.throws(()=>editGeneratorTable(doc,'settlement','size',[{value:'Otro',weight:1}]));
+});
+test('chain preview and committed relations agree, without public records or changes to the other campaign',()=>{
+ for(const theme of Object.keys(CHAIN_TYPES))for(const existing of [false,true]){
+  const p=source();let i=0;const b=generateChain(p,'a',{seed:'close',context:ctx(p),existing,theme},()=> 'n'+(++i),'now');
+  const edited=reviseChain(p,'a',b,{[b.steps[0].id]:{name:'Nombre aprobado'}},'now'),n=planChain(p,'a',edited,'now');
+  const doc=n.profile.campaigns[0].forjaEntities;
+  assert.deepEqual(doc.relations.filter(r=>r.id.startsWith('chain:')).map(({from,to,type})=>({from,to,type})),b.links);
+  assert.ok(doc.relations.every(r=>r.visibility==='dm'));assert.ok(doc.appearances.every(a=>a.visibility==='dm'));
+  assert.equal(buildRegistry(n.profile).get(JSON.stringify(['a',n.refs[0].kind,'',n.refs[0].id])).label,'Nombre aprobado');
+  assert.deepEqual(n.profile.campaigns[1],p.campaigns[1]);
+ }
+});

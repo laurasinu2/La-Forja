@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-16c-dice-formula";
+const CACHE = "forja-narrador-candidate-generator-close";
 const ASSETS = [
   "./",
   "./index.html",
