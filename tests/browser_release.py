@@ -799,6 +799,20 @@ try:
         names=page.locator("#notebookSiblings li").all_inner_texts()
         assert names.index("Orden A")<names.index("Orden B")
         print("Notebook sibling order persisted and undo checked",flush=True)
+        page.locator("#notebookTreePanel summary").click()
+        page.locator("#notebookTree").get_by_role("button",name="Orden A",exact=True).click()
+        assert page.locator("#title").inner_text()=="Orden A"
+        page.locator("#notebookProperties").get_by_label("Estado del Cuaderno",exact=True).select_option("encountered")
+        page.locator("#notebookProperties").get_by_label("Subtipo del Cuaderno",exact=True).select_option("castle")
+        page.locator("#notebookProperties button").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Clasificación guardada')")
+        assert page.locator("#notebookProperties").get_by_label("Estado del Cuaderno",exact=True).input_value()=="encountered"
+        assert page.locator("#notebookProperties").get_by_label("Subtipo del Cuaderno",exact=True).input_value()=="castle"
+        page.once("dialog",lambda d:d.accept())
+        page.locator("#manualUndo").click()
+        page.wait_for_function("document.querySelector('#status').textContent.startsWith('Organización restaurada')")
+        assert page.locator("#notebookProperties").get_by_label("Estado del Cuaderno",exact=True).input_value()=="notEncountered"
+        print("Notebook tree navigation, legacy status and classification undo checked",flush=True)
         page.goto(base+"forja-generator.html?campaign=a")
         page.locator("#work").wait_for(state="visible")
         page.locator("#template").select_option("region")

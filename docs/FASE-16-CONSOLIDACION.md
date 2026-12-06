@@ -156,3 +156,7 @@ La ejecución 47563659669 confirma las tablas personalizables y las funciones de
 
 ## 16C · Vínculo recíproco Diario–Cuaderno
 Ejecución 47564563877 superada. El editor de misión permite vincular o desvincular una ficha de tipo quests existente, mantiene referencias recíprocas, rechaza conflictos y sincroniza el estado desde Diario. Desde Cuaderno se cambia el estado narrativo a través del mismo servicio con requisitos y reglas; conserva las descripciones y medios de ambos registros. Se actualizan relaciones derivadas de misión a ficha/escena/suceso y se conservan las manuales. No se crean fichas automáticamente ni se sincroniza texto. Pruebas lógicas e integración añadidas; pendiente CI. main intacta.
+
+
+## Bloque 1 · Árbol y clasificación del Cuaderno
+La ejecución 47564899323 confirmó la sincronización Diario–Cuaderno. Se recupera navegación jerárquica por tipo, expansión/plegado, orden entre hermanos, selección directa y visualización no destructiva de referencias huérfanas/cíclicas. Edición de subtipo, capítulo y estados originales con deshacer; las misiones vinculadas mantienen la gestión de estado de Diario. Sin modificar el generador ni añadir objetivos. Pruebas lógicas e integración añadidas; pendiente CI.

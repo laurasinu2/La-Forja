@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {planManualFicha,planMoveFicha,planNotebookLink,notebookSiblings,planReorderNotebook} from '../src/ficha-authoring.mjs';
+import {planManualFicha,planMoveFicha,planNotebookLink,notebookSiblings,planReorderNotebook,notebookTree,planNotebookProperties} from '../src/ficha-authoring.mjs';
 import {splitProfile,validateGeneratedAppend} from '../src/forja-db.mjs';
 import {campaignDocument} from '../src/entity-service.mjs';
 const source=()=>({activeCampaignId:'c',campaigns:[{id:'c',entries:[{id:'root',type:'locations',subtype:'world',name:'Mundo',parentId:null,order:0},{id:'town',type:'locations',subtype:'settlement',name:'Ciudad',parentId:'root',order:0,descriptionHtml:'<b>Texto</b>',descriptionMarkdown:'**Texto**',status:'encountered',imageId:'im',journal:[{id:'j',text:'historia'}],connections:[{id:'x',targetId:'root'}],vendorItems:[{id:'v',name:'Pan',priceAmount:2,currency:'gp',description:''}]}],world:{characters:[],creatures:[],organisations:[],creatureCategories:[]}},{id:'b',entries:[]}]});
@@ -51,4 +51,21 @@ test('reorder siblings only, with deterministic ties and unchanged hierarchy and
  assert.deepEqual(a.forjaEntities,c.forjaEntities);assert.deepEqual(n.campaigns[1],p.campaigns[1]);
  assert.equal(c.entries.find(e=>e.id==='shop').order,0);assert.equal(c.entries.find(e=>e.id==='inn').order,10);
  assert.throws(()=>planReorderNotebook(p,'c','town','up','now'));assert.throws(()=>planReorderNotebook(p,'c','missing','down','now'));
+});
+
+test('notebook tree includes roots, children, orphans and cycles without mutation',()=>{
+ const p=source(),c=p.campaigns[0];c.entries.push({id:'s',type:'locations',parentId:'town',order:2},{id:'missing-parent',type:'locations',parentId:'absent'},{id:'a',type:'locations',parentId:'b'},{id:'b',type:'locations',parentId:'a'},{id:'other',type:'things'});
+ const before=structuredClone(c),rows=notebookTree(c,'locations');
+ assert.equal(new Set(rows.map(x=>x.entry.id)).size,rows.length);assert.equal(rows.length,6);
+ assert.equal(rows.find(x=>x.entry.id==='s').depth,2);
+ assert.ok(rows.find(x=>x.entry.id==='missing-parent').orphan);assert.ok(rows.find(x=>x.entry.id==='a').orphan);
+ assert.deepEqual(c,before);
+});
+test('notebook properties restore legacy statuses but guard linked quests',()=>{
+ const p=source(),c=p.campaigns[0];c.history={chapters:[{id:'ch',title:'Capítulo'}]};
+ const n=planNotebookProperties(p,'c','town',{status:'destroyed',subtype:'castle',chapterId:'ch'},'now');
+ assert.equal(n.campaigns[0].entries[1].status,'destroyed');assert.equal(n.campaigns[0].entries[1].subtype,'castle');assert.equal(n.campaigns[0].entries[1].chapterId,'ch');
+ assert.equal(c.entries[1].status,'encountered');assert.throws(()=>planNotebookProperties(p,'c','town',{status:'dead'},'now'));
+ c.entries.push({id:'q',type:'quests',diaryMissionId:'m'});assert.throws(()=>planNotebookProperties(p,'c','q',{status:'completed'},'now'));
+ assert.throws(()=>planNotebookProperties(p,'c','town',{chapterId:'bad'},'now'));
 });

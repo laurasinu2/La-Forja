@@ -128,3 +128,45 @@ export function planReorderNotebook(profile,campaignId,id,direction,now){
  for(const [index,e] of siblings.entries())if(e.order!==index){e.order=index;if(Object.hasOwn(e,'updatedAt'))e.updatedAt=now;}
  return next;
 }
+
+/* Read-only tree: all records appear once, including malformed imported hierarchies. */
+export function notebookTree(campaign,type){
+ const entries=(campaign?.entries||[]).filter(e=>e.type===type),byId=new Map(entries.map(e=>[e.id,e])),children=new Map(),roots=[],unresolved=[];
+ const ordered=entries.map((e,i)=>({e,i})).sort((a,b)=>(Number.isFinite(a.e.order)?a.e.order:0)-(Number.isFinite(b.e.order)?b.e.order:0)||a.i-b.i).map(x=>x.e);
+ for(const e of ordered){
+  if(!e.parentId)roots.push(e);
+  else if(!byId.has(e.parentId))unresolved.push(e);
+  else {if(!children.has(e.parentId))children.set(e.parentId,[]);children.get(e.parentId).push(e);}
+ }
+ const seen=new Set(),out=[];
+ function visit(start,orphan){
+  const stack=[{entry:start,depth:0,orphan}];
+  while(stack.length){const node=stack.pop(),e=node.entry;if(seen.has(e.id))continue;seen.add(e.id);
+   const kids=children.get(e.id)||[];out.push({...node,childIds:kids.map(k=>k.id)});
+   for(let i=kids.length-1;i>=0;i--)stack.push({entry:kids[i],depth:node.depth+1,orphan});
+  }
+ }
+ for(const e of roots)visit(e,false);
+ for(const e of unresolved)visit(e,true);
+ for(const e of ordered)if(!seen.has(e.id))visit(e,true);
+ return out;
+}
+export const NOTEBOOK_STATUS=Object.freeze({
+ locations:[['notEncountered','No encontrada'],['encountered','Encontrada'],['destroyed','Destruida'],['irrelevant','Ya no es relevante']],
+ organisations:[['hidden','Oculta'],['known','Conocida'],['dissolved','Disuelta'],['irrelevant','Ya no es relevante']],
+ creatures:[['notEncountered','No encontrada'],['encountered','Encontrada'],['dead','Muerta'],['irrelevant','Ya no es relevante']],
+ quests:[['notStarted','No iniciada'],['active','Activa'],['completed','Completada'],['failed','Fallida'],['irrelevant','Ya no es relevante']],
+ things:[['notEncountered','No encontrado'],['encountered','Encontrado'],['destroyed','Destruido'],['irrelevant','Ya no es relevante']]
+});
+export function planNotebookProperties(profile,campaignId,id,patch,now){
+ const next=structuredClone(profile),c=next.campaigns.find(x=>x.id===campaignId),e=c?.entries?.find(x=>x.id===id);
+ check(e&&patch&&Object.keys(patch).length&&Object.keys(patch).every(k=>['status','subtype','chapterId'].includes(k)),'Invalid notebook properties');
+ if(Object.hasOwn(patch,'status')){
+  check(NOTEBOOK_STATUS[e.type]?.some(([v])=>v===patch.status),'Estado no válido para este tipo');
+  if(e.type==='quests')check(!e.diaryMissionId&&!(c.diary?.missions||[]).some(m=>m.entryId===id),'Cambia el estado de esta ficha vinculada desde Diario');
+  e.status=patch.status;
+ }
+ if(Object.hasOwn(patch,'subtype')){check(NOTEBOOK_TYPES[e.type]?.includes(patch.subtype),'Subtipo no válido');e.subtype=patch.subtype;}
+ if(Object.hasOwn(patch,'chapterId')){check(typeof patch.chapterId==='string'&&(!patch.chapterId||(c.history?.chapters||[]).some(ch=>ch.id===patch.chapterId)),'Capítulo no válido');e.chapterId=patch.chapterId;}
+ if(Object.hasOwn(e,'updatedAt'))e.updatedAt=now;return next;
+}
