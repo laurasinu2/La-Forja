@@ -1052,7 +1052,7 @@ try:
         page.locator("#libraryTabs").get_by_role("button",name=__import__("re").compile("Localizaciones")).click()
         page.locator("#search").fill("Orden A")
         page.locator("#libraryTree").get_by_role("button",name="Orden A",exact=True).click()
-        assert page.locator("#title").inner_text()=="Orden A"
+        page.wait_for_function("document.querySelector('#title').textContent==='Orden A'")
         page.locator("[data-sheet-tab=relations]").click()
         assert page.locator("#relationForm").is_visible() and page.locator("#basicForm").is_hidden()
         page.locator("[data-sheet-tab=ficha]").click()
@@ -1063,6 +1063,10 @@ try:
         assert page.locator("body").get_attribute("data-library")=="world"
         page.locator("#libraryTabs").get_by_role("button",name=__import__("re").compile("Personajes")).click()
         assert page.locator("#manualKind").input_value()=="characters"
+        for width in [1920,1366,1280]:
+            page.set_viewport_size({"width":width,"height":768})
+            assert page.evaluate("""() => {const a=document.querySelector('.f-brand').getBoundingClientRect(),b=document.querySelector('.f-nav').getBoundingClientRect(),c=document.querySelector('#dmMode').getBoundingClientRect();return Math.abs(a.top+a.height/2-b.top-b.height/2)<3&&Math.abs(c.top+c.height/2-b.top-b.height/2)<3&&document.querySelector('.f-shell').offsetHeight<65&&document.documentElement.scrollWidth<=innerWidth+1;}"""),width
+        print("Single-row desktop header verified at 1920, 1366 and 1280",flush=True)
         print("Separate notebook and world views, tree search, sheet tabs and context checked",flush=True)
         assert not errors, errors
         context.close()

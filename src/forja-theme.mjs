@@ -13,21 +13,21 @@ function anchor(file,label,current=false){const a=make('a','',label);a.href='./'
 const modeTargets=new Map();
 const shell=document.querySelector('[data-forja-shell]');
 if(shell){
- const inner=make('div','f-shell-inner'),brand=anchor('index.html','');brand.className='f-brand';const img=make('img');img.src='./assets/icon.svg';img.alt='';brand.append(img,document.createTextNode('La Forja del Narrador'));inner.append(brand);
+ const inner=make('div','f-shell-inner'),brand=anchor('index.html','');brand.className='f-brand';const img=make('img');img.src='./assets/icon.svg';img.alt='';const brandName=make('span','f-brand-name','La Forja del Narrador');brand.append(img,brandName);inner.append(brand);
  const modes=make('div','f-modes');const mode=make('select');mode.id='dmMode';mode.setAttribute('aria-label','Modo de DM');mode.add(new Option('DM Desarrollador','index.html'));mode.add(new Option('DM Partida','forja-session.html'));mode.value=session?'forja-session.html':'index.html';mode.onchange=()=>location.assign(modeTargets.get(mode.value)||('./'+mode.value));modes.append(mode);inner.append(modes);
- const b=make('button','f-theme','Tema claro');b.type='button';b.setAttribute('data-forja-theme-toggle','');inner.append(b);const exit=make('button','f-theme','Salir');exit.type='button';exit.id='dmExit';exit.onclick=lockDM;inner.append(exit);
+ const b=make('button','f-theme','Tema claro');b.type='button';b.setAttribute('data-forja-theme-toggle','');inner.append(b);const exit=make('button','f-theme','Salir');exit.type='button';exit.id='dmExit';exit.title='Salir';exit.setAttribute('aria-label','Salir');exit.textContent='↪';exit.onclick=lockDM;inner.append(exit);
  const nav=make('nav','f-nav');nav.setAttribute('aria-label',session?'Herramientas de partida':'Herramientas de desarrollo');
  for(const [file,label,library] of session?sessionRoutes:devRoutes){const a=anchor(file,label,page===file&&(!library||new URLSearchParams(location.search).get('library')===library));if(library){a.dataset.library=library;a.href='./'+file+'?library='+library;}nav.append(a);}
  const notice=make('p','f-notice',session?'Área privada del DM. Abre la pantalla del jugador desde la proyección autorizada.':'Entorno candidato · Usa una copia de seguridad. La instalación original no se modifica.');
  const scope=make('span','f-scope');scope.id='forjaScope';notice.append(scope);
- shell.replaceChildren(inner,nav,notice);
+ inner.insertBefore(nav,modes);shell.replaceChildren(inner,notice);
  const main=document.querySelector('main')||document.querySelector('header');if(main){main.id ||= 'forjaMain';main.tabIndex=-1;const skip=anchor(page,'Saltar al contenido');skip.href='#'+main.id;skip.className='f-skip';shell.prepend(skip);}
 }
 const button=document.querySelector('[data-forja-theme-toggle]');
 function apply(){
  document.documentElement.dataset.forjaTheme=theme;
  if(document.body.dataset.page==='dungeon')document.documentElement.dataset.theme=theme;
- if(button){button.textContent=theme==='dark'?'Tema claro':'Tema oscuro';button.setAttribute('aria-pressed',String(theme==='light'));}
+ if(button){const label=theme==='dark'?'Tema claro':'Tema oscuro';button.textContent=shell?'◐':label;button.title=label;button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(theme==='light'));}
 }
 apply();
 button?.addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';try{localStorage.setItem(key,theme);}catch{}apply();});

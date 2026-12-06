@@ -206,3 +206,7 @@ Resumen en una franja de métricas, herramientas compactas en cuadrícula de cin
 
 ## Revisión visual solicitada · Cuaderno y Mundo
 La ejecución 47662004805 confirma Inicio compacto. Cuaderno y Mundo tienen entradas independientes y espacios de trabajo basados en las colecciones y raíles de main. Cuaderno recupera categorías, árbol plegable, búsqueda jerárquica y orden original; Mundo separa Bestiario, Personajes y Organizaciones, agrupados por categoría/organización. El panel de ficha reutiliza los formularios existentes y organiza sus funciones por pestañas, conservando el guardado explícito. Registro central conserva acceso directo para enlaces técnicos y otros tipos. Se mantienen los motores y datos; no se copia app.js. Se incluyen pruebas Chromium de navegación, búsqueda y pestañas. Pendiente validación; no es aún una reproducción exacta de cada ficha especializada anterior. main intacta.
+
+
+## Revisión visual · Cabecera de una fila
+Marca, pestañas, modo DM, tema y salida comparten una fila en escritorio. La navegación tiene scroll horizontal propio cuando no caben todas las pestañas, sin aumentar la altura; en móvil puede bajar. Se corrige el redibujado del árbol de Cuaderno al perder foco el buscador, que podía interceptar el clic de selección (fallo de la ejecución 47664322242). Se conserva la selección y se simplifica el plegado de grupos de Mundo. Prueba de cabecera a 1920, 1366 y 1280 px. Pendiente CI.
