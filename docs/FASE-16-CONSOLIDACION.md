@@ -222,3 +222,7 @@ Historia validada en 47670137337. Tramas pasa a lienzo completo con biblioteca c
 Corrección de integración: cerrar el menú de tablero al seleccionar/crear uno para no interceptar el arrastre de la biblioteca (47670676231). Los anclajes en el límite del lienzo conservan su área visible.
 
 Tramas: el clic posterior al gesto de anclaje no vuelve a seleccionar la ficha ni reinicia el destino del modal (fallo de 47671802480). Se mantiene el formulario abierto hasta confirmar o cancelar.
+
+
+## Revisión visual · Agendas (primer ajuste)
+Se agrupa la biblioteca por tipos y categorías, con jerarquía del Cuaderno, se abren apariciones y planes en modales independientes y se pliegan opciones avanzadas con terminología explicada. Se mantiene el guardado existente. Pendientes los selectores de mapa, hora y calendario. main intacta.

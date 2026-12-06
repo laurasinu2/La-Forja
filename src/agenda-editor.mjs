@@ -4,6 +4,15 @@ import {entityKey,entityRef} from './entities.mjs';
 import {clockForCampaign,clockDate} from './campaign-clock.mjs';
 import {agendaSnapshot,saveAgenda} from './agenda-service.mjs';
 import {resolveAppearances,agendaFor,agendaStatus} from './agenda.mjs';
+import {notebookTree} from './ficha-authoring.mjs';
+const types={entries:'Cuaderno',creatures:'Bestiario',characters:'Personajes',organisations:'Organizaciones',scenes:'Atlas',missions:'Misiones',milestones:'Hitos',historyEvents:'Historia',chapters:'Capítulos',markers:'Marcadores',markerSheets:'Fichas internas',players:'Jugadores',calendarEvents:'Calendario'};
+const categories={locations:'Localizaciones',organisations:'Organizaciones',creatures:'Criaturas',quests:'Misiones',things:'Elementos'};
+let opened=new Set(),treeScope='',treeLimit=150;
+function show(id){if(!$(id).open)$(id).showModal();}
+function close(id){if($(id).open)$(id).close();}
+function closeEditor(id){if(busy)return;if(dirty&&!confirm('¿Descartar cambios sin guardar?'))return;dirty=false;taskDirty=false;close(id);}
+for(const b of document.querySelectorAll('[data-agenda-close]'))b.onclick=()=>closeEditor(b.dataset.agendaClose);
+for(const id of ['appearanceDialog','taskDialog'])$(id).addEventListener('cancel',e=>{e.preventDefault();closeEditor(id);});
 const $=id=>document.getElementById(id),uid=()=>crypto.randomUUID();
 let db,snapshot,state,clock,selected,editing=null,busy=false,dirty=false,taskDirty=false;
 const status=s=>$('status').textContent=s;
@@ -42,18 +51,38 @@ function appearance(){
 }
 function draw(){
  const host=$('appearances'),tasks=$('tasks');host.replaceChildren();tasks.replaceChildren();
- const ref=entity();$('appearanceForm').hidden=!ref;$('taskForm').hidden=!ref;$('newAppearance').disabled=!ref;if(!ref)return;
+ const ref=entity();$('appearanceForm').hidden=!ref;$('taskForm').hidden=!ref;$('newAppearance').disabled=!ref;$('newTask').disabled=!ref;if(!ref)return;
  const rows=resolveAppearances(state.campaign,state.document.appearances,clock).filter(r=>entityKey(r.appearance.entity)===selected);
- for(const r of rows){const a=r.appearance,row=document.createElement('article');text(row,label(a.scene)+' · '+a.mode,'strong');text(row,a.legacyMarker?'Marcador antiguo: gestionar en Atlas':(r.active?'Presente · ':'Ausente · ')+r.reason,'small');text(row,a.position?'Posición '+a.position.x+', '+a.position.y:'Pendiente de colocar','small');
-  if(!a.legacyMarker){button(row,'Editar',()=>{if(!dirty||confirm('Descartar edición?')){clearTask();resetAppearance(a);}});button(row,r.active?'Forzar ausencia':'Forzar presencia',()=>{if(!dirty)operate({type:'appearance',appearance:{...a,routine:{exclusive:true,priority:0,weight:1,...a.routine,override:r.active?'absent':'present'}}});});button(row,'Restaurar rutina',()=>{if(!dirty)operate({type:'appearance',appearance:{...a,routine:{exclusive:true,priority:0,weight:1,...a.routine,override:'auto'}}});});button(row,'Quitar',()=>{if(!dirty&&confirm('Quitar esta aparición? No elimina la ficha.'))operate({type:'remove',id:a.id});});}host.append(row);
+ for(const r of rows){const a=r.appearance,row=document.createElement('article');text(row,label(a.scene)+' · '+({always:'Siempre',manual:'Manual',scheduled:'Horario',conditional:'Condición',random:'Aleatoria'}[a.mode]||a.mode),'strong');text(row,a.legacyMarker?'Marcador antiguo: gestionar en Atlas':(r.active?'Presente · ':'Ausente · ')+r.reason,'small');text(row,a.position?'Posición en mapa':'Pendiente de colocar','small');if(a.routine?.window){const w=a.routine.window,fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');text(row,fmt(w.start)+' – '+fmt(w.end)+' · Días '+w.firstDay+'–'+(w.lastDay??'sin fin'),'small');}
+  if(!a.legacyMarker){button(row,'Editar',()=>{if(!dirty||confirm('Descartar edición?')){clearTask();resetAppearance(a);show('appearanceDialog');}});button(row,r.active?'Forzar ausencia':'Forzar presencia',()=>{if(!dirty)operate({type:'appearance',appearance:{...a,routine:{exclusive:true,priority:0,weight:1,...a.routine,override:r.active?'absent':'present'}}});});button(row,'Restaurar rutina',()=>{if(!dirty)operate({type:'appearance',appearance:{...a,routine:{exclusive:true,priority:0,weight:1,...a.routine,override:'auto'}}});});button(row,'Quitar',()=>{if(!dirty&&confirm('Quitar esta aparición? No elimina la ficha.'))operate({type:'remove',id:a.id});});}host.append(row);
  }
  if(!rows.length)text(host,'Sin apariciones.');
  for(const item of agendaFor(state.campaign).items.filter(t=>entityKey(t.entity)===selected)){const row=document.createElement('article');text(row,item.title,'strong');text(row,'Día '+item.day+' · '+String(item.hour).padStart(2,'0')+':'+String(item.minute).padStart(2,'0')+' · '+agendaStatus(state.campaign,item),'small');text(row,item.description);if(!agendaStatus(state.campaign,item).startsWith('Desactivado'))button(row,'Desactivar',()=>{if(!dirty&&confirm('Desactivar futuras ocurrencias?'))operate({type:'cancel',id:item.id});});tasks.append(row);}
 }
 function clearTask(){ $('taskForm').reset();$('day').value=clockDate(clock).day;taskDirty=false; }
+function drawLibrary(){
+ const host=$('agendaTree'),q=$('search').value.trim().toLocaleLowerCase('es');host.replaceChildren();let count=0;
+ const items=[...state.registry.values()].filter(e=>e.ref.campaignId===state.campaign.id),groups=new Map(),byKey=new Map(items.map(e=>[entityKey(e.ref),e]));
+ const matches=e=>!q||e.label.toLocaleLowerCase('es').includes(q);
+ for(const e of items){if(!groups.has(e.ref.kind))groups.set(e.ref.kind,[]);groups.get(e.ref.kind).push(e);}
+ function branch(d,key,name,body){const detail=document.createElement('details'),s=document.createElement('summary');s.textContent=name;detail.append(s);detail.open=!!q||opened.has(key);if(detail.open)body(detail);s.onclick=ev=>{ev.preventDefault();if(q)return;if(opened.has(key))opened.delete(key);else opened.add(key);drawLibrary();};d.append(detail);}
+ function leaf(d,e,depth=0){if(count>=treeLimit)return;count++;const key=entityKey(e.ref),b=document.createElement('button');b.type='button';b.textContent=e.label;b.className='agenda-tree-item';b.style.paddingInlineStart=6+Math.min(depth,12)*10+'px';b.setAttribute('aria-current',String(key===selected));b.onclick=()=>{if(dirty&&!confirm('¿Descartar edición?'))return;selected=key;$('entity').value=key;dirty=false;clearTask();resetAppearance();draw();drawLibrary();};d.append(b);}
+ for(const [kind,rows] of groups){const matching=rows.filter(matches);if(!matching.length)continue;
+  branch(host,kind,types[kind]||kind,root=>{
+   if(kind==='entries'){for(const [type,title] of Object.entries(categories)){const list=notebookTree(state.campaign,type),visible=new Set();for(let i=list.length-1;i>=0;i--){const r=list[i],e=byKey.get(entityKey({campaignId:state.campaign.id,kind:'entries',owner:'',id:r.entry.id}));if(e&&(matches(e)||r.childIds.some(id=>visible.has(id))))visible.add(r.entry.id);}if(!visible.size)continue;
+    branch(root,kind+':'+type,title,d=>{let skip=null;const stack=[];for(const r of list){if(skip!==null&&r.depth>skip)continue;skip=null;if(!visible.has(r.entry.id))continue;const e=byKey.get(entityKey({campaignId:state.campaign.id,kind:'entries',owner:'',id:r.entry.id}));if(!e)continue;while(stack.length&&stack.at(-1).depth>=r.depth)stack.pop();const dest=stack.at(-1)?.host||d;if(r.childIds.length){const key=kind+':'+type+':'+r.entry.id;branch(dest,key,e.label,sub=>{leaf(sub,e);stack.push({depth:r.depth,host:sub});});if(!q&&!opened.has(key))skip=r.depth;}else leaf(dest,e);}});
+   }for(const e of matching.filter(e=>!Object.hasOwn(categories,e.data.type)))leaf(root,e);
+   }else{const sub=new Map();for(const e of matching){const id=e.ref.owner||e.data.categoryId||e.data.chapterId||'',owner=items.find(r=>r.ref.id===id&&['creatureCategories','scenes','missions','chapters','organisations'].includes(r.ref.kind));if(!sub.has(id))sub.set(id,{name:owner?.label||'Sin categoría',rows:[]});sub.get(id).rows.push(e);}
+    for(const [id,g] of sub){if(!id)g.rows.forEach(e=>leaf(root,e));else branch(root,kind+':'+id,g.name,d=>g.rows.forEach(e=>leaf(d,e)));}
+   }
+  });
+ }
+ if(count>=treeLimit)button(host,'Mostrar más',()=>{treeLimit+=150;drawLibrary();});
+}
 function library(preferred){
- const q=$('search').value.toLocaleLowerCase('es'),items=[...state.registry.values()].filter(e=>e.ref.campaignId===state.campaign.id&&e.label.toLocaleLowerCase('es').includes(q)).map(e=>[entityKey(e.ref),e.label+' · '+e.ref.kind]);
- values('entity',items,items.some(([k])=>k===preferred)?preferred:items[0]?.[0]);selected=$('entity').value;clearTask();resetAppearance();draw();
+ if(treeScope!==state.campaign.id){treeScope=state.campaign.id;opened.clear();treeLimit=150;}
+ const items=[...state.registry.values()].filter(e=>e.ref.campaignId===state.campaign.id).map(e=>[entityKey(e.ref),e.label]);
+ values('entity',[['','Seleccionar ficha'],...items],items.some(([k])=>k===preferred)?preferred:'');selected=$('entity').value;dirty=false;clearTask();resetAppearance();draw();drawLibrary();
 }
 async function load(id,preferred){
  snapshot=await readCandidateProfile(db);const campaignId=id||snapshot.profile.activeCampaignId;state=agendaSnapshot(snapshot.profile,campaignId);clock=clockForCampaign(state.campaign);
@@ -63,16 +92,17 @@ async function load(id,preferred){
  $('start').max=clock.settings.hoursPerDay*60-1;$('end').max=clock.settings.hoursPerDay*60;$('hour').max=clock.settings.hoursPerDay-1;$('day').value=d.day;
  $('workspace').hidden=false;$('undo').disabled=false;library(preferred);status('Revisión '+snapshot.revision+' · reloj guardado · '+state.warnings.length+' avisos de vínculos previos.');
 }
-async function locked(fn){if(busy)return;busy=true;$('workspace').inert=true;$('campaign').disabled=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('workspace').inert=false;$('campaign').disabled=!state;}}
-async function operate(op){if(!state)return;const id=state.campaign.id,key=selected;await locked(async()=>{const revision=await saveAgenda(db,id,snapshot.revision,op);await load(id,key);status('Guardado confirmado · revisión '+revision);});}
+async function locked(fn){if(busy)return;busy=true;$('workspace').inert=true;$('campaign').disabled=true;try{await fn();}catch(e){status('Error: '+e.message);if($('appearanceDialog').open)$('appearanceError').textContent=e.message;if($('taskDialog').open)$('taskError').textContent=e.message;}finally{busy=false;$('workspace').inert=false;$('campaign').disabled=!state;}}
+async function operate(op){if(!state)return;const id=state.campaign.id,key=selected;await locked(async()=>{const revision=await saveAgenda(db,id,snapshot.revision,op);close('appearanceDialog');close('taskDialog');await load(id,key);status('Guardado confirmado · revisión '+revision);});}
 $('campaign').onchange=()=>{if(dirty&&!confirm('Descartar edición?')){$('campaign').value=state.campaign.id;return;}locked(()=>load($('campaign').value));};
-$('search').oninput=()=>{if(!dirty||confirm('Descartar edición?'))library(selected);};
+$('search').oninput=()=>{treeLimit=150;drawLibrary();};
 $('entity').onchange=()=>{if(dirty&&!confirm('Descartar edición?')){$('entity').value=selected;return;}selected=$('entity').value;resetAppearance();draw();};
-$('newAppearance').onclick=()=>{if(!dirty||confirm('Descartar edición?')){clearTask();resetAppearance();}};
+$('newAppearance').onclick=()=>{if(!dirty||confirm('Descartar edición?')){clearTask();resetAppearance();show('appearanceDialog');}};
+$('newTask').onclick=()=>{if(!dirty||confirm('Descartar edición?')){dirty=false;clearTask();show('taskDialog');}};
 $('appearanceForm').oninput=()=>{dirty=true;fields();};
-$('appearanceForm').onsubmit=e=>{e.preventDefault();try{if(taskDirty&&!confirm('Guardar aparición y descartar el plan sin guardar?'))return;operate({type:'appearance',appearance:appearance()});}catch(err){status(err.message);}};
+$('appearanceForm').onsubmit=e=>{e.preventDefault();try{operate({type:'appearance',appearance:appearance()});}catch(err){$('appearanceError').textContent=err.message;}};
 $('taskForm').oninput=()=>{dirty=true;taskDirty=true;};
-$('taskForm').onsubmit=e=>{e.preventDefault();try{if(dirty&&!confirm('Programar el plan y descartar cambios de aparición aún sin guardar?'))return;operate({type:'task',item:{id:uid(),entity:entity(),title:$('taskTitle').value.trim(),description:$('taskText').value,day:number('day'),hour:number('hour'),minute:number('minute'),repeatDays:number('repeat'),blocking:$('blocking').checked}});}catch(err){status(err.message);}};
+$('taskForm').onsubmit=e=>{e.preventDefault();try{operate({type:'task',item:{id:uid(),entity:entity(),title:$('taskTitle').value.trim(),description:$('taskText').value,day:number('day'),hour:number('hour'),minute:number('minute'),repeatDays:number('repeat'),blocking:$('blocking').checked}});}catch(err){$('taskError').textContent=err.message;}};
 $('refresh').onclick=()=>{if(!dirty||confirm('Descartar edición?'))locked(()=>load(state?.campaign.id,selected));};
 $('undo').onclick=()=>{if(!dirty&&confirm('Deshacer último guardado de agendas?'))locked(async()=>{await undoAgenda(db,state.campaign.id,snapshot.revision);await load(state.campaign.id,selected);});};
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
