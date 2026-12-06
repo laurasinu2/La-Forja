@@ -1,29 +1,55 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ForjaDB · Migración segura</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Datos y copias · La Forja</title>
 <link rel="stylesheet" href="./src/forja-ui.css"><script type="module" src="./src/forja-theme.mjs"></script></head><body data-page="backup"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
-<main class="f-page"><section class="f-panel"><p class="f-eyebrow">Datos y recuperación</p><h1>ForjaDB · Migración segura</h1><p>Importa una copia ZIP nativa en una base candidata independiente. No modifica ni activa el almacenamiento original de La Forja. Solo funciona en contexto seguro (HTTPS o localhost).</p>
-<label>Selecciona una copia de seguridad <input id="file" type="file" accept=".zip"></label><br>
-<button id="import">Crear candidata</button> <button id="verify">Comparar con copia original</button><br>
-<button id="repair">Recuperar imágenes vacías del ZIP original</button> <button id="integrity">Verificar integridad actual</button> <button id="export">Exportar y verificar copia actual</button> <button id="original">Recuperar ZIP original</button>
-<pre id="status" role="status" aria-live="polite">Preparado. No se ha iniciado ninguna migración.</pre>
-<small>La copia contiene únicamente lo que exportó la instalación anterior. Conserva tu ZIP original fuera del navegador. Comparar con la copia original solo debe coincidir antes de editar. La comprobación de integridad actual y la exportación verificada son apropiadas después de editar. No importes una copia candidata en la aplicación antigua.</small>
-</section><section class="f-panel"><h2>Biblioteca de objetos de mazmorra</h2><p>La biblioteca de imágenes recientes se guarda aparte del ZIP de campaña. Copia los archivos de la instalación antigua del mismo navegador sin modificarlos, o importa una copia JSON. No se reemplazan registros existentes ni se recortan automáticamente los archivos importados. Exporta esta biblioteca por separado.</p><button id="libraryMigrate">Copiar biblioteca antigua</button><button id="libraryExport">Exportar biblioteca JSON</button><label>Importar biblioteca JSON <input id="libraryFile" type="file" accept=".json,application/json"></label><button id="libraryImport">Importar biblioteca</button><p id="libraryStatus" role="status">Sin cambios.</p></section></main><script type="module">
-import {openForjaDB,readOriginal} from './src/forja-db.mjs';
+<main class="backup-workspace" id="backupWork"><header class="backup-heading"><div><h1>Datos y copias</h1><p id="backupState" role="status">Comprobando almacenamiento…</p></div><a href="./index.html">Volver a Inicio</a></header>
+<div class="backup-primary-grid">
+<section class="f-panel backup-card"><span class="backup-icon" aria-hidden="true">↓</span><h2>Guardar una copia</h2><p>Descarga tus campañas e imágenes en un ZIP comprobado.</p><button id="export" class="f-primary" disabled>Descargar copia ZIP</button><button id="integrity" disabled>Comprobar integridad</button></section>
+<section class="f-panel backup-card"><span class="backup-icon" aria-hidden="true">↑</span><h2>Importar copia</h2><p id="importHint">Solo para una instalación sin campañas. No sobrescribe datos existentes.</p><label class="backup-file">Archivo ZIP<input id="file" type="file" accept=".zip" disabled></label><button id="import" disabled>Importar ZIP</button></section>
+</div><div class="backup-result"><p id="status" role="status" aria-live="polite">Preparado.</p><details id="backupReport" hidden><summary>Detalles de la comprobación</summary><pre id="report"></pre></details></div>
+<div class="backup-secondary-grid"><details class="f-panel"><summary>↺ Recuperación y copia original</summary><p class="muted">Estas herramientas usan la copia original archivada al importar. Comparar solo debe coincidir antes de editar. Después, utiliza Comprobar integridad.</p><div class="backup-action-grid"><button id="original" disabled>Descargar ZIP original</button><button id="verify" disabled>Comparar con original</button><button id="repair" disabled>Recuperar imágenes vacías</button></div><p class="muted">No se modifica la aplicación original. Conserva tu ZIP fuera del navegador; no importes el ZIP nuevo en la aplicación antigua.</p><a href="./legacy.html">Abrir aplicación original</a></details>
+<details class="f-panel"><summary>▦ Biblioteca de objetos de mazmorra</summary><p class="muted">Las imágenes recientes de objetos se guardan por separado. Importar o copiar no reemplaza registros existentes.</p><div class="backup-action-grid"><button id="libraryMigrate">Copiar biblioteca antigua</button><button id="libraryExport">Descargar JSON</button></div><label class="backup-file">Copia JSON<input id="libraryFile" type="file" accept=".json,application/json"></label><button id="libraryImport">Importar biblioteca</button><p id="libraryStatus" role="status">Sin cambios.</p></details></div>
+<p class="backup-footnote muted">Tus datos se procesan en este navegador. La copia ZIP y la biblioteca JSON son independientes.</p></main><script type="module">
+import {openForjaDB,candidateRevision,readOriginal} from './src/forja-db.mjs';
 import {importBackup,verifyCandidate,verifyCurrent,verifiedExport,recoverEmptyMedia} from './src/backup-zip.mjs';
 import {migrateObjectLibrary,exportObjectLibrary,importObjectLibrary} from './src/dungeon-library.mjs';
-const $=id=>document.getElementById(id);let db;
-async function perform(fn){document.querySelectorAll('button').forEach(b=>b.disabled=true);$('status').textContent='Procesando…';try{db??=await openForjaDB();$('status').textContent=await fn();}catch(e){$('status').textContent='Error: '+e.message;}finally{document.querySelectorAll('button').forEach(b=>b.disabled=false);}}
-function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-$('import').onclick=()=>perform(async()=>{const f=$('file').files[0];if(!f)throw Error('Selecciona un ZIP');const r=await importBackup(db,f);return 'Migración confirmada y verificada. '+JSON.stringify(r);});
-$('verify').onclick=()=>perform(async()=>JSON.stringify(await verifyCandidate(db),null,2));
-$('repair').onclick=()=>{if(confirm('Recuperar únicamente imágenes vacías desde el ZIP original archivado? No cambia las fichas ni el ZIP.'))perform(async()=>JSON.stringify(await recoverEmptyMedia(db),null,2));};
-$('integrity').onclick=()=>perform(async()=>JSON.stringify(await verifyCurrent(db),null,2));
-$('export').onclick=()=>perform(async()=>{download(await verifiedExport(db),'forja-candidata.zip');return 'ZIP candidato comprobado y preparado.';});
-$('original').onclick=()=>perform(async()=>{const {originalZip}=await readOriginal(db);if(!originalZip)throw Error('No hay ZIP original archivado');download(originalZip,'forja-original.zip');return 'ZIP original preparado.';});
-async function libraryWork(fn){
- const buttons=['libraryMigrate','libraryExport','libraryImport'];for(const id of buttons)$(id).disabled=true;
- $('libraryStatus').textContent='Procesando…';try{$('libraryStatus').textContent=await fn();}catch(e){$('libraryStatus').textContent='Error: '+e.message;}finally{for(const id of buttons)$(id).disabled=false;}
+const $=id=>document.getElementById(id);let db,busy=false,revision=null,ready=false;
+const campaignButtons=['export','integrity','original','verify','repair'];
+function controls(){
+ for(const id of campaignButtons)$(id).disabled=busy||!ready||revision===null;
+ $('file').disabled=busy||!ready||revision!==null;$('import').disabled=$('file').disabled||!$('file').files.length;
+ for(const id of ['libraryMigrate','libraryExport','libraryFile'])$(id).disabled=busy;
+ $('libraryImport').disabled=busy||!$('libraryFile').files.length;
 }
-$('libraryMigrate').onclick=()=>{if(confirm('¿Copiar la biblioteca antigua sin modificarla?'))libraryWork(async()=>JSON.stringify(await migrateObjectLibrary()));};
+async function inspect(){
+ db??=await openForjaDB();revision=await candidateRevision(db);ready=true;
+ $('backupState').textContent=revision===null?'Instalación sin campañas':'Campañas guardadas en este navegador · revisión '+revision;
+ $('importHint').textContent=revision===null?'Importa el ZIP nativo de La Forja. Solo se puede importar al iniciar una instalación.':'Ya hay campañas guardadas. La importación inicial está bloqueada para evitar sobrescribirlas.';
+ controls();
+}
+function report(message,data=null,error=false){
+ $('status').textContent=message;$('status').dataset.result=error?'error':'ok';$('report').textContent=data===null?'':JSON.stringify(data,null,2);$('backupReport').hidden=data===null;$('backupReport').open=false;
+}
+const summary=r=>r.campaigns+' campañas · '+r.media+' imágenes · revisión '+r.revision;
+async function perform(fn){
+ if(busy)return;busy=true;controls();report('Procesando…');$('status').dataset.result='working';
+ try{db??=await openForjaDB();const result=await fn();report(result.message,result.data??null);}
+ catch(e){report('Error: '+e.message,null,true);}
+ finally{try{await inspect();}catch(e){ready=false;$('backupState').textContent='No se pudo consultar el almacenamiento: '+e.message;}busy=false;controls();}
+}
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+$('file').onchange=controls;$('libraryFile').onchange=controls;
+$('import').onclick=()=>perform(async()=>{const f=$('file').files[0];if(!f)throw Error('Selecciona un ZIP');const r=await importBackup(db,f);return {message:'Migración confirmada y verificada. '+summary(r),data:r};});
+$('verify').onclick=()=>perform(async()=>{const r=await verifyCandidate(db);return {message:'Coincide con la copia original. '+summary(r),data:r};});
+$('repair').onclick=()=>{if(confirm('¿Recuperar únicamente imágenes vacías desde el ZIP original archivado? No cambia las fichas ni el ZIP.'))perform(async()=>{const r=await recoverEmptyMedia(db);return {message:r.recovered?'Imágenes recuperadas: '+r.recovered:'No hay imágenes vacías que recuperar.',data:r};});};
+$('integrity').onclick=()=>perform(async()=>{const r=await verifyCurrent(db);return {message:'Integridad comprobada. '+summary(r),data:r};});
+$('export').onclick=()=>perform(async()=>{download(await verifiedExport(db),'forja-candidata.zip');return {message:'ZIP candidato comprobado y preparado.'};});
+$('original').onclick=()=>perform(async()=>{const {originalZip}=await readOriginal(db);if(!originalZip)throw Error('No hay ZIP original archivado');download(originalZip,'forja-original.zip');return {message:'ZIP original preparado.'};});
+function librarySummary(r){return r.noSource?'No hay biblioteca antigua en este navegador.':'Añadidos: '+r.added+' · Existentes conservados: '+r.skipped+' · Total: '+r.total;}
+async function libraryWork(fn){
+ if(busy)return;busy=true;controls();$('libraryStatus').textContent='Procesando…';try{$('libraryStatus').textContent=await fn();}catch(e){$('libraryStatus').textContent='Error: '+e.message;}finally{busy=false;controls();}
+}
+$('libraryMigrate').onclick=()=>{if(confirm('¿Copiar la biblioteca antigua sin modificarla?'))libraryWork(async()=>librarySummary(await migrateObjectLibrary()));};
 $('libraryExport').onclick=()=>libraryWork(async()=>{download(await exportObjectLibrary(),'forja-biblioteca-objetos.json');return 'Copia de biblioteca preparada.';});
-$('libraryImport').onclick=()=>libraryWork(async()=>JSON.stringify(await importObjectLibrary($('libraryFile').files[0])));
+$('libraryImport').onclick=()=>libraryWork(async()=>librarySummary(await importObjectLibrary($('libraryFile').files[0])));
+window.addEventListener('focus',()=>{if(!busy)inspect().catch(e=>{ready=false;$('backupState').textContent='No se pudo consultar el almacenamiento: '+e.message;controls();});});
+try{await inspect();}catch(e){$('backupState').textContent='No se pudo consultar el almacenamiento: '+e.message;controls();}
 </script></body></html>

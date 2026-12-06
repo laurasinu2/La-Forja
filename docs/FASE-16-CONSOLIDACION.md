@@ -252,3 +252,7 @@ Agendas, Reloj y Calendario validados por ejecución 47673978427. Reglas recuper
 Reglas validadas por ejecución 47674987373. Se reorganiza el generador con selector Ficha/Conjunto, plantillas agrupadas por temática, vínculos y tablas ponderadas plegables, previsualización editable en cuadrícula, título vivo, bloqueo individual compacto y acciones de guardado siempre accesibles dentro del panel. Se conservan semilla, determinismo, campos bloqueados, generación encadenada, tablas por campaña y confirmaciones de descarte. Se adapta la prueba Chromium existente y se comprueba bloqueo y altura de portátil. Pendiente CI. main intacta.
 
 La barra superior nueva también queda inactiva durante operaciones de guardado y recarga para conservar la protección anterior frente a cambios de campaña simultáneos.
+
+
+## Revisión visual · Datos y copias
+Generador validado por ejecución 47684786223. Datos y copias distingue exportación verificada e importación inicial en dos tarjetas compactas; recuperación original y biblioteca de mazmorra quedan plegadas. Se consulta revisión local para mostrar estado y desactivar importación si existe una instalación, sin cambiar la validación transaccional del motor. Resultados legibles y diagnóstico técnico plegado. Se bloquean acciones concurrentes desde la pantalla. Se conserva exportación original, recuperación de imágenes vacías y biblioteca JSON independiente. Pruebas Chromium de descargas, importación inicial y protección de sobrescritura; actualizada prueba privada opcional. Pendiente CI. main intacta.

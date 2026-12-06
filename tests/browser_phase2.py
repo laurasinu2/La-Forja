@@ -59,8 +59,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         page.locator('#file').set_input_files(str(src));page.locator('#import').click()
         page.wait_for_function("document.querySelector('#status').textContent.startsWith('Migración') || document.querySelector('#status').textContent.startsWith('Error:')",timeout=180000)
         status=page.locator('#status').inner_text();print(status,flush=True);assert status.startswith('Migración'),status
-        page.reload();page.locator('#verify').click();page.wait_for_function("document.querySelector('#status').textContent.startsWith('{') || document.querySelector('#status').textContent.startsWith('Error:')",timeout=180000);print('Reload:',page.locator('#status').inner_text(),flush=True)
-        assert '"media"' in page.locator('#status').inner_text()
+        page.reload();page.get_by_text('↺ Recuperación y copia original',exact=True).click();page.locator('#verify').click();page.wait_for_function("document.querySelector('#status').textContent.startsWith('Coincide') || document.querySelector('#status').textContent.startsWith('Error:')",timeout=180000);print('Reload:',page.locator('#status').inner_text(),flush=True)
+        assert '"media"' in page.locator('#report').text_content()
         with page.expect_download(timeout=180000) as download: page.locator('#export').click()
         download.value.save_as(str(out));print('Candidate ZIP exported',flush=True)
         with page.expect_download(timeout=180000) as download: page.locator('#original').click()
