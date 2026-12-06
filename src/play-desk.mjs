@@ -12,7 +12,7 @@ function button(el,label,fn,disabled=false){const b=document.createElement('butt
 function link(el,label,url){const a=document.createElement('a');a.textContent=label;a.href=url;el.append(a);}
 function randomDie(sides){const max=2**32-(2**32%sides),v=new Uint32Array(1);do{crypto.getRandomValues(v);}while(v[0]>=max);return v[0]%sides+1;}
 export function createPlayDesk({getState,status,transact,navigate}){
- let running=false,last=0,fraction=0,saving=false,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false;
+ let running=false,last=0,fraction=0,saving=false,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false,deskTab='combat';
  function pause(){running=false;last=0;fraction=0;renderClock();}
  function renderClock(){
   const {campaign,busy}=getState();if(!campaign)return;
@@ -67,6 +67,7 @@ export function createPlayDesk({getState,status,transact,navigate}){
    for(const approve of [true,false])button(row,approve?'Aprobar':'Rechazar',()=>{if(confirm(approve?'Aplicar consecuencias?':'Rechazar regla?'))run((db,id,rev)=>commitNarrative(db,id,rev,{type:'approval',id:p.id,approve}));});notices.append(row);
   }
   if(!notices.children.length)text(notices,'Sin avisos pendientes.');
+  const count=clock.pending.length+(c.forjaNarrative?.pending||[]).length;$('playNoticeCount').textContent=count?String(count):'';
   const missions=$('playMissions');missions.replaceChildren();for(const m of sessionMissions(c,scene?.id)){const row=document.createElement('article');link(row,m.title,entityLink(entityRef(c.id,'missions',m.id)));text(row,String(m.status)+(m.pinned?' · Fijada':''),'small');for(const h of m.milestones)text(row,h.title+' · '+h.status,'small');button(row,m.pinned?'Desfijar misión':'Fijar misión',()=>run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'pin',id:m.id,pinned:!m.pinned})));missions.append(row);}if(!missions.children.length)text(missions,'Sin misiones vinculadas.');
   const pinned=new Set(c.session?.pinnedMissionIds||[]),picker=$('playPinSelect'),previous=picker.value;
   picker.replaceChildren(new Option('Seleccionar misión',''));for(const m of c.diary?.missions||[])if(!pinned.has(m.id))picker.add(new Option(m.title||m.id,m.id));if([...picker.options].some(o=>o.value===previous))picker.value=previous;
@@ -92,8 +93,11 @@ export function createPlayDesk({getState,status,transact,navigate}){
   const p={id:crypto.randomUUID(),name:name.trim(),initiative,maxHp,hp:maxHp,condition:'',tokenId:token?.id||null};
   if(combat.active)run((db,id,rev)=>saveCombat(db,id,rev,{type:'add',participant:p}));else{if(draft.length>=200){status('Límite de participantes');return;}draft.push(p);render();}
  }
- function open(){pause();if($('atlasRightBody')?.hidden)$('layerRailToggle').click();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');$('playPanel').scrollIntoView({block:'nearest'});}
- $('playSidebar').onclick=()=>{if($('playPanel').hidden)open();else $('playClose').click();};$('playCombatOpen').onclick=open;
+ function tab(key){deskTab=key;for(const p of document.querySelectorAll('[data-desk-pane]'))p.hidden=p.dataset.deskPane!==key;for(const b of document.querySelectorAll('[data-desk-tab]'))b.setAttribute('aria-pressed',String(b.dataset.deskTab===key));}
+ function open(key=deskTab){pause();if($('atlasRightBody')?.hidden)$('layerRailToggle').click();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');tab(key);$('playPanel').scrollIntoView({block:'nearest'});}
+ for(const b of document.querySelectorAll('[data-desk-tab]'))b.onclick=()=>tab(b.dataset.deskTab);
+ for(const b of document.querySelectorAll('[data-desk-shortcut]'))b.onclick=()=>open(b.dataset.deskShortcut);
+ $('playSidebar').onclick=()=>{if($('playPanel').hidden)open();else $('playClose').click();};$('playCombatOpen').onclick=()=>open('combat');
  $('playClose').onclick=()=>{$('playPanel').hidden=true;$('workspace').dataset.desk='closed';$('playSidebar').setAttribute('aria-expanded','false');};
  $('playFocus').onclick=()=>{const active=document.body.dataset.immersive!=='true';document.body.dataset.immersive=String(active);$('playFocus').setAttribute('aria-pressed',String(active));$('playFocus').textContent=active?'Salir de modo inmersivo':'Modo inmersivo';};
  $('playStart').onclick=()=>{const {campaign,busy}=getState();if(!campaign||busy||saving||campaign.forjaCombat?.active||clockForCampaign(campaign).pending.some(p=>p.blocking))return;running=true;last=performance.now();fraction=0;renderClock();};

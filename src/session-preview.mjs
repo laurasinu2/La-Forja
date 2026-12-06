@@ -341,7 +341,7 @@ $('duplicateScene').onclick=()=>{
  const copyMarkers=confirm('¿Copiar también los marcadores? Aceptar: mapa y marcadores privados con sus fichas vinculadas. Cancelar: solo mapa. No se copian luces, objetos, combate ni niebla explorada.');
  createRecord({type:'duplicateScene',id:crypto.randomUUID(),sourceId:scene.id,name,copyMarkers,markerIds:copyMarkers?(scene.markers||[]).map(()=>crypto.randomUUID()):[]});
 };
-$('openDungeon').onclick=()=>{if(!scene||busy)return;if(!playDesk?.canLeave())return;playDesk?.pause();projection?.beforeScene();location.assign('./forja-dungeon.html?'+new URLSearchParams({campaign:campaign.id,scene:scene.id}));};
+$('openDungeon').onclick=()=>{if(!scene||busy)return;if(!playDesk?.canLeave())return;playDesk?.pause();projection?.beforeScene();location.assign('./forja-dungeon.html?'+new URLSearchParams({campaign:campaign.id,scene:scene.id,mode:developerAtlas?'desarrollador':'partida'}));};
 $('sceneSettings').onsubmit=e=>{
  e.preventDefault();if(!scene||busy)return;
  const patch={};if($('editSceneParent').value!==(scene.parentSceneId||''))patch.parentSceneId=$('editSceneParent').value;

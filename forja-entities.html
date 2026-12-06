@@ -439,5 +439,5 @@ $('archiveCheck').onclick=()=>{
 $('archiveFicha').onclick=()=>{if(!canOrganize()||!selected)return;const item=registry.get(selected);if(!confirm('¿Mover '+item.label+' a la papelera? Se conservarán sus datos, registros internos e imágenes.'))return;const id=$('campaign').value;action(async()=>{await archiveFicha(db,id,snapshot.revision,item.ref);await load(id);$('trashPanel').open=true;setStatus('Ficha en papelera · revisión '+snapshot.revision);});};
 const params=new URLSearchParams(location.search);
 mountLibrary();
-action(async()=>{db=await openForjaDB();await load(params.get('campaign'),params.get('entity'));});
+action(async()=>{db=await openForjaDB();await load(params.get('campaign'),params.get('entity'));if(!library&&params.get('create')==='players'){$('manualKind').value='players';manualOptions();$('manualPanel').open=true;$('manualName').focus();}if(params.get('trash')==='1'){$('trashPanel').open=true;}});
 </script></body></html>

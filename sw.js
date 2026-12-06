@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-atlas-workspace";
+const CACHE = "forja-narrador-candidate-campaign-drawer";
 const ASSETS = [
   "./",
   "./index.html",
@@ -68,6 +68,7 @@ const ASSETS = [
   "./src/trash-model.mjs",
   "./src/trash-service.mjs",
   "./src/forja-theme.mjs",
+  "./src/campaign-drawer.mjs",
   "./src/role-gate.mjs",
   "./src/role-gate.css",
   "./src/forja-ui.css",

@@ -3,7 +3,7 @@ import {openForjaDB,readCandidateProfile} from './forja-db.mjs';
 import {saveDungeon} from './dungeon-service.mjs';
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search),campaignId=query.get('campaign'),sceneId=query.get('scene');
-const back='./forja-session.html?'+new URLSearchParams({campaign:campaignId||'',scene:sceneId||''});
+const back='./forja-session.html?'+new URLSearchParams({campaign:campaignId||'',scene:sceneId||'',...(query.get('mode')==='desarrollador'?{mode:'desarrollador'}:{})});
 $('candidateDungeonBack').href=back;
 let db,revision,draft,dirty=false,saving=false,leaving=false;
 const status=message=>{$('candidateDungeonStatus').firstChild.textContent=message+' ';};
