@@ -228,3 +228,5 @@ Tramas: el clic posterior al gesto de anclaje no vuelve a seleccionar la ficha n
 Se agrupa la biblioteca por tipos y categorías, con jerarquía del Cuaderno, se abren apariciones y planes en modales independientes y se pliegan opciones avanzadas con terminología explicada. Se mantiene el guardado existente. Pendientes los selectores de mapa, hora y calendario. main intacta.
 
 Agendas: selector de escenas en árbol, modal de mapa privado con coordenadas normalizadas por clic y confirmación; al cambiar escena se retira la posición anterior. Horas y minutos por selectores, incluido fin de día 24:00 y duración de día personalizada. No se modifican las operaciones del motor. Pendiente CI.
+
+Agendas: calendario mensual basado en las fechas de campaña originales, rango inclusivo coloreado con dos clics, día individual para planes, eventos existentes y recurrencias visibles. Se reorganizan biblioteca y dos columnas de apariciones/planes. Pruebas de calendario y Chromium añadidas. No se modifica la pantalla principal de calendario todavía. Pendiente CI.
