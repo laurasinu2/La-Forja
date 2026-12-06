@@ -2,18 +2,17 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>La Forja · Reloj de campaña</title>
 <link rel="stylesheet" href="./src/forja-ui.css"><script type="module" src="./src/forja-theme.mjs"></script></head><body data-page="clock"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
-<header><h1>Reloj de campaña</h1><p>Control temporal · <a href="./forja-db-lab.html">Migración</a> · <a href="./forja-entities.html">Entidades</a></p><label>Campaña<select id="campaign"></select></label><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save">Guardar ahora</button><button id="reload">Recargar</button><button id="undo">Deshacer último guardado temporal</button></header>
+<header><h1>Tiempo y calendario</h1><div class="clock-tabs" role="group" aria-label="Vista temporal"><button id="clockViewBtn" aria-pressed="true">◷ Reloj</button><button id="calendarViewBtn" aria-pressed="false">▦ Calendario</button></div><label>Campaña<select id="campaign"></select></label><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save">Guardar</button><button id="reload" title="Actualizar" aria-label="Actualizar">↻</button><button id="undo" title="Deshacer último guardado temporal" aria-label="Deshacer último guardado temporal">↶</button></header>
 <main id="main" hidden>
-<section><p class="muted">Durante un combate, el avance de tiempo está reservado a <a href="./forja-combat.html">Combate</a>. Puedes confirmar avisos del reloj allí.</p><div id="clock"></div><div id="date"></div><div id="bar"><span id="pointer"></span></div><div id="ticks"></div><p id="rhythm"></p>
-<button id="start">Iniciar reloj</button><button id="pause">Pausar</button>
-<label>Actividad<select id="activity"><option value="conversation">Conversación</option><option value="interior">Interior</option><option value="exploration">Exploración exterior</option><option value="travel">Viaje</option><option value="fastTravel">Viaje rápido</option></select></label>
-<div><button data-seconds="900">+15 min</button><button data-seconds="3600">+1 hora / descanso corto</button><button data-seconds="28800">+8 h / descanso largo</button><button id="dawn">Esperar al amanecer</button><button id="dusk">Esperar al anochecer</button><button id="round">Avanzar una ronda (prueba)</button></div>
-<label>Salto personalizado (minutos)<input id="jump" type="number" min="1" max="525600" value="60"></label><button id="jumpBtn">Avanzar tiempo</button><p id="jumpResult"></p><small>El avance automático se pausa si ocultas la pestaña. No se recupera tiempo real transcurrido fuera de la aplicación.</small></section>
-<section><h2>Acontecimientos pendientes</h2><p class="muted">Las reglas vinculadas se evalúan al confirmar el guardado del reloj. Consulta las consecuencias y las aprobaciones en <a href="./forja-narrative.html">Reglas narrativas</a>.</p><div id="pending"></div></section>
-<section><h2>Ajustes de tiempo</h2><form id="settings"><div class="grid" id="speeds"></div><div class="grid"><label>Días por mes<input id="monthDays" type="number" min="1" max="366" required></label><label>Mes inicial (1–12)<input id="startMonth" type="number" min="1" max="12" required></label><label>Hora del amanecer<input id="dawnHour" type="number" min="0" max="23" required></label><label>Hora del anochecer<input id="duskHour" type="number" min="1" max="24" required></label><label>Segundos por ronda<input id="roundSeconds" type="number" min="1" max="600" required></label></div><button>Aplicar ajustes</button></form></section>
-<section><h2>Programación</h2><form id="event"><label>Título<input id="eventTitle" required></label><label>Descripción<textarea id="eventText"></textarea></label><div class="grid"><label>Día de campaña<input id="eventDay" type="number" min="1" required></label><label>Hora<input id="eventHour" type="number" min="0" max="23" required value="12"></label><label>Minuto<input id="eventMinute" type="number" min="0" max="59" required value="0"></label><label>Repetir cada N días (0 = único)<input id="repeat" type="number" min="0" max="1000000" required value="0"></label></div><label><input id="blocking" type="checkbox" style="width:auto;display:inline"> Pausar el reloj al llegar</label><button>Programar</button></form><div id="events"></div></section>
-<section><h2>Calendario anterior</h2><small>Se conservan todos los eventos originales. Los futuros con hora pueden incorporarse explícitamente; no se inventan horarios ni se ejecutan eventos pasados.</small><form id="calendarReminderForm"><h3 id="calendarReminderHeading">Nuevo evento del calendario</h3><label>Título del evento<input id="calendarReminderTitle" maxlength="180" required></label><label>Día de campaña del evento<input id="calendarReminderDay" type="number" min="1" max="100000000" required></label><label>Hora del evento (opcional, HH:MM)<input id="calendarReminderTime" placeholder="14:30" maxlength="5"></label><label>Descripción del evento<textarea id="calendarReminderText" maxlength="12000"></textarea></label><label>Ficha vinculada<select id="calendarReminderEntry" aria-label="Ficha vinculada al evento"></select></label><button id="calendarReminderSave">Guardar evento del calendario</button><button type="button" id="calendarReminderCancel">Cancelar edición</button><p class="muted">Editar una nota del calendario no cambia automáticamente los avisos ya programados en el reloj. Para retirar eventos se usa la papelera.</p></form><div id="legacy"></div><a id="calendarTrashLink" href="./forja-entities.html">Papelera y restauración en Entidades</a></section>
-<section><h2>Historial temporal</h2><div id="log"></div></section></main>
+<div id="clockView"><section class="clock-face-panel"><div id="clock"></div><div id="date"></div><div id="bar" role="slider" tabindex="0" aria-label="Avanzar a una hora de campaña" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="0"><span id="pointer"></span></div><div id="ticks"></div><p id="clockPreview" aria-live="polite"></p>
+<div class="clock-session-actions" hidden><button id="start">Iniciar reloj</button><button id="pause">Pausar</button></div>
+<div class="clock-activity"><span>Actividad</span><select id="activity" hidden><option value="conversation">Conversación</option><option value="interior">Interior</option><option value="exploration">Exploración exterior</option><option value="travel">Viaje</option><option value="fastTravel">Viaje rápido</option></select><div id="activitySwitch" role="group" aria-label="Actividad"></div></div>
+<div class="clock-quick"><button data-seconds="900" title="15 minutos">+15</button><button data-seconds="3600" title="1 hora">+1</button><button data-seconds="14400" title="4 horas">+4</button><button data-seconds="28800" title="8 horas">+8</button><button id="dawn" title="Esperar al amanecer" aria-label="Amanecer">☀↑</button><button id="dusk" title="Esperar al anochecer" aria-label="Anochecer">☾↓</button></div><p id="rhythm"></p><p id="jumpResult" role="status"></p></section>
+<div class="clock-tools"><details id="pendingPanel"><summary id="pendingTitle">Avisos pendientes</summary><div id="pending"></div></details>
+<details><summary>⚙ Ajustes</summary><form id="settings"><div class="grid" id="speeds"></div><div class="grid"><label>Días por mes<input id="monthDays" type="number" min="1" max="366" required></label><label>Mes inicial (1–12)<input id="startMonth" type="number" min="1" max="12" required></label><label>Hora del amanecer<input id="dawnHour" type="number" min="0" max="23" required></label><label>Hora del anochecer<input id="duskHour" type="number" min="1" max="24" required></label><label>Segundos por ronda<input id="roundSeconds" type="number" min="1" max="600" required></label></div><button>Aplicar ajustes</button></form></details>
+<details><summary>＋ Programación</summary><form id="event"><label>Título<input id="eventTitle" required></label><label>Descripción<textarea id="eventText"></textarea></label><div class="grid"><label>Día de campaña<input id="eventDay" type="number" min="1" required></label><label>Hora<input id="eventHour" type="number" min="0" max="23" required value="12"></label><label>Minuto<input id="eventMinute" type="number" min="0" max="59" required value="0"></label><label>Repetir cada N días (0 = único)<input id="repeat" type="number" min="0" max="1000000" required value="0"></label></div><label><input id="blocking" type="checkbox" style="width:auto;display:inline"> Pausar el reloj al llegar</label><button>Programar</button></form><div id="events"></div></details><details><summary>Historial temporal</summary><div id="log"></div></details></div></div>
+<div id="calendarView" hidden><section><h2>Calendario</h2><small>Se conservan todos los eventos originales. Los futuros con hora pueden incorporarse explícitamente; no se inventan horarios ni se ejecutan eventos pasados.</small><form id="calendarReminderForm"><h3 id="calendarReminderHeading">Nuevo evento del calendario</h3><label>Título del evento<input id="calendarReminderTitle" maxlength="180" required></label><label>Día de campaña del evento<input id="calendarReminderDay" type="number" min="1" max="100000000" required></label><label>Hora del evento (opcional, HH:MM)<input id="calendarReminderTime" placeholder="14:30" maxlength="5"></label><label>Descripción del evento<textarea id="calendarReminderText" maxlength="12000"></textarea></label><label>Ficha vinculada<select id="calendarReminderEntry" aria-label="Ficha vinculada al evento"></select></label><button id="calendarReminderSave">Guardar evento del calendario</button><button type="button" id="calendarReminderCancel">Cancelar edición</button><p class="muted">Editar una nota del calendario no cambia automáticamente los avisos ya programados en el reloj. Para retirar eventos se usa la papelera.</p></form><div id="legacy"></div><a id="calendarTrashLink" href="./forja-entities.html">Papelera y restauración en Entidades</a></section>
+</div></main>
 <script type="module">
 import {syncCampaignNavigation} from "./src/forja-theme.mjs";
 
@@ -25,6 +24,20 @@ const $=id=>document.getElementById(id), pad=n=>String(n).padStart(2,'0');
 let db,snapshot,campaign,clock,running=false,dirty=false,saving=false,blocked=false,last=0,fraction=0,lastSaved=0,calendarEdit=null,calendarDirty=false;
 const names={conversation:'Conversación',interior:'Interior',exploration:'Exploración',travel:'Viaje',fastTravel:'Viaje rápido'};
 const status=s=>$('status').textContent=s;
+const sessionMode=new URLSearchParams(location.search).get('mode')==='partida';let scrub=null;
+$('start').parentElement.hidden=!sessionMode;
+function view(calendar){$('clockView').hidden=calendar;$('calendarView').hidden=!calendar;$('clockViewBtn').setAttribute('aria-pressed',String(!calendar));$('calendarViewBtn').setAttribute('aria-pressed',String(calendar));}
+$('clockViewBtn').onclick=()=>view(false);$('calendarViewBtn').onclick=()=>view(true);
+function scrubMinute(e){const r=$('bar').getBoundingClientRect();return Math.max(0,Math.min(clock.settings.hoursPerDay*60-1,Math.round((e.clientX-r.left)/r.width*clock.settings.hoursPerDay*60)));}
+function previewMinute(n){const current=clockDate(clock),now=current.hour*60+current.minute;$('pointer').style.left=n/(clock.settings.hoursPerDay*60)*100+'%';$('clockPreview').textContent=pad(Math.floor(n/60))+':'+pad(n%60)+(n<now?' · día siguiente':'');}
+function commitMinute(n){act(()=>{pause();const day=daySeconds(clock.settings),current=clock.seconds%day,target=n*60,delta=(target-current+day)%day;if(delta)step(delta,'manual');paint(true);});}
+$('bar').onpointerdown=e=>{if(!clock||blocked||saving||campaign.forjaCombat?.active||e.button!==0)return;e.preventDefault();pause();scrub=e.pointerId;$('bar').setPointerCapture(e.pointerId);previewMinute(scrubMinute(e));};
+$('bar').onpointermove=e=>{if(scrub===e.pointerId)previewMinute(scrubMinute(e));};
+$('bar').onpointerup=e=>{if(scrub!==e.pointerId)return;scrub=null;commitMinute(scrubMinute(e));$('clockPreview').textContent='';};
+$('bar').onpointercancel=()=>{scrub=null;$('clockPreview').textContent='';paint();};
+$('bar').onkeydown=e=>{if(!clock||campaign.forjaCombat?.active||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const d=clockDate(clock),n=d.hour*60+d.minute;commitMinute((n+(['ArrowRight','ArrowUp'].includes(e.key)?15:-15)+clock.settings.hoursPerDay*60)%(clock.settings.hoursPerDay*60));};
+for(const [k,label] of Object.entries(names)){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.activity=k;b.onclick=()=>act(()=>{clock=setActivity(clock,k);fraction=0;changed();});$('activitySwitch').append(b);}
+
 function pause(){running=false;fraction=0;last=0;}
 function dateAt(at){const d=clockDate({...clock,seconds:at});return 'Día '+d.day+' · '+pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second);}
 function line(host,txt,label,fn){const a=document.createElement('article');a.append(document.createTextNode(txt));if(fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>act(fn);a.append(b);}host.append(a);}
@@ -47,10 +60,13 @@ function paint(full=false){
  if(!clock)return;const d=clockDate(clock);
  $('clock').textContent=pad(d.hour)+':'+pad(d.minute)+':'+pad(d.second)+(d.night?' ☾':' ☀');
  $('date').textContent='Día '+d.day+' de campaña · '+d.dayOfMonth+'/'+d.month+' · Año '+d.year;
- $('pointer').style.left=(d.fraction*100)+'%';
+ if(scrub===null)$('pointer').style.left=(d.fraction*100)+'%';$('bar').setAttribute('aria-valuemax',String(clock.settings.hoursPerDay*60-1));$('bar').setAttribute('aria-valuenow',String(d.hour*60+d.minute));$('bar').setAttribute('aria-valuetext',pad(d.hour)+':'+pad(d.minute));$('bar').setAttribute('aria-disabled',String(!!campaign.forjaCombat?.active));
  $('bar').style.background='linear-gradient(90deg,#292e59 0%,#292e59 '+clock.settings.dawnHour/clock.settings.hoursPerDay*100+'%,#ebdba6 '+(clock.settings.dawnHour+clock.settings.duskHour)/2/clock.settings.hoursPerDay*100+'%,#d38f73 '+clock.settings.duskHour/clock.settings.hoursPerDay*100+'%,#292e59 100%)';
  $('rhythm').textContent=(running?'En marcha':'Pausado')+' · '+names[clock.activity]+' ×'+clock.settings.speeds[clock.activity]+(dirty?' · Cambios pendientes':' · Guardado');
- $('start').disabled=running||blocked||clock.pending.some(p=>p.blocking)||document.hidden;
+ $('start').disabled=running||blocked||!sessionMode||!!campaign.forjaCombat?.active||clock.pending.some(p=>p.blocking)||document.hidden;
+ for(const b of document.querySelectorAll('[data-seconds],#dawn,#dusk'))b.disabled=!!campaign.forjaCombat?.active||blocked;
+ for(const b of $('activitySwitch').children)b.setAttribute('aria-pressed',String(b.dataset.activity===clock.activity));
+ $('pendingTitle').textContent='Avisos pendientes'+(clock.pending.length?' · '+clock.pending.length:'');if(clock.pending.some(p=>p.blocking))$('pendingPanel').open=true;
  $('save').disabled=saving||!dirty||blocked;
  if(!full)return;
  $('activity').value=clock.activity;
@@ -74,7 +90,7 @@ function paint(full=false){
 function changed(){dirty=true;paint(true);}
 function act(fn){if(!clock||blocked||saving)return;try{fn();}catch(e){pause();paint();status('Error: '+e.message);}}
 function apply(result){clock=result.clock;if(result.stopped)pause();if(result.advanced||result.stopped||result.clock.pending.length)changed();$('jumpResult').textContent=result.remaining?'Avance detenido: quedan '+result.remaining+' segundos de campaña.':'';}
-function step(seconds,reason){apply(advanceClock(clock,seconds,reason));}
+function step(seconds,reason){if(campaign.forjaCombat?.active)throw Error('Durante el combate, avanza las rondas desde Combate.');apply(advanceClock(clock,seconds,reason));}
 function populateSettings(){
  $('speeds').replaceChildren();for(const [key,value] of Object.entries(clock.settings.speeds)){if(!Object.hasOwn(SPEEDS,key))continue;const l=document.createElement('label'),i=document.createElement('input');l.textContent=names[key]+' ×';i.id='speed-'+key;i.type='number';i.min=0;i.max=10000;i.step='any';i.required=true;i.value=value;l.append(i);$('speeds').append(l);}
  $('monthDays').value=clock.settings.daysPerMonth;$('startMonth').value=clock.settings.startMonth+1;$('dawnHour').value=clock.settings.dawnHour;$('duskHour').value=clock.settings.duskHour;$('roundSeconds').value=clock.settings.roundSeconds;
@@ -99,14 +115,14 @@ async function reload(id){if(saving)return;pause();if((dirty||calendarDirty)&&!c
  $('reload').onclick=()=>reload(campaign?.id);
  $('save').onclick=persist;
  $('undo').onclick=async()=>{if(!clock||dirty||calendarDirty||saving||blocked)return;pause();if(!confirm('Deshacer el último guardado temporal de esta campaña?'))return;try{await undoCampaignClock(db,campaign.id,snapshot.revision);await load(campaign.id);}catch(e){status('Error: '+e.message);}};
- $('start').onclick=()=>act(()=>{if(clock.pending.some(p=>p.blocking))return;running=true;last=performance.now();paint();});
+ $('start').onclick=()=>act(()=>{if(!sessionMode||campaign.forjaCombat?.active||clock.pending.some(p=>p.blocking))return;running=true;last=performance.now();paint();});
  $('pause').onclick=()=>{pause();paint();persist();};
  $('activity').onchange=()=>act(()=>{clock=setActivity(clock,$('activity').value);fraction=0;changed();});
  document.querySelectorAll('[data-seconds]').forEach(b=>b.onclick=()=>act(()=>{pause();step(Number(b.dataset.seconds),'manual');}));
- $('jumpBtn').onclick=()=>act(()=>{const n=Number($('jump').value);if(!Number.isSafeInteger(n)||n<1||n>525600)throw Error('Minutos inválidos');pause();step(n*60,'jump');});
- $('dawn').onclick=()=>act(()=>{pause();apply(waitUntil(clock,clock.settings.dawnHour));});
- $('dusk').onclick=()=>act(()=>{pause();apply(waitUntil(clock,clock.settings.duskHour%clock.settings.hoursPerDay));});
- $('round').onclick=()=>act(()=>{pause();apply(advanceRound(clock));});
+
+ $('dawn').onclick=()=>act(()=>{if(campaign.forjaCombat?.active)return;pause();apply(waitUntil(clock,clock.settings.dawnHour));});
+ $('dusk').onclick=()=>act(()=>{if(campaign.forjaCombat?.active)return;pause();apply(waitUntil(clock,clock.settings.duskHour%clock.settings.hoursPerDay));});
+
  $('settings').onsubmit=e=>{e.preventDefault();act(()=>{pause();clock=configureClock(clock,{daysPerMonth:Number($('monthDays').value),startMonth:Number($('startMonth').value)-1,dawnHour:Number($('dawnHour').value),duskHour:Number($('duskHour').value),roundSeconds:Number($('roundSeconds').value),speeds:Object.fromEntries(Object.keys(SPEEDS).map(k=>[k,Number($('speed-'+k).value)]))});changed();});};
  $('calendarReminderForm').oninput=()=>{calendarDirty=true;pause();paint();};
  $('calendarReminderForm').onchange=()=>{calendarDirty=true;pause();paint();};

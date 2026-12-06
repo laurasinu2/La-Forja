@@ -234,3 +234,7 @@ Agendas: calendario mensual basado en las fechas de campaña originales, rango i
 Corrección de arranque: inicializar el selector DOM antes de registrar cancelación de modales (errores de 47672360661 y 47672482069). Se limpia el mensaje de error al reabrir editores y se valida la escena por el motor, evitando controles ocultos inválidos que no pueden recibir foco.
 
 Agendas: abrir automáticamente la rama de la escena seleccionada en el árbol, evitando que el botón de selección quede oculto (47672707732). Se mantiene el plegado manual de las otras ramas.
+
+
+## Revisión visual · Reloj interactivo
+Selector Reloj/Calendario, franja de tiempo por clic y arrastre con avance hacia la próxima hora elegida, sin reescribir el pasado; respeta avisos y bloqueo de combate. Saltos +15 min, +1/+4/+8 horas, amanecer/anochecer, actividad segmentada; inicio y pausa solo en modo partida, sin ronda de prueba. Ajustes, programación, avisos e historial plegados. El calendario conserva su editor anterior en la vista separada hasta el siguiente ajuste de cuadrícula. Se preserva modo partida en enlaces compartidos. Pendiente CI. main intacta.
