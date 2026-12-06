@@ -180,3 +180,7 @@ Se recuperan fórmulas con varios dados, sumas/restas y modificadores, dados de 
 
 ## Bloque 2 · Cierre del generador procedimental
 Se fija el alcance en las 31 plantillas y tres conjuntos existentes. Se corrige el descarte de borradores al cambiar contexto (incluidos conjuntos) y al fallar una generación, se muestran semilla, tema, relaciones propuestas y nombres editados, y se completan las tablas libres de las plantillas base sin alterar restricciones dependientes. La semilla requiere idénticos contexto, tablas y bloqueos; los conjuntos ajustan nombres repetidos. Prueba de matriz de 744 casos (31 plantillas, 12 semillas, con/sin contexto), coherencia de relaciones, personalización, aislamiento, y pruebas Chromium de cancelación y repetición. El texto libre sigue siendo revisable por el DM; no se asignan estadísticas ni se añaden IA o plantillas nuevas. Cierre sujeto a CI; main intacta.
+
+
+## Bloque 3 · Interfaz común
+La ejecución 47645878969 valida el cierre del generador. Cabecera compartida de once páginas privadas con navegación de preparación y partida, tema persistente, acceso por teclado y ajustes de formularios y móvil. Se conservan IDs de controles y lógica de negocio. Funciones locales del bloque 1 validadas; conexión remota no recuperada, no se declara paridad completa. No se toca main, legacy ni se elimina código anterior. Pendiente CI.
