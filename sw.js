@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-agenda-dialogs";
+const CACHE = "forja-narrador-candidate-agenda-pickers";
 const ASSETS = [
   "./",
   "./index.html",
@@ -19,6 +19,7 @@ const ASSETS = [
   "./forja-session.html",
   "./forja.html",
   "./src/agenda-editor.mjs",
+  "./src/agenda-pickers.mjs",
   "./src/agenda-service.mjs",
   "./src/agenda.mjs",
   "./src/atlas-candidate.css",
