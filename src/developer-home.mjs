@@ -7,10 +7,12 @@ let db,snapshot,registry,campaign,busy=false,revision,ready=false;
 function text(host,t,tag='p'){const e=document.createElement(tag);e.textContent=t;host.append(e);return e;}
 function link(host,t,url){const a=document.createElement('a');a.textContent=t;a.href=url;host.append(a);return a;}
 function search(){
- if(!campaign)return;const host=$('devResults');host.replaceChildren();
- const q=$('devSearch').value,k=$('devKind').value;
- const results=searchLibrary(registry,campaign.id,q,k,100);
- $('devCount').textContent=results.length+' resultados'+(results.length===100?' (primeros 100)':'');
+ const host=$('devResults');host.replaceChildren();
+ const q=$('devSearch').value.trim(),k=$('devKind').value;
+ $('devSearchResults').hidden=!campaign||!q;$('devCount').textContent='';
+ if(!campaign||!q)return;
+ const results=searchLibrary(registry,campaign.id,q,k,40);
+ $('devCount').textContent=results.length?(results.length===40?'Primeros 40 resultados · concreta la búsqueda':results.length+' resultados'):'Sin coincidencias';
  for(const e of results){const row=document.createElement('article');link(row,e.label,entityLink(e.ref));text(row,e.kind,'small');host.append(row);}
 }
 function render(){
@@ -20,7 +22,7 @@ function render(){
  $('devActiveLabel').textContent=campaign.id===snapshot.profile.activeCampaignId?'Campaña predeterminada':'No es la campaña predeterminada';
  const o=overview(campaign,registry),stats=$('devStats'),alerts=$('devAlerts');stats.replaceChildren();alerts.replaceChildren();
  for(const kind of ['entries','scenes','characters','creatures','organisations','missions','historyEvents']){
-  const panel=document.createElement('div');panel.className='f-panel';text(panel,String(o.counts[kind]||0),'h2');text(panel,KIND_LABELS[kind],'small');stats.append(panel);}
+  const panel=document.createElement('div');panel.className='dev-stat';text(panel,String(o.counts[kind]||0),'strong');text(panel,KIND_LABELS[kind],'small');stats.append(panel);}
  text(alerts,o.boards+' tableros · '+o.rules+' reglas · '+o.plans+' planes');
  if(o.approvals)link(alerts,o.approvals+' aprobaciones pendientes','./forja-narrative.html');
  if(o.notices)link(alerts,o.notices+' avisos del reloj','./forja-clock.html');
@@ -37,7 +39,7 @@ function controls(){
 async function refresh(preferred){
  db??=await openForjaDB();const old=preferred||$('devSelect').value;ready=false;snapshot=null;campaign=null;revision=await candidateRevision(db);
  if(revision===null){
-  ready=true;syncCampaignNavigation('');$('devSelect').replaceChildren();$('devName').textContent='Tu taller';
+  ready=true;syncCampaignNavigation('');$('devSearch').value='';search();$('devManage').open=true;$('devSelect').replaceChildren();$('devName').textContent='Tu taller';
   $('devStatus').textContent='No hay campaña candidata. Importa una copia o crea una campaña vacía.';link($('devStatus'),' · Importar copia','./forja-db-lab.html');return;
  }
  snapshot=await readCandidateProfile(db);revision=snapshot.revision;registry=buildRegistry(snapshot.profile);ready=true;
@@ -65,4 +67,9 @@ $('devActivate').onclick=()=>{if(campaign)change({type:'activate',campaignId:cam
 $('devUndoManage').onclick=()=>{if(!snapshot||busy||!confirm('¿Deshacer la última operación de gestión de campañas? Solo si sigue siendo la última revisión.'))return;work(async()=>{const r=await undoCampaignManagement(db,revision);await refresh(r.campaignId);$('devStatus').textContent='Deshacer confirmado · revisión '+r.revision;});};
 $('devKind').add(new Option('Todas',''));for(const k of ENTITY_KINDS)$('devKind').add(new Option(KIND_LABELS[k]||k,k));
 $('devSelect').onchange=render;$('devKind').onchange=search;$('devSearch').oninput=search;$('devRefresh').onclick=load;
+function closeSearch(){$('devSearch').value='';$('devKind').value='';search();$('devSearch').focus();}
+$('devSearchClose').onclick=closeSearch;
+$('devSearch').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeSearch();}});
+document.addEventListener('pointerdown',e=>{if(!$('devSearchResults').hidden&&!e.target.closest('.dev-search'))$('devSearchResults').hidden=true;});
+$('devSearch').addEventListener('focus',()=>{if($('devSearch').value.trim())search();});
 await load();

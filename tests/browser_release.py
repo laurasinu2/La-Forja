@@ -733,6 +733,16 @@ try:
         page.goto(base + "index.html")
         page.wait_for_function("document.querySelector('#devName').textContent === 'Prueba sintética'")
         assert page.locator("a[href='./legacy.html']").count() == 1
+        assert page.locator("#devSearchResults").is_hidden()
+        assert page.locator("#devResults article").count()==0
+        page.set_viewport_size({"width":1366,"height":768})
+        assert page.evaluate("document.documentElement.scrollHeight<=innerHeight+2"),"Home requires scroll on a laptop"
+        page.locator("#devSearch").fill("Orden")
+        page.locator("#devSearchResults").wait_for(state="visible")
+        page.locator("#devSearch").fill("")
+        assert page.locator("#devSearchResults").is_hidden()
+        page.set_viewport_size({"width":1280,"height":900})
+        page.locator("#devManage summary").click()
         page.locator("#devCreateName").fill("Campaña adicional")
         page.locator("#devCreate button").click()
         page.wait_for_function("document.querySelector('#devStatus').textContent.startsWith('Guardado confirmado')")

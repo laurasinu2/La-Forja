@@ -198,3 +198,7 @@ La ejecución 47647318217 valida los cambios de interfaz, incluidos Mazmorras y 
 
 ## Revisión visual solicitada · Entrada y modos
 Se recupera la pantalla DM/Jugador inspirada en main, contraseña de bloqueo local de navegador con PBKDF2, recordar dispositivo y salir. Si el primer acceso se hace con campaña predeterminada candidata con auth, se verifica su contraseña antigua SHA-256 antes de configurar el bloqueo local. No se modifican auth ni datos de campaña; en instalación vacía se crea una contraseña de dispositivo. El bloqueo es solo de interfaz, no cifrado ni autenticación remota. Jugador no carga el módulo DM. Selector DM Desarrollador/DM Partida conserva contexto. Pruebas actualizadas con acceso real. No se amplía offline. main intacta.
+
+
+## Revisión visual solicitada · Inicio compacto
+Resumen en una franja de métricas, herramientas compactas en cuadrícula de cinco columnas en portátil, gestión y recuperación plegables, buscador sin resultados hasta introducir texto, resultados superpuestos acotados a 40 y cerrables. Se conservan las operaciones de campaña y todos los accesos existentes; la separación Cuaderno/Mundo y el Atlas de desarrollo se abordarán en su rediseño específico. Prueba Chromium de ausencia de resultados iniciales y altura 1366×768. main intacta.
