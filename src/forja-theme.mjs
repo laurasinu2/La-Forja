@@ -6,7 +6,7 @@ let theme='dark';
 try{if(localStorage.getItem(key)==='light')theme='light';}catch{}
 const page=location.pathname.split('/').pop()||'index.html';
 const devRoutes=[['index.html','Inicio'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-session.html','Atlas'],['forja-history.html','Historia'],['forja-boards.html','Tramas'],['forja-agenda.html','Agendas'],['forja-clock.html','Tiempo y calendario'],['forja-narrative.html','Reglas'],['forja-generator.html','Generador'],['forja-db-lab.html','Datos y copias']];
-const sessionRoutes=[['forja-session.html','Atlas'],['forja-combat.html','Combate'],['forja-clock.html','Tiempo y calendario'],['forja-agenda.html','Agendas'],['forja-entities.html','Fichas']];
+const sessionRoutes=[['forja-session.html','Atlas'],['forja-combat.html','Combate'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-clock.html','Tiempo y calendario'],['forja-agenda.html','Agendas'],['forja-entities.html','Fichas']];
 const routes=new Set([...devRoutes,...sessionRoutes].map(([file])=>file));
 const session=(page==='forja-session.html'&&new URLSearchParams(location.search).get('mode')!=='desarrollador')||page==='forja-combat.html'||new URLSearchParams(location.search).get('mode')==='partida'&&['forja-clock.html','forja-agenda.html','forja-entities.html'].includes(page);
 function make(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
@@ -18,7 +18,7 @@ if(shell){
  const modes=make('div','f-modes');const mode=make('select');mode.id='dmMode';mode.setAttribute('aria-label','Modo de DM');mode.add(new Option('DM Desarrollador','index.html'));mode.add(new Option('DM Partida','forja-session.html'));mode.value=session?'forja-session.html':'index.html';mode.onchange=()=>location.assign(modeTargets.get(mode.value)||('./'+mode.value));modes.append(mode);inner.append(modes);
  const b=make('button','f-theme','Tema claro');b.type='button';b.setAttribute('data-forja-theme-toggle','');inner.append(b);const exit=make('button','f-theme','Salir');exit.type='button';exit.id='dmExit';exit.title='Salir';exit.setAttribute('aria-label','Salir');exit.textContent='↪';exit.onclick=lockDM;inner.append(exit);drawer=mountCampaignDrawer({session,lockDM});inner.insertBefore(drawer.trigger,b);
  const nav=make('nav','f-nav');nav.setAttribute('aria-label',session?'Herramientas de partida':'Herramientas de desarrollo');
- for(const [file,label,library] of session?sessionRoutes:devRoutes){const a=anchor(file,label,page===file&&(!library||new URLSearchParams(location.search).get('library')===library));if(library){a.dataset.library=library;a.href='./'+file+'?library='+library;}if(!session&&file==='forja-session.html')a.dataset.devAtlas='true';nav.append(a);}
+ for(const [file,label,library] of session?sessionRoutes:devRoutes){const a=anchor(file,label,page===file&&(file!=='forja-entities.html'||(new URLSearchParams(location.search).get('library')||'')===(library||'')));if(library){a.dataset.library=library;a.href='./'+file+'?library='+library;}if(!session&&file==='forja-session.html')a.dataset.devAtlas='true';nav.append(a);}
  const notice=make('p','f-notice',session?'Área privada del DM. Abre la pantalla del jugador desde la proyección autorizada.':'Entorno candidato · Usa una copia de seguridad. La instalación original no se modifica.');
  const scope=make('span','f-scope');scope.id='forjaScope';notice.append(scope);
  inner.insertBefore(nav,modes);shell.replaceChildren(inner,notice);
@@ -33,14 +33,16 @@ function apply(){
 apply();
 button?.addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';try{localStorage.setItem(key,theme);}catch{}apply();});
 window.addEventListener('storage',e=>{if(e.key===key){theme=e.newValue==='light'?'light':'dark';apply();}});
-const baseLinks=new WeakMap();
+const baseLinks=new WeakMap(),incoming=new URLSearchParams(location.search);let navigationCampaign=incoming.get('campaign')||'',navigationScene=incoming.get('scene')||'';
 export function syncCampaignNavigation(campaignId,label='',sceneId=''){
+ if(navigationCampaign!==campaignId){navigationCampaign=campaignId;navigationScene='';}
+ if(sceneId)navigationScene=sceneId;else if(session)sceneId=navigationScene;
  for(const file of ['index.html','forja-session.html']){const p=new URLSearchParams();if(campaignId)p.set('campaign',campaignId);if(file==='forja-session.html'&&sceneId)p.set('scene',sceneId);modeTargets.set(file,'./'+file+(p.size?'?'+p:''));}
  drawer?.setScope(campaignId,sceneId);
  const scope=document.getElementById('forjaScope');if(scope)scope.textContent=campaignId?' · Campaña: '+(label||campaignId):'';
  for(const a of document.querySelectorAll('a[href]')){if(a.closest('#campaignDrawer'))continue;
   if(a.dataset.devAtlas){const p=new URLSearchParams({mode:'desarrollador'});if(campaignId)p.set('campaign',campaignId);if(sceneId)p.set('scene',sceneId);a.href='./forja-session.html?'+p;continue;}
-  if(a.dataset.library){const p=new URLSearchParams({library:a.dataset.library});if(campaignId)p.set('campaign',campaignId);a.href='./forja-entities.html?'+p;continue;}
+  if(a.dataset.library){const p=new URLSearchParams({library:a.dataset.library});if(campaignId)p.set('campaign',campaignId);if(session){p.set('mode','partida');if(sceneId)p.set('scene',sceneId);}a.href='./forja-entities.html?'+p;continue;}
   let file=baseLinks.get(a);
   if(!file){
    const raw=a.getAttribute('href'),match=/^\.\/(index|forja(?:-[a-z-]+)?)\.html$/.exec(raw||'');
@@ -51,7 +53,7 @@ export function syncCampaignNavigation(campaignId,label='',sceneId=''){
   }
   const params=new URLSearchParams();if(campaignId)params.set('campaign',campaignId);
   if(campaignId&&sceneId&&['forja-session.html','forja-combat.html'].includes(file))params.set('scene',sceneId);
-  if(session&&['forja-clock.html','forja-agenda.html','forja-entities.html'].includes(file))params.set('mode','partida');if(!session&&file==='forja-session.html')params.set('mode','desarrollador');
+  if(session&&['forja-clock.html','forja-agenda.html','forja-entities.html'].includes(file)){params.set('mode','partida');if(sceneId)params.set('scene',sceneId);}if(!session&&file==='forja-session.html')params.set('mode','desarrollador');
   a.href='./'+file+(params.size?'?'+params:'');
  }
 }

@@ -20,9 +20,11 @@ export function createPlayDesk({getState,status,transact,navigate}){
   if(combat||blocked)running=false;
   $('session-time').textContent='Día '+d.day+' · '+[d.hour,d.minute,d.second].map(v=>String(v).padStart(2,'0')).join(':')+(d.night?' ☾':' ☀');
   $('time-pointer').style.left=d.fraction*100+'%';$('playActivity').value=c.activity;
-  $('playClockState').textContent=(combat?'Combate':blocked?'Aviso bloqueante':running?'En marcha · guardado por intervalos':'Pausado')+' · ×'+c.settings.speeds[c.activity];
+  $('playClockState').textContent=(combat?'Combate':blocked?'Aviso bloqueante':running?'En marcha':'Pausado')+' · ×'+c.settings.speeds[c.activity];
+  const summary=$('playTurnSummary'),b=sessionCombat(c,getState().scene?.id);summary.hidden=!combat;summary.textContent=combat?'Ronda '+b.round+' · '+(b.participants.find(p=>p.id===b.currentId)?.name||'Turno'):'';
+  $('playNextTurn').hidden=!combat;$('playNextTurn').disabled=!b.here||blocked||busy||saving;$('playNextTurn').textContent=b.remaining?'Continuar ronda':'Terminar turno';
   $('playStart').disabled=running||combat||blocked||busy||saving||document.hidden;$('playPause').disabled=!running;
-  for(const id of ['play15','playHour','playRest','playActivity'])$(id).disabled=combat||busy||saving||(id!=='playActivity'&&blocked);
+  for(const id of ['play15','playHour','playFour','playRest','playDawn','playDusk','playActivity'])$(id).disabled=combat||busy||saving||(id!=='playActivity'&&blocked);
  }
  async function run(fn,auto=false){
   if(saving||getState().busy||!getState().campaign)return false;
@@ -68,7 +70,7 @@ export function createPlayDesk({getState,status,transact,navigate}){
   }
   if(!notices.children.length)text(notices,'Sin avisos pendientes.');
   const count=clock.pending.length+(c.forjaNarrative?.pending||[]).length;$('playNoticeCount').textContent=count?String(count):'';
-  const missions=$('playMissions');missions.replaceChildren();for(const m of sessionMissions(c,scene?.id)){const row=document.createElement('article');link(row,m.title,entityLink(entityRef(c.id,'missions',m.id)));text(row,String(m.status)+(m.pinned?' · Fijada':''),'small');for(const h of m.milestones)text(row,h.title+' · '+h.status,'small');button(row,m.pinned?'Desfijar misión':'Fijar misión',()=>run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'pin',id:m.id,pinned:!m.pinned})));missions.append(row);}if(!missions.children.length)text(missions,'Sin misiones vinculadas.');
+  const missions=$('playMissions');missions.replaceChildren();for(const m of sessionMissions(c,scene?.id)){const row=document.createElement('article');link(row,m.title,entityLink(entityRef(c.id,'missions',m.id))+'&'+new URLSearchParams({mode:'partida',scene:scene?.id||''}));text(row,String(m.status)+(m.pinned?' · Fijada':''),'small');for(const h of m.milestones)text(row,h.title+' · '+h.status,'small');button(row,m.pinned?'Desfijar misión':'Fijar misión',()=>run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'pin',id:m.id,pinned:!m.pinned})));missions.append(row);}if(!missions.children.length)text(missions,'Sin misiones vinculadas.');
   const pinned=new Set(c.session?.pinnedMissionIds||[]),picker=$('playPinSelect'),previous=picker.value;
   picker.replaceChildren(new Option('Seleccionar misión',''));for(const m of c.diary?.missions||[])if(!pinned.has(m.id))picker.add(new Option(m.title||m.id,m.id));if([...picker.options].some(o=>o.value===previous))picker.value=previous;
   $('playPinAdd').disabled=!picker.value;renderNote(c);
@@ -103,7 +105,9 @@ export function createPlayDesk({getState,status,transact,navigate}){
  $('playStart').onclick=()=>{const {campaign,busy}=getState();if(!campaign||busy||saving||campaign.forjaCombat?.active||clockForCampaign(campaign).pending.some(p=>p.blocking))return;running=true;last=performance.now();fraction=0;renderClock();};
  $('playPause').onclick=pause;
  $('playActivity').onchange=()=>clockOp({type:'activity',activity:$('playActivity').value});
- for(const [id,seconds] of [['play15',900],['playHour',3600],['playRest',28800]])$(id).onclick=()=>clockOp({type:'advance',seconds});
+ for(const [id,seconds] of [['play15',900],['playHour',3600],['playFour',14400],['playRest',28800]])$(id).onclick=()=>clockOp({type:'advance',seconds});
+ $('playDawn').onclick=()=>clockOp({type:'wait',target:'dawn'});$('playDusk').onclick=()=>clockOp({type:'wait',target:'dusk'});
+ $('playNextTurn').onclick=()=>{const {campaign,scene}=getState();if(!campaign||!sessionCombat(campaign,scene?.id).here)return;run((db,id,rev)=>saveCombat(db,id,rev,{type:'next'}));};
  $('playPinSelect').onchange=()=>{$('playPinAdd').disabled=!$('playPinSelect').value;};
  $('playPinAdd').onclick=()=>{const id=$('playPinSelect').value;if(id)run((db,cid,rev)=>saveSessionDetails(db,cid,rev,{type:'pin',id,pinned:true}));};
  $('playNote').oninput=()=>{pause();noteDirty=$('playNote').value!==noteBase;renderNote(getState().campaign);};

@@ -75,14 +75,14 @@ function select(m){
   button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
   markerEditForm(actions,m);
   const markerEntity=document.createElement('a');markerEntity.textContent='Gestionar ficha del marcador y papelera';
-  markerEntity.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markers',owner:scene.id,id:m.id})});actions.append(markerEntity);
+  markerEntity.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markers',owner:scene.id,id:m.id}),...(developerAtlas?{}:{mode:'partida',scene:scene.id})});actions.append(markerEntity);
   if(canCreateMarkerSheet(m))button(actions,'Crear ficha interna',()=>{
    const name=prompt('Nombre de la nueva ficha interna',m.name||'Ficha');if(!name?.trim())return;
    createRecord({type:'createMarkerSheet',id:crypto.randomUUID(),sceneId:scene.id,markerId:m.id,name});
   });
   if(m.internalSheetId&&(campaign.atlas?.markerSheets||[]).some(s=>s.id===m.internalSheetId)){
    const a=document.createElement('a');a.textContent='Editar ficha interna en Entidades';
-   a.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markerSheets',owner:'',id:m.internalSheetId})});
+   a.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markerSheets',owner:'',id:m.internalSheetId}),...(developerAtlas?{}:{mode:'partida',scene:scene.id})});
    actions.append(a);
   }
   button(actions,'Duplicar marcador',()=>{const name=prompt('Nombre de la copia',(m.name||'Marcador')+' (copia)');if(!name?.trim())return;beginPlace({type:'duplicateMarker',id:crypto.randomUUID(),sourceId:m.id,sceneId:scene.id,name},'colocar copia privada');});
@@ -311,7 +311,7 @@ function loadAuthor(){
  if(!events.some(e=>e.id===eventId))events.push({id:eventId,name:'Referencia anterior · '+eventId});
  options($('editSceneParent'),parents,parentId,s=>s.name||s.id);options($('editSceneRequirement'),events,eventId,e=>e.name||e.id);
  $('editSceneParent').disabled=!scene;$('editSceneRequirement').disabled=!scene;$('sceneSettings').inert=!scene;
- $('sceneEntityLink').hidden=!scene;if(scene)$('sceneEntityLink').href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'scenes',owner:'',id:scene.id})});
+ $('sceneEntityLink').hidden=!scene;if(scene)$('sceneEntityLink').href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'scenes',owner:'',id:scene.id}),...(developerAtlas?{}:{mode:'partida',scene:scene.id})});
  $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('openDungeon').disabled=!scene||(!scene.mapProject&&scene.sourceType!=='dungeon'&&!!scene.imageId)||!!scene.rotationQuarterTurns;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
  for(const id of ['newSceneParent','newMarkerTarget','newMarkerEntry'])$(id).disabled=false;
 }

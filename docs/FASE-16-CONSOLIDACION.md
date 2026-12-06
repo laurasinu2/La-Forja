@@ -264,3 +264,7 @@ Datos y copias validado por ejecución 47689072991. Se recupera la distribución
 
 ## Revisión visual · Barra lateral y accesos rápidos
 Atlas validado en 47711397871. Se recupera el panel lateral de campaña accesible desde la cabecera común, con accesos rápidos, jugadores de la campaña seleccionada, creación/edición mediante fichas existentes, datos/copias, papelera y salida. Lectura local al abrir, sin publicación de datos ni acciones destructivas nuevas. La Mesa de partida separa combate, avisos, misiones, notas y dados en pestañas; accesos directos en Atlas y contador de avisos. Se conserva modo Desarrollador al volver de Mazmorras. Se mantienen los motores existentes. No se recuperan todavía los controles originales de cambio de contraseña, sincronización de carpeta o Wi-Fi: no se presenta la proyección local como acceso remoto. Pruebas Chromium añadidas, pendiente CI. main intacta.
+
+
+## Revisión visual · DM Partida
+Barra lateral validada en 47713282471. Navegación de partida con Cuaderno/Mundo y conservación de campaña, modo y escena a través de herramientas compartidas. En Atlas, saltos +15/+1/+4/+8 y amanecer/anochecer mediante motor existente; indicador del turno y acción de avanzar turno solo durante combate activo. Combate con lista de participantes, turno destacado, formulario lateral e historial plegado. Las fichas vinculadas desde Atlas y Mesa conservan modo partida. No se altera la proyección autorizada ni la lógica de combatientes. Prueba Chromium de navegación, retorno de escena y preparación; pendiente CI. main intacta.

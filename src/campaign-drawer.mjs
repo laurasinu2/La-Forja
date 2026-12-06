@@ -15,7 +15,7 @@ export function mountCampaignDrawer({session,lockDM}){
  function url(file,id,extra={}){const p=new URLSearchParams(extra);if(id)p.set('campaign',id);return './'+file+(p.size?'?'+p:'');}
  function shortcut(host,label,file,id,extra={}){const a=element('a',label);a.className='drawer-link';a.href=url(file,id,extra);a.dataset.drawerLink='true';host.append(a);return a;}
  function drawLinks(id){
-  links.replaceChildren();rLinks.replaceChildren();const mode=session?{mode:'partida'}:{};
+  links.replaceChildren();rLinks.replaceChildren();const mode=session?{mode:'partida',...(scene?{scene}:{})}:{};
   shortcut(links,'⌂ Inicio','index.html',id);
   shortcut(links,'⌖ Atlas','forja-session.html',id,{mode:session?'partida':'desarrollador',...(scene?{scene}:{})});
   shortcut(links,'☷ Cuaderno','forja-entities.html',id,{library:'notebook',...mode});
@@ -35,7 +35,7 @@ export function mountCampaignDrawer({session,lockDM}){
    const c=profile.campaigns.find(c=>c.id===scope)||profile.campaigns.find(c=>c.id===profile.activeCampaignId);if(!c){name.textContent='Sin campaña seleccionada';list.replaceChildren();drawLinks('');return;}
    name.textContent=c.campaignName||c.id;drawLinks(c.id);list.replaceChildren();
    const players=Array.isArray(c.players)?c.players:[];
-   for(const p of players){if(typeof p.id!=='string')continue;const a=element('a');a.className='drawer-player';a.href=url('forja-entities.html',c.id,{entity:entityKey({campaignId:c.id,kind:'players',owner:'',id:p.id}),...(session?{mode:'partida'}:{})});
+   for(const p of players){if(typeof p.id!=='string')continue;const a=element('a');a.className='drawer-player';a.href=url('forja-entities.html',c.id,{entity:entityKey({campaignId:c.id,kind:'players',owner:'',id:p.id}),...(session?{mode:'partida',...(scene?{scene}:{})}:{})});
     const icon=element('span','♟'),info=element('span'),label=element('strong',p.name||p.id);icon.className='drawer-player-icon';icon.setAttribute('aria-hidden','true');info.append(label);if(typeof p.role==='string'&&p.role)info.append(element('small',p.role));a.append(icon,info,element('span','›'));list.append(a);
    }if(!list.children.length)list.append(element('p','No hay jugadores registrados.'));
   }catch(e){if(stamp===generation&&d.open){name.textContent='No se pudo leer la campaña';list.replaceChildren(element('p',e.message));add.hidden=true;}}finally{db?.close();}

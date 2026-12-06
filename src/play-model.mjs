@@ -1,5 +1,5 @@
 /* Session summaries and quick actions. All selectors are DM-private. */
-import {clockForCampaign,advanceClock,setActivity} from './campaign-clock.mjs';
+import {clockForCampaign,advanceClock,setActivity,waitUntil} from './campaign-clock.mjs';
 import {combatFor,ordered} from './combat.mjs';
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 export function sessionMissions(c,sceneId){
@@ -15,6 +15,7 @@ export function sessionClock(c,op){
  const clock=clockForCampaign(c);
  if(op.type==='activity'){check(!c.forjaCombat?.active,'Combate activo');return setActivity(clock,op.activity);}
  if(op.type==='advance'){check(!c.forjaCombat?.active,'Combate activo: termina turnos');check(Number.isSafeInteger(op.seconds)&&op.seconds>=0,'Invalid advance');return advanceClock(clock,op.seconds,op.reason||'manual').clock;}
+ if(op.type==='wait'){check(!c.forjaCombat?.active,'Combate activo: termina turnos');check(['dawn','dusk'].includes(op.target),'Hora no válida');return waitUntil(clock,op.target==='dawn'?clock.settings.dawnHour:clock.settings.duskHour%clock.settings.hoursPerDay).clock;}
  throw Error('Unknown clock action');
 }
 export function diceResult(count,sides,modifier,random){

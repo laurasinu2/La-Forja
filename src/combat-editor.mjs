@@ -20,8 +20,8 @@ function render(){
  $('start').disabled=busy||b.active||!draft.length||!$('scene').value;$('next').disabled=busy||!b.active||clock.pending.some(p=>p.blocking);$('next').textContent=b.remaining?'Continuar ronda':'Terminar turno';$('finish').disabled=busy||!b.active||!!b.remaining;
  $('campaign').disabled=busy;$('scene').disabled=busy||b.active;
  $('token').replaceChildren();opt($('token'),'','Sin ficha móvil');for(const t of tokens())if(!used.has(t.id))opt($('token'),t.id,t.name);
- const host=$('participants');host.replaceChildren();
- for(const p of participants){const row=document.createElement('article');text(row,(p.id===b.currentId?'▶ ':'')+p.name+' · Iniciativa '+p.initiative+' · PV '+p.hp+'/'+p.maxHp+(p.condition?' · '+p.condition:'')+(b.active&&p.joinsRound>b.round?' · Entra próxima ronda':''));
+ const host=$('participants');host.replaceChildren();$('form').querySelector('button').textContent=b.active?'Añadir refuerzo':'Añadir participante';
+ for(const p of participants){const row=document.createElement('article');row.className='combat-participant';if(p.id===b.currentId)row.classList.add('current');const stats=document.createElement('div');stats.className='combat-participant-info';row.append(stats);text(stats,(p.id===b.currentId?'▶ ':'')+p.name+' · Iniciativa '+p.initiative+' · PV '+p.hp+'/'+p.maxHp+(p.condition?' · '+p.condition:'')+(b.active&&p.joinsRound>b.round?' · Entra próxima ronda':''));
  if(b.active){button(row,'Editar PV / estado',()=>{const hp=prompt('PV actuales',String(p.hp));if(hp===null)return;const condition=prompt('Estado',p.condition);if(condition===null)return;if(!hp.trim()||!Number.isInteger(Number(hp))){status('PV inválidos');return;}operate({type:'update',id:p.id,hp:Number(hp),condition});});button(row,'Retirar',()=>{if(confirm('Retirar participante?'))operate({type:'remove',id:p.id});},p.id===b.currentId||!!b.remaining);}
  else button(row,'Quitar',()=>{draft=draft.filter(x=>x.id!==p.id);render();});host.append(row);}
  const pending=$('pending');pending.replaceChildren();for(const p of clock.pending.filter(p=>p.blocking)){text(pending,p.title+' · '+p.description);button(pending,'Confirmar aviso del reloj',()=>locked(async()=>{await saveClock(db,c.id,snapshot.revision,acknowledge(clock,p.key));await load(c.id,$('scene').value); }));}
@@ -32,12 +32,12 @@ async function load(id,sceneId){
  $('campaign').replaceChildren();for(const x of snapshot.profile.campaigns)opt($('campaign'),x.id,x.campaignName||x.id);$('campaign').value=c.id;
  $('scene').replaceChildren();for(const s of c.atlas?.scenes||[])opt($('scene'),s.id,s.name||s.id);
  const chosen=b.active?b.sceneId:sceneId||c.atlas?.currentSceneId;if([...$('scene').options].some(o=>o.value===chosen))$('scene').value=chosen;
- syncCampaignNavigation(c.id,c.campaignName,$('scene').value);render();status('Revisión '+snapshot.revision);
+ $('scene').dataset.previous=$('scene').value;syncCampaignNavigation(c.id,c.campaignName,$('scene').value);render();status('Revisión '+snapshot.revision);
 }
 async function locked(fn){if(busy)return;busy=true;$('form').inert=true;try{await fn();}catch(e){status('Error: '+e.message);}finally{busy=false;$('form').inert=false;render();}}
 async function operate(op){if(!c)return;await locked(async()=>{const rev=await saveCombat(db,c.id,snapshot.revision,op);if(op.type==='start')draft=[];await load(c.id,$('scene').value);status('Guardado confirmado · revisión '+rev);});}
 $('campaign').onchange=()=>{if(draft.length&&!confirm('Descartar participantes sin guardar?')){$('campaign').value=c.id;return;}draft=[];locked(()=>load($('campaign').value));};
-$('scene').onchange=()=>{draft=[];syncCampaignNavigation(c.id,c.campaignName,$('scene').value);render();};
+$('scene').onfocus=()=>{$('scene').dataset.previous=$('scene').value;};$('scene').onchange=()=>{if(draft.length&&!confirm('¿Descartar participantes sin guardar?')){$('scene').value=$('scene').dataset.previous;return;}draft=[];$('scene').dataset.previous=$('scene').value;syncCampaignNavigation(c.id,c.campaignName,$('scene').value);render();};
 $('token').onchange=()=>{const t=tokens().find(t=>t.id===$('token').value);if(t)$('name').value=t.name;};
 $('form').onsubmit=e=>{e.preventDefault();if(!c||busy)return;const p={id:crypto.randomUUID(),name:$('name').value.trim(),initiative:Number($('initiative').value),maxHp:Number($('maxHp').value),hp:Number($('maxHp').value),tokenId:$('token').value||null,condition:''};if(!p.name)return;if(b.active)operate({type:'add',participant:p});else{draft.push(p);render();}$('name').value='';};
 $('start').onclick=()=>operate({type:'start',sceneId:$('scene').value,participants:draft});
