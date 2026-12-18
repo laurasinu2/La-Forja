@@ -1,6 +1,7 @@
 /* Manual creation and organization, without copying runtime links. */
 import {buildRegistry,entityRef,entityKey} from './entities.mjs';
 import {legacyExtensions,validateCampaignDocument} from './entity-service.mjs';
+import {patchFicha} from './ficha-model.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 export const NOTEBOOK_TYPES={
  locations:['world','country','region','settlement','building','shop','castle','route','water','landmark','dungeon','other','information','scene'],
@@ -66,6 +67,7 @@ export function planManualFicha(profile,campaignId,op,now){
   value={id:op.id,kind:op.kind==='characters'?'character':'creature',name:name(op.name),imageId:'',type:'',categoryId,tags:'',description:'',disposition:'neutral',communication:'',personality:{traits:[],fullEnabled:false},stats:stats(),modifiers:'',abilities:'',combatStyle:'',nonAggression:'',actions:'',reactions:'',notes:'',loot:[],createdAt:now,updatedAt:now};
   if(source){Object.assign(value,pick(source,['imageId','type','tags','description','disposition','communication','personality','stats','modifiers','abilities','combatStyle','nonAggression','actions','reactions','notes']));value.loot=copyRows(source.loot,op.id,'loot');}
  }
+ if(op.patch!==undefined){check(!source&&['creatures','characters','organisations','creatureCategories'].includes(op.kind),'Invalid initial world ficha');const initialPatch={...op.patch};delete initialPatch.name;value=patchFicha(op.kind,value,initialPatch,now);}
  list.push(value);const ref=entityRef(campaignId,op.kind,op.id);
  if(op.kind==='entries')syncHierarchy(next,c,ref);
  return {profile:next,ref};
