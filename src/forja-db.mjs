@@ -389,7 +389,7 @@ export async function writeBoards(db,campaignId,expectedRevision,document,entiti
   const value={...before.value,forjaBoards:boards};
   if(links!==null)value.forjaEntities=links;
   const revision=head.revision+1;campaigns.put({...before,value});
-  history.add({revision,kind:'boards',campaignId,before,at:Date.now()});meta.put({...head,revision});return revision;
+  history.add({revision,kind:'boards',campaignId,before,at:Date.now()});meta.put({...head,revision});meta.put({key:'boardsBackupPending',revision,changedAt:Date.now()});return revision;
  });
 }
 export async function undoBoards(db,campaignId,expectedRevision){
@@ -397,7 +397,7 @@ export async function undoBoards(db,campaignId,expectedRevision){
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const last=await req(history.get(head.revision));insist(last?.kind==='boards'&&last.campaignId===campaignId,'No latest board edit for this campaign');
-  const revision=head.revision+1;tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoBoards',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
+  const revision=head.revision+1;tx.objectStore('campaigns').put(last.before);history.add({revision,kind:'undoBoards',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});meta.put({key:'boardsBackupPending',revision,changedAt:Date.now()});return revision;
  });
 }
 
@@ -707,4 +707,17 @@ export async function writeTrash(db,campaignId,revision,op,now){
   const nextRevision=revision+1;history.add({revision:nextRevision,kind:op.action==='archive'?'trashArchive':'trashRestore',campaignId,before,beforeRecords:[...changed,...removed],addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision:nextRevision});
   return {revision:nextRevision,ref:planned.ref,trashId:planned.trashId};
  });
+}
+
+/* Cloud-folder backup metadata is independent of the campaign and exported profile. */
+export async function readBoardsBackup(db){
+ return run(db,['meta'],'readonly',async tx=>{const s=tx.objectStore('meta');return {pending:await req(s.get('boardsBackupPending')),config:await req(s.get('boardsBackupConfig'))};});
+}
+export async function configureBoardsBackup(db,handle){
+ return run(db,['meta'],'readwrite',async tx=>{const s=tx.objectStore('meta'),head=await req(s.get('head'));if(!handle){s.delete('boardsBackupConfig');return;}
+ const old=await req(s.get('boardsBackupConfig'));const config={key:'boardsBackupConfig',handle,filename:old?.filename||('La-Forja-candidata-'+crypto.randomUUID()+'.zip'),lastRevision:null,lastAt:null};s.put(config);if(head)s.put({key:'boardsBackupPending',revision:head.revision,changedAt:Date.now()});return config;});
+}
+export async function finishBoardsBackup(db,filename,revision){
+ return run(db,['meta'],'readwrite',async tx=>{const s=tx.objectStore('meta'),config=await req(s.get('boardsBackupConfig')),pending=await req(s.get('boardsBackupPending'));if(config?.filename!==filename)return;
+ s.put({...config,lastRevision:revision,lastAt:Date.now()});if(pending?.revision===revision)s.delete('boardsBackupPending');});
 }
