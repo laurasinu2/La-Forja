@@ -5,8 +5,8 @@ const key='forja-candidate-theme-v1';
 let theme='dark';
 try{if(localStorage.getItem(key)==='light')theme='light';}catch{}
 const page=location.pathname.split('/').pop()||'index.html';
-const devRoutes=[['index.html','Inicio'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-session.html','Atlas'],['forja-history.html','Historia'],['forja-boards.html','Tramas'],['forja-agenda.html','Agendas'],['forja-clock.html','Tiempo y calendario'],['forja-narrative.html','Reglas'],['forja-generator.html','Generador'],['forja-db-lab.html','Datos y copias']];
-const sessionRoutes=[['forja-session.html','Atlas'],['forja-combat.html','Combate'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-clock.html','Tiempo y calendario'],['forja-agenda.html','Agendas'],['forja-entities.html','Fichas']];
+const devRoutes=[['index.html','Inicio'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-session.html','Atlas'],['forja-history.html','Historia'],['forja-entities.html','Misiones','missions'],['forja-boards.html','Tramas'],['forja-agenda.html','Agendas'],['forja-clock.html','Tiempo y calendario'],['forja-narrative.html','Reglas'],['forja-generator.html','Generador'],['forja-db-lab.html','Datos y copias']];
+const sessionRoutes=[['forja-session.html','Atlas'],['forja-combat.html','Combate'],['forja-entities.html','Misiones','missions'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-clock.html','Tiempo y calendario'],['forja-agenda.html','Agendas'],['forja-entities.html','Fichas']];
 const routes=new Set([...devRoutes,...sessionRoutes].map(([file])=>file));
 const session=(page==='forja-session.html'&&new URLSearchParams(location.search).get('mode')!=='desarrollador')||page==='forja-combat.html'||new URLSearchParams(location.search).get('mode')==='partida'&&['forja-clock.html','forja-agenda.html','forja-entities.html'].includes(page);
 function make(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
