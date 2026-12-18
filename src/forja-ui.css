@@ -341,3 +341,86 @@ body[data-library=world] #sheetWorkspace.world-detail-host{min-height:0;min-widt
 .world-editor-modal .legacy-sheet-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0}
 .world-editor-modal .legacy-sheet-row>label{flex:1 1 105px;margin:0;min-width:0}
 .world-editor-modal .legacy-sheet-row textarea{min-height:48px}
+
+/* Narrative rules: event -> requirements -> consequences, one working surface. */
+body[data-page=narrative] .rule-layout{grid-template-columns:clamp(195px,17vw,265px) minmax(0,1fr)}
+body[data-page=narrative] .rule-layout[hidden],body[data-page=narrative] #editor[hidden],body[data-page=narrative] #editor-empty[hidden],body[data-page=narrative] #editor [hidden],body[data-page=narrative] .rule-editor-heading [hidden]{display:none!important}
+body[data-page=narrative] .rule-rail{padding:10px 8px;gap:8px}
+body[data-page=narrative] #new{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,var(--line))}
+body[data-page=narrative] #rules{display:flex;flex-direction:column;gap:8px}
+body[data-page=narrative] #rules>details{border:1px solid var(--line);border-radius:7px;padding:4px;background:var(--bg)}
+body[data-page=narrative] #rules>details>summary{padding:6px;color:var(--gold);cursor:pointer}
+body[data-page=narrative] #rules .rule-list-row{border:1px solid transparent;border-radius:5px;margin:2px 0;padding:4px; background:var(--surface)}
+body[data-page=narrative] #rules .rule-list-row.is-selected{border-color:var(--gold);background:var(--raised)}
+body[data-page=narrative] .rule-list-row .rule-name{line-height:1.25;padding:6px;min-height:28px}
+body[data-page=narrative] .rule-list-row small{color:var(--muted)}
+body[data-page=narrative] .rule-library-empty{font-size:.84rem;color:var(--muted);padding:10px 5px}
+body[data-page=narrative] .rule-editor-panel{min-width:0;min-height:0;overflow:hidden;padding:0 16px;display:flex;flex-direction:column}
+.rule-editor-heading{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 0 9px}
+body[data-page=narrative] .rule-editor-heading h2{margin:0;font-size:1.25rem}
+.rule-edit-status{font-size:.77rem;color:var(--gold)}
+body[data-page=narrative] #editor{max-width:none;flex:1;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;margin:0}
+body[data-page=narrative] #editor label{display:flex;flex-direction:column;gap:4px;font-size:.81rem;margin:0;min-width:0}
+body[data-page=narrative] #editor input:not([type=checkbox]),body[data-page=narrative] #editor select{width:100%;min-width:0;margin:0;min-height:34px;padding:6px 8px;font-size:.84rem}
+body[data-page=narrative] #editor button{margin:0;min-height:31px;font-size:.8rem}
+.rule-general{display:grid;grid-template-columns:minmax(190px,1.3fr) minmax(170px,.8fr) auto;gap:12px;align-items:end;border:1px solid var(--line);background:var(--surface);padding:10px;border-radius:8px}
+.rule-toggles{display:flex;align-items:center;align-self:end;min-height:34px;gap:12px;flex-wrap:wrap}
+body[data-page=narrative] #editor .rule-toggles label,body[data-page=narrative] #editor .rule-invert{display:flex;flex-direction:row;align-items:center;gap:6px;white-space:normal}
+body[data-page=narrative] #editor input[type=checkbox]{flex:none;width:16px;height:16px;min-height:0;margin:0;padding:0}
+.rule-flow{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:10px;min-height:0;min-width:0;align-items:stretch}
+body[data-page=narrative] .rule-step{min-width:0;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.rule-step-head{display:flex;flex:none;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:9px 10px;background:var(--raised);border-bottom:1px solid var(--line)}
+.rule-step-title{display:flex;align-items:center;gap:6px;min-width:0}
+.rule-step-title h3{margin:0;font:650 .96rem Georgia,serif;color:var(--gold)}
+.rule-step-icon{font-size:1.05rem;color:var(--gold)}
+.rule-count{font-size:.71rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;min-width:19px;text-align:center;padding:1px 5px}
+body[data-page=narrative] #editor .rule-add{white-space:nowrap;min-height:28px;padding:3px 7px;background:transparent;color:var(--gold);border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}
+.rule-step-body{display:flex;flex-direction:column;gap:9px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:10px}
+.rule-trigger .rule-step-body{gap:10px}
+#triggerFields{display:grid;gap:8px;min-width:0}
+#triggerFields:empty{display:none}
+.rule-inline-empty{font-size:.8rem;color:var(--muted);line-height:1.4;margin:0;padding:10px 8px;border:1px dashed var(--line);border-radius:6px}
+#actions,#conditions{display:grid;gap:8px;min-width:0}
+body[data-page=narrative] .rule-step .rule-clause{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:9px;margin:0;background:var(--bg);border:1px solid var(--line);border-radius:7px;min-width:0}
+body[data-page=narrative] .rule-step .rule-clause-head{display:flex;align-items:end;gap:8px}
+.rule-clause-head>label{flex:1;min-width:0}
+body[data-page=narrative] #editor .rule-clause-head .rule-remove{flex:none;min-width:32px;min-height:34px;font-size:1.15rem;line-height:1;padding:2px 7px;color:var(--muted);background:transparent}
+body[data-page=narrative] #editor .rule-clause-head .rule-remove:hover{color:var(--text);border-color:var(--gold)}
+body[data-page=narrative] .rule-step .rule-clause-fields{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;align-items:start}
+body[data-page=narrative] .rule-clause-fields>label:only-child{grid-column:1/-1}
+body[data-page=narrative] #editor .rule-invert{font-size:.75rem;color:var(--muted);align-self:flex-start;padding:2px 0}
+body[data-page=narrative] #editor label:has(select[hidden]) button{width:100%;min-height:34px;text-align:left;overflow-wrap:anywhere}
+body[data-page=narrative] .rule-save{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0 12px;border-top:1px solid var(--line);background:var(--bg);min-width:0}
+.rule-save-buttons{display:flex;gap:7px;margin-left:auto;flex:none}
+body[data-page=narrative] #ruleFormMessage{color:var(--gold);font-size:.8rem;line-height:1.35;overflow-wrap:anywhere;margin:0;max-height:80px;overflow:auto}
+body[data-page=narrative] #editor #saveRule{padding:7px 15px;font-weight:700}
+body[data-page=narrative] .rule-empty{flex:1;min-height:0;height:auto;gap:9px}
+.rule-empty p{margin:0}.rule-empty button{justify-self:center}
+@media(max-width:1180px){
+ .rule-general{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .rule-toggles{grid-column:1/-1;min-height:24px}
+ .rule-flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .rule-trigger{grid-column:1/-1}
+ .rule-trigger .rule-step-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+ #triggerFields{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+}
+@media(max-width:850px){
+ body[data-page=narrative] .rule-layout{grid-template-columns:160px minmax(0,1fr)}
+ body[data-page=narrative] .rule-editor-panel{padding:0 10px}
+ body[data-page=narrative] #editor{grid-template-rows:minmax(0,1fr) auto;display:flex;flex-direction:column;overflow:auto;gap:8px}
+ .rule-general,.rule-flow{flex:none}
+ .rule-flow{display:flex;flex-direction:column}
+ .rule-step-body{overflow:visible}
+ .rule-trigger .rule-step-body{display:flex}
+ body[data-page=narrative] .rule-save{position:sticky;bottom:0;margin-top:auto}
+ body[data-page=narrative] .rule-toolbar #status{max-width:100%}
+}
+@media(max-width:550px){
+ body[data-page=narrative] .rule-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ body[data-page=narrative] .rule-rail{border-right:0;border-bottom:1px solid var(--line);max-height:27dvh;overflow:hidden;padding:6px}
+ body[data-page=narrative] .rule-rail>.f-row{margin:0}
+ body[data-page=narrative] .rule-general{grid-template-columns:1fr;gap:8px}
+ .rule-toggles{grid-column:auto}
+ body[data-page=narrative] .rule-step .rule-clause-fields{grid-template-columns:1fr}
+ body[data-page=narrative] .rule-save{flex-wrap:wrap}
+}
