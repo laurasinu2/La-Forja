@@ -29,7 +29,7 @@ import {saveStory} from './src/story-service.mjs';
 import {STORY_KINDS} from './src/story-model.mjs';
 import {archiveFicha,restoreFicha} from './src/trash-service.mjs';
 import {TRASH_KINDS,restorableTrash,legacyTrashDescriptor,trashReferenceReport} from './src/trash-model.mjs';
-import {renderExpanded} from './src/ficha-editor.mjs';
+import {renderExpanded,CLASSIC_SUBTYPES} from './src/ficha-editor.mjs';
 import {saveBasicFicha,saveExpandedFicha} from './src/developer-service.mjs';
 import {undoLatest} from './src/forja-db.mjs';
 const $=id=>document.getElementById(id);
@@ -130,9 +130,9 @@ function mountLibrary(){
  // Reuse the original form nodes, listeners, and transactional operations.
  const raw=$('raw').closest('details'),org=$('orgStructure'),img=$('fichaImagePanel'),props=$('notebookProperties');
  const group=(id,form)=>{const container=panes[id],list=$(id),heading=list.previousElementSibling;container.append(heading,list,$(form));};
- group('relations','relationForm');panes.relations.append($('notebookLinks'));
+ group('relations','relationForm');
  group('appearances','appearanceForm');group('details','detailForm');
- panes.ficha.append(props,$('basicForm'),img,org,$('storyPanel'));
+ panes.ficha.append(props,$('basicForm'),$('notebookLinks'),img,org,$('storyPanel'));
  panes.organize.append($('organizationControls'),$('archivePanel'));raw.hidden=true;panes.organize.append(raw);
  panel.prepend(nav);for(const p of Object.values(panes))panel.append(p);
  switchSheetTab('ficha');if(library){renderLibraryTabs();setManualLibrary();}
@@ -292,18 +292,18 @@ function renderNotebookProperties(e){
   for(const [v,t] of rows)opt(s,v,t);if(!rows.some(([v])=>v===initial))opt(s,initial,'Valor anterior · '+initial);
   s.value=initial;l.append(s);f.append(l);controls.set(key,{s,initial});
  }
- if(NOTEBOOK_TYPES[e.data.type])field('subtype','Subtipo del Cuaderno',NOTEBOOK_TYPES[e.data.type].map(v=>[v,v]));
- field('chapterId','Capítulo del Cuaderno',[['','Sin capítulo'],...(c.history?.chapters||[]).map(ch=>[ch.id,ch.title||ch.id])]);
+ if(NOTEBOOK_TYPES[e.data.type])field('subtype','Clase',NOTEBOOK_TYPES[e.data.type].map(v=>[v,CLASSIC_SUBTYPES[e.data.type]?.[v]?.join(' ')||v]));
  const linked=e.data.type==='quests'&&(e.data.diaryMissionId||(c.diary?.missions||[]).some(m=>m.entryId===e.ref.id));
- if(!linked&&NOTEBOOK_STATUS[e.data.type])field('status','Estado del Cuaderno',NOTEBOOK_STATUS[e.data.type]);
+ if(!linked&&NOTEBOOK_STATUS[e.data.type])field('status','Estado',NOTEBOOK_STATUS[e.data.type]);
  else if(linked){const p=document.createElement('p');p.textContent='El estado se gestiona desde la misión vinculada.';f.append(p);}
- const b=document.createElement('button');b.textContent='Guardar clasificación y estado';f.append(b);
+ field('chapterId','Capítulo',[['','Sin capítulo'],...(c.history?.chapters||[]).map(ch=>[ch.id,ch.title||ch.id])]);
+ const b=document.createElement('button');b.textContent='Guardar clasificación y estado';f.append(b);const duplicate=document.createElement('button');duplicate.type='button';duplicate.textContent='Duplicar';duplicate.onclick=()=>$('duplicateFicha').click();f.append(duplicate);const remove=document.createElement('button');remove.type='button';remove.textContent='Eliminar';remove.onclick=()=>$('archiveFicha').click();f.append(remove);
  f.onsubmit=ev=>{ev.preventDefault();if(!canOrganize())return;const patch={};for(const [k,{s,initial}] of controls)if(s.value!==initial)patch[k]=s.value;if(!Object.keys(patch).length)return;
  const id=c.id,key=selected;action(async()=>{await saveNotebookProperties(db,id,snapshot.revision,e.ref.id,patch);await load(id,key);setStatus('Clasificación guardada · revisión '+snapshot.revision);});};
 }
 function renderNotebookLinks(e){
  const host=$('notebookLinks');host.replaceChildren();host.hidden=e?.ref.kind!=='entries';if(host.hidden)return;
- const title=document.createElement('h2');title.textContent='Conexiones originales del Cuaderno';host.append(title);
+ const title=document.createElement('h2');title.textContent='Conexiones';host.append(title);
  const entries=(campaignNow().entries||[]).filter(x=>x.id!==e.ref.id);
  if(e.data.type==='quests'){
   const c=campaignNow(),missions=c.diary?.missions||[],linked=missions.filter(m=>m.entryId===e.ref.id),back=missions.find(m=>m.id===e.data.diaryMissionId);
