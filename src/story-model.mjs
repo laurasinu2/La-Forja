@@ -61,11 +61,17 @@ export function planStory(campaign,op,now){
   if(op.kind==='historyEvents'){check(find(c.history?.chapters,op.chapterId),'Selecciona un capítulo');c.history.events??=[];r={id:op.id,title:title(op.title),chapterId:op.chapterId,description:'',nodeType:'story',status:'available',requirementMode:'all',requirementIds:[],linkedEntryIds:[],linkedSceneIds:[],linkedMarkerRefs:[],...historyPosition(80+(c.history.events.length%4)*290,80+Math.floor(c.history.events.length/4)*130)};c.history.events.push(r);}
   if(op.kind==='missions'){check(op.missionType===undefined||['main','secondary','task'].includes(op.missionType),'Invalid mission type');check(!op.chapterId||find(c.history?.chapters,op.chapterId),'Unknown chapter');c.diary??={};c.diary.missions??=[];r={id:op.id,title:title(op.title),type:op.missionType||'secondary',chapterId:op.chapterId||'',status:'undiscovered',description:'',playerText:'',infoText:'No tienes suficiente información para entenderlo todavía.',allowEarlyDiscovery:false,appearRequirements:[],continueRequirements:[],completeRequirements:[],appearMode:'all',continueMode:'all',completeMode:'all',milestones:[],entryId:'',atlasSceneIds:[],atlasMarkerIds:[],historyEventIds:[],objectEntryIds:[],reward:'',notes:''};c.diary.missions.push(r);}
   if(op.kind==='milestones'){const m=find(c.diary?.missions,op.owner);check(m,'Selecciona una misión');m.milestones??=[];r={id:op.id,title:title(op.title),description:'',status:'pending',optional:false,secret:false,requirements:[],requirementMode:'all',atlasSceneId:'',atlasMarkerId:'',historyEventId:'',notebookEntryId:'',infoText:''};m.milestones.push(r);}
-  r.createdAt=now;r.updatedAt=now;return {campaign:c,ref,created:true};
+  r.createdAt=now;r.updatedAt=now;
+  if(['missions','milestones'].includes(op.kind)&&op.patch){
+   const initialFields=op.kind==='milestones'?['description','infoText','optional','secret','requirements','requirementMode']:['description','playerText','infoText','reward','notes','allowEarlyDiscovery','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode','order'];
+   check(Object.keys(op.patch).every(k=>initialFields.includes(k)),'Invalid initial mission fields');
+   c=planStory(c,{action:'edit',kind:op.kind,id:op.id,owner:op.owner,patch:op.patch},now).campaign;
+  }
+  return {campaign:c,ref,created:true};
  }
  check(r,'Unknown story record');
  if(op.action==='edit'){
-  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode','nodeType','linkedEntryIds','linkedSceneIds','linkedMarkerRefs'],missions:['title','description','chapterId','type','playerText','infoText','reward','notes','allowEarlyDiscovery','entryId','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode','atlasSceneIds','atlasMarkerIds','historyEventIds','objectEntryIds'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode','atlasSceneId','atlasMarkerId','historyEventId','notebookEntryId']}[op.kind];
+  const p=op.patch||{},fields={chapters:['title'],historyEvents:['title','description','chapterId','requirementIds','requirementMode','nodeType','linkedEntryIds','linkedSceneIds','linkedMarkerRefs'],missions:['title','description','chapterId','type','order','playerText','infoText','reward','notes','allowEarlyDiscovery','entryId','appearRequirements','continueRequirements','completeRequirements','appearMode','continueMode','completeMode','atlasSceneIds','atlasMarkerIds','historyEventIds','objectEntryIds'],milestones:['title','description','infoText','optional','secret','requirements','requirementMode','atlasSceneId','atlasMarkerId','historyEventId','notebookEntryId']}[op.kind];
   for(const [k,v] of Object.entries(p)){
    check(fields.includes(k),'Field not editable');
    if(k==='title')r[k]=title(v);
@@ -83,6 +89,7 @@ export function planStory(campaign,op,now){
     const allowed=k==='atlasSceneId'?(c.atlas?.scenes||[]):k==='atlasMarkerId'?uniqueStoryMarkers(c):k==='historyEventId'?(c.history?.events||[]):(c.entries||[]);
     check(v===''||allowed.some(e=>e.id===v),'Referencia no válida');r[k]=v;
    }
+   else if(k==='order'){check(Number.isInteger(v)&&v>=0&&v<=100000,'Orden de misión inválido');r[k]=v;}
    else if(k==='type'){check(['main','secondary','task'].includes(v),'Invalid mission type');r[k]=v;}
    else if(k.endsWith('Mode'))r[k]=mode(v);
    else if(k==='requirementIds'){r[k]=refs(v,new Set((c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>e.id)));const visiting=new Set(),done=new Set();function visit(id){if(done.has(id))return;check(!visiting.has(id),'Dependencia circular');visiting.add(id);for(const x of find(c.history.events,id)?.requirementIds||[])visit(x);visiting.delete(id);done.add(id);}visit(r.id);}
