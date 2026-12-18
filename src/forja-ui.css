@@ -144,3 +144,41 @@ body[data-sheet-only]>header #status{min-width:0}
 .atlas-real-sheet-dialog::backdrop{background:rgba(0,0,0,.62)}
 .atlas-real-sheet-dialog>header{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--line);gap:8px;flex-shrink:0}
 .atlas-real-sheet-dialog>iframe{width:100%;flex:1;min-height:0;border:0;background:var(--bg)}
+
+/* Inventarios de ficha: una fila por artículo, con el precio de main. */
+#sheetWorkspace .classic-item-table{padding:0}
+#sheetWorkspace .classic-item-head,#sheetWorkspace .classic-item-row{display:grid;align-items:center;gap:7px;min-width:0}
+#sheetWorkspace .merchant-table-head,#sheetWorkspace .merchant-table-row{grid-template-columns:minmax(90px,1fr) minmax(160px,.95fr) minmax(100px,1.3fr) 28px}
+#sheetWorkspace .loot-table-head,#sheetWorkspace .loot-table-row{grid-template-columns:minmax(90px,.9fr) minmax(72px,.6fr) minmax(100px,1.2fr) 28px}
+#sheetWorkspace .loot-table-head.with-link,#sheetWorkspace .loot-table-row.with-link{grid-template-columns:minmax(85px,.85fr) minmax(73px,.5fr) minmax(95px,1.1fr) minmax(90px,.85fr) 28px}
+#sheetWorkspace .classic-item-head{padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface-2);color:var(--gold);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+#sheetWorkspace .classic-item-list{display:grid;gap:6px;padding:8px 10px}
+#sheetWorkspace .classic-item-row{padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2)}
+#sheetWorkspace .classic-item-row label{min-width:0;margin:0;padding:0}
+#sheetWorkspace .classic-item-row input,#sheetWorkspace .classic-item-row textarea,#sheetWorkspace .classic-item-row select{box-sizing:border-box;width:100%;margin:0;min-width:0;min-height:32px;padding:5px 6px;font-size:12px}
+#sheetWorkspace .classic-item-row textarea{height:32px;min-height:32px;resize:vertical;line-height:1.55}
+#sheetWorkspace .merchant-price-control{display:grid;grid-template-columns:minmax(40px,1fr) 17px minmax(76px,1.25fr);align-items:center;gap:5px;min-width:0}
+#sheetWorkspace .merchant-price-amount{text-align:right;font-weight:750;color:var(--gold)}
+#sheetWorkspace .merchant-currency-select{font-weight:700}
+#sheetWorkspace .coin-icon{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid currentColor;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.3)}
+#sheetWorkspace .coin-icon::after{content:"";width:5px;height:5px;border:1px solid currentColor;border-radius:50%;opacity:.68}
+#sheetWorkspace .coin-icon--cp{color:#6f351f;background:#a9663f}
+#sheetWorkspace .coin-icon--sp{color:#6f747a;background:#bcc1c7}
+#sheetWorkspace .coin-icon--gp{color:#9b6d06;background:#e7bd38}
+#sheetWorkspace .coin-icon--ptp{color:#6f4f86;background:#c9a8dc}
+#sheetWorkspace .coin-icon--unknown{color:#666;background:#999}
+#sheetWorkspace .classic-item-remove{width:28px;height:32px;min-height:32px;padding:0;margin:0;background:transparent;color:var(--danger);border:1px solid var(--line);font-size:19px}
+#sheetWorkspace .classic-item-link{min-width:0;min-height:32px;margin:0;padding:5px 6px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px dashed var(--line);background:var(--input);color:var(--gold)}
+#sheetWorkspace .classic-item-add{margin:0 10px 10px;padding:5px 9px;min-height:30px;font-size:12px}
+#sheetWorkspace .classic-item-row.new-item{border-color:var(--gold)}
+#sheetWorkspace .classic-link-dialog{max-width:min(420px,92vw);width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:16px}
+#sheetWorkspace .classic-link-dialog::backdrop{background:rgba(0,0,0,.55)}
+@container (max-width:560px){#sheetWorkspace .classic-item-head{display:none}#sheetWorkspace .classic-item-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px}#sheetWorkspace .classic-item-row label[data-field="description"],#sheetWorkspace .classic-item-row label[data-field="how"]{grid-column:1/3}#sheetWorkspace .classic-item-row .classic-item-remove{grid-column:3;grid-row:1}#sheetWorkspace .classic-item-row .classic-item-link{grid-column:1/-1}}
+#sheetWorkspace .classic-item-table{container-type:inline-size}
+@media(max-width:600px){#sheetWorkspace .classic-item-row .merchant-price-control{grid-template-columns:minmax(32px,1fr) 15px minmax(55px,1fr)}}
+
+body[data-library=missions] .mission-type-label{font-size:10px;color:var(--gold);white-space:nowrap;flex-shrink:0}body[data-library=missions] .mission-milestone button{font-size:.77rem;color:var(--muted)}body[data-library=missions] #storyCreate form{padding:6px 0}body[data-library=missions] #storyCreatePanel{flex-shrink:0}
+
+#sheetWorkspace .treasure-table-head,#sheetWorkspace .treasure-table-row{grid-template-columns:minmax(90px,1fr) minmax(55px,.45fr) minmax(100px,1.3fr) 28px}
+#sheetWorkspace .treasure-table-head.with-checks,#sheetWorkspace .treasure-table-row.with-checks{grid-template-columns:minmax(80px,1fr) minmax(50px,.45fr) minmax(80px,1fr) minmax(95px,.85fr) minmax(45px,.4fr) 28px}
+@container(max-width:560px){#sheetWorkspace .treasure-table-row,#sheetWorkspace .treasure-table-row.with-checks{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px}#sheetWorkspace .treasure-table-row label[data-field="notes"]{grid-column:1/3}}
