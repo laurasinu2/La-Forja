@@ -29,7 +29,7 @@ import {saveStory} from './src/story-service.mjs';
 import {STORY_KINDS} from './src/story-model.mjs';
 import {archiveFicha,restoreFicha} from './src/trash-service.mjs';
 import {TRASH_KINDS,restorableTrash,legacyTrashDescriptor,trashReferenceReport} from './src/trash-model.mjs';
-import {renderExpanded,CLASSIC_SUBTYPES} from './src/ficha-editor.mjs';
+import {renderExpanded,CLASSIC_SUBTYPES,renderWorldProfile,worldColor} from './src/ficha-editor.mjs';
 import {saveBasicFicha,saveExpandedFicha} from './src/developer-service.mjs';
 import {undoLatest} from './src/forja-db.mjs';
 const $=id=>document.getElementById(id);
@@ -37,7 +37,9 @@ let db,snapshot,registry,doc,selected,dirty=false,busy=false,basicDirty=false,ex
 const sheetOnly=new URLSearchParams(location.search).get('sheet')==='1';
 const libraryParam=new URLSearchParams(location.search).get('library'),library=['notebook','world','missions'].includes(libraryParam)?libraryParam:'';
 const missionTypes=[['main','Principal'],['secondary','Secundaria'],['task','Tarea']];
-const libraryTypes={missions:[['all','☷','Todas'],['main','✦','Principales'],['secondary','◈','Secundarias'],['task','✓','Tareas']],notebook:[['locations','⌖','Localizaciones'],['organisations','⚑','Organizaciones'],['creatures','♟','Criaturas'],['quests','✦','Misiones'],['things','◆','Elementos']],world:[['creatures','♞','Bestiario'],['characters','♟','Personajes'],['organisations','⚑','Organizaciones']]};
+const libraryTypes={missions:[['all','☷','Todas'],['main','✦','Principales'],['secondary','◈','Secundarias'],['task','✓','Tareas']],notebook:[['locations','⌖','Localizaciones'],['organisations','⚑','Organizaciones'],['creatures','♟','Criaturas'],['quests','✦','Misiones'],['things','◆','Elementos']],world:[['creatures','♞','Criaturas'],['characters','♟','Personajes'],['organisations','⚑','Organizaciones']]};
+let worldCategory='all',worldCampaign='',worldOrgTab='hierarchy',worldModal=null;
+const worldMedia={list:{generation:0,urls:[]},profile:{generation:0,urls:[]}};
 let missionSort='manual',missionChapter='all',missionState='all';
 let libraryTab=library?libraryTypes[library][0][0]:'',openGroups=new Set(),openNodes=new Set(),treeCampaign='',libraryLimit=150,sheetTab='ficha';
 const normalize=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es');
@@ -48,7 +50,7 @@ function scopedItems(){
 }
 function pickLibraryItem(key){
  if(busy||dirty||basicDirty){setStatus('Guarda o descarta los cambios pendientes.');return;}
- selected=key;$('list').value=key;sheetTab='ficha';render();renderLibraryTree();
+ if(library==='world'&&selected!==key)worldOrgTab='hierarchy';selected=key;$('list').value=key;sheetTab='ficha';render();renderLibraryTree();
 }
 function renderLibraryTabs(){
  if(!library||library==='missions')return;
@@ -60,6 +62,7 @@ function renderLibraryTabs(){
 function setManualLibrary(){
  if(!library)return;
  if(library==='missions'){renderMissionControls();return;}
+ if(library==='world'){drawWorldToolbar();return;}
  $('manualKind').value=library==='notebook'?'entries':libraryTab;
  if(library==='notebook')$('manualType').value=libraryTab;
  manualOptions();
@@ -74,8 +77,79 @@ function renderMissionControls(){
  filter('Estado',[['all','Todos'],['open','Pendientes / en curso'],['completed','Completadas'],['failed','Fallidas'],['info','Falta información']],missionState,v=>missionState=v);
  filter('Orden',[['manual','Orden de misión'],['name','Nombre A–Z'],['status','Estado'],['recent','Última edición']],missionSort,v=>missionSort=v);
 }
+// World visual library: use private candidate media, never remote or projected images.
+function clearWorldImages(scope){const state=worldMedia[scope];state.generation++;for(const url of state.urls)URL.revokeObjectURL(url);state.urls=[];}
+async function worldImage(box,id,alt,scope='profile',opts={}){
+ if(!id||!db)return;const state=worldMedia[scope],stamp=state.generation;
+ try{const item=await readCandidateMedia(db,id);if(stamp!==state.generation||!box.isConnected||!item?.blob||!['image/png','image/jpeg','image/webp','image/avif','image/gif'].includes(item.blob.type||item.index?.type))return;
+  const url=URL.createObjectURL(item.blob);state.urls.push(url);
+  if(opts.background){box.style.backgroundImage='url("'+url+'")';return;}
+  const img=document.createElement('img');img.src=url;img.alt=alt||'';img.loading='lazy';img.draggable=false;box.replaceChildren(img);
+  if(opts.zoom){box.classList.add('is-clickable');box.tabIndex=0;box.setAttribute('role','button');box.title='Ver imagen en grande';box.onclick=()=>worldLightbox(url,alt);box.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();worldLightbox(url,alt);}};}
+ }catch{}
+}
+function worldLightbox(url,alt){const d=document.createElement('dialog');d.className='world-lightbox';const b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','Cerrar imagen');b.onclick=()=>d.close();const img=document.createElement('img');img.src=url;img.alt=alt||'';d.append(b,img);document.body.append(d);d.onclose=()=>d.remove();d.showModal();}
+function worldRootItems(){return scopedItems().filter(e=>e.ref.kind===libraryTab&&(libraryTab!=='creatures'||worldCategory==='all'||(e.data.categoryId||'')===worldCategory));}
+function drawWorldToolbar(){
+ const host=$('worldCategoryStrip'),actions=$('worldActions'),c=campaignNow();if(!host||!actions||!c)return;host.replaceChildren();actions.replaceChildren();host.hidden=libraryTab!=='creatures';
+ function btn(label,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;return b;}
+ const newLabel=libraryTab==='creatures'?'+ Criatura':libraryTab==='characters'?'+ Personaje':'+ Organización';
+ actions.append(btn(newLabel,()=>openWorldCreate(libraryTab),'world-primary'));
+ if(libraryTab!=='creatures')return;
+ const cats=c.world?.creatureCategories||[],creatures=c.world?.creatures||[];if(worldCategory!=='all'&&worldCategory!==''&&!cats.some(x=>x.id===worldCategory))worldCategory='all';
+ const values=[{id:'all',name:'Todos'},...cats,...(creatures.some(x=>!x.categoryId)?[{id:'',name:'Sin categoría'}]:[])];
+ for(const cat of values){const b=btn('',()=>{if(!canOrganize())return;worldCategory=cat.id;selected=null;libraryLimit=150;populate();},'world-category-chip');b.classList.toggle('is-active',worldCategory===cat.id);b.setAttribute('aria-pressed',String(worldCategory===cat.id));b.style.setProperty('--world-category-color',worldColor(cat.color));const dot=document.createElement('span');dot.className='world-category-chip__swatch';const label=document.createElement('span');label.textContent=cat.name;const count=document.createElement('small');count.textContent=String(cat.id==='all'?creatures.length:creatures.filter(x=>(x.categoryId||'')===cat.id).length);b.append(dot,label,count);host.append(b);}
+ host.append(btn('+ Categoría',()=>openWorldCreate('creatureCategories'),'world-category-add'));
+ const selectedCategory=cats.find(x=>x.id===worldCategory);if(selectedCategory){const edit=btn('✎',()=>openWorldSheet({campaignId:c.id,kind:'creatureCategories',owner:'',id:selectedCategory.id}),'world-edit-button');edit.title='Editar categoría';host.append(edit);}
+}
+function renderWorldLibrary(){
+ const c=campaignNow(),host=$('libraryTree');if(!c)return;clearWorldImages('list');host.replaceChildren();host.className='world-card-list '+(libraryTab==='organisations'?'world-org-list':'world-creature-list');drawWorldToolbar();
+ const q=normalize($('search').value.trim()),items=worldRootItems().filter(e=>!q||normalize([e.label,e.data.type,e.data.tags,e.data.headquarters,e.data.description].join(' ')).includes(q)).sort((a,b)=>a.label.localeCompare(b.label,'es'));
+ for(const e of items.slice(0,libraryLimit)){
+  const b=document.createElement('button');b.type='button';b.className='world-library-card'+(libraryTab==='organisations'?'':' world-library-card--creature');const current=entityKey(e.ref)===selected;b.classList.toggle('is-active',current);b.setAttribute('aria-current',String(current));b.onclick=()=>pickLibraryItem(entityKey(e.ref));
+  const category=(c.world?.creatureCategories||[]).find(x=>x.id===e.data.categoryId);b.style.setProperty('--world-category-color',worldColor(category?.color));const thumb=document.createElement('span');thumb.className='world-library-card__thumb';thumb.textContent=libraryTab==='organisations'?'⚑':libraryTab==='characters'?'♟':'🐉';
+  const copy=document.createElement('span');copy.className='world-library-card__text';const title=document.createElement('strong');title.textContent=e.label;const meta=document.createElement('small');meta.textContent=libraryTab==='organisations'?(e.data.headquarters||((e.data.members||[]).length+' miembros')):(e.data.type||e.data.tags||category?.name||(libraryTab==='characters'?'Personaje':'Criatura'));copy.append(title,meta);b.append(thumb,copy);host.append(b);worldImage(thumb,e.data.imageId,'','list');
+ }
+ if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent=q?'No hay coincidencias.':'No hay fichas en esta categoría.';host.append(p);}
+ if(items.length>libraryLimit){const more=document.createElement('button');more.type='button';more.textContent='Mostrar más';more.onclick=()=>{libraryLimit+=150;renderWorldLibrary();};host.append(more);}
+ $('count').textContent=items.length+' '+(libraryTab==='organisations'?'organizaciones':libraryTab==='characters'?'personajes':'criaturas');
+}
+function openWorldReference(kind,id){
+ if(!canOrganize())return;worldOrgTab='hierarchy';const key=entityKey({campaignId:$('campaign').value,kind,owner:'',id}),target=registry.get(key);if(!target){setStatus('Ficha vinculada no disponible.');return;}
+ if(['organisations','characters','creatures'].includes(kind)){libraryTab=kind;if(kind==='creatures')worldCategory='all';selected=key;$('search').value='';populate();return;}
+ openWorldSheet(target.ref);
+}
+function renderWorldDetail(e){
+ clearWorldImages('profile');const host=$('worldPreview');host.hidden=false;
+ renderWorldProfile(host,campaignNow(),e,{
+  icon:libraryTab==='organisations'?'⚑':libraryTab==='characters'?'♟':'🐉',newLabel:libraryTab==='organisations'?'+ Crear organización':libraryTab==='characters'?'+ Crear personaje':'+ Crear criatura',
+  create:()=>openWorldCreate(libraryTab),edit:openWorldSheet,open:openWorldReference,image:(box,id,alt,opts)=>worldImage(box,id,alt,'profile',opts),
+  organisation:(target,orgId)=>renderOrganisation(target,campaignNow(),orgId,op=>{
+   if(!canOrganize())return false;const cid=$('campaign').value,key=selected;
+   return action(async()=>{await saveOrganisation(db,cid,snapshot.revision,orgId,op);await load(cid,key);setStatus('Organización guardada · revisión '+snapshot.revision);});
+  },openWorldReference,{activeTab:worldOrgTab,onTab:v=>worldOrgTab=v,image:(box,id,alt)=>worldImage(box,id,alt,'profile')})
+ });
+}
+function openWorldSheet(ref){
+ if(!canOrganize()||worldModal?.open)return;
+ const dialog=document.createElement('dialog');dialog.className='world-sheet-modal';dialog.setAttribute('aria-label','Ficha de Mundo');const header=document.createElement('header'),title=document.createElement('strong'),close=document.createElement('button'),frame=document.createElement('iframe');const entity=registry.get(entityKey(ref));title.textContent=entity?.label||'Ficha de Mundo';close.type='button';close.textContent='Cerrar ficha ×';frame.title=title.textContent;
+ const p=new URLSearchParams({campaign:ref.campaignId,entity:entityKey(ref),sheet:'1'}),incoming=new URLSearchParams(location.search);for(const key of ['mode','scene'])if(incoming.has(key))p.set(key,incoming.get(key));frame.src='./forja-entities.html?'+p;
+ header.append(title,close);dialog.append(header,frame);document.body.append(dialog);worldModal=dialog;
+ const requestClose=()=>{try{if(frame.contentWindow?.forjaCanCloseSheet?.()===false)return;}catch{}dialog.close();};close.onclick=requestClose;dialog.oncancel=e=>{e.preventDefault();requestClose();};dialog.onclose=()=>{dialog.remove();worldModal=null;const cid=$('campaign').value,key=selected;action(()=>load(cid,key));};dialog.showModal();
+}
+function openWorldCreate(kind){
+ if(!canOrganize())return;const c=campaignNow(),dialog=document.createElement('dialog');dialog.className='world-editor-modal';dialog.setAttribute('aria-label','Nueva ficha de Mundo');
+ const form=document.createElement('form');form.className='world-editor-dialog';const header=document.createElement('div');header.className='world-editor-head';const title=document.createElement('h2');title.textContent=({creatures:'Nueva criatura',characters:'Nuevo personaje',organisations:'Nueva organización',creatureCategories:'Nueva categoría'})[kind]||'Nueva ficha';const close=document.createElement('button');close.type='button';close.textContent='×';close.onclick=()=>dialog.close();header.append(title,close);form.append(header);
+ let category;
+ if(['creatures','characters'].includes(kind)){const l=document.createElement('label');l.textContent='Categoría';category=document.createElement('select');opt(category,'','Sin categoría');for(const cat of c.world?.creatureCategories||[])opt(category,cat.id,cat.name);category.value=worldCategory==='all'?'':worldCategory;l.append(category);form.append(l);}
+ const host=document.createElement('div');host.id='worldCreateFields';form.append(host);const initial={name:'',description:'',type:'',tags:'',color:'#6b7f8f',stats:{},personality:{traits:[],fullEnabled:false},loot:[]};
+ const read=renderExpanded(host,kind,initial,()=>{});const name=host.querySelector('.entry-title');name.required=true;name.placeholder='Nombre';const actions=document.createElement('div');actions.className='world-editor-actions';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>dialog.close();const submit=document.createElement('button');submit.type='submit';submit.textContent='Guardar ficha';submit.className='world-primary';actions.append(cancel,submit);form.append(actions);const error=document.createElement('p');error.setAttribute('role','status');form.append(error);dialog.append(form);document.body.append(dialog);dialog.onclose=()=>dialog.remove();
+ form.onsubmit=async ev=>{ev.preventDefault();if(!canOrganize())return;submit.disabled=true;const patch=read?.()||{};delete patch.name;const result=await action(async()=>{const result=await createManualFicha(db,c.id,snapshot.revision,{kind,name:name.value,categoryId:category?.value,patch});if(kind==='creatureCategories')worldCategory=result.ref.id;else if(kind==='creatures'&&worldCategory!=='all')worldCategory=category.value;await load(c.id,entityKey(result.ref));setStatus('Ficha creada · revisión '+snapshot.revision);});submit.disabled=false;if(result)dialog.close();else error.textContent=$('status').textContent;};
+ dialog.showModal();name.focus();
+}
 function renderLibraryTree(){
  if(!library||!snapshot||!registry)return;
+ if(library==='world'){renderWorldLibrary();return;}
  const c=campaignNow(),host=$('libraryTree');host.replaceChildren();if(!c)return;
  if(treeCampaign!==c.id){treeCampaign=c.id;openGroups.clear();openNodes.clear();libraryLimit=150;}
  const q=normalize($('search').value.trim()),items=scopedItems(),byKey=new Map(items.map(e=>[entityKey(e.ref),e])),groups=new Map();let rendered=0;
@@ -160,6 +234,14 @@ function mountLibrary(){
  document.body.dataset.library=library;document.title='La Forja · '+(library==='notebook'?'Cuaderno':library==='missions'?'Misiones':'Mundo');$('libraryHeading').textContent=library==='notebook'?'Cuaderno':library==='missions'?'Misiones':'Mundo';$('libraryRailHeading').textContent=library==='notebook'?'Colecciones':library==='missions'?'Diario de misiones':'Biblioteca';
  $('libraryTabs').hidden=library==='missions';$('libraryTree').hidden=false;$('kindRow').hidden=true;$('listRow').hidden=true;$('notebookTreePanel').hidden=true;
  $('manualPanel').querySelector('summary').textContent='+ Nueva ficha';$('storyCreatePanel').hidden=library!=='missions';if(library==='missions'){$('manualPanel').hidden=true;$('storyCreatePanel').hidden=true;$('storyCreatePanel').querySelector('summary').hidden=true;$('storyCreatePanel').open=true;const missionControls=$('storyCreate');$('libraryTree').before(missionControls);$('manualUndo').hidden=true;$('libraryEmpty').querySelector('h2').textContent='Selecciona o crea una misión';}}
+ if(library==='world'){
+  const main=document.querySelector('main'),toolbar=document.createElement('div');toolbar.className='world-toolbar-restored';const top=document.createElement('div');top.className='world-toolbar-top';
+  const actions=document.createElement('div');actions.id='worldActions';actions.className='world-toolbar__actions';top.append($('libraryTabs'),actions);
+  const categories=document.createElement('div');categories.id='worldCategoryStrip';categories.className='world-category-strip';toolbar.append(top,categories);main.prepend(toolbar);
+  const rail=main.querySelector('aside');rail.classList.add('world-rail');$('libraryRailHeading').hidden=true;$('manualPanel').hidden=true;$('manualUndo').hidden=true;
+  const search=$('search');search.placeholder='Buscar…';const label=search.closest('label');if(label){label.replaceChildren(search);search.setAttribute('aria-label','Buscar en Mundo');}
+  const host=document.createElement('div');host.id='worldPreview';host.className='world-detail';$('sheetWorkspace').append(host);$('sheetWorkspace').classList.add('world-detail-host');
+ }
  const nav=document.createElement('nav');nav.className='sheet-tabs';nav.setAttribute('aria-label','Secciones de ficha');
  const panel=$('panel'),panes={};
  for(const [id,label] of [['ficha','Ficha'],['relations','Relaciones'],['appearances','Apariciones'],['details','Detalles'],['organize','Organizar']]){
@@ -187,6 +269,13 @@ function name(ref){return resolveEntity(registry,ref)?.label||'(sin ficha)';}
 function options(select,items,blank){select.replaceChildren();if(blank)opt(select,'',blank);for(const item of items)opt(select,entityKey(item.ref),item.label+' · '+(labels[item.ref.kind]||item.ref.kind));}
 function all(){return searchEntities(registry,{campaignId:$('campaign').value});}
 function populate(){
+ if(library==='world'){
+  const c=campaignNow();if(c&&worldCampaign!==c.id){worldCampaign=c.id;worldCategory='all';worldOrgTab='hierarchy';}
+  const items=scopedItems();options($('list'),items);
+  if(!selected)selected=worldRootItems().sort((a,b)=>a.label.localeCompare(b.label,'es'))[0]?entityKey(worldRootItems().sort((a,b)=>a.label.localeCompare(b.label,'es'))[0].ref):null;
+  if(selected&&!items.some(x=>entityKey(x.ref)===selected))selected=null;
+  $('list').value=selected||'';renderLibraryTabs();renderLibraryTree();render();return;
+ }
  if(library){
   const items=scopedItems();options($('list'),items);
   if(selected&&!items.some(x=>entityKey(x.ref)===selected)){const target=registry.get(selected);if(target){const p=new URLSearchParams({campaign:target.ref.campaignId,entity:selected});if(['missions','milestones'].includes(target.ref.kind))p.set('library','missions');const incoming=new URLSearchParams(location.search);for(const key of ['mode','scene'])if(incoming.has(key))p.set(key,incoming.get(key));location.assign('./forja-entities.html?'+p);return;}selected=null;}
@@ -198,6 +287,10 @@ function populate(){
  $('list').value=selected||'';render();
 }
 function render(){
+ if(library==='world'){
+  basicDirty=false;expandedRead=null;$('panel').hidden=true;$('title').hidden=true;$('libraryEmpty').hidden=true;
+  const e=selected&&registry.get(selected);renderWorldDetail(e);return;
+ }
  basicDirty=false;expandedRead=null;$('expandedFields').replaceChildren();$('basicForm').inert=dirty;
  const e=selected&&registry.get(selected);renderArchive(e);renderOrganization(e);renderNotebookTree();renderNotebookProperties(e);renderNotebookLinks(e);renderOrgStructure(e);renderFichaImage(e);renderStory($('storyPanel'),campaignNow(),e,storySave,()=>{basicDirty=true;},()=>{if(confirm('¿Descartar cambios narrativos?'))render();},ref=>{if(!canOrganize())return;selected=entityKey(ref);$('kind').value='';$('search').value='';populate();});$('panel').hidden=!e;$('sheetWorkspace').classList.toggle('has-classic-mission',!!e&&['missions','milestones'].includes(e.ref.kind));text($('title'),e?e.label:'Selecciona una ficha');$('libraryEmpty').hidden=!library||!!e;if(library||sheetOnly)switchSheetTab(sheetTab);if(!e)return;
  const f=editFields(e.data);$('basicNameRow').hidden=!f.name;$('basicDescriptionRow').hidden=!f.description;$('basicName').value=f.name?e.data[f.name]:'';$('basicDescription').value=f.description?e.data[f.description]:'';$('basicSave').disabled=!f.name&&!f.description;$('basicHint').textContent=f.description?'Se modifica únicamente el texto de la ficha.':'Descripción enriquecida o no editable: se conserva intacta.';
@@ -236,7 +329,7 @@ async function load(campaignId,preferred){
  $('campaign').value=snapshot.profile.campaigns.some(c=>c.id===campaignId)?campaignId:snapshot.profile.activeCampaignId;
  $('campaign').dataset.previous=$('campaign').value;chooseCampaign();if(preferred&&registry.get(preferred)?.ref.campaignId===$('campaign').value){const target=registry.get(preferred);
  if(library==='notebook'&&target.ref.kind==='entries')libraryTab=target.data.type;
- if(library==='world')libraryTab=target.ref.kind.startsWith('organisation.')?'organisations':target.ref.kind==='creatureCategories'?'creatures':target.ref.kind;
+ if(library==='world'){if(target.ref.kind.startsWith('organisation.')){libraryTab='organisations';preferred=entityKey({campaignId:target.ref.campaignId,kind:'organisations',owner:'',id:target.ref.owner});}else if(['creatures','characters','organisations','creatureCategories'].includes(target.ref.kind)){libraryTab=target.ref.kind==='creatureCategories'?'creatures':target.ref.kind;if(target.ref.kind==='creatures'&&worldCategory!=='all')worldCategory=target.data.categoryId||'';if(target.ref.kind==='creatureCategories')worldCategory=target.ref.id;}}
  if(library==='missions'&&['missions','milestones'].includes(target.ref.kind)&&libraryTab!=='all'){const mission=target.ref.kind==='missions'?target.data:campaignNow()?.diary?.missions?.find(m=>m.id===target.ref.owner);libraryTab=missionTypes.some(([v])=>v===mission?.type)?mission.type:'all';}
  $('kind').value='';$('search').value='';selected=preferred;populate();if(library)setManualLibrary();}
  $('media').textContent='Pulsa Consultar archivos para cargar la biblioteca.';
@@ -398,8 +491,8 @@ function renderNotebookLinks(e){
 function renderOrgStructure(e){
  const id=e?.ref.kind==='organisations'?e.ref.id:null;
  renderOrganisation($('orgStructure'),campaignNow(),id,op=>{
-  if(!canOrganize())return;const campaignId=$('campaign').value,key=selected;
-  action(async()=>{await saveOrganisation(db,campaignId,snapshot.revision,id,op);await load(campaignId,key);setStatus('Organización guardada · revisión '+snapshot.revision);});
+  if(!canOrganize())return false;const campaignId=$('campaign').value,key=selected;
+  return action(async()=>{await saveOrganisation(db,campaignId,snapshot.revision,id,op);await load(campaignId,key);setStatus('Organización guardada · revisión '+snapshot.revision);});
  },(kind,id)=>{if(!canOrganize())return;const key=JSON.stringify([$('campaign').value,kind,'',id]);if(!registry.has(key)){setStatus('Ficha vinculada no disponible.');return;}$('kind').value='';$('search').value='';selected=key;populate();});
 }
 function canOrganize(){if(busy||dirty||basicDirty){setStatus('Guarda o descarta los cambios pendientes.');return false;}return !!campaignNow();}
