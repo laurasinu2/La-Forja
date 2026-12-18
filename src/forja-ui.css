@@ -90,3 +90,57 @@ body[data-page=generator]{height:100dvh;min-height:0;display:flex;flex-direction
 .campaign-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(380px,94vw);height:100dvh;max-height:100dvh;max-width:none;overflow:auto;overscroll-behavior:contain;padding:14px;background:var(--surface);color:var(--text);border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:var(--shadow)}.campaign-drawer::backdrop{background:#0007}.campaign-drawer>header,.drawer-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.campaign-drawer>header{position:sticky;top:0;background:var(--surface);z-index:2;padding:4px 0}.campaign-drawer h2{font:700 1.3rem Georgia,serif;margin:0}.campaign-drawer h3{font-size:.92rem;margin:4px 0 8px}.campaign-drawer p{font-size:.82rem;margin:5px 0;color:var(--muted)}.campaign-drawer section{border-top:1px solid var(--line);padding:10px 0}.campaign-drawer button{min-height:31px;font-size:.82rem;padding:4px 8px;margin:0}.drawer-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.drawer-link{display:block;border:1px solid var(--line);border-radius:6px;padding:7px 8px;text-decoration:none;color:var(--text);font-size:.8rem;background:var(--raised)}.drawer-link:hover,.drawer-player:hover{border-color:var(--gold);color:var(--gold)}.drawer-player{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:7px;margin:4px 0;padding:7px}.drawer-player-icon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:6px;background:var(--raised);color:var(--gold);font-size:1.15rem}.drawer-player>span:nth-child(2){flex:1;min-width:0}.drawer-player strong,.drawer-player small{display:block;overflow-wrap:anywhere;font-size:.82rem}.drawer-player small{color:var(--muted);font-size:.73rem}
 
 /* DM Partida: compact combat view with independently scrolling participant and tools panels. */body[data-page=combat]{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}body[data-page=combat]>.f-shell{position:relative;flex-shrink:0}.combat-workspace{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;margin:0}.combat-toolbar,.combat-scope{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.combat-toolbar{padding:7px 12px;background:var(--surface);border-bottom:1px solid var(--line)}.combat-toolbar h1{font-size:1.2rem;margin:0}.combat-toolbar a{font-size:.82rem}.combat-scope label{display:flex;align-items:center;gap:5px;margin:0;font-size:.8rem}.combat-scope select{width:auto;padding:5px 7px;margin:0;max-width:180px}.combat-toolbar button{min-height:30px;font-size:.8rem;margin:0;padding:4px 8px}.combat-toolbar #status{font-size:.76rem;margin:0 0 0 auto;max-width:30%;border:0}.combat-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:10px;padding:10px;flex:1;min-height:0;overflow:hidden}.combat-layout>.f-panel{overflow:auto;min-height:0;margin:0;padding:12px;scrollbar-width:thin}.combat-main h2,.combat-tools h2{font:700 1.25rem Georgia,serif;margin:0 0 6px}.combat-main #time,.combat-main #current{font-size:.84rem;margin:4px 0}.combat-main #current{color:var(--gold);font-weight:600}.combat-actions{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.combat-participant{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:7px;margin:5px 0;background:var(--surface)}.combat-participant.current{border-color:var(--gold);background:var(--raised)}.combat-participant-info{flex:1;min-width:0}.combat-participant-info p{margin:0;overflow-wrap:anywhere;font-size:.87rem}.combat-layout button{min-height:32px;font-size:.8rem;padding:5px 8px;margin:0}.combat-tools label{font-size:.8rem;margin:5px 0}.combat-tools input,.combat-tools select{padding:5px 7px}.combat-tools form{display:grid;gap:4px}.combat-tools details{border-top:1px solid var(--line);padding-top:7px;margin-top:8px}.combat-tools p,.combat-tools summary{font-size:.8rem}@media(max-width:700px){.combat-layout{grid-template-columns:minmax(0,1fr);overflow:auto;display:block}.combat-layout>.f-panel{margin-bottom:8px;overflow:visible}.combat-toolbar #status{max-width:100%}.combat-participant{flex-wrap:wrap}}
+
+/* Fichas clásicas del Cuaderno: estructura visual de main, con el almacenamiento candidato. */
+#sheetWorkspace{--paper:#f4efe5;--paper-text:#28231f;--surface-2:#22262a;--radius:9px;--sheet-accent:#d8782f}
+:root[data-theme="light"] #sheetWorkspace{--paper:#fffdf8;--surface-2:#e8ebe7}
+#sheetWorkspace.has-legacy-ficha #title{display:none}
+#sheetWorkspace .legacy-ficha{min-width:0}
+#sheetWorkspace .legacy-ficha .entry-heading{display:flex;align-items:stretch;margin-bottom:9px}
+#sheetWorkspace .legacy-ficha .entry-heading:empty{display:none}
+#sheetWorkspace .legacy-ficha .entry-heading__icon{display:grid;place-items:center;flex:0 0 50px;border:1px solid var(--sheet-accent);border-right:0;border-radius:8px 0 0 8px;background:var(--paper);color:#a94518;font-size:25px;box-shadow:inset 0 -3px 0 var(--sheet-accent)}
+#sheetWorkspace .legacy-ficha .entry-title{width:100%;min-width:0;margin:0;border-radius:0 8px 8px 0;border:1px solid var(--sheet-accent);background:var(--paper);color:var(--paper-text);padding:12px 14px;font:700 24px/1 Georgia,serif;text-transform:uppercase;box-shadow:inset 0 -3px 0 var(--sheet-accent)}
+#sheetWorkspace .legacy-sheet-panel{margin:9px 0;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface);padding:0;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+#sheetWorkspace .legacy-panel-titlebar{min-height:42px;display:flex;align-items:center;gap:12px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--surface-2);font:700 18px/1 Georgia,serif;color:var(--text);margin:0}
+#sheetWorkspace .legacy-panel-titlebar h2{margin:0;font:inherit;color:inherit}
+#sheetWorkspace details>.legacy-panel-titlebar{cursor:pointer}
+#sheetWorkspace details>.legacy-panel-titlebar:after{content:'▸';margin-left:auto}
+#sheetWorkspace details[open]>.legacy-panel-titlebar:after{content:'▾'}
+#sheetWorkspace .legacy-panel-body{padding:10px 12px;min-width:0}
+#sheetWorkspace .description>.legacy-panel-body{padding:0}
+#sheetWorkspace .legacy-ficha .rich-editor{width:100%;min-height:220px;max-height:none;overflow-wrap:anywhere;white-space:pre-wrap;padding:16px 18px 24px;outline:none;border:0;border-radius:0;background:var(--paper);color:var(--paper-text);font:15px/1.6 Georgia,"Times New Roman",serif}
+#sheetWorkspace .legacy-ficha .rich-editor a{color:#8f431d}
+#sheetWorkspace .legacy-ficha .editor-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:6px 8px;border-top:1px solid #cfc6bb;background:#e7e0d6}
+#sheetWorkspace .legacy-ficha .editor-toolbar button{min-height:30px;margin:0;padding:4px 8px;color:#28231f;background:transparent;border:1px solid transparent;border-radius:4px;font-size:13px}
+#sheetWorkspace .legacy-ficha .editor-toolbar button:hover{border-color:#b9a998;background:#f4efe5}
+#sheetWorkspace .description .legacy-panel-body>label{padding:10px}
+#sheetWorkspace .description .legacy-panel-body>.muted{margin:0;padding:6px 10px;font-size:11px}
+#sheetWorkspace .legacy-ficha textarea{min-height:90px;resize:vertical;line-height:1.55}
+#sheetWorkspace .legacy-ficha .description textarea{min-height:220px;background:var(--paper);color:var(--paper-text);font:15px/1.6 Georgia,serif}
+#sheetWorkspace .legacy-ficha .stats-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:2px 0 12px}
+#sheetWorkspace .legacy-ficha .abilities{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+#sheetWorkspace .legacy-ficha .ability{border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:8px 5px;text-align:center;margin:0}
+#sheetWorkspace .legacy-ficha .ability input{text-align:center;width:100%;min-width:0}
+#sheetWorkspace .legacy-ficha .ability output{display:block;color:var(--gold);font-weight:700;margin:5px 0}
+#sheetWorkspace .personality-subsection h3{margin:8px 0;font:700 16px Georgia,serif}
+#sheetWorkspace .personality-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sheetWorkspace .personality-field-grid label[data-field="personality.traits"]{grid-column:1/-1}
+#sheetWorkspace .personality-trait-grid{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+#sheetWorkspace .personality-trait-grid label{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;padding:4px 7px;margin:0;background:var(--surface-2)}
+#sheetWorkspace .personality-trait-grid input{width:auto;margin:0}
+#sheetWorkspace .legacy-sheet-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0}
+#sheetWorkspace .legacy-sheet-row>label{flex:1 1 105px;margin:0;min-width:0}
+#sheetWorkspace .legacy-sheet-row textarea{min-height:48px}
+body[data-library] #sheetWorkspace [data-sheet-pane]>#basicForm{background:transparent;border:0;padding:0}
+body[data-library] #sheetWorkspace #notebookProperties{background:transparent;border:0;padding:0}
+body[data-sheet-only]>.f-shell,body[data-sheet-only]>main>aside{display:none!important}
+body[data-sheet-only]>main{display:block!important;overflow:auto!important}
+body[data-sheet-only] #sheetWorkspace{height:100%;padding:12px!important}
+body[data-sheet-only]>header #status{min-width:0}
+@media(max-width:680px){#sheetWorkspace .legacy-ficha .stats-primary,#sheetWorkspace .legacy-ficha .abilities{grid-template-columns:repeat(3,minmax(0,1fr))}#sheetWorkspace .personality-field-grid{grid-template-columns:1fr}#sheetWorkspace .legacy-ficha .entry-title{font-size:20px}}
+
+.atlas-real-sheet-dialog{width:min(900px,96vw);height:min(90dvh,950px);max-width:96vw;max-height:92dvh;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:0;overflow:hidden}
+.atlas-real-sheet-dialog[open]{display:flex;flex-direction:column}
+.atlas-real-sheet-dialog::backdrop{background:rgba(0,0,0,.62)}
+.atlas-real-sheet-dialog>header{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--line);gap:8px;flex-shrink:0}
+.atlas-real-sheet-dialog>iframe{width:100%;flex:1;min-height:0;border:0;background:var(--bg)}
