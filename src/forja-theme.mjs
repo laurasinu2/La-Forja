@@ -68,3 +68,6 @@ export function syncCampaignNavigation(campaignId,label='',sceneId=''){
 }
 
 mountRoleGate();
+
+// Resume pending folder backups after navigating between private candidate tools.
+if(!new URLSearchParams(location.search).has('sheet'))import('./board-backup.mjs').then(m=>m.startBoardsBackup()).catch(()=>{});
