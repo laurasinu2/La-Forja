@@ -1,4 +1,4 @@
-import {STORY_KINDS,storyRequirements,storyRecord,HISTORY_TYPES,uniqueStoryMarkers,requirementsMet} from './story-model.mjs';
+import {STORY_KINDS,storyRequirements,storyRecord,HISTORY_TYPES,HISTORY_TYPE_LABELS,uniqueStoryMarkers,requirementsMet} from './story-model.mjs';
 import {STATUS_OPTIONS} from './narrative-engine.mjs';
 const labels={chapters:'Capítulo',historyEvents:'Suceso',missions:'Misión',milestones:'Hito'};
 const statusLabels={undiscovered:'Sin descubrir',available:'Disponible',active:'Activa',info:'Información parcial',completed:'Completado',failed:'Fallido',pending:'Pendiente',locked:'Bloqueado',occurred:'Ocurrido',inProgress:'En curso',discarded:'Descartado'};
@@ -29,7 +29,7 @@ function renderStoryForm(host,c,item,save,changed,discard,open){
  if(ref.kind!=='chapters')field('description','Descripción narrativa',true,12000);
  if(['missions','historyEvents'].includes(ref.kind))pick('chapterId','Capítulo',[...(ref.kind==='missions'?[['','Sin capítulo']]:[]),...(c.history?.chapters||[]).map(x=>[x.id,x.title])]);
  const modes=[['all','Todos'],['any','Cualquiera']];
- if(ref.kind==='historyEvents'){pick('nodeType','Tipo de suceso',HISTORY_TYPES.map((k,i)=>[k,['Suceso','Combate','Investigación','Conversación','Objetivo','Decisión','Descubrimiento','Evento importante'][i]]));pick('linkedEntryIds','Fichas vinculadas',(c.entries||[]).map(e=>[e.id,e.name]),true);pick('linkedSceneIds','Escenas vinculadas',(c.atlas?.scenes||[]).map(s=>[s.id,s.name]),true);pick('linkedMarkerRefs','Marcadores vinculados',(c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>[s.id+'::'+m.id,s.name+' · '+(m.name||m.alias||m.id)])),true);pick('requirementIds','Sucesos necesarios',(c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>[e.id,e.title]),true);pick('requirementMode','Modo de requisitos',modes);}
+ if(ref.kind==='historyEvents'){pick('nodeType','Tipo de suceso',HISTORY_TYPES.map(k=>[k,HISTORY_TYPE_LABELS[k]]));pick('linkedEntryIds','Fichas vinculadas',(c.entries||[]).map(e=>[e.id,e.name]),true);pick('linkedSceneIds','Escenas vinculadas',(c.atlas?.scenes||[]).map(s=>[s.id,s.name]),true);pick('linkedMarkerRefs','Marcadores vinculados',(c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>[s.id+'::'+m.id,s.name+' · '+(m.name||m.alias||m.id)])),true);pick('requirementIds','Sucesos necesarios',(c.history?.events||[]).filter(e=>e.id!==r.id).map(e=>[e.id,e.title]),true);pick('requirementMode','Modo de requisitos',modes);}
  const req=storyRequirements(c).filter(x=>x.key!==(ref.kind==='missions'?'m:'+r.id:'h:'+ref.owner+':'+r.id)).map(x=>[x.key,x.label]);
  const sceneOpts=(c.atlas?.scenes||[]).map(s=>[s.id,s.name||s.id]),markerOpts=uniqueStoryMarkers(c).map(m=>[m.id,m.label]),eventOpts=(c.history?.events||[]).map(e=>[e.id,e.title]),entryOpts=(c.entries||[]).map(e=>[e.id,e.name||e.id]);
  if(ref.kind==='missions'){
