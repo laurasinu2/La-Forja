@@ -24,7 +24,7 @@ function inputFor(f,value,notify){
  input.setAttribute('aria-label',f.label);input.addEventListener('input',notify);input.addEventListener('change',notify);label.append(input);
  return {label,read:()=>type==='boolean'?input.checked:['number','nonnegative','quantity'].includes(type)?(input.value===''?'':input.valueAsNumber):input.value};
 }
-export function renderExpanded(host,kind,data,changed){
+export function renderExpanded(host,kind,data,changed,options={}){
  host.replaceChildren();const fields=fichaFields(kind,data),readers=[];
  if(!fields.length)return null;
  host.classList.add('legacy-ficha');
@@ -85,13 +85,51 @@ export function renderExpanded(host,kind,data,changed){
    body.append(element('p','Formato antiguo no compatible con este editor. Se conserva sin modificar.'));continue;
   }
   const rows=new Map(),removed=new Set();
-  function add(row,isNew){
-   const item=element('div');item.className='legacy-sheet-row';const edits=new Set(),controls=new Map();
-   for(const c of f.columns){const x=inputFor(c,row[c.key],()=>{edits.add(c.key);changed();});controls.set(c.key,x);item.append(x.label);}
-   rows.set(row.id,{isNew,edits,controls});
-   item.append(button('Eliminar',()=>{if(!confirm('¿Retirar esta fila del borrador?'))return;rows.delete(row.id);if(!isNew)removed.add(row.id);item.remove();changed();}));body.insertBefore(item,addButton);
+  const vendor=f.key==='vendorItems',obtainable=f.key==='obtainableItems',loot=f.key==='loot',compact=vendor||obtainable||loot;
+  const hasLinks=obtainable&&typeof options.linkItem==='function';
+  const columns=vendor?['Nombre','Precio','Descripción','']:obtainable?['Item','Rareza','Cómo conseguirlo',...(hasLinks?['Relacionado con']:[]),'']:loot?[...f.columns.map(c=>c.label),'']:[];
+  let list=body;
+  if(compact){
+   body.classList.add('classic-item-table');const head=element('div');head.className='classic-item-head '+(vendor?'merchant-table-head':loot?'treasure-table-head':'loot-table-head')+(hasLinks?' with-link':'')+(loot&&f.columns.length>3?' with-checks':'');
+   for(const name of columns)head.append(element('span',name));head.setAttribute('aria-hidden','true');body.append(head);
+   list=element('div');list.className='classic-item-list';body.append(list);
   }
-  const addButton=button('Añadir '+(f.key==='vendorItems'?'artículo':f.key==='obtainableItems'||f.key==='loot'?'objeto':'entrada'),()=>{add({id:crypto.randomUUID()},true);changed();});body.append(addButton);
+  function compactControl(c,row,notify){
+   const x=inputFor(c,row[c.key]??(vendor&&c.key==='currency'?'gp':undefined),notify);
+   if(!compact)return x;
+   const control=x.label.querySelector('input, select, textarea');
+   if(control){
+    x.label.replaceChildren(control);control.placeholder=c.label;control.setAttribute('aria-label',c.label);
+    if(control.tagName==='TEXTAREA')control.rows=1;
+   }
+   return x;
+  }
+  function add(row,isNew){
+   const item=element('div');item.className=compact?'classic-item-row '+(vendor?'merchant-table-row':loot?'treasure-table-row':'loot-table-row')+(hasLinks?' with-link':'')+(loot&&f.columns.length>3?' with-checks':''):'legacy-sheet-row';
+   if(isNew)item.classList.add('new-item');const edits=new Set(),controls=new Map();
+   for(const c of f.columns){const x=compactControl(c,row,()=>{edits.add(c.key);changed();});controls.set(c.key,x);}
+   if(vendor){
+    const amount=controls.get('priceAmount').label.querySelector('input'),currency=controls.get('currency').label.querySelector('select');
+    const price=element('div');price.className='merchant-price-control';
+    const coin=element('span');coin.setAttribute('aria-hidden','true');
+    const names={cp:'Cobre',sp:'Plata',gp:'Oro',ptp:'Platino'};
+    const updateCoin=()=>{coin.className='coin-icon coin-icon--'+(Object.hasOwn(names,currency.value)?currency.value:'unknown');coin.title=names[currency.value]||'Moneda anterior';};
+    for(const opt of currency.options){if(Object.hasOwn(names,opt.value))opt.textContent=opt.value.toUpperCase()+' · '+names[opt.value];}
+    amount.classList.add('merchant-price-amount');currency.classList.add('merchant-currency-select');currency.addEventListener('change',updateCoin);updateCoin();
+    price.append(amount,coin,currency);item.append(controls.get('name').label,price,controls.get('description').label);
+   }else{
+    for(const x of controls.values())item.append(x.label);
+    if(hasLinks){
+     const link=button(isNew?'Guardar objeto primero':options.entryLabel?.(row.relatedId)||'✦ Elegir relación',()=>options.linkItem(row.id,row.relatedId||'',row.name||'Objeto'));
+     link.className='classic-item-link';link.disabled=isNew;link.title=isNew?'Guarda la ficha para poder vincular el objeto':'Cambiar ficha relacionada';item.append(link);
+    }
+   }
+   rows.set(row.id,{isNew,edits,controls});
+   const remove=button(compact?'×':'Eliminar',()=>{if(!confirm('¿Retirar esta fila del borrador?'))return;rows.delete(row.id);if(!isNew)removed.add(row.id);item.remove();changed();});if(compact){remove.className='classic-item-remove';remove.title=vendor?'Eliminar artículo':'Eliminar objeto';remove.setAttribute('aria-label',remove.title);}item.append(remove);
+   if(compact)list.append(item);else body.insertBefore(item,addButton);
+  }
+  const addButton=button('Añadir '+(vendor?'artículo':obtainable||f.key==='loot'?'objeto':'entrada'),()=>{add({id:crypto.randomUUID()},true);changed();});
+  if(compact)addButton.className='classic-item-add';body.append(addButton);
   for(const row of original||[])add(row,false);
   readers.push(patch=>{
    const ops=[...removed].map(id=>({action:'remove',id}));
