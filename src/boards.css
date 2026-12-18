@@ -9,3 +9,6 @@ body[data-page=boards]{height:100dvh;min-height:0;display:flex;flex-direction:co
 @media(max-width:700px){.t-layout{grid-template-columns:145px minmax(0,1fr)}.t-toolbar #status{max-width:100%;font-size:.7rem}.t-library-row{font-size:.73rem}}
 
 #surface{overflow:visible}.t-node{overflow:visible}
+
+#cloudSettings{position:relative;max-width:100%}#cloudSettings summary{color:var(--muted);max-width:260px;white-space:normal;overflow-wrap:anywhere;cursor:pointer}#cloudSettings .t-popover{left:auto;right:0;width:min(310px,90vw);font-size:.82rem}#cloudSettings .t-popover p{margin:0 0 8px}#cloudSettings .t-popover button{width:100%;margin:3px 0}
+@media(max-width:600px){#cloudSettings .t-popover{left:0;right:auto}}
