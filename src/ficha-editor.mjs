@@ -1,12 +1,13 @@
 import {mountRichEditor} from './rich-description.mjs';
 import {fichaFields,getField,TRAITS} from './ficha-model.mjs';
+export const CLASSIC_SUBTYPES={"locations":{"world":["◉","Mundo / Plano"],"country":["⚜","País / Continente"],"region":["🗺","Región"],"settlement":["♜","Pueblo / Ciudad"],"building":["⌂","Edificio"],"shop":["⚖","Tienda / Comercio"],"castle":["♖","Castillo / Fuerte"],"route":["⤳","Ruta / Camino"],"water":["≋","Río / Masa de agua"],"landmark":["⟁","Lugar destacado"],"dungeon":["⚿","Mazmorra / Ruina"],"other":["⌖","Otro"],"information":["✧","Información"],"scene":["◫","Escena / Encuentro"]},"organisations":{"government":["♛","Gobierno"],"faith":["☩","Fe / Religión"],"education":["✒","Educación"],"military":["⛨","Militar"],"mercenary":["⚔","Mercenarios"],"criminal":["☠","Criminal"],"artisan":["⚒","Artesanos"],"society":["♟","Sociedad / Cultura"],"other":["⌘","Otra"],"information":["✧","Información"]},"creatures":{"player":["♕","Personaje jugador"],"friendly":["☼","PNJ amistoso"],"vendor":["⚖","PNJ vendedor / Comerciante"],"neutral":["◈","PNJ neutral"],"hostile":["☠","PNJ hostil / Enemigo"],"beast":["♞","Bestia"],"other":["⚝","Otra criatura"],"information":["✧","Información"]},"quests":{"main":["?","Misión principal"],"secondary":["?","Misión secundaria"],"task":["✓","Tarea"],"commission":["⚑","Encargo"],"information":["⌘","Información"],"historical":["⌛","Evento histórico"],"scene":["◫","Escena / Encuentro"]},"things":{"story":["☷","Evento de historia"],"information":["✧","Información"],"scene":["◫","Escena"],"dialogue":["❝","Diálogo / Cita"],"document":["✒","Documento / Libro"],"item":["⬡","Objeto"],"treasure":["▣","Tesoro"],"tool":["⚒","Herramienta"],"weapon":["⚔","Arma"],"armour":["⛨","Armadura"],"clothing":["♢","Ropa"],"spell":["✹","Hechizo"],"potion":["⚗","Poción"],"food":["♨","Comida / Bebida"],"vehicle":["⚙","Vehículo"],"mechanic":["⚄","Juego / Mecánica"]}};
 function element(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
 function button(text,fn){const b=element('button',text);b.type='button';b.onclick=fn;return b;}
 function inputFor(f,value,notify){
  const label=element('label',f.label),type=f.type;label.dataset.field=f.key;
  if(type==='traits'){
   const group=element('div');group.className='personality-trait-grid';const choices=new Map(),initial=Array.isArray(value)?value:[];
-  for(const key of TRAITS){const l=element('label'),c=element('input');c.type='checkbox';c.checked=initial.includes(key);c.onchange=notify;l.append(c,document.createTextNode(' '+key));group.append(l);choices.set(key,c);}
+  for(const key of TRAITS){const l=element('label'),c=element('input');c.type='checkbox';c.checked=initial.includes(key);c.onchange=notify;l.append(c,document.createTextNode(' '+(({sarcastico:'Sarcástico',excentrico:'Excéntrico'})[key]||key.charAt(0).toUpperCase()+key.slice(1))));group.append(l);choices.set(key,c);}
   label.append(group);if(initial.some(x=>!TRAITS.includes(x)))label.append(element('p','Hay rasgos antiguos no reconocidos; no se modifican hasta que edites los rasgos.'));return {label,read:()=>[...choices].filter(([,c])=>c.checked).map(([k])=>k)};
  }
  let input;
@@ -28,15 +29,15 @@ export function renderExpanded(host,kind,data,changed){
  if(!fields.length)return null;
  host.classList.add('legacy-ficha');
  const heading=element('div');heading.className='entry-heading';host.append(heading);
- const icon=element('span',({locations:'⌖',organisations:'⚑',creatures:'♞',quests:'✦',things:'◆'})[data.type]||({characters:'♟',creatures:'♞',organisations:'⚑',markerSheets:'◆'})[kind]||'✦');icon.className='entry-heading__icon';icon.setAttribute('aria-hidden','true');heading.append(icon);
+ const icon=element('span',CLASSIC_SUBTYPES[data.type]?.[data.subtype]?.[0]||({locations:'⌖',organisations:'⚑',creatures:'♞',quests:'✦',things:'◆'})[data.type]||({characters:'♟',creatures:'♞',organisations:'⚑',markerSheets:'◆'})[kind]||'✦');icon.className='entry-heading__icon';icon.setAttribute('aria-hidden','true');heading.append(icon);
  const groups=new Map();
  function group(key,title,fold=false){
   if(groups.has(key))return groups.get(key);
-  const panel=element(fold?'details':'section');panel.className='legacy-sheet-panel '+key;
+  const panel=element(fold?'details':'section');panel.className='legacy-sheet-panel '+key.replaceAll('.','-');
   const header=element(fold?'summary':'div');header.className='legacy-panel-titlebar';header.append(element(fold?'span':'h2',title));
   const body=element('div');body.className='legacy-panel-body';panel.append(header,body);host.append(panel);groups.set(key,body);return body;
  }
- const keys=['general','description','personality','communication','vendor','stats','obtainable','loot','secret','mission','container','other'];
+ const keys=['general','description','personality','communication','vendor','stats','obtainable','loot','secret','mission','container','consumables','thingDetails.location','thingDetails.lore','thingDetails.abilities','journal','other'];
  function sectionKey(f){
   if(f.key==='name')return 'name';
   if(f.key==='description'||f.type==='richHtml')return 'description';
@@ -51,10 +52,20 @@ export function renderExpanded(host,kind,data,changed){
   if(f.key.startsWith('container.'))return 'container';
   return f.type==='rows'?f.key:['type','tags','disposition','headquarters','characterName','role','active','color','relationship'].includes(f.key)?'general':'other';
  }
- const titles={general:'Información general',description:'Descripción',personality:'🎭 Personalidad e interpretación',communication:'🗣 Cómo se comunica',stats:'Estadísticas',vendor:'Items para vender',obtainable:'Items que se pueden conseguir',loot:'Botín',secret:'Secreto',mission:'Misión',container:'Cofre y tesoro',other:'Notas y detalles'};
+ const titles={general:'Información general',description:'Descripción',personality:'🎭 Personalidad e interpretación',communication:'🗣 Cómo se comunica',stats:'Estadísticas',vendor:'Items para vender',obtainable:'Items que se pueden conseguir',loot:'Botín',secret:'Secreto',mission:'Misión',container:'Cofre y tesoro',consumables:'Items que lleva encima','thingDetails.location':'⌖ Ubicación','thingDetails.lore':'✧ Leyenda o qué se sabe','thingDetails.abilities':'✹ Habilidades que tiene',journal:'Journal',other:'Notas y detalles'};
  const rank=f=>{const key=sectionKey(f);return key==='name'?-1:keys.includes(key)?keys.indexOf(key):keys.length;};
  for(const f of [...fields].sort((a,b)=>rank(a)-rank(b))){
   if(f.type==='rich')continue;
+  if(kind==='entries'){
+   const person=data.type==='creatures'&&['player','friendly','vendor','neutral','hostile'].includes(data.subtype);
+   const beast=data.type==='creatures'&&['beast','other'].includes(data.subtype);
+   const seller=(data.type==='creatures'&&data.subtype==='vendor')||(data.type==='locations'&&data.subtype==='shop');
+   // The old Cuaderno only displayed the applicable panels. Existing nonempty data is never hidden.
+   if(f.key.startsWith('personality.')&&!person&&!Object.entries(data.personality||{}).some(([k,v])=>k!=='fullEnabled'&&(Array.isArray(v)?v.length:typeof v==='string'&&v.trim())))continue;
+   if(f.key==='communication'&&!beast&&!data.communication)continue;
+   if(f.key==='vendorItems'&&!seller&&!data.vendorItems?.length)continue;
+   if(f.key==='consumables'&&data.type==='things'&&!data.consumables?.length)continue;
+  }
   const key=sectionKey(f),original=getField(data,f.key),body=key==='name'?heading:group(key,titles[key]||f.label,['personality','communication','other'].includes(key)||(!keys.includes(key)&&f.type==='rows'));
   if(f.type==='richHtml'){let edited=false;const control=mountRichEditor(body,data,()=>{edited=true;changed();});const toolbar=body.querySelector('.f-row'),editor=body.querySelector('.f-rich-editor');if(toolbar&&editor){toolbar.classList.add('editor-toolbar');editor.classList.add('rich-editor');body.insertBefore(editor,toolbar);body.firstElementChild.hidden=true;const labels=['B','I','U','S','H1','H2','¶','• Lista','1. Lista','▌ Nota','Tx','↗'];[...toolbar.children].forEach((b,i)=>{b.title=b.textContent;b.setAttribute('aria-label',b.textContent);b.textContent=labels[i]||b.textContent;});}readers.push(patch=>{if(edited)patch[f.key]=control.read();});continue;}
   if(f.type!=='rows'){
