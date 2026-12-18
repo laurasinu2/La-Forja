@@ -144,3 +144,47 @@ export function renderExpanded(host,kind,data,changed,options={}){
  if(!heading.querySelector('input'))heading.remove();
  return ()=>{const patch={};for(const read of readers)read(patch);return patch;};
 }
+
+/* Read-only World compendium, restored from the original visual hierarchy. */
+const worldStats=[['hp','HP'],['maxhp','HP máx.'],['ac','AC'],['speed','Velocidad'],['initiative','Iniciativa'],['proficiency','Competencia']],worldAbilities=[['str','FUE'],['dex','DES'],['con','CON'],['int','INT'],['wis','SAB'],['cha','CAR']];
+export function worldColor(value){return typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:'#6b7f8f';}
+function worldInfo(title,value){if(typeof value!=='string'||!value.trim())return null;const item=element('section');item.className='world-info-section';item.append(element('h3',title),element('p',value));return item;}
+function addInfo(host,fields){for(const [title,value] of fields){const block=worldInfo(title,value);if(block)host.append(block);}}
+function worldPersonData(host,item){
+ const valid=v=>v!==''&&v!==null&&v!==undefined&&Number.isFinite(Number(v));const stats=item.stats||{};
+ for(const [fields,cls] of [[worldStats,'world-sheet__stats'],[worldAbilities,'world-sheet__abilities']]){
+  const values=fields.filter(([key])=>valid(stats[key]));if(!values.length)continue;
+  const grid=element('div');grid.className=cls;
+  for(const [key,label] of values){const card=element('div');card.className=cls.endsWith('abilities')?'world-ability':'world-stat';card.append(element('small',label),element('strong',String(stats[key])));if(cls.endsWith('abilities')){const mod=Math.floor((Number(stats[key])-10)/2);card.append(element('small',(mod>=0?'+':'')+mod));}grid.append(card);}host.append(grid);
+ }
+ const sections=element('div');sections.className='world-sheet__sections';addInfo(sections,[['Modificadores',item.modifiers],['Habilidades',item.abilities],['Estilo de combate',item.combatStyle],['Si los PJ no atacan',item.nonAggression],['Acciones',item.actions],['Reacciones',item.reactions],['Notas DM',item.notes]]);
+ if(Array.isArray(item.loot)&&item.loot.length){const loot=element('section');loot.className='world-info-section';loot.append(element('h3','Botín / recompensas'));const list=element('div');list.className='world-loot-view';for(const row of item.loot){const line=element('div'),copy=element('span');copy.append(element('strong',row.name||'Objeto'));if(row.notes)copy.append(element('small',' · '+row.notes));line.append(copy,element('span','×'+(Number(row.quantity)||1)));list.append(line);}loot.append(list);sections.append(loot);}if(sections.children.length)host.append(sections);
+}
+function worldPersonality(host,p){
+ if(!p||typeof p!=='object')return;
+ const labels={speech:'Cómo habla',conduct:'Conducta habitual',appearance:'Apariencia',wants:'Qué quiere en realidad',past:'Qué ha vivido antes',origin:'De dónde viene',reactionToPlayers:'Reacción ante los personajes',contradictions:'Contradicciones',emotionalAnchor:'Ancla emocional',entrance:'Entrada en escena',accent:'Acento',culturalLevel:'Nivel cultural',expressions:'Expresiones habituales',bodyLanguage:'Expresión corporal',tics:'Tics',obsessions:'Obsesiones',voiceRange:'Rango vocal'};
+ if(!p.traits?.length&&!Object.keys(labels).some(k=>typeof p[k]==='string'&&p[k].trim()))return;
+ const panel=element('details');panel.className='world-personality-panel';panel.append(element('summary','🎭 Personalidad e interpretación'));const body=element('div'),grid=element('div');body.className='world-personality-body';grid.className='world-personality-grid';
+ if(p.traits?.length){const chips=element('div');chips.className='world-personality-chips';for(const t of p.traits)chips.append(element('span',t));body.append(chips);}
+ addInfo(grid,Object.entries(labels).map(([k,l])=>[l,k==='voiceRange'?({high:'Agudo',neutral:'Neutral',low:'Grave'})[p[k]]||p[k]:p[k]]));body.append(grid);panel.append(body);host.append(panel);
+}
+export function renderWorldProfile(host,campaign,e,options){
+ host.replaceChildren();
+ if(!e){const empty=element('div');empty.className='world-empty-detail';const inner=element('div');inner.append(element('span',options.icon||'🐉'),element('h2','Selecciona una ficha'),button(options.newLabel||'+ Crear ficha',options.create));empty.append(inner);host.append(empty);return;}
+ const data=e.data,kind=e.ref.kind,category=(campaign.world?.creatureCategories||[]).find(c=>c.id===data.categoryId);
+ const sheet=element('article');sheet.className='world-sheet world-sheet--'+(kind==='organisations'?'organisation':kind==='characters'?'character':'creature');sheet.style.setProperty('--world-category-color',worldColor(category?.color||data.color));host.append(sheet);
+ function heading(host,kicker,meta){const header=element('div');header.className='world-sheet__heading';const copy=element('div');const k=element('p',kicker);k.className='world-creature-kicker';copy.append(k,element('h2',data.name||e.label));if(meta){const p=element('p',meta);p.className='world-sheet__meta';copy.append(p);}const edit=button('✎ Editar',()=>options.edit(e.ref));edit.className='world-edit-button';header.append(copy,edit);host.append(header);}
+ function portrait(host,cls,id,icon,alt){const box=element('div');box.className=cls;box.append(element('span',icon));host.append(box);options.image(box,id,alt,{zoom:true});return box;}
+ if(kind==='organisations'){
+  const layout=element('div');layout.className='world-organisation-layout';sheet.append(layout);const profile=element('aside');profile.className='world-organisation-profile';layout.append(profile);portrait(profile,'world-organisation-logo',data.imageId,'⚑',data.name);
+  const copy=element('div');copy.className='world-organisation-copy';profile.append(copy);heading(copy,'Organización',data.headquarters?'⌂ '+data.headquarters:'');if(data.description){const p=element('p',data.description);p.className='world-organisation-description';copy.append(p);}const info=element('div');info.className='world-organisation-info';addInfo(info,[['Objetivos',data.goals],['Relación / actitud',data.attitude],['Notas DM',data.notes]]);copy.append(info);
+  const structure=element('div');structure.className='world-organisation-main';layout.append(structure);options.organisation(structure,e.ref.id);return;
+ }
+ if(kind==='creatureCategories'){const body=element('section');body.className='world-creature-info';sheet.append(body);heading(body,'Categoría del bestiario','');portrait(body,'world-sheet__image',data.imageId,'🐉',data.name);return;}
+ const compendium=element('div');compendium.className='world-creature-compendium';sheet.append(compendium);
+ const atmosphere=element('div');atmosphere.className='world-creature-atmosphere';atmosphere.setAttribute('aria-hidden','true');compendium.append(atmosphere);options.image(atmosphere,category?.imageId,'',{background:true});
+ const info=element('section');info.className='world-creature-info';compendium.append(info);heading(info,kind==='characters'?'Personaje':category?.name||'Sin categoría',[data.type,data.tags].filter(Boolean).join(' · ')|| (kind==='characters'?'Personaje':'Criatura'));
+ if(data.description){const p=element('p',data.description);p.className='world-sheet__description';info.append(p);}addInfo(info,[['Cómo se comunica',data.communication]]);worldPersonality(info,data.personality);const details=element('div');details.className='world-creature-data';info.append(details);worldPersonData(details,data);
+ if(kind==='characters'){const memberships=element('div');memberships.className='world-memberships';for(const org of campaign.world?.organisations||[]){for(const m of org.members||[]){if(m.characterId!==data.id)continue;memberships.append(button(org.name+(m.role?' · '+m.role:''),()=>options.open('organisations',org.id)));}}if(memberships.children.length){info.append(element('h3','Organizaciones'),memberships);}}
+ const stage=element('aside');stage.className='world-creature-stage';compendium.append(stage);portrait(stage,'world-creature-portrait',data.imageId,kind==='characters'?'♟':'🐉',data.name);
+}
