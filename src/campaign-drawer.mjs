@@ -20,6 +20,7 @@ export function mountCampaignDrawer({session,lockDM}){
   shortcut(links,'⌖ Atlas','forja-session.html',id,{mode:session?'partida':'desarrollador',...(scene?{scene}:{})});
   shortcut(links,'☷ Cuaderno','forja-entities.html',id,{library:'notebook',...mode});
   shortcut(links,'◈ Mundo','forja-entities.html',id,{library:'world',...mode});
+  shortcut(links,'⚑ Misiones','forja-entities.html',id,{library:'missions',...mode});
   shortcut(links,'▦ Tiempo y calendario','forja-clock.html',id,mode);
   shortcut(links,'Agendas','forja-agenda.html',id,mode);
   shortcut(links,'⚔ Combate','forja-combat.html',id,scene?{scene}:{});
