@@ -54,7 +54,36 @@ function text(host,value){const p=document.createElement('p');p.textContent=valu
 function options(el,items,selected,label){el.replaceChildren();for(const item of items){const o=document.createElement('option');o.value=item.id;o.textContent=label(item);el.append(o);}el.value=selected||'';el.disabled=!items.length||busy;}
 function release(){loadedImageId=null;if(url){URL.revokeObjectURL(url);url=null;}img.removeAttribute('src');}
 function close(){hideQuick();selected=null;$('sheet').hidden=true;$('workspace').dataset.sheet='closed';$('cards').hidden=true;for(const b of $('markers').children)b.setAttribute('aria-pressed','false');requestAnimationFrame(()=>resizeMap(true));}
-function section(title,data,kind='',id=''){const e=document.createElement('article');e.className='atlas-linked-card';const h=document.createElement('h3');h.textContent=title;e.append(h);const description=data.description||data.descriptionHtml||data.notes||data.summary;if(description){const p=document.createElement('p'),doc=new DOMParser().parseFromString(String(description),'text/html');p.textContent=doc.body.textContent;e.append(p);}if(kind&&id){const a=document.createElement('a');a.textContent='Abrir ficha';a.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind,owner:kind==='markers'?scene.id:'',id}),...(developerAtlas?{}:{mode:'partida',scene:scene.id})});e.append(a);}return e;}
+// Use the very same transactional editor as Cuaderno, instead of a JSON preview.
+let linkedSheetDialog;
+function fichaUrl(kind,id,owner=''){
+ return './forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind,owner,id}),sheet:'1',...(developerAtlas?{}:{mode:'partida',scene:scene.id})});
+}
+function openLinkedSheet(href,title){
+ if(busy||!campaign)return;
+ playDesk?.pause();rememberView();projection?.beforeWrite();
+ if(!linkedSheetDialog){
+  const dialog=document.createElement('dialog');dialog.className='atlas-real-sheet-dialog';dialog.setAttribute('aria-label','Ficha privada del DM');
+  const header=document.createElement('header'),heading=document.createElement('strong'),closeButton=document.createElement('button'),frame=document.createElement('iframe');
+  frame.title='Ficha editable';header.append(heading,closeButton);dialog.append(header,frame);document.body.append(dialog);
+  closeButton.type='button';closeButton.textContent='Cerrar ficha ×';
+  const requestClose=()=>{try{if(frame.contentWindow?.forjaCanCloseSheet?.()===false)return;}catch{}dialog.close();};
+  closeButton.onclick=requestClose;dialog.oncancel=e=>{e.preventDefault();requestClose();};
+  dialog.onclose=()=>{frame.removeAttribute('src');const cid=campaign?.id,sid=scene?.id,selection=selected;locked(()=>load(cid,sid,selection));};
+  linkedSheetDialog={dialog,heading,frame};
+ }
+ const {dialog,heading,frame}=linkedSheetDialog;heading.textContent=title;frame.src=href;dialog.showModal();
+}
+function sheetLink(host,title,kind,id,owner=''){
+ const a=document.createElement('a');a.textContent=title;a.href=fichaUrl(kind,id,owner);
+ a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();openLinkedSheet(a.href,title);};host.append(a);return a;
+}
+function section(title,data,kind='',id='',owner=''){
+ const e=document.createElement('article');e.className='atlas-linked-card';const h=document.createElement('h3');h.textContent=title;e.append(h);
+ if(kind&&id)sheetLink(e,'Abrir ficha',kind,id,owner);
+ else {const description=data.description||data.notes||data.summary;if(description){const p=document.createElement('p');p.textContent=String(description);e.append(p);}}
+ return e;
+}
 function cancelPlace(){const previous=fogGesture;fogGesture=null;if(previous&&viewport.hasPointerCapture(previous.pointerId))viewport.releasePointerCapture(previous.pointerId);if(previous)queueFogPaint();placing=null;viewport.dataset.place='false';$('cancelPlace').hidden=true;$('placeHint').textContent='';}
 function beginPlace(op,label){playDesk?.pause();hideQuick();cancelPlace();if(stage.hidden){status('La escena necesita una imagen de fondo para colocar fichas.');return;}placing=op;viewport.dataset.place='true';$('cancelPlace').hidden=false;$('placeHint').textContent='Pulsa sobre el mapa: '+label;}
 function hideQuick(){quickMarker=null;$('quickCard').hidden=true;for(const b of $('markers').children)b.setAttribute('aria-pressed',String(b.dataset.markerId===selected));}
@@ -74,16 +103,13 @@ function select(m){
  else{
   button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
   markerEditForm(actions,m);
-  const markerEntity=document.createElement('a');markerEntity.textContent='Gestionar ficha del marcador y papelera';
-  markerEntity.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markers',owner:scene.id,id:m.id}),...(developerAtlas?{}:{mode:'partida',scene:scene.id})});actions.append(markerEntity);
+  sheetLink(actions,'Gestionar ficha del marcador y papelera','markers',m.id,scene.id);
   if(canCreateMarkerSheet(m))button(actions,'Crear ficha interna',()=>{
    const name=prompt('Nombre de la nueva ficha interna',m.name||'Ficha');if(!name?.trim())return;
    createRecord({type:'createMarkerSheet',id:crypto.randomUUID(),sceneId:scene.id,markerId:m.id,name});
   });
   if(m.internalSheetId&&(campaign.atlas?.markerSheets||[]).some(s=>s.id===m.internalSheetId)){
-   const a=document.createElement('a');a.textContent='Editar ficha interna en Entidades';
-   a.href='./forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind:'markerSheets',owner:'',id:m.internalSheetId}),...(developerAtlas?{}:{mode:'partida',scene:scene.id})});
-   actions.append(a);
+   sheetLink(actions,'Editar ficha interna','markerSheets',m.internalSheetId);
   }
   button(actions,'Duplicar marcador',()=>{const name=prompt('Nombre de la copia',(m.name||'Marcador')+' (copia)');if(!name?.trim())return;beginPlace({type:'duplicateMarker',id:crypto.randomUUID(),sourceId:m.id,sceneId:scene.id,name},'colocar copia privada');});
   button(actions,'Mover marcador',()=>beginPlace({type:'place',markerId:m.id},m.name||'Marcador'));
@@ -91,10 +117,10 @@ function select(m){
   button(actions,'Restaurar requisito',()=>operate({type:'unlock',markerId:m.id,value:null}));
  }
  const cards=markerCards(campaign,m);
- if(m.appearanceRef){const item=agendaState?.registry.get(entityKey(m.appearanceRef));if(item)cards.push({kind:'Ficha vinculada',id:item.ref.id,data:item.data});}
+ if(m.appearanceRef){const item=agendaState?.registry.get(entityKey(m.appearanceRef));if(item)cards.push({kind:'Ficha vinculada',id:item.ref.id,data:item.data,ref:item.ref});}
  $('cards').replaceChildren();$('cards').hidden=true;
  $('cards').append(section(m.token?'Ficha móvil':'Datos del marcador',m.token||m));
- for(const c of cards){const kind=({'Ficha interna':'markerSheets','Personaje':'characters','Criatura':'creatures','Organización':'organisations','Cuaderno':'entries','Misión':'missions'})[c.kind]||(m.appearanceRef?.id===c.id?m.appearanceRef.kind:'');$('cards').append(section(c.kind+' · '+(c.data.name||c.data.title||c.id),c.data,kind,c.id));}
+ for(const c of cards){const kind=({'Ficha interna':'markerSheets','Personaje':'characters','Criatura':'creatures','Organización':'organisations','Cuaderno':'entries','Misión':'missions'})[c.kind]||(m.appearanceRef?.id===c.id?m.appearanceRef.kind:'');$('cards').append(section(c.kind+' · '+(c.data.name||c.data.title||c.id),c.data,kind,c.id,c.ref?.owner||''));}
  for(const b of $('markers').children)b.setAttribute('aria-pressed',String(b.dataset.markerId===selected));
  requestAnimationFrame(()=>resizeMap(true));
 }
@@ -231,7 +257,7 @@ $('discover').onclick=()=>{if(scene&&confirm(scene.discovered?'Marcar esta escen
 $('unlockScene').onclick=()=>{if(scene&&confirm('Ignorar el requisito propio de esta escena? Los ancestros mantienen sus requisitos.'))operate({type:'unlock',value:true});};
 $('restoreScene').onclick=()=>operate({type:'unlock',value:null});
 $('undoAtlas').onclick=()=>{playDesk?.pause();if(campaign&&confirm('Deshacer último guardado de Atlas de esta campaña?')){rememberView();locked(async()=>{await undoAtlas(db,campaign.id,snapshot.revision);await load(campaign.id,scene?.id);});}};
-$('close').onclick=close;$('open-card').onclick=()=>{$('cards').hidden=!$('cards').hidden;};
+$('close').onclick=close;$('open-card').onclick=()=>{const links=$('cards').querySelectorAll('a');if(links.length===1){links[0].click();return;}if(!links.length&&selected&&!selected.startsWith('token:')){const marker=scene?.markers?.find(m=>m.id===selected);if(marker){openLinkedSheet(fichaUrl('markers',marker.id,scene.id),marker.name||'Marcador');return;}}$('cards').hidden=!$('cards').hidden;};
 $('refresh').onclick=()=>{playDesk?.pause();rememberView();locked(()=>load(campaign?.id,scene?.id,selected));};
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){status('Pantalla completa no disponible: '+e.message);}};
 function changeZoom(next){if(busy||stage.hidden)return;const center=centerRatio();zoom=Math.max(.5,Math.min(4,next));resizeMap(false,center);}
@@ -418,7 +444,7 @@ $('darkvisionNew').onclick=()=>{if(!scene||busy)return;const tokenId=$('observer
 $('visionPreview').onchange=()=>{hideQuick();stage.dataset.visionPreview=String($('visionPreview').checked);paintLight();};
 $('observer').onchange=paintLight;
 setInterval(()=>{if(!document.hidden&&!busy&&lighting?.enabled&&lighting.lights.some(l=>l.enabled&&l.flicker))paintLight();},250);
-$('quickOpen').onclick=()=>{if(quickMarker)select(quickMarker);};$('quickClose').onclick=hideQuick;
+$('quickOpen').onclick=()=>{if(!quickMarker)return;select(quickMarker);$('open-card').click();};$('quickClose').onclick=hideQuick;
 playDesk=createPlayDesk({getState:()=>({db,snapshot,campaign,scene,busy,placing,pan}),status,transact:async(fn)=>{
  if(busy||!campaign)return false;const id=campaign.id,sid=scene?.id,selection=selected;rememberView();let ok=false;
  await locked(async()=>{await fn(db,id,snapshot.revision);await load(id,sid,selection);ok=true;});
