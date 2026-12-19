@@ -2,7 +2,7 @@ import {publicTokens,publicHeader,movementRequest,presentationChoices} from './p
 import {makeProjection,makePresentation} from './projection-render.mjs';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
-export function createProjection({getState,move}){
+export function createProjection({getState,move,showTool,getTool}){
  let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,previewGeneration=0,previewURL=null;
  const key=s=>JSON.stringify([s.campaign?.id,s.scene?.id]);
  const status=s=>$('projectStatus').textContent=s;
@@ -78,7 +78,7 @@ export function createProjection({getState,move}){
   hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();
  };
  $('projectHide').onclick=hide;$('projectStop').onclick=stop;
- $('projectOpen').onclick=()=>{$('projectPanel').open=!$('projectPanel').open;};
+ $('projectOpen').onclick=()=>{if(showTool)showTool(getTool?.()==='projectPanel'?'':'projectPanel');else $('projectPanel').open=!$('projectPanel').open;};
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
  $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture')return;if(e.target.closest('#projectTokens'))options();if(published==='map'){invalidate();publish();}};
  setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
