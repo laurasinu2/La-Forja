@@ -37,3 +37,14 @@ export function presentationChoices(profile,campaignId){
  for(const o of c.world?.organisations||[])add('organisation.objects',o.objects,o.id);
  return out.sort((a,b)=>a.label.localeCompare(b.label,'es')||a.key.localeCompare(b.key));
 }
+
+/* Explicit catalogue publication: no other fields from the private record. */
+export function merchantPresentation(c,key){
+ let ref;try{ref=JSON.parse(key);}catch{return null;}
+ if(!Array.isArray(ref)||ref.length!==3)return null;
+ const [kind,owner,id]=ref;
+ const rows=kind==='entries'?c?.entries:kind==='markerSheets'?c?.atlas?.markerSheets:kind==='characters'?c?.world?.characters:kind==='creatures'?c?.world?.creatures:kind==='organisations'?c?.world?.organisations:null;
+ if(owner||!Array.isArray(rows))return null;
+ const item=rows.find(x=>x.id===id);if(!Array.isArray(item?.vendorItems)||!item.vendorItems.length)return null;
+ return {title:String(item.name||item.title||'Comercio').slice(0,160),items:item.vendorItems.filter(x=>x&&typeof x==='object').slice(0,500).map(x=>({name:String(x.name||'Artículo').slice(0,200),amount:Number.isFinite(Number(x.priceAmount))?Number(x.priceAmount):0,currency:String(x.currency||'gp').slice(0,12),description:typeof x.description==='string'?x.description.slice(0,3000):''}))};
+}
