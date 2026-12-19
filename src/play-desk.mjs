@@ -11,7 +11,7 @@ function text(el,s,tag='p'){const n=document.createElement(tag);n.textContent=s;
 function button(el,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;el.append(b);return b;}
 function link(el,label,url){const a=document.createElement('a');a.textContent=label;a.href=url;el.append(a);}
 function randomDie(sides){const max=2**32-(2**32%sides),v=new Uint32Array(1);do{crypto.getRandomValues(v);}while(v[0]>=max);return v[0]%sides+1;}
-export function createPlayDesk({getState,status,transact,navigate}){
+export function createPlayDesk({getState,status,transact,navigate,showTool}){
  let running=false,last=0,fraction=0,saving=false,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false,deskTab='combat';
  function pause(){running=false;last=0;fraction=0;renderClock();}
  function renderClock(){
@@ -96,11 +96,11 @@ export function createPlayDesk({getState,status,transact,navigate}){
   if(combat.active)run((db,id,rev)=>saveCombat(db,id,rev,{type:'add',participant:p}));else{if(draft.length>=200){status('Límite de participantes');return;}draft.push(p);render();}
  }
  function tab(key){deskTab=key;for(const p of document.querySelectorAll('[data-desk-pane]'))p.hidden=p.dataset.deskPane!==key;for(const b of document.querySelectorAll('[data-desk-tab]'))b.setAttribute('aria-pressed',String(b.dataset.deskTab===key));}
- function open(key=deskTab){pause();if($('atlasRightBody')?.hidden)$('layerRailToggle').click();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');tab(key);$('playPanel').scrollIntoView({block:'nearest'});}
+ function open(key=deskTab){pause();if(showTool)showTool('playPanel');else if($('atlasRightBody')?.hidden)$('layerRailToggle').click();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');tab(key);$('playPanel').scrollIntoView({block:'nearest'});}
  for(const b of document.querySelectorAll('[data-desk-tab]'))b.onclick=()=>tab(b.dataset.deskTab);
  for(const b of document.querySelectorAll('[data-desk-shortcut]'))b.onclick=()=>open(b.dataset.deskShortcut);
  $('playSidebar').onclick=()=>{if($('playPanel').hidden)open();else $('playClose').click();};$('playCombatOpen').onclick=()=>open('combat');
- $('playClose').onclick=()=>{$('playPanel').hidden=true;$('workspace').dataset.desk='closed';$('playSidebar').setAttribute('aria-expanded','false');};
+ $('playClose').onclick=()=>{if(showTool)showTool('');$('playPanel').hidden=true;$('workspace').dataset.desk='closed';$('playSidebar').setAttribute('aria-expanded','false');};
  $('playFocus').onclick=()=>{const active=document.body.dataset.immersive!=='true';document.body.dataset.immersive=String(active);$('playFocus').setAttribute('aria-pressed',String(active));$('playFocus').textContent=active?'Salir de modo inmersivo':'Modo inmersivo';};
  $('playStart').onclick=()=>{const {campaign,busy}=getState();if(!campaign||busy||saving||campaign.forjaCombat?.active||clockForCampaign(campaign).pending.some(p=>p.blocking))return;running=true;last=performance.now();fraction=0;renderClock();};
  $('playPause').onclick=pause;
