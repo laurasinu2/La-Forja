@@ -109,3 +109,27 @@ body[data-page=session] #workspace.layers-folded{--layer-rail:36px}
 @media(max-width:850px){body[data-page=session] #workspace{--layer-rail:0px}body[data-page=session] #workspace:not(.layers-folded) .atlas-layer-rail{position:absolute;right:0;top:0;bottom:0;width:min(320px,80vw);z-index:12;box-shadow:var(--shadow)}body[data-page=session] #workspace.layers-folded{--layer-rail:36px}body[data-page=session] #workspace:not(.layers-folded){grid-template-columns:var(--scene-rail) minmax(0,1fr) 0px}}
 
 body[data-page=session][data-immersive=true] #workspace{--scene-rail:0px;--layer-rail:0px}body[data-page=session][data-immersive=true] #workspace[data-sheet=open],body[data-page=session][data-immersive=true] #workspace[data-desk=open]{--layer-rail:clamp(280px,23vw,360px)}
+
+/* Atlas animation selection and path overlays. */
+#animationRoutes{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+#animationRoutes polyline{fill:none;stroke-width:2.5;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+#animationRoutes .atlas-route-active{stroke:#f6cb83;stroke-width:3}
+#animationRoutes .atlas-route-saved{stroke:#82b5df;opacity:.65}
+#animationRoutes .atlas-route-point{fill:#f6cb83;stroke:#342a1b;stroke-width:1;vector-effect:non-scaling-stroke}
+#markers button[data-animation-selected=true],#lightingHandles button[data-animation-selected=true]{outline:3px solid #85c9f6;outline-offset:3px;box-shadow:0 0 9px #85c9f6}
+#markers button[data-animated=true]:before,#lightingHandles button[data-animated=true]:before{content:'↝';position:absolute;left:-9px;bottom:-9px;font-size:12px;width:19px;height:19px;display:grid;place-items:center;line-height:1;background:#244660;color:#e0f3ff;border-radius:50%;border:1px solid #8bc7ed}
+#markers button[data-route-paused=true]:before,#lightingHandles button[data-route-paused=true]:before{content:'Ⅱ';background:#6f4a22;color:#ffe5ba;border-color:#e4b46c}
+#animationToggle[aria-expanded=true],#animationSelect[aria-pressed=true]{border-color:#85c9f6;color:#85c9f6}
+#animationPanel .atlas-animation-select-head{display:flex;gap:6px;align-items:center}
+#animationPanel .atlas-animation-select-head button:first-child{flex:1}
+#animationSelected{max-height:140px;overflow:auto;scrollbar-width:thin;margin:8px 0}
+.atlas-animation-item{display:flex;align-items:center;justify-content:space-between;gap:5px;border-bottom:1px solid var(--line);font-size:.8rem}
+.atlas-animation-item span{min-width:0;overflow-wrap:anywhere}
+#animationConfig{border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--raised)}
+#animationConfig[hidden],#animationHours[hidden],#animationIndividualRow[hidden],#animationFinish[hidden]{display:none!important}
+.atlas-animation-hours{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#animationPanel input:not([type=checkbox]),#animationPanel select{width:100%;min-width:0}
+#animationPanel #animationSave{width:100%}
+#animationPanel .atlas-animation-list-row{border:1px solid var(--line);border-radius:7px;padding:7px;margin:6px 0;background:var(--raised)}
+#animationPanel .atlas-animation-list-row button{margin-right:4px}
+#stage[data-vision-preview=true] #animationRoutes{visibility:hidden}
