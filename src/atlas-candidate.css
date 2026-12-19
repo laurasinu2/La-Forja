@@ -144,3 +144,18 @@ body[data-page=session] #stage>:is(canvas,svg,#markers,#lightingHandles){positio
 #projectOpen[aria-expanded=true]{background:var(--raised)}
 body[data-page=session][data-immersive=true] #workspace[data-tool=projectPanel]{--layer-rail:clamp(280px,23vw,360px)}
 body[data-page=session][data-immersive=true] #workspace[data-tool=projectPanel] .atlas-layer-rail{visibility:visible}
+
+/* Dock the full editor inside the rail; leave the rest of the map interactive. */
+body[data-page=session] #workspace[data-tool=linkedSheetPanel]{--layer-rail:clamp(280px,36vw,460px);grid-template-columns:var(--scene-rail) minmax(0,1fr) var(--layer-rail)}
+#workspace[data-tool=linkedSheetPanel] #atlasRightBody{padding:0;overflow:hidden;display:flex;flex-direction:column}
+#linkedSheetPanel{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden}
+#linkedSheetPanel[hidden]{display:none!important}
+.atlas-docked-head{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:7px;border-bottom:1px solid var(--line);background:var(--surface)}
+.atlas-docked-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+#linkedSheetFrame{width:100%;flex:1;min-height:0;display:block;border:0;background:var(--bg)}
+@media(max-width:850px){body[data-page=session] #workspace[data-tool=linkedSheetPanel]{--scene-rail:36px;--layer-rail:clamp(220px,43vw,360px)}#workspace[data-tool=linkedSheetPanel] .atlas-scene-rail>header h2,#workspace[data-tool=linkedSheetPanel] #sceneRailBody{display:none!important}body[data-page=session] #workspace[data-tool=linkedSheetPanel] .atlas-layer-rail{position:relative;inset:auto;width:auto;z-index:auto;box-shadow:none}}
+body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPanel]{--scene-rail:0px}
+body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPanel] .atlas-layer-rail{visibility:visible}
+#showSceneDirect,#showImageDirect,#hideProjectionDirect{white-space:nowrap}
+
+#workspace[data-tool=linkedSheetPanel] #atlasRightRail>header{display:none}
