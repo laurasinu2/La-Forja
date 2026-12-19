@@ -7,7 +7,7 @@ const range=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const validPosition=p=>p&&range(p.x,0,1)&&range(p.y,0,1);
 const id=v=>typeof v==='string'&&v.length>0&&v.length<=200;
 export function defaultLighting(){return {version:1,enabled:false,mode:'clock',dayDarkness:0,nightDarkness:.94,dmDarkness:.45,applyFog:true,lights:[],walls:[],darkvision:[]};}
-export function lightingFor(scene){return copy(scene.forjaLighting??defaultLighting());}
+export function lightingFor(scene){const base=defaultLighting(),saved=scene?.forjaLighting;if(!saved)return base;const result={...base,...copy(saved)};for(const k of ['lights','walls','darkvision'])if(!Array.isArray(result[k]))result[k]=[];return result;}
 export function validateLighting(c,scene,doc){
  check(doc?.version===1&&typeof doc.enabled==='boolean'&&['clock','day','night','cave'].includes(doc.mode)&&[doc.dayDarkness,doc.nightDarkness,doc.dmDarkness].every(v=>range(v,0,1))&&typeof doc.applyFog==='boolean','Invalid lighting settings');
  for(const [key,max] of [['lights',64],['walls',256],['darkvision',32]]){check(Array.isArray(doc[key])&&doc[key].length<=max,'Lighting limit: '+key);const seen=new Set();for(const item of doc[key]){check(id(item.id)&&!seen.has(item.id),'Duplicate lighting ID');seen.add(item.id);}}
@@ -23,19 +23,19 @@ export function validateLighting(c,scene,doc){
 }
 export function ambient(c,doc){
  const night=doc.mode==='cave'||doc.mode==='night'||doc.mode==='clock'&&clockDate(clockForCampaign(c)).night;
- return {night,darkness:doc.enabled?(night?doc.nightDarkness:doc.dayDarkness):0};
+ const value=night?doc.nightDarkness:doc.dayDarkness;return {night,darkness:doc.enabled&&Number.isFinite(value)?Math.min(1,Math.max(0,value)):0};
 }
+export function lightPosition(c,scene,light){if(!light.tokenId)return validPosition(light)?{x:light.x,y:light.y}:null;const t=c.forjaAtlas?.tokens?.find(t=>t.id===light.tokenId&&t.sceneId===scene.id);return validPosition(t)?{x:t.x,y:t.y}:null;}
 export function resolvedLights(c,scene,doc){
- const {night}=ambient(c,doc),tokens=c.forjaAtlas?.tokens||[];
+ const {night}=ambient(c,doc);
  if(!doc.enabled)return [];
  return doc.lights.flatMap(l=>{
-  if(!l.enabled||l.when==='night'&&!night||l.when==='day'&&night)return [];
+  if(!l.enabled||!range(l.radius,.005,2)||!range(l.intensity,0,1)||!/^#[0-9a-f]{6}$/i.test(l.color)||l.when==='night'&&!night||l.when==='day'&&night)return [];
   try{if(l.condition&&!evaluateCondition(c,narrativeFor(c),l.condition))return [];}catch{return [];}
-  if(l.tokenId!==null){const t=tokens.find(x=>x.id===l.tokenId&&x.sceneId===scene.id);return t?[{...l,x:t.x,y:t.y}]:[];}
-  return [l];
+  const p=lightPosition(c,scene,l);return p?[{...l,...p}]:[];
  });
 }
-export function blockingWalls(doc){return doc.walls.filter(w=>w.kind==='wall'||w.kind!=='window'&&!w.open);}
+export function blockingWalls(doc){return doc.walls.filter(w=>validPosition(w?.a)&&validPosition(w?.b)&&(w.kind==='wall'||w.kind!=='window'&&!w.open));}
 const cross=(ax,ay,bx,by)=>ax*by-ay*bx;
 // Ray segments calculated in aspect-correct pixel units, not normalized squares.
 export function rayDistance(origin,dx,dy,walls,radius){
@@ -49,7 +49,7 @@ export function rayDistance(origin,dx,dy,walls,radius){
  return nearest;
 }
 export function lightPolygon(source,walls,width,height,radius){
- const origin={x:source.x*width,y:source.y*height},scaled=walls.map(w=>({a:{x:w.a.x*width,y:w.a.y*height},b:{x:w.b.x*width,y:w.b.y*height}}));
+ const origin={x:source.x*width,y:source.y*height},scaled=walls.map(w=>({a:{x:w.a.x*width,y:w.a.y*height},b:{x:w.b.x*width,y:w.b.y*height}})).filter(({a,b})=>Math.min(a.x,b.x)<=origin.x+radius&&Math.max(a.x,b.x)>=origin.x-radius&&Math.min(a.y,b.y)<=origin.y+radius&&Math.max(a.y,b.y)>=origin.y-radius);
  const angles=Array.from({length:96},(_,i)=>i*Math.PI/48);
  for(const w of scaled)for(const p of [w.a,w.b]){const a=Math.atan2(p.y-origin.y,p.x-origin.x);angles.push(a-1e-5,a,a+1e-5);}
  const tau=Math.PI*2;
