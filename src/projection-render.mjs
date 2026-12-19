@@ -1,9 +1,11 @@
+import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
 import {lightingFor} from './lighting.mjs';
 import {renderLighting,fogMask} from './lighting-render.mjs';
 import {publicTokens,visiblePixel,redactPixels} from './projection-model.mjs';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 export async function makeProjection(c,scene,image,settings){
+ const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
  if(!image.complete||!image.naturalWidth||!image.naturalHeight)throw Error('Mapa no disponible');
  const scale=Math.min(1,1400/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
  const output=canvas(w,h),ctx=output.getContext('2d',{alpha:false});
