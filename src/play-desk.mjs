@@ -126,5 +126,6 @@ export function createPlayDesk({getState,status,transact,navigate,showTool}){
  },5000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
  window.addEventListener('pagehide',pause);window.addEventListener('beforeunload',e=>{if(saving||draft.length||noteDirty){e.preventDefault();e.returnValue='';}});
- return {render,pause,canLeave:()=>{if(draft.length&&!confirm('Descartar participantes aún sin guardar?'))return false;if(noteDirty&&!confirm('¿Descartar nota sin guardar?'))return false;noteDirty=false;if(getState().campaign)renderNote(getState().campaign);return true;}};
+ function animationTime(){const {campaign,busy}=getState();if(!campaign)return 0;const c=campaign.forjaTime||clockForCampaign(campaign);if(!running||saving||busy||document.hidden)return c.seconds;const estimate=c.seconds+Math.min(5,Math.max(0,(performance.now()-last)/1000))*c.settings.speeds[c.activity]+fraction;const next=c.events.filter(e=>e.enabled&&e.blocking&&e.nextAt!==null&&e.nextAt>=c.seconds).reduce((min,e)=>Math.min(min,e.nextAt),Infinity);return Math.min(estimate,next);}
+ return {render,pause,animationTime,canLeave:()=>{if(draft.length&&!confirm('Descartar participantes aún sin guardar?'))return false;if(noteDirty&&!confirm('¿Descartar nota sin guardar?'))return false;noteDirty=false;if(getState().campaign)renderNote(getState().campaign);return true;}};
 }
