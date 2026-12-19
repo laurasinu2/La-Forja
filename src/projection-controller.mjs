@@ -1,15 +1,15 @@
-import {publicTokens,publicHeader,movementRequest,presentationChoices} from './projection-model.mjs';
+import {publicTokens,publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs';
 import {makeProjection,makePresentation} from './projection-render.mjs';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
 export function createProjection({getState,move,showTool,getTool}){
- let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,previewGeneration=0,previewURL=null;
+ let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,merchantKey=null,previewGeneration=0,previewURL=null;
  const key=s=>JSON.stringify([s.campaign?.id,s.scene?.id]);
  const status=s=>$('projectStatus').textContent=s;
  function send(data){if(port)try{port.postMessage(data);}catch{const broken=port;port=null;broken.close();stop();}}
  function clearRequest(){request=null;$('projectRequests').replaceChildren();}
  function invalidate(){generation++;frameId='';controlId=null;revision=null;clearRequest();send({type:'clear'});}
- function hide(){published=false;picture=null;invalidate();status(port?'Pantalla oculta':'Sin conexión');}
+ function hide(){published=false;picture=null;merchantKey=null;invalidate();status(port?'Pantalla oculta':'Sin conexión');}
  function clearPreview(){previewGeneration++;if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;$('projectPicturePreview').hidden=true;$('projectPicturePreview').removeAttribute('src');$('projectPicturePublish').disabled=true;}
  function choices(s){return presentationChoices(s.snapshot?.profile,s.campaign?.id);}
  async function previewPicture(){
@@ -23,7 +23,7 @@ export function createProjection({getState,move,showTool,getTool}){
   }catch(e){if(g===previewGeneration)status('Imagen no disponible: '+e.message);}
  }
  function stop(){hide();if(port){port.close();port=null;}if(popup&&!popup.closed)popup.close();popup=null;nonce='';buttons();}
- function buttons(){for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectPicturePublish').disabled=!port||!previewURL;$('projectStop').disabled=!popup||popup.closed;$('projectStart').disabled=!!popup&&!popup.closed;}
+ function buttons(){$('hideProjectionDirect').disabled=!port;for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectPicturePublish').disabled=!port||!previewURL;$('projectStop').disabled=!popup||popup.closed;$('projectStart').disabled=!!popup&&!popup.closed;}
  function options(){
   const s=getState(),next=key(s);
   if(scope!==next){hide();clearPreview();$('projectPicture').value='';scope=next;$('projectObjects').checked=false;$('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));}
@@ -40,9 +40,10 @@ export function createProjection({getState,move,showTool,getTool}){
  async function publish(){
   if(!port||!published)return;
   if(rendering){invalidate();pending=true;return;}
-  const s=getState();if(s.busy)return;const presenting=published==='image';
-  if(scope!==key(s)||!s.snapshot||(!presenting&&(!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth))){hide();return;}
+  const s=getState();if(s.busy)return;const presenting=published==='image',selling=published==='merchant';
+  if(scope!==key(s)||!s.snapshot||(!presenting&&!selling&&(!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth))){hide();return;}
   if(presenting&&(!picture||picture.revision!==s.snapshot.revision||!choices(s).some(x=>x.key===picture.key&&x.imageId===picture.imageId))){hide();return;}
+  if(selling){const catalogue=merchantPresentation(s.campaign,merchantKey);if(!catalogue){hide();return;}invalidate();revision=s.snapshot.revision;send({type:'merchant',catalogue});status('Tabla de venta presentada');return;}
   const g=++generation,rev=s.snapshot.revision,config=settings(),chosen=picture;rendering=true;clearRequest();frameId='';controlId=null;send({type:'clear'});
   try{
    let frame,visibleIds=[];
@@ -68,10 +69,16 @@ export function createProjection({getState,move,showTool,getTool}){
  window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==popup||e.data?.type!=='forja-player-ready'||e.data.nonce!==nonce||port)return;
   const channel=new MessageChannel();port=channel.port1;port.onmessage=e=>incoming(e.data);
-  popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();
+  popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published)publish();
  });
- $('projectStart').onclick=()=>{stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return;}status('Conectando…');buttons();};
- $('projectPublish').onclick=()=>{const s=getState();if(s.busy||!s.scene)return;hide();published='map';scope=key(s);publish();};
+ function openScreen(){if(port||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
+ function showScene(){const s=getState();if(s.busy||!s.scene||!s.snapshot)return false;if(!openScreen())return false;hide();published='map';scope=key(s);publish();return true;}
+ function showImage(presentationKey){const s=getState(),choice=choices(s).find(x=>x.key===presentationKey);if(s.busy||!choice){status('Esta ficha no tiene una imagen autorizable.');return false;}if(!openScreen())return false;hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();return true;}
+ function showMerchant(presentationKey){const s=getState();if(s.busy||!merchantPresentation(s.campaign,presentationKey))return false;if(!openScreen())return false;hide();merchantKey=presentationKey;published='merchant';scope=key(s);publish();return true;}
+ $('projectStart').onclick=openScreen;
+ $('projectPublish').onclick=showScene;$('showSceneDirect').onclick=showScene;
+ $('showImageDirect').onclick=()=>{showTool?.('projectPanel');};
+ $('hideProjectionDirect').onclick=hide;
  $('projectPicture').onchange=()=>{if(published==='image')hide();previewPicture();};
  $('projectPicturePublish').onclick=()=>{const s=getState(),choice=choices(s).find(x=>x.key===$('projectPicture').value);
   if(!port||s.busy||!previewURL||!choice||!confirm('¿Mostrar esta ilustración completa a los jugadores? No se aplica la niebla. Comprueba que no contiene información privada.'))return;
@@ -83,5 +90,5 @@ export function createProjection({getState,move,showTool,getTool}){
  $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture')return;if(e.target.closest('#projectTokens'))options();if(published==='map'){invalidate();publish();}};
  setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
  window.addEventListener('pagehide',()=>{clearPreview();stop();});
- return {update(){options();if(published)publish();},beforeScene(){hide();clearPreview();},beforeWrite(){if(published==='image')hide();else if(published)invalidate();clearPreview();},stop};
+ return {update(){options();if(published)publish();},beforeScene(){hide();clearPreview();},beforeWrite(){if(published==='image'||published==='merchant')hide();else if(published)invalidate();clearPreview();},showScene,showImage,showMerchant,stop};
 }
