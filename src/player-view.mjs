@@ -1,11 +1,12 @@
 const $=id=>document.getElementById(id),img=$('playerMap');
 let port=null,url=null,frameId='',moving=false,canMove=false,last=0;
 const nonce=location.hash.slice(1);
-function clear(message='Esperando al Director de juego.'){frameId='';moving=false;canMove=false;img.dataset.move='false';$('playerMove').textContent='Solicitar movimiento';img.hidden=true;img.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('publicTime').textContent='';$('playerMove').hidden=true;$('playerStatus').hidden=false;$('playerStatus').textContent=message;}
+function clear(message='Esperando al Director de juego.'){$('playerMerchant').hidden=true;$('playerMerchant').replaceChildren();frameId='';moving=false;canMove=false;img.dataset.move='false';$('playerMove').textContent='Solicitar movimiento';img.hidden=true;img.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('publicTime').textContent='';$('playerMove').hidden=true;$('playerStatus').hidden=false;$('playerStatus').textContent=message;}
 function receive(data){
  last=performance.now();
  if(data?.type==='heartbeat')return;
  if(data?.type==='clear'){clear();return;}
+ if(data?.type==='merchant'){const c=data.catalogue;if(!c||!Array.isArray(c.items))return;clear();const host=$('playerMerchant'),title=document.createElement('h1');title.textContent=String(c.title||'Comercio');host.append(title);const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');for(const t of ['Artículo','Precio','Descripción']){const th=document.createElement('th');th.textContent=t;tr.append(th);}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const item of c.items.slice(0,500)){const row=document.createElement('tr');for(const value of [item.name,item.amount+' '+item.currency,item.description]){const cell=document.createElement('td');cell.textContent=String(value??'');row.append(cell);}body.append(row);}table.append(body);host.append(table);host.hidden=false;$('playerStatus').hidden=true;return;}
  if(data?.type!=='frame'||!(data.image instanceof Blob)||data.image.type!=='image/png'||typeof data.id!=='string')return;
  clear();frameId=data.id;canMove=data.canMove===true;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';$('playerMove').hidden=!canMove;
 }
