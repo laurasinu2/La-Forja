@@ -2,6 +2,7 @@
 import {entityKey,entityRef} from './entities.mjs';
 import {narrativeFor,validateNarrative} from './narrative-engine.mjs';
 import {validateRoutine} from './agenda.mjs';
+import {planAnimation} from './atlas-animations.mjs';
 import {planLighting} from './lighting.mjs';
 const clone=v=>structuredClone(v),check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
@@ -88,6 +89,7 @@ export function planAtlas(campaign,registry,entities,op){
  const c=clone(campaign),scene=find(c.atlas?.scenes,op.sceneId);check(scene,'Unknown scene');
  if(op.type==='fog')return planFog(c,scene.id,op);
  if(op.type==='lighting')return planLighting(c,scene.id,op.document);
+ if(op.type==='animation')return planAnimation(c,scene.id,op);
  if(op.type==='navigate')c.atlas.currentSceneId=scene.id;
  else if(op.type==='discover'){check(typeof op.value==='boolean','Invalid discovery');scene.discovered=op.value;}
  else if(op.type==='unlock'){
