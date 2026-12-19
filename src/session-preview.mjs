@@ -50,9 +50,8 @@ let animationSelecting=false,animationSelection=new Map(),animationDrafts=new Ma
 function switchLightTab(tab){lightTab=tab;if((activeTool!=='lightingPanel'||tab!=='vision')&&$('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}for(const p of document.querySelectorAll('[data-light-pane]'))p.hidden=p.dataset.lightPane!==tab;for(const b of document.querySelectorAll('[data-light-tab]'))b.setAttribute('aria-pressed',String(b.dataset.lightTab===tab));$('lightingToggle').setAttribute('aria-expanded',String(activeTool==='lightingPanel'&&tab!=='ambient'));$('ambientToggle').setAttribute('aria-expanded',String(activeTool==='lightingPanel'&&tab==='ambient'));$('atlasToolTitle').textContent=tab==='ambient'&&activeTool==='lightingPanel'?'Ambiente':toolTitles[activeTool]||'Herramientas';drawLightingHandles();paintLight();}
 function switchAuthorTab(tab){authorTab=tab;for(const p of document.querySelectorAll('[data-author-pane]'))p.hidden=p.dataset.authorPane!==tab;for(const b of document.querySelectorAll('[data-author-tab]'))b.setAttribute('aria-pressed',String(b.dataset.authorTab===tab));}
 function setTool(id='',tab=null){
- if(id==='projectPanel'&&developerAtlas)return;
  if(placing&&(id!==activeTool||id==='lightingPanel'&&tab&&tab!==lightTab))cancelPlace();
- if(activeTool==='animationPanel'&&id!=='animationPanel'){animationSelecting=false;$('animationSelect').setAttribute('aria-pressed','false');}activeTool=id;
+ if(activeTool==='animationPanel'&&id!=='animationPanel'){animationSelecting=false;$('animationSelect').setAttribute('aria-pressed','false');}activeTool=id;$('workspace').dataset.tool=id;
  for(const key of Object.keys(toolTitles)){const el=$(key);el.hidden=key!==id;if(el.tagName==='DETAILS')el.open=key===id;}
  $('workspace').dataset.sheet=id==='sheet'?'open':'closed';$('workspace').dataset.desk=id==='playPanel'?'open':'closed';
  $('atlasRightBody').hidden=!id;$('workspace').classList.toggle('layers-folded',!id);$('layerRailToggle').textContent=id?'›':'‹';$('layerRailToggle').setAttribute('aria-expanded',String(!!id));$('atlasToolTitle').textContent=toolTitles[id]||'Herramientas';
@@ -204,7 +203,9 @@ function centerRatio(){return {x:stage.offsetWidth<=viewport.clientWidth ? .5 :M
 function resizeMap(preserve=false,center=null){
  if(stage.hidden||!img.naturalWidth)return;const p=center||(preserve?centerRatio():{x:.5,y:.5});
  const fit=Math.min(viewport.clientWidth-16,(viewport.clientHeight-16)*img.naturalWidth/img.naturalHeight,img.naturalWidth);
- stage.style.width=Math.max(1,fit*zoom)+'px';$('zoomLabel').textContent=Math.round(zoom*100)+'%';
+ const width=Math.max(1,fit*zoom),height=width*img.naturalHeight/img.naturalWidth;
+ // Lock the coordinate plane to the actual image; SVG/canvas never determine its height.
+ stage.style.width=width+'px';stage.style.height=height+'px';img.style.width=width+'px';img.style.height=height+'px';$('zoomLabel').textContent=Math.round(zoom*100)+'%';
  viewport.scrollLeft=p.x*stage.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=p.y*stage.offsetHeight-viewport.clientHeight/2;drawMarkers();
 }
 function rememberView(){if(scene&&!stage.hidden)views.set(viewKey(),{zoom,center:centerRatio()});}
