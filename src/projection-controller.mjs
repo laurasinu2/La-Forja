@@ -1,5 +1,6 @@
-import {publicTokens,publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light6';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=light6';
+import {publicTokens,publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light7';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=light7';
+import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=light7';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
 export function createProjection({getState,move,showTool,getTool}){
@@ -37,20 +38,21 @@ export function createProjection({getState,move,showTool,getTool}){
   if(old.has(ctrl)&&ts.some(t=>t.id===ctrl))$('projectControl').value=ctrl;
  }
  function settings(){return {tokens:[...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value),observer:$('projectObserver').value,names:$('projectNames').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
- async function publish(){
+ async function publish(refresh=false){
   if(!port||!published)return;
-  if(rendering){invalidate();pending=true;return;}
+  if(rendering){if(refresh)return;invalidate();pending=true;return;}
   const s=getState();if(s.busy)return;const presenting=published==='image',selling=published==='merchant';
   if(scope!==key(s)||!s.snapshot||(!presenting&&!selling&&(!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth))){hide();return;}
   if(presenting&&(!picture||picture.revision!==s.snapshot.revision||!choices(s).some(x=>x.key===picture.key&&x.imageId===picture.imageId))){hide();return;}
   if(selling){const catalogue=merchantPresentation(s.campaign,merchantKey);if(!catalogue){hide();return;}invalidate();revision=s.snapshot.revision;send({type:'merchant',catalogue});status('Tabla de venta presentada');return;}
-  const g=++generation,rev=s.snapshot.revision,config=settings(),chosen=picture;rendering=true;clearRequest();frameId='';controlId=null;send({type:'clear'});
+  const continuous=refresh&&published==='map'&&revision===s.snapshot.revision&&!!frameId&&!request;if(refresh&&!continuous)return;
+  const g=++generation,rev=s.snapshot.revision,config=settings(),chosen=picture;rendering=true;if(!continuous){clearRequest();frameId='';controlId=null;send({type:'clear'});}
   try{
    let frame,visibleIds=[];
    if(presenting){const media=await readCandidateMedia(s.db,chosen.imageId);if(!media)throw Error('Imagen no disponible');frame=await makePresentation(media.blob);}
-   else ({frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config));
+   else ({frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config,performance.now()));
    const now=getState();if(!published||now.busy||g!==generation||scope!==key(now)||rev!==now.snapshot?.revision){pending=published;return;}
-   frameId=crypto.randomUUID();revision=rev;controlId=visibleIds.includes(config.control)?config.control:null;
+   const nextControl=visibleIds.includes(config.control)?config.control:null;if(!continuous||nextControl!==controlId){clearRequest();frameId=crypto.randomUUID();}revision=rev;controlId=nextControl;
    send({type:'frame',id:frameId,image:frame,time:presenting?'':publicHeader(s.campaign,config.showTime),canMove:!presenting&&!!controlId});
    status((presenting?'Imagen presentada':'Escena proyectada')+' · revisión '+rev);
   }catch(e){hide();status('Proyección oculta: '+e.message);}
@@ -71,7 +73,7 @@ export function createProjection({getState,move,showTool,getTool}){
   const channel=new MessageChannel();port=channel.port1;port.onmessage=e=>incoming(e.data);
   popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published)publish();
  });
- function openScreen(){if(port||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
+ function openScreen(){if(port||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=light7#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
  function showScene(){const s=getState();if(s.busy||!s.scene||!s.snapshot)return false;if(!openScreen())return false;hide();published='map';scope=key(s);publish();return true;}
  function showImage(presentationKey){const s=getState(),choice=choices(s).find(x=>x.key===presentationKey);if(s.busy||!choice){status('Esta ficha no tiene una imagen autorizable.');return false;}if(!openScreen())return false;hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();return true;}
  function showMerchant(presentationKey){const s=getState();if(s.busy||!merchantPresentation(s.campaign,presentationKey))return false;if(!openScreen())return false;hide();merchantKey=presentationKey;published='merchant';scope=key(s);publish();return true;}
@@ -89,6 +91,9 @@ export function createProjection({getState,move,showTool,getTool}){
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
  $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture')return;if(e.target.closest('#projectTokens'))options();if(published==='map'){invalidate();publish();}};
  setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
+ // Refresh only a published scene with active flickering lights; skip if an
+ // encoder is busy or a player movement request awaits confirmation.
+ setInterval(()=>{if(!port||published!=='map'||rendering||request||!frameId)return;const s=getState();if(s.busy||scope!==key(s)||s.snapshot?.revision!==revision||!s.scene)return;if(resolvedLights(s.campaign,s.scene,lightingFor(s.scene)).some(l=>flickerLevel(l)!=='off'))publish(true);},320);
  window.addEventListener('pagehide',()=>{clearPreview();stop();});
  return {update(){options();if(published)publish();},beforeScene(){hide();clearPreview();},beforeWrite(){if(published==='image'||published==='merchant')hide();else if(published)invalidate();clearPreview();},showScene,showImage,showMerchant,stop};
 }
