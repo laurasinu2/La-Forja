@@ -2,7 +2,7 @@ import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
 import {lightingFor} from './lighting.mjs';
 import {renderLighting,fogMask} from './lighting-render.mjs';
-import {publicTokens,visiblePixel,redactPixels} from './projection-model.mjs';
+import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 export async function makeProjection(c,scene,image,settings){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
@@ -17,6 +17,15 @@ export async function makeProjection(c,scene,image,settings){
  const pixels=ctx.getImageData(0,0,w,h),data=pixels.data;
  redactPixels(data,l,f);
  ctx.putImageData(pixels,0,0);
+ // Markers are composited onto the same player-safe bitmap as the map.
+ if(settings.markers!==false)for(const m of publicMarkers(c,scene)){
+  const x=Math.min(w-1,Math.round(m.x*w)),y=Math.min(h-1,Math.round(m.y*h)),i=(y*w+x)*4;
+  if(!visiblePixel(l[i+3],f[i+3]))continue;
+  const radius=Math.max(6,Math.min(w,h)*.014)*Math.min(3,Math.max(.6,m.size));
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=({npc:'#725025',enemy:'#823d40',ally:'#427858',merchant:'#896731',mission:'#876629',secret:'#6f557d'})[m.category]||'#725025';ctx.fill();ctx.strokeStyle='#fff4d8';ctx.lineWidth=Math.max(1,radius*.1);ctx.stroke();
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.max(9,radius*1.25)+'px sans-serif';ctx.fillText(m.icon,x,y,radius*1.65);ctx.textBaseline='alphabetic';
+  if(settings.names&&m.name){ctx.font='bold 14px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(m.name,x,y-radius-4);ctx.fillText(m.name,x,y-radius-4);}
+ }
  const visibleIds=[];
  for(const t of publicTokens(c,scene.id,settings.tokens)){
   const x=Math.min(w-1,Math.round(t.x*w)),y=Math.min(h-1,Math.round(t.y*h)),i=(y*w+x)*4;
