@@ -7,6 +7,22 @@ const range=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const validPosition=p=>p&&range(p.x,0,1)&&range(p.y,0,1);
 const id=v=>typeof v==='string'&&v.length>0&&v.length<=200;
 export const DEFAULT_LIGHT_FALLOFF=.8;
+export const FLICKER_LEVELS=Object.freeze({
+ off:{label:'Sin parpadeo',depth:0,period:2400},
+ subtle:{label:'Leve',depth:.08,period:2800},
+ soft:{label:'Suave',depth:.16,period:2300},
+ medium:{label:'Medio',depth:.28,period:1900},
+ strong:{label:'Intenso',depth:.44,period:1500}
+});
+export function flickerLevel(light){return light?.flickerLevel&&Object.hasOwn(FLICKER_LEVELS,light.flickerLevel)?light.flickerLevel:light?.flicker?'soft':'off';}
+export function flickerFactor(light,time=0){
+ const {depth,period}=FLICKER_LEVELS[flickerLevel(light)];if(!depth)return 1;
+ let hash=0;for(const ch of String(light?.id||''))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
+ const phase=(hash%1000)/1000*Math.PI*2,t=(Number.isFinite(time)?time:0)/period*Math.PI*2;
+ // Two gentle, unsynchronised oscillations, bounded by the chosen intensity.
+ const wave=.5+.3*Math.sin(t+phase)+.2*Math.sin(t*.61+phase*1.7);
+ return 1-depth*Math.max(0,Math.min(1,wave));
+}
 export const REFERENCE_DARKNESS=.58;
 export function radiusFromPointer(rect,origin,clientX,clientY){const side=Math.min(rect.width,rect.height);if(!(side>0))return .005;const dx=clientX-(rect.left+origin.x*rect.width),dy=clientY-(rect.top+origin.y*rect.height);return Math.max(.005,Math.min(2,Math.round(Math.hypot(dx,dy)/side*200)/200));}
 export function lightFalloff(light){return range(light?.falloff,.1,2)?light.falloff:DEFAULT_LIGHT_FALLOFF;}
@@ -22,6 +38,7 @@ export function validateLighting(c,scene,doc){
  for(const l of doc.lights){
   check(id(l.name)&&validPosition(l)&&range(l.radius,.005,2)&&range(l.intensity,0,1)&&/^#[0-9a-f]{6}$/i.test(l.color)&&typeof l.enabled==='boolean'&&typeof l.flicker==='boolean'&&['always','night','day'].includes(l.when),'Invalid light');
   check(l.falloff===undefined||range(l.falloff,.1,2),'Invalid light falloff');
+  check(l.flickerLevel===undefined||Object.hasOwn(FLICKER_LEVELS,l.flickerLevel),'Invalid flicker level');
   check(l.tokenId===null||tokenExists(l.tokenId),'Unknown light token');
   if(l.condition)evaluateCondition(c,narrativeFor(c),l.condition);
  }
