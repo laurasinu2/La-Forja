@@ -191,3 +191,8 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 
 .atlas-light-placement-guide{position:absolute;transform:translate(-50%,-50%);border:1px dashed var(--light-guide-color,#ffc66d);border-radius:50%;display:grid;place-items:center;pointer-events:none;box-shadow:0 0 2px #111,inset 0 0 2px #111}
 .atlas-light-placement-guide>span{display:block;width:var(--core-size);height:var(--core-size);border:1px solid var(--light-guide-color,#ffc66d);border-radius:50%;box-shadow:0 0 2px #111}
+
+.atlas-dark-reference{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#lightingPanel .atlas-dark-reference button{border-color:var(--gold);color:var(--gold);font-size:.69rem;min-height:23px;margin:0;padding:2px 6px}
+#lightingPanel #applyWideFalloff{width:100%;margin-top:7px}
+.atlas-light-row-actions{flex-wrap:wrap;margin-left:0}
