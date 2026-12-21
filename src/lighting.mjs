@@ -6,12 +6,14 @@ const copy=v=>structuredClone(v),check=(v,m)=>{if(!v)throw Error(m);};
 const range=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
 const validPosition=p=>p&&range(p.x,0,1)&&range(p.y,0,1);
 const id=v=>typeof v==='string'&&v.length>0&&v.length<=200;
-export const DEFAULT_LIGHT_FALLOFF=.35;
-export function lightFalloff(light){return range(light?.falloff,.1,1)?light.falloff:DEFAULT_LIGHT_FALLOFF;}
+export const DEFAULT_LIGHT_FALLOFF=.8;
+export const REFERENCE_DARKNESS=.58;
+export function radiusFromPointer(rect,origin,clientX,clientY){const side=Math.min(rect.width,rect.height);if(!(side>0))return .005;const dx=clientX-(rect.left+origin.x*rect.width),dy=clientY-(rect.top+origin.y*rect.height);return Math.max(.005,Math.min(2,Math.round(Math.hypot(dx,dy)/side*200)/200));}
+export function lightFalloff(light){return range(light?.falloff,.1,2)?light.falloff:DEFAULT_LIGHT_FALLOFF;}
 export function lightReach(light){return light.radius*(1+lightFalloff(light));}
 // Full intensity within the configured radius; smoothstep to zero outside it.
 export function lightWeight(distance,radius,falloff=DEFAULT_LIGHT_FALLOFF){if(radius<=0)return 0;const t=Math.max(0,Math.min(1,(distance-radius)/(radius*falloff)));return 1-t*t*(3-2*t);}
-export function defaultLighting(){return {version:1,enabled:false,mode:'clock',dayDarkness:0,nightDarkness:.94,dmDarkness:.45,applyFog:true,lights:[],walls:[],darkvision:[]};}
+export function defaultLighting(){return {version:1,enabled:false,mode:'clock',dayDarkness:0,nightDarkness:REFERENCE_DARKNESS,dmDarkness:.45,applyFog:true,lights:[],walls:[],darkvision:[]};}
 export function lightingFor(scene){const base=defaultLighting(),saved=scene?.forjaLighting;if(!saved)return base;const result={...base,...copy(saved)};for(const k of ['lights','walls','darkvision'])if(!Array.isArray(result[k]))result[k]=[];return result;}
 export function validateLighting(c,scene,doc){
  check(doc?.version===1&&typeof doc.enabled==='boolean'&&['clock','day','night','cave'].includes(doc.mode)&&[doc.dayDarkness,doc.nightDarkness,doc.dmDarkness].every(v=>range(v,0,1))&&typeof doc.applyFog==='boolean','Invalid lighting settings');
@@ -19,7 +21,7 @@ export function validateLighting(c,scene,doc){
  const tokenExists=t=>c.forjaAtlas?.tokens?.some(x=>x.id===t&&x.sceneId===scene.id);
  for(const l of doc.lights){
   check(id(l.name)&&validPosition(l)&&range(l.radius,.005,2)&&range(l.intensity,0,1)&&/^#[0-9a-f]{6}$/i.test(l.color)&&typeof l.enabled==='boolean'&&typeof l.flicker==='boolean'&&['always','night','day'].includes(l.when),'Invalid light');
-  check(l.falloff===undefined||range(l.falloff,.1,1),'Invalid light falloff');
+  check(l.falloff===undefined||range(l.falloff,.1,2),'Invalid light falloff');
   check(l.tokenId===null||tokenExists(l.tokenId),'Unknown light token');
   if(l.condition)evaluateCondition(c,narrativeFor(c),l.condition);
  }
