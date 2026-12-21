@@ -1,8 +1,8 @@
 import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
-import {lightingFor} from './lighting.mjs';
-import {renderLighting,fogMask} from './lighting-render.mjs';
-import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs';
+import {lightingFor} from './lighting.mjs?v=light5';
+import {renderLighting,fogMask} from './lighting-render.mjs?v=light5';
+import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=light5';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 export async function makeProjection(c,scene,image,settings){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
@@ -35,7 +35,7 @@ export async function makeProjection(c,scene,image,settings){
  }
  // Reapply redaction after labels/tokens so nothing spills into a covered region.
  const final=ctx.getImageData(0,0,w,h);
- redactPixels(final.data,l,f);
+ redactPixels(final.data,l,f,true);
  ctx.putImageData(final,0,0);
  const frame=await new Promise((resolve,reject)=>output.toBlob(b=>b?resolve(b):reject(Error('No se pudo componer la proyección')),'image/png'));
  return {frame,visibleIds};
