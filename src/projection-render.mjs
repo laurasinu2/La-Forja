@@ -1,16 +1,16 @@
 import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
-import {lightingFor} from './lighting.mjs?v=light6';
-import {renderLighting,fogMask} from './lighting-render.mjs?v=light6';
-import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=light6';
+import {lightingFor} from './lighting.mjs?v=light7';
+import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
+import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=light7';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
-export async function makeProjection(c,scene,image,settings){
+export async function makeProjection(c,scene,image,settings,time=0){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
  if(!image.complete||!image.naturalWidth||!image.naturalHeight)throw Error('Mapa no disponible');
  const scale=Math.min(1,1400/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
  const output=canvas(w,h),ctx=output.getContext('2d',{alpha:false});
  const overlay=canvas(w,h),lighting={...lightingFor(scene),applyFog:false};
- renderLighting(overlay,c,scene,lighting,true,0,settings.observer||null,{width:w,height:h});
+ renderLighting(overlay,c,scene,lighting,true,time,settings.observer||null,{width:w,height:h});
  const fog=fogMask(scene,w,h),f=fog.getContext('2d').getImageData(0,0,w,h).data,l=overlay.getContext('2d').getImageData(0,0,w,h).data;
  ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);if(settings.objects===true)drawObjects(ctx,scene,w,h,true);ctx.drawImage(overlay,0,0);
  // Fail closed on any fog coverage or strong darkness. Do not send recoverable darkened pixels.
