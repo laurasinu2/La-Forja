@@ -36,7 +36,7 @@ export function createProjection({getState,move,showTool,getTool}){
   if(ts.some(t=>t.id===obs))$('projectObserver').value=obs;
   if(old.has(ctrl)&&ts.some(t=>t.id===ctrl))$('projectControl').value=ctrl;
  }
- function settings(){return {tokens:[...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value),observer:$('projectObserver').value,names:$('projectNames').checked,objects:$('projectObjects').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
+ function settings(){return {tokens:[...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value),observer:$('projectObserver').value,names:$('projectNames').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
  async function publish(){
   if(!port||!published)return;
   if(rendering){invalidate();pending=true;return;}
