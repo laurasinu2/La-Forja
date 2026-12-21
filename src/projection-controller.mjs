@@ -1,5 +1,5 @@
-import {publicTokens,publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light5';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=light5';
+import {publicTokens,publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light6';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=light6';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
 export function createProjection({getState,move,showTool,getTool}){
