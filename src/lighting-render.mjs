@@ -1,4 +1,4 @@
-import {ambient,resolvedLights,blockingWalls,lightPolygon,lightPosition,lightFalloff,lightWeight} from './lighting.mjs?v=light5';
+import {ambient,resolvedLights,blockingWalls,lightPolygon,lightPosition,lightFalloff,lightWeight} from './lighting.mjs?v=light6';
 function shape(ctx,polygon){ctx.beginPath();for(const [i,p] of polygon.entries())i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);ctx.closePath();}
 function gradient(ctx,x,y,radius,falloff,strength,color=null){
  const outer=radius*(1+falloff),g=ctx.createRadialGradient(x,y,0,x,y,outer),rgba=a=>color?color+Math.round(Math.max(0,Math.min(1,a))*255).toString(16).padStart(2,'0'):'rgba(0,0,0,'+a+')';
