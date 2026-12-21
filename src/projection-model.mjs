@@ -18,9 +18,9 @@ export function movementRequest(c,sceneId,tokenId,point,frameId,expectedFrame){
 }
 export function visiblePixel(alpha,fogAlpha){return Number.isFinite(alpha)&&alpha<=166&&fogAlpha===0;}
 
-export function redactPixels(data,light,fog){
+export function redactPixels(data,light,fog,smooth=false){
  if(data.length!==light.length||data.length!==fog.length||data.length%4!==0)throw Error('Invalid projection mask');
- for(let i=0;i<data.length;i+=4){if(!visiblePixel(light[i+3],fog[i+3])){data[i]=0;data[i+1]=0;data[i+2]=0;}data[i+3]=255;}
+ for(let i=0;i<data.length;i+=4){if(!visiblePixel(light[i+3],fog[i+3])){data[i]=0;data[i+1]=0;data[i+2]=0;}else if(smooth&&light[i+3]>120){const t=Math.min(1,(light[i+3]-120)/46),factor=1-t*t*(3-2*t);for(let n=0;n<3;n++)data[i+n]=Math.round(data[i+n]*factor);}data[i+3]=255;}
  return data;
 }
 
