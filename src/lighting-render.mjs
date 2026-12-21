@@ -1,6 +1,11 @@
-import {ambient,resolvedLights,blockingWalls,lightPolygon,lightPosition} from './lighting.mjs';
+import {ambient,resolvedLights,blockingWalls,lightPolygon,lightPosition,lightFalloff,lightWeight} from './lighting.mjs?v=light5';
 function shape(ctx,polygon){ctx.beginPath();for(const [i,p] of polygon.entries())i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);ctx.closePath();}
-function gradient(ctx,x,y,r,alpha){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(0,0,0,'+alpha+')');g.addColorStop(.65,'rgba(0,0,0,'+alpha*.8+')');g.addColorStop(1,'rgba(0,0,0,0)');return g;}
+function gradient(ctx,x,y,radius,falloff,strength,color=null){
+ const outer=radius*(1+falloff),g=ctx.createRadialGradient(x,y,0,x,y,outer),rgba=a=>color?color+Math.round(Math.max(0,Math.min(1,a))*255).toString(16).padStart(2,'0'):'rgba(0,0,0,'+a+')';
+ g.addColorStop(0,rgba(strength));g.addColorStop(radius/outer,rgba(strength));
+ for(let step=1;step<=12;step++){const d=radius*(1+falloff*step/12);g.addColorStop(step===12?1:Math.min(1,d/outer),rgba(strength*lightWeight(d,radius,falloff)));}
+ return g;
+}
 export function fogMask(scene,w,h){
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const m=mask.getContext('2d');
  m.fillStyle='#000';if(scene.fogBase!=='revealed')m.fillRect(0,0,w,h);
@@ -14,20 +19,22 @@ export function renderLighting(canvas,c,scene,doc,preview=false,time=0,observerI
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);
  const {darkness}=ambient(c,doc),walls=blockingWalls(doc),lights=resolvedLights(c,scene,doc);
- ctx.fillStyle='rgba(0,0,0,'+(preview?darkness:darkness*(Number.isFinite(doc.dmDarkness)?Math.min(1,Math.max(0,doc.dmDarkness)):.45))+')';ctx.fillRect(0,0,w,h);
- function reveal(source,radius,strength,polygon=null){
-  const r=radius*Math.min(w,h),x=source.x*w,y=source.y*h;
-  ctx.save();shape(ctx,polygon||lightPolygon(source,walls,w,h,r));ctx.clip();ctx.globalCompositeOperation='destination-out';ctx.fillStyle=gradient(ctx,x,y,r,strength);ctx.fillRect(x-r,y-r,2*r,2*r);ctx.restore();
+ const opacity=preview?darkness:darkness*(Number.isFinite(doc.dmDarkness)?Math.min(1,Math.max(0,doc.dmDarkness)):.45);
+ ctx.fillStyle='rgba(0,0,0,'+opacity+')';ctx.fillRect(0,0,w,h);
+ function reveal(source,radius,strength,falloff=.35,color=null){
+  const r=radius*Math.min(w,h),outer=r*(1+falloff),x=source.x*w,y=source.y*h;
+  if(r<=0||strength<=0)return;
+  ctx.save();shape(ctx,lightPolygon(source,walls,w,h,outer));ctx.clip();
+  ctx.globalCompositeOperation='destination-out';ctx.fillStyle=gradient(ctx,x,y,r,falloff,strength);ctx.fillRect(x-outer,y-outer,2*outer,2*outer);
+  // Tint is bounded by the darkness just removed, so it cannot make a pixel
+  // darker than the ambient (including overlapping lights or an entirely bright day).
+  if(color&&opacity>0){ctx.globalCompositeOperation='source-over';ctx.fillStyle=gradient(ctx,x,y,r,falloff,opacity*strength*.12,color);ctx.fillRect(x-outer,y-outer,2*outer,2*outer);}
+  ctx.restore();
  }
- const polygons=new Map();for(const l of lights){const polygon=lightPolygon(l,walls,w,h,l.radius*Math.min(w,h));polygons.set(l.id,polygon);reveal(l,l.radius,l.intensity*(l.flicker? .92+.08*Math.sin(time/140+l.x*20):1),polygon);}
+ for(const l of lights)reveal(l,l.radius,l.intensity*(l.flicker ? .92+.08*Math.sin(time/140+l.x*20) : 1),lightFalloff(l),l.color);
  if(doc.enabled&&preview&&observerId){
   const v=doc.darkvision.find(v=>v.tokenId===observerId),t=c.forjaAtlas?.tokens?.find(t=>t.id===observerId&&t.sceneId===scene.id);
   if(v&&t&&Number.isFinite(v.radius)&&v.radius>0)reveal(t,v.radius,.8);
- }
- for(const l of lights){
-  const r=l.radius*Math.min(w,h),x=l.x*w,y=l.y*h;
-  ctx.save();shape(ctx,polygons.get(l.id));ctx.clip();
-  const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,l.color+'38');g.addColorStop(1,l.color+'00');ctx.globalAlpha=l.intensity;ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();
  }
  // Restrict the selected observer's preview to line of sight. Without an observer,
  // this remains a shared illumination overview, not an authorized player view.
