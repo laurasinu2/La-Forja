@@ -1,8 +1,8 @@
 import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
-import {lightingFor} from './lighting.mjs?v=light5';
-import {renderLighting,fogMask} from './lighting-render.mjs?v=light5';
-import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=light5';
+import {lightingFor} from './lighting.mjs?v=light6';
+import {renderLighting,fogMask} from './lighting-render.mjs?v=light6';
+import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=light6';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 export async function makeProjection(c,scene,image,settings){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
