@@ -1,5 +1,6 @@
 /* Local projection: explicit publication, never serialize a campaign. */
 import {validPosition} from './atlas-model.mjs';
+import {markerRequirements} from './session-model.mjs';
 import {clockForCampaign,clockDate} from './campaign-clock.mjs';
 export function publicTokens(c,sceneId,allowed){
  const ids=new Set(allowed);
@@ -47,4 +48,13 @@ export function merchantPresentation(c,key){
  if(owner||!Array.isArray(rows))return null;
  const item=rows.find(x=>x.id===id);if(!Array.isArray(item?.vendorItems)||!item.vendorItems.length)return null;
  return {title:String(item.name||item.title||'Comercio').slice(0,160),items:item.vendorItems.filter(x=>x&&typeof x==='object').slice(0,500).map(x=>({name:String(x.name||'Artículo').slice(0,200),amount:Number.isFinite(Number(x.priceAmount))?Number(x.priceAmount):0,currency:String(x.currency||'gp').slice(0,12),description:typeof x.description==='string'?x.description.slice(0,3000):''}))};
+}
+
+/* Static and animated scene markers: use the DM's saved visibility and requirements. */
+export function publicMarkers(c,scene){
+ return (scene?.markers||[]).filter(m=>m&&validPosition(m)&&['visible','discovered'].includes(m.visibility)&&!markerRequirements(c,m,scene.id).length).map(m=>{
+  const npc=['npc','enemy','ally','merchant'].includes(m.category);
+  // A creature's private name is never revealed automatically; use its public alias.
+  return {x:m.x,y:m.y,icon:String(m.icon||'●').slice(0,12),name:String(m.alias||(npc?'':m.name)||'').slice(0,100),category:String(m.category||''),size:Number.isFinite(m.mapSize)?Math.max(.25,Math.min(8,m.mapSize)):1};
+ });
 }
