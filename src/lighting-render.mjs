@@ -1,4 +1,4 @@
-import {ambient,resolvedLights,blockingWalls,lightPolygon,lightPosition,lightFalloff,lightWeight} from './lighting.mjs?v=light6';
+import {ambient,resolvedLights,blockingWalls,lightPolygon,lightPosition,lightFalloff,lightWeight,flickerFactor} from './lighting.mjs?v=light7';
 function shape(ctx,polygon){ctx.beginPath();for(const [i,p] of polygon.entries())i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y);ctx.closePath();}
 function gradient(ctx,x,y,radius,falloff,strength,color=null){
  const outer=radius*(1+falloff),g=ctx.createRadialGradient(x,y,0,x,y,outer),rgba=a=>color?color+Math.round(Math.max(0,Math.min(1,a))*255).toString(16).padStart(2,'0'):'rgba(0,0,0,'+a+')';
@@ -31,7 +31,7 @@ export function renderLighting(canvas,c,scene,doc,preview=false,time=0,observerI
   if(color&&opacity>0){ctx.globalCompositeOperation='source-over';ctx.fillStyle=gradient(ctx,x,y,r,falloff,opacity*strength*.12,color);ctx.fillRect(x-outer,y-outer,2*outer,2*outer);}
   ctx.restore();
  }
- for(const l of lights)reveal(l,l.radius,l.intensity*(l.flicker ? .92+.08*Math.sin(time/140+l.x*20) : 1),lightFalloff(l),l.color);
+ for(const l of lights)reveal(l,l.radius,l.intensity*flickerFactor(l,time),lightFalloff(l),l.color);
  if(doc.enabled&&preview&&observerId){
   const v=doc.darkvision.find(v=>v.tokenId===observerId),t=c.forjaAtlas?.tokens?.find(t=>t.id===observerId&&t.sceneId===scene.id);
   if(v&&t&&Number.isFinite(v.radius)&&v.radius>0)reveal(t,v.radius,.8);
