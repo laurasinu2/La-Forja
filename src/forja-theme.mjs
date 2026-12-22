@@ -13,7 +13,7 @@ function make(tag,cls,text){const n=document.createElement(tag);if(cls)n.classNa
 function anchor(file,label,current=false){const a=make('a','',label);a.href='./'+file;if(current)a.setAttribute('aria-current','page');return a;}
 const modeTargets=new Map();
 const shell=document.querySelector('[data-forja-shell]');let drawer=null,campaignSelect=null;
-if(shell){
+if(shell&&document.documentElement.dataset.atlasSheet!=='true'){
  const inner=make('div','f-shell-inner'),brand=anchor('index.html','');brand.className='f-brand';const img=make('img');img.src='./assets/icon.svg';img.alt='';const brandName=make('span','f-brand-name','La Forja del Narrador');brand.append(img,brandName);inner.append(brand);
  const modes=make('div','f-modes');const mode=make('select');mode.id='dmMode';mode.setAttribute('aria-label','Modo de DM');mode.add(new Option('DM Desarrollador','index.html'));mode.add(new Option('DM Partida','forja-session.html'));mode.value=session?'forja-session.html':'index.html';mode.onchange=()=>location.assign(modeTargets.get(mode.value)||('./'+mode.value));modes.append(mode);inner.append(modes);
  // Keep each screen's existing select and its handlers; only move it into the common bar.
