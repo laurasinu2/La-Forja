@@ -8,9 +8,12 @@ export function ordered(b){return [...b.participants].sort((a,z)=>z.initiative-a
 function validate(c,b){
  check(b.version===1&&typeof b.active==='boolean'&&int(b.round,0,100000000)&&int(b.remaining,0,600)&&Array.isArray(b.history)&&Array.isArray(b.participants)&&b.participants.length<=200,'Invalid combat');
  if(b.active)check(c.atlas?.scenes?.some(s=>s.id===b.sceneId)&&b.round>0&&b.participants.length&&b.participants.some(p=>p.id===b.currentId),'Invalid active combat');
- const ids=new Set(),tokens=new Set();
+ const ids=new Set(),tokens=new Set(),markers=new Set();
  for(const p of b.participants){
   check(typeof p.id==='string'&&p.id&&!ids.has(p.id)&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=100&&int(p.initiative,-1000,1000)&&int(p.order,0,100000000)&&int(p.maxHp,1,1000000)&&int(p.hp,0,p.maxHp)&&typeof p.condition==='string'&&p.condition.length<=500,'Invalid participant');ids.add(p.id);
+  if(p.markerId!=null){check(typeof p.markerId==='string'&&!markers.has(p.markerId),'Duplicate marker');markers.add(p.markerId);}
+  for(const [key,min,max] of [['ac',0,1000],['hitBonus',-1000,1000],['damageBonus',-1000,1000]])if(p[key]!=null)check(int(p[key],min,max),'Invalid '+key);
+  if(p.damageDice!=null)check(typeof p.damageDice==='string'&&p.damageDice.length<=160,'Invalid damage formula');
   if(p.tokenId!==null){check(typeof p.tokenId==='string'&&!tokens.has(p.tokenId),'Duplicate token');tokens.add(p.tokenId);if(b.active)check(c.forjaAtlas?.tokens?.some(t=>t.id===p.tokenId&&t.sceneId===b.sceneId),'Unknown combat token');}
  }
  return b;
@@ -24,12 +27,13 @@ export function planCombat(campaign,op){
   check(Array.isArray(op.participants)&&op.participants.length>0,'Add participants first');
   b={...b,active:true,sceneId:op.sceneId,round:1,currentId:null,remaining:0,participants:clone(op.participants).map((p,i)=>({...p,order:i}))};
   b.currentId=ordered(b)[0].id;log(b,c,'start');
+  if(op.rememberProfiles){c.forjaCombatProfiles={...(c.forjaCombatProfiles||{})};for(const p of b.participants)if(p.markerId||p.tokenId)c.forjaCombatProfiles[p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId]={maxHp:p.maxHp,ac:p.ac??null,hitBonus:p.hitBonus??null,damageDice:p.damageDice||'',damageBonus:p.damageBonus??null};}
  }else{
   check(b.active,'No active combat');
   if(op.type==='finish'){check(!b.remaining,'Finish interrupted round first');b.active=false;b.currentId=null;log(b,c,'finish');}
   else if(op.type==='update'){
    const p=b.participants.find(p=>p.id===op.id);check(p,'Unknown participant');
-   for(const k of ['hp','maxHp','condition'])if(Object.hasOwn(op,k))p[k]=op[k];log(b,c,'update',{id:p.id,hp:p.hp,condition:p.condition});
+   for(const k of ['hp','maxHp','condition','ac','hitBonus','damageDice','damageBonus'])if(Object.hasOwn(op,k))p[k]=op[k];log(b,c,'update',{id:p.id,hp:p.hp,condition:p.condition});
   }else if(op.type==='add'){
    check(!b.remaining,'Round interrupted');const p={...clone(op.participant),order:Math.max(-1,...b.participants.map(p=>p.order))+1};
    // Reinforcements join at the start of the next round, avoiding mid-round initiative skips.
