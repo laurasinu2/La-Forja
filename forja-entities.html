@@ -1,7 +1,20 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>La Forja · Entidades</title>
-<link rel="stylesheet" href="./src/forja-ui.css"><script type="module" src="./src/forja-theme.mjs"></script><style>
+<script>
+(()=>{const urlParams=new URLSearchParams(location.search);let frame=null;try{frame=window.frameElement;}catch{}const atlas=window.parent!==window&&(frame?.id==="linkedSheetFrame"||urlParams.get("embed")==="atlas"&&urlParams.get("sheet")==="1");if(atlas)document.documentElement.dataset.atlasSheet="true";})();
+</script>
+<link rel="stylesheet" href="./src/forja-ui.css"><script type="module" src="./src/forja-theme.mjs?v=atlas-sheet-10"></script><style>
+html[data-atlas-sheet]{background:#141617}html[data-atlas-sheet] body>.f-shell,html[data-atlas-sheet] body>main>aside{display:none!important}
+html[data-atlas-sheet] body>header h1,html[data-atlas-sheet] body>header>p:not(#status),html[data-atlas-sheet] #reload,html[data-atlas-sheet] #undo,html[data-atlas-sheet] #title{display:none!important}
+html[data-atlas-sheet] body{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,#141617)}
+html[data-atlas-sheet] body>main{display:block!important;flex:1;min-height:0;min-width:0;overflow:auto!important;padding:0!important;margin:0!important;width:100%!important}
+html[data-atlas-sheet] body>header{display:flex!important;position:static!important;padding:6px 8px!important;flex:0 0 auto;min-height:0!important}
+html[data-atlas-sheet] body>header:has(#status[data-quiet=true]):has(#save:disabled){display:none!important}
+html[data-atlas-sheet] #save:disabled,html[data-atlas-sheet] #status[data-quiet=true]{display:none!important}
+html[data-atlas-sheet] #status{font-size:.75rem;white-space:normal;overflow-wrap:anywhere;min-width:0}
+html[data-atlas-sheet] #sheetWorkspace{width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;border:0!important}
+
 body[data-atlas-embed=true]{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 body[data-atlas-embed=true]>header{position:static!important;display:flex!important;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px!important;padding:7px!important;height:auto!important;min-height:0!important;flex-shrink:0}
 body[data-atlas-embed=true]>header h1,body[data-atlas-embed=true]>header>p:not(#status){display:none!important}
@@ -28,7 +41,7 @@ body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-
 <h2>Detalles ampliados</h2><div id="details"></div><form id="detailForm"><label>Sección<select id="field"><option value="motivations">Motivaciones</option><option value="secrets">Secretos</option><option value="knowledge">Conocimientos</option><option value="family">Familia</option><option value="inventory">Inventario</option></select></label><label>Descripción<textarea id="detailText" required></textarea></label><label>Ficha vinculada (opcional)<select id="detailTarget"></select></label><button>Añadir detalle privado</button></form>
 </div></section></main>
 <script type="module">
-import {syncCampaignNavigation} from "./src/forja-theme.mjs";
+import {syncCampaignNavigation} from "./src/forja-theme.mjs?v=atlas-sheet-10";
 
 import {openForjaDB,readCandidateProfile,readCandidate,readCandidateMedia,undoEntityExtensions} from './src/forja-db.mjs';
 import {ENTITY_KINDS,entityKey,resolveEntity,searchEntities,validateRelation,validateAppearance} from './src/entities.mjs';
@@ -50,9 +63,13 @@ import {saveBasicFicha,saveExpandedFicha} from './src/developer-service.mjs';
 import {undoLatest} from './src/forja-db.mjs';
 const $=id=>document.getElementById(id);
 let db,snapshot,registry,doc,selected,dirty=false,busy=false,basicDirty=false,expandedRead=null;
-const sheetOnly=new URLSearchParams(location.search).get('sheet')==='1';
-const atlasEmbed=sheetOnly&&new URLSearchParams(location.search).get('embed')==='atlas'&&window.parent!==window;
-const libraryParam=new URLSearchParams(location.search).get('library'),library=['notebook','world','missions'].includes(libraryParam)?libraryParam:'';
+const params=new URLSearchParams(location.search);
+const atlasEmbed=document.documentElement.dataset.atlasSheet==='true';
+// The same-origin Atlas frame supplies its requested entity independently of
+// the URL, so deployments that redirect or drop query parameters still load it.
+if(atlasEmbed){try{const frame=window.frameElement,requested=new URLSearchParams(frame?.dataset.sheetQuery||new URL(frame?.getAttribute('src')||location.href,location.href).search);for(const key of ['campaign','entity','mode','scene'])if(requested.has(key))params.set(key,requested.get(key));}catch{}params.set('sheet','1');params.set('embed','atlas');params.delete('library');}
+const sheetOnly=atlasEmbed||params.get('sheet')==='1';
+const libraryParam=params.get('library'),library=!sheetOnly&&['notebook','world','missions'].includes(libraryParam)?libraryParam:'';
 const missionTypes=[['main','Principal'],['secondary','Secundaria'],['task','Tarea']];
 const libraryTypes={missions:[['all','☷','Todas'],['main','✦','Principales'],['secondary','◈','Secundarias'],['task','✓','Tareas']],notebook:[['locations','⌖','Localizaciones'],['organisations','⚑','Organizaciones'],['creatures','♟','Criaturas'],['quests','✦','Misiones'],['things','◆','Elementos']],world:[['creatures','♞','Criaturas'],['characters','♟','Personajes'],['organisations','⚑','Organizaciones']]};
 let worldCategory='all',worldCampaign='',worldOrgTab='hierarchy',worldModal=null;
@@ -279,7 +296,7 @@ function mountLibrary(){
 
 const labels={entries:'Cuaderno',scenes:'Escenas',markers:'Marcadores',markerSheets:'Fichas internas',missions:'Misiones',milestones:'Hitos',chapters:'Capítulos',historyEvents:'Historia',creatures:'Bestiario',creatureCategories:'Categorías',characters:'PNJ',organisations:'Organizaciones','organisation.members':'Miembros','organisation.hierarchyLevels':'Niveles','organisation.objects':'Objetos de organización',players:'Jugadores',calendarEvents:'Calendario'};
 function opt(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
-function setStatus(s){$('status').textContent=atlasEmbed&&/^Revisión \d+\s*·/.test(s)?s.split(' · ')[0]+' · Ficha lista':s;}
+function setStatus(s){const el=$('status'),ready=atlasEmbed&&/^Revisión \d+\s*·/.test(s);el.textContent=ready?'Ficha lista':s;el.dataset.quiet=String(ready);}
 function mark(){dirty=true;$('basicForm').inert=true;$('save').disabled=busy;setStatus('Cambios sin guardar. Revisión '+snapshot.revision);}
 function text(el,s){el.textContent=s;}
 function row(host,description,remove){const a=document.createElement('article');a.append(document.createTextNode(description+' '));if(remove){const b=document.createElement('button');b.type='button';b.textContent='Quitar';b.onclick=()=>{if(busy||basicDirty){setStatus('Guarda primero la ficha.');return;}remove();mark();render();};a.append(b);}host.append(a);return a;}
@@ -301,7 +318,7 @@ function populate(){
  }
  const items=searchEntities(registry,{campaignId:$('campaign').value,kind:$('kind').value||undefined,query:$('search').value});
  options($('list'),items);text($('count'),items.length+' fichas');
- if(!items.some(x=>entityKey(x.ref)===selected))selected=items[0]?entityKey(items[0].ref):null;
+ if(!items.some(x=>entityKey(x.ref)===selected))selected=sheetOnly?null:items[0]?entityKey(items[0].ref):null;
  $('list').value=selected||'';render();
 }
 function renderAtlasPresentation(entity){
@@ -614,9 +631,8 @@ $('archiveCheck').onclick=()=>{
  }catch(e){host.replaceChildren();$('archiveHint').textContent=e.message;}
 };
 $('archiveFicha').onclick=()=>{if(!canOrganize()||!selected)return;const item=registry.get(selected);if(!confirm('¿Mover '+item.label+' a la papelera? Se conservarán sus datos, registros internos e imágenes.'))return;const id=$('campaign').value;action(async()=>{await archiveFicha(db,id,snapshot.revision,item.ref);await load(id);$('trashPanel').open=true;setStatus('Ficha en papelera · revisión '+snapshot.revision);});};
-const params=new URLSearchParams(location.search);
 if(sheetOnly){window.forjaCanCloseSheet=()=>{if(busy)return false;if(dirty||basicDirty){if(!confirm('¿Cerrar la ficha sin guardar los cambios?'))return false;dirty=false;basicDirty=false;}return true;};}
 window.addEventListener('beforeunload',event=>{if(dirty||basicDirty){event.preventDefault();event.returnValue='';}});
 mountLibrary();
-action(async()=>{db=await openForjaDB();await load(params.get('campaign'),params.get('entity'));if(sheetOnly&&params.get('entity')&&!registry.has(params.get('entity'))){selected=null;render();setStatus('La ficha vinculada ya no está disponible.');}if(!library&&!sheetOnly&&params.get('create')==='players'){$('manualKind').value='players';manualOptions();$('manualPanel').open=true;$('manualName').focus();}if(params.get('trash')==='1'){$('trashPanel').open=true;}});
+action(async()=>{db=await openForjaDB();await load(params.get('campaign'),params.get('entity'));if(sheetOnly&&(!params.get('entity')||!registry.has(params.get('entity')))){selected=null;render();setStatus('La ficha vinculada no está disponible. Vuelve al marcador para revisar el vínculo.');}if(!library&&!sheetOnly&&params.get('create')==='players'){$('manualKind').value='players';manualOptions();$('manualPanel').open=true;$('manualName').focus();}if(params.get('trash')==='1'){$('trashPanel').open=true;}});
 </script></body></html>
