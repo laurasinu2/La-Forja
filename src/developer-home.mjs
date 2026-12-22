@@ -1,9 +1,9 @@
 import {syncCampaignNavigation} from './forja-theme.mjs';
-import {openForjaDB,readCandidateProfile,candidateRevision,manageCampaign,undoCampaignManagement} from './forja-db.mjs';
+import {openForjaDB,readCandidateProfile,readCandidateMedia,candidateRevision,manageCampaign,undoCampaignManagement} from './forja-db.mjs';
 import {buildRegistry,ENTITY_KINDS} from './entities.mjs';
 import {KIND_LABELS,searchLibrary,overview,entityLink} from './developer-model.mjs';
 const $=id=>document.getElementById(id);
-let db,snapshot,registry,campaign,busy=false,revision,ready=false;
+let db,snapshot,registry,campaign,busy=false,revision,ready=false,atlasImageURL=null,atlasImageGeneration=0;
 function text(host,t,tag='p'){const e=document.createElement(tag);e.textContent=t;host.append(e);return e;}
 function link(host,t,url){const a=document.createElement('a');a.textContent=t;a.href=url;host.append(a);return a;}
 function search(){
@@ -15,6 +15,18 @@ function search(){
  $('devCount').textContent=results.length?(results.length===40?'Primeros 40 resultados · concreta la búsqueda':results.length+' resultados'):'Sin coincidencias';
  for(const e of results){const row=document.createElement('article');link(row,e.label,entityLink(e.ref));text(row,e.kind,'small');host.append(row);}
 }
+const statRoutes={entries:['./forja-entities.html?library=notebook','notebook'],scenes:['./forja-session.html?mode=desarrollador'],characters:['./forja-entities.html?library=world','world'],creatures:['./forja-entities.html?library=world','world'],organisations:['./forja-entities.html?library=world','world'],missions:['./forja-entities.html?library=missions','missions'],historyEvents:['./forja-history.html']};
+function clearAtlasImage(){atlasImageGeneration++;const img=$('devAtlasImage');img.hidden=true;img.removeAttribute('src');if(atlasImageURL){URL.revokeObjectURL(atlasImageURL);atlasImageURL=null;}}
+async function renderAtlasImage(){
+ clearAtlasImage();const g=atlasImageGeneration,c=campaign,scenes=c?.atlas?.scenes||[],scene=scenes.find(s=>s.id===c.atlas?.currentSceneId)||scenes[0];
+ $('devAtlasScene').textContent=scene?(scene.name||'Escena actual'):'Escenas y mapas de campaña';
+ if(!scene?.imageId)return;
+ try{const media=await readCandidateMedia(db,scene.imageId);if(g!==atlasImageGeneration||campaign?.id!==c.id||!media?.blob||!/^image\//i.test(media.blob.type||media.index?.type||''))return;
+  const url=URL.createObjectURL(media.blob),img=$('devAtlasImage');atlasImageURL=url;
+  img.onload=()=>{if(g===atlasImageGeneration&&atlasImageURL===url)img.hidden=false;};
+  img.onerror=()=>{if(g===atlasImageGeneration)clearAtlasImage();};img.src=url;
+ }catch{/* The Atlas link remains available when a thumbnail cannot be loaded. */}
+}
 function render(){
  campaign=snapshot.profile.campaigns.find(c=>c.id===$('devSelect').value);if(!campaign)return;
  $('devName').textContent=campaign.campaignName||'Campaña';$('devStatus').textContent='Revisión '+snapshot.revision+' · preparación privada';
@@ -22,14 +34,17 @@ function render(){
  $('devActiveLabel').textContent=campaign.id===snapshot.profile.activeCampaignId?'Campaña predeterminada':'No es la campaña predeterminada';
  const o=overview(campaign,registry),stats=$('devStats'),alerts=$('devAlerts');stats.replaceChildren();alerts.replaceChildren();
  for(const kind of ['entries','scenes','characters','creatures','organisations','missions','historyEvents']){
-  const panel=document.createElement('div');panel.className='dev-stat';text(panel,String(o.counts[kind]||0),'strong');text(panel,KIND_LABELS[kind],'small');stats.append(panel);}
- text(alerts,o.boards+' tableros · '+o.rules+' reglas · '+o.plans+' planes');
+  const [href,library]=statRoutes[kind],panel=document.createElement('a');panel.className='dev-stat';panel.href=href;if(library)panel.dataset.library=library;if(kind==='scenes')panel.dataset.devAtlas='true';text(panel,String(o.counts[kind]||0),'strong');text(panel,KIND_LABELS[kind],'small');stats.append(panel);}
+ $('devBoardCount').textContent=o.boards+' '+(o.boards===1?'tablero visual':'tableros visuales');
+ $('devRuleCount').textContent=o.rules+' '+(o.rules===1?'regla':'reglas')+' de campaña';
+ $('devPlanCount').textContent=o.plans+' '+(o.plans===1?'plan':'planes')+' de campaña';
+ if(!o.approvals&&!o.notices&&!o.combat)text(alerts,'Sin avisos pendientes').className='dev-alert-empty';
  if(o.approvals)link(alerts,o.approvals+' aprobaciones pendientes','./forja-narrative.html');
  if(o.notices)link(alerts,o.notices+' avisos del reloj','./forja-clock.html');
  if(o.combat)link(alerts,'Combate activo','./forja-combat.html');
  $('devHistory').href='./forja-history.html?'+new URLSearchParams({campaign:campaign.id});
  $('devAtlas').href='./forja-session.html?'+new URLSearchParams({campaign:campaign.id,mode:'desarrollador'});
- syncCampaignNavigation(campaign.id,campaign.campaignName);search();
+ syncCampaignNavigation(campaign.id,campaign.campaignName);search();renderAtlasImage();
 }
 function controls(){
  $('devRefresh').disabled=busy;$('devManage').inert=busy;
@@ -39,7 +54,7 @@ function controls(){
 async function refresh(preferred){
  db??=await openForjaDB();const old=preferred||$('devSelect').value;ready=false;snapshot=null;campaign=null;revision=await candidateRevision(db);
  if(revision===null){
-  ready=true;syncCampaignNavigation('');$('devSearch').value='';search();$('devManage').open=true;$('devSelect').replaceChildren();$('devName').textContent='Tu taller';
+  ready=true;clearAtlasImage();$('devAtlasScene').textContent='Escenas y mapas de campaña';$('devStats').replaceChildren();$('devAlerts').replaceChildren();text($('devAlerts'),'Sin campaña activa').className='dev-alert-empty';$('devBoardCount').textContent='Conexiones visuales';$('devRuleCount').textContent='Motor narrativo';$('devPlanCount').textContent='Horarios y planes';syncCampaignNavigation('');$('devSearch').value='';search();$('devManage').open=true;$('devSelect').replaceChildren();$('devName').textContent='Tu taller';
   $('devStatus').textContent='No hay campaña candidata. Importa una copia o crea una campaña vacía.';link($('devStatus'),' · Importar copia','./forja-db-lab.html');return;
  }
  snapshot=await readCandidateProfile(db);revision=snapshot.revision;registry=buildRegistry(snapshot.profile);ready=true;
@@ -72,4 +87,5 @@ $('devSearchClose').onclick=closeSearch;
 $('devSearch').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeSearch();}});
 document.addEventListener('pointerdown',e=>{if(!$('devSearchResults').hidden&&!e.target.closest('.dev-search'))$('devSearchResults').hidden=true;});
 $('devSearch').addEventListener('focus',()=>{if($('devSearch').value.trim())search();});
+window.addEventListener('pagehide',clearAtlasImage);
 await load();
