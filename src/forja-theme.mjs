@@ -1,5 +1,5 @@
 import {mountRoleGate,lockDM} from './role-gate.mjs';
-import {mountCampaignDrawer} from './campaign-drawer.mjs';
+import {mountCampaignDrawer} from './campaign-drawer.mjs?v=panel-1';
 /* One shell and theme for private candidate screens. No campaign writes. */
 const key='forja-candidate-theme-v1';
 let theme='dark';
@@ -15,29 +15,28 @@ const modeTargets=new Map();
 const shell=document.querySelector('[data-forja-shell]');let drawer=null,campaignSelect=null;
 if(shell&&document.documentElement.dataset.atlasSheet!=='true'){
  const inner=make('div','f-shell-inner'),brand=anchor('index.html','');brand.className='f-brand';const img=make('img');img.src='./assets/icon.svg';img.alt='';const brandName=make('span','f-brand-name','La Forja del Narrador');brand.append(img,brandName);inner.append(brand);
- const modes=make('div','f-modes');const mode=make('select');mode.id='dmMode';mode.setAttribute('aria-label','Modo de DM');mode.add(new Option('DM Desarrollador','index.html'));mode.add(new Option('DM Partida','forja-session.html'));mode.value=session?'forja-session.html':'index.html';mode.onchange=()=>location.assign(modeTargets.get(mode.value)||('./'+mode.value));modes.append(mode);inner.append(modes);
- // Keep each screen's existing select and its handlers; only move it into the common bar.
+ const mode=make('select');mode.id='dmMode';mode.setAttribute('aria-label','Modo de DM');mode.add(new Option('DM Desarrollador','index.html'));mode.add(new Option('DM Partida','forja-session.html'));mode.value=session?'forja-session.html':'index.html';mode.onchange=()=>location.assign(modeTargets.get(mode.value)||('./'+mode.value));
+ // Keep each screen's existing select and handlers; move it into the drawer.
  const campaignId=page==='index.html'?'devSelect':page==='forja-history.html'?'historyCampaign':'campaign';
  campaignSelect=document.getElementById(campaignId);
  if(campaignSelect?.tagName==='SELECT'){
-  const previous=campaignSelect.closest('label'),wrap=make('div','f-campaign-switcher');
+  const previous=campaignSelect.closest('label');
   campaignSelect.setAttribute('aria-label','Campaña activa');campaignSelect.title='Cambiar campaña';
-  wrap.append(campaignSelect);if(previous&&!previous.querySelector('input,select,button,textarea'))previous.remove();
-  inner.append(wrap);
+  campaignSelect.remove();if(previous&&!previous.querySelector('input,select,button,textarea'))previous.remove();
  }
- const b=make('button','f-theme','Tema claro');b.type='button';b.setAttribute('data-forja-theme-toggle','');inner.append(b);const exit=make('button','f-theme','Salir');exit.type='button';exit.id='dmExit';exit.title='Salir';exit.setAttribute('aria-label','Salir');exit.textContent='↪';exit.onclick=lockDM;inner.append(exit);drawer=mountCampaignDrawer({session,lockDM});inner.insertBefore(drawer.trigger,b);
+ drawer=mountCampaignDrawer({session,lockDM,modeSelect:mode,campaignSelect:campaignSelect?.tagName==='SELECT'?campaignSelect:null});inner.append(drawer.trigger);
  const nav=make('nav','f-nav');nav.setAttribute('aria-label',session?'Herramientas de partida':'Herramientas de desarrollo');
  for(const [file,label,library] of session?sessionRoutes:devRoutes){const a=anchor(file,label,page===file&&(file!=='forja-entities.html'||(new URLSearchParams(location.search).get('library')||'')===(library||'')));if(library){a.dataset.library=library;a.href='./'+file+'?library='+library;}if(!session&&file==='forja-session.html')a.dataset.devAtlas='true';nav.append(a);}
  const notice=make('p','f-notice',session?'Área privada del DM. Abre la pantalla del jugador desde la proyección autorizada.':'Entorno candidato · Usa una copia de seguridad. La instalación original no se modifica.');
  const scope=make('span','f-scope');scope.id='forjaScope';notice.append(scope);
- inner.insertBefore(nav,modes);shell.replaceChildren(inner,notice);
+ inner.insertBefore(nav,drawer.trigger);shell.replaceChildren(inner,notice);
  const main=document.querySelector('main')||document.querySelector('header');if(main){main.id ||= 'forjaMain';main.tabIndex=-1;const skip=anchor(page,'Saltar al contenido');skip.href='#'+main.id;skip.className='f-skip';shell.prepend(skip);}
 }
-const button=document.querySelector('[data-forja-theme-toggle]');
+const button=drawer?.themeButton||document.querySelector('[data-forja-theme-toggle]');
 function apply(){
  document.documentElement.dataset.forjaTheme=theme;
  if(document.body.dataset.page==='dungeon')document.documentElement.dataset.theme=theme;
- if(button){const label=theme==='dark'?'Tema claro':'Tema oscuro';button.textContent=shell?'◐':label;button.title=label;button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(theme==='light'));}
+ if(button){const label=theme==='dark'?'Tema claro':'Tema oscuro';button.textContent=drawer?(theme==='dark'?'☾ Oscuro':'☀ Claro'):label;button.title=label;button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(theme==='light'));}
 }
 apply();
 button?.addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';try{localStorage.setItem(key,theme);}catch{}apply();});
@@ -47,7 +46,7 @@ export function syncCampaignNavigation(campaignId,label='',sceneId=''){
  if(navigationCampaign!==campaignId){navigationCampaign=campaignId;navigationScene='';}
  if(sceneId)navigationScene=sceneId;else if(session)sceneId=navigationScene;
  for(const file of ['index.html','forja-session.html']){const p=new URLSearchParams();if(campaignId)p.set('campaign',campaignId);if(file==='forja-session.html'&&sceneId)p.set('scene',sceneId);modeTargets.set(file,'./'+file+(p.size?'?'+p:''));}
- drawer?.setScope(campaignId,sceneId);
+ drawer?.setScope(campaignId,sceneId,label);
  const scope=document.getElementById('forjaScope');if(scope)scope.textContent=campaignSelect?'':campaignId?' · Campaña: '+(label||campaignId):'';
  for(const a of document.querySelectorAll('a[href]')){if(a.closest('#campaignDrawer'))continue;
   if(a.dataset.devAtlas){const p=new URLSearchParams({mode:'desarrollador'});if(campaignId)p.set('campaign',campaignId);if(sceneId)p.set('scene',sceneId);a.href='./forja-session.html?'+p;continue;}
