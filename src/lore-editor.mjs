@@ -59,7 +59,7 @@ function renderNotes(){
   const top=make('div',undefined,'lore-note-top');top.append(make('span',typeLabel(n.type),'lore-type'));
   const actions=make('div',undefined,'lore-actions');if(n.type==='task'){const check=button(n.done?'✓':'○',()=>{n.done=!n.done;touch(n);renderNotes();if(noteId===n.id)renderNote();},n.done?'Marcar pendiente':'Completar tarea');check.setAttribute('aria-pressed',String(n.done));actions.append(check);}
   const pin=button(n.pinned?'★':'☆',()=>{n.pinned=!n.pinned;touch(n);renderNotes();if(noteId===n.id)renderNote();},n.pinned?'Desfijar nota':'Fijar nota');pin.setAttribute('aria-pressed',String(n.pinned));actions.append(pin);top.append(actions);
-  const excerpt=(s,max)=>s.length>max?s.slice(0,max)+'…':s;const title=button(excerpt(n.title,400)||'Sin título',()=>{noteId=n.id;renderNotes();renderNote();});title.className='lore-note-title';row.append(top,title);if(n.body)row.append(make('p',excerpt(n.body,900)));host.append(row);
+  const title=button(n.title||'Sin título',()=>{noteId=n.id;renderNotes();renderNote();});title.className='lore-note-title';row.append(top,title);if(n.body)row.append(make('p',n.body));host.append(row);
  }
  if(!host.children.length)host.append(make('div',doc.notes.length?'No hay notas con este filtro.':'Todavía no tienes notas. Añade tu primera idea.','lore-empty'));
 }
@@ -72,6 +72,7 @@ $('noteBody').oninput=()=>{const n=currentNote();if(n){n.body=$('noteBody').valu
 $('noteType').onchange=()=>{const n=currentNote();if(n){n.type=$('noteType').value;if(n.type!=='task')n.done=false;touch(n);renderNotes();renderNote();}};
 $('notePin').onclick=()=>{const n=currentNote();if(n){n.pinned=!n.pinned;touch(n);renderNotes();renderNote();}};
 $('noteDone').onclick=()=>{const n=currentNote();if(n){n.done=!n.done;touch(n);renderNotes();renderNote();}};
+$('noteClose').onclick=()=>{noteId=null;renderNotes();renderNote();};
 $('noteDelete').onclick=()=>{const n=currentNote();if(!n||!confirm('¿Eliminar la nota «'+(n.title||'Sin título')+'»?'))return;doc.notes=doc.notes.filter(x=>x.id!==n.id);noteId=null;changed();renderNotes();renderNote();};
 function setTab(id){tab=id;$('bookTools').hidden=id!=='book';for(const b of document.querySelectorAll('[data-lore-tab]'))b.setAttribute('aria-pressed',String(b.dataset.loreTab===id));$('book').hidden=id!=='book';$('notes').hidden=id!=='notes';}
 for(const b of document.querySelectorAll('[data-lore-tab]'))b.onclick=()=>setTab(b.dataset.loreTab);
