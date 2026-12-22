@@ -5,10 +5,10 @@ const key='forja-candidate-theme-v1';
 let theme='dark';
 try{if(localStorage.getItem(key)==='light')theme='light';}catch{}
 const page=location.pathname.split('/').pop()||'index.html';
-const devRoutes=[['index.html','Inicio'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-session.html','Atlas'],['forja-history.html','Historia'],['forja-entities.html','Misiones','missions'],['forja-boards.html','Tramas'],['forja-agenda.html','Agendas'],['forja-clock.html','Tiempo y calendario'],['forja-narrative.html','Reglas'],['forja-generator.html','Generador'],['forja-db-lab.html','Datos y copias']];
-const sessionRoutes=[['forja-session.html','Atlas'],['forja-combat.html','Combate'],['forja-entities.html','Misiones','missions'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-clock.html','Tiempo y calendario'],['forja-agenda.html','Agendas'],['forja-entities.html','Fichas']];
+const devRoutes=[['index.html','Inicio'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-session.html','Atlas'],['forja-history.html','Historia'],['forja-lore.html','Lore'],['forja-entities.html','Misiones','missions'],['forja-boards.html','Tramas'],['forja-agenda.html','Agendas'],['forja-clock.html','Tiempo y calendario'],['forja-narrative.html','Reglas'],['forja-generator.html','Generador'],['forja-db-lab.html','Datos y copias']];
+const sessionRoutes=[['forja-session.html','Atlas'],['forja-combat.html','Combate'],['forja-entities.html','Misiones','missions'],['forja-entities.html','Cuaderno','notebook'],['forja-entities.html','Mundo','world'],['forja-clock.html','Tiempo y calendario'],['forja-agenda.html','Agendas'],['forja-entities.html','Fichas'],['forja-lore.html','Lore']];
 const routes=new Set([...devRoutes,...sessionRoutes].map(([file])=>file));
-const session=(page==='forja-session.html'&&new URLSearchParams(location.search).get('mode')!=='desarrollador')||page==='forja-combat.html'||new URLSearchParams(location.search).get('mode')==='partida'&&['forja-clock.html','forja-agenda.html','forja-entities.html'].includes(page);
+const session=(page==='forja-session.html'&&new URLSearchParams(location.search).get('mode')!=='desarrollador')||page==='forja-combat.html'||new URLSearchParams(location.search).get('mode')==='partida'&&['forja-clock.html','forja-agenda.html','forja-entities.html','forja-lore.html'].includes(page);
 function make(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
 function anchor(file,label,current=false){const a=make('a','',label);a.href='./'+file;if(current)a.setAttribute('aria-current','page');return a;}
 const modeTargets=new Map();
@@ -62,7 +62,7 @@ export function syncCampaignNavigation(campaignId,label='',sceneId=''){
   }
   const params=new URLSearchParams();if(campaignId)params.set('campaign',campaignId);
   if(campaignId&&sceneId&&['forja-session.html','forja-combat.html'].includes(file))params.set('scene',sceneId);
-  if(session&&['forja-clock.html','forja-agenda.html','forja-entities.html'].includes(file)){params.set('mode','partida');if(sceneId)params.set('scene',sceneId);}if(!session&&file==='forja-session.html')params.set('mode','desarrollador');
+  if(session&&['forja-clock.html','forja-agenda.html','forja-entities.html','forja-lore.html'].includes(file)){params.set('mode','partida');if(sceneId)params.set('scene',sceneId);}if(!session&&file==='forja-session.html')params.set('mode','desarrollador');
   a.href='./'+file+(params.size?'?'+params:'');
  }
 }
