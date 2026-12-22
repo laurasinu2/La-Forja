@@ -1,0 +1,46 @@
+/* Partida: map-first workspace. Developer layout is not changed. */
+body[data-atlas-mode=partida] .atlas-map-column{position:relative;min-width:0}
+body[data-atlas-mode=partida] #workspace.scenes-folded{--scene-rail:0px}
+body[data-atlas-mode=partida] #workspace.scenes-folded .atlas-scene-rail{visibility:hidden}
+body[data-atlas-mode=partida] #workspace.layers-folded{--layer-rail:0px}
+body[data-atlas-mode=partida] #workspace.layers-folded .atlas-layer-rail{visibility:hidden}
+body[data-atlas-mode=partida] #workspace[data-tool=battlePanel]{--layer-rail:clamp(310px,28vw,420px)}
+body[data-atlas-mode=partida] #workspace[data-tool=battlePanel] .atlas-layer-rail{visibility:visible}
+body[data-atlas-mode=partida] #authorToggle,body[data-atlas-mode=partida] #atlasMarkerShortcut,body[data-atlas-mode=partida] #objectsToggle,body[data-atlas-mode=partida] #animationToggle,body[data-atlas-mode=partida] #undoAtlas{display:none}
+body[data-atlas-mode=partida] .atlas-topline{gap:6px;flex-wrap:wrap}
+body[data-atlas-mode=partida] .atlas-identity{flex:1;min-width:130px}
+body[data-atlas-mode=partida] #playCombatOpen{color:var(--gold);border:1px solid var(--gold);background:var(--surface);white-space:nowrap}
+body[data-atlas-mode=partida] #playCombatOpen[aria-pressed=true]{background:#5b302c;color:#ffe0b0;border-color:#e1a16d}
+.play-hud{position:absolute;z-index:6;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 12px;color:#f4eadb;background:#141719b8;border:1px solid #e8c78b42;border-radius:12px;box-shadow:0 6px 24px #0006;backdrop-filter:blur(8px);max-width:calc(100% - 24px)}
+.play-hud .atlas-clock-mini{min-width:115px;max-width:220px;flex:1;color:#f4eadb}
+.play-hud .f-time{font-size:1.04rem;white-space:nowrap;color:#f2d89e;font-variant-numeric:tabular-nums}
+.play-hud #playClockState{color:#ddd3bf}
+.play-hud .atlas-play-tools{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.play-hud button,.play-hud summary{color:#f4eadb;background:#25292bb0;border:1px solid #a68d6555;border-radius:7px;padding:6px;cursor:pointer}
+#playTimeOptions{position:relative}
+#playTimeOptions[open]{min-width:0}
+#playTimeOptions[open]>*:not(summary){display:block;width:100%;margin:4px 0}
+#playTimeOptions[open]{position:absolute;bottom:calc(100% + 6px);right:0;background:#1a1d1ff5;border:1px solid #bca37166;padding:9px;border-radius:9px;width:180px}
+.battle-selection{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:96%;padding:10px 14px;background:#1c2024ee;color:#f7ecd5;border:1px solid #e5bf76;border-radius:12px;box-shadow:0 5px 16px #0008}
+.battle-selection small{color:#e5cda2}
+.play-hud[hidden],.battle-selection[hidden],.battle-panel[hidden],#playScenesToggle[hidden]{display:none!important}
+#markers .f-marker[data-battle-selected=true]{outline:3px solid #6be4ec;outline-offset:3px;box-shadow:0 0 15px #65d8dc;z-index:5}
+#markers .f-marker[data-battle-turn=true]{outline:3px solid #ffc16b;outline-offset:5px;box-shadow:0 0 20px #ff9a42;z-index:5}
+.battle-panel{display:grid;gap:10px;padding:4px 2px 16px}
+.battle-heading h3,.battle-attack h4{margin:0;color:var(--gold)}
+.battle-turn-title{margin:4px 0 0;font-weight:700;color:var(--gold)}
+.battle-panel p{margin:0;line-height:1.4}.battle-help{font-size:.82rem;color:var(--muted)}
+.battle-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.battle-row input{width:65px;min-width:0}.battle-row select{min-width:0;flex:1}
+.battle-card{padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);display:grid;gap:8px;min-width:0}
+.battle-card[data-current=true]{border-color:#d6a559;background:color-mix(in srgb,var(--surface) 89%,#b58a46)}
+.battle-card[data-target=true]{outline:2px solid #6bc4d1;outline-offset:-2px}
+.battle-name{display:flex;align-items:center;justify-content:space-between;gap:4px}.battle-name span{color:var(--gold);font-size:.8rem}
+.battle-stats{display:flex;flex-wrap:wrap;gap:5px}.battle-stats span{background:var(--raised);border-radius:5px;padding:4px 6px;font-size:.78rem}
+.battle-list{display:grid;gap:8px}.battle-card progress{width:100%;height:8px;accent-color:#74b18c}
+.battle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.battle-grid label{display:grid;gap:3px;font-size:.78rem;color:var(--muted)}.battle-grid input{width:100%;min-width:0}
+.battle-panel .battle-primary,#battleConfirm{background:#dca75d;color:#20170d;border-color:#dca75d;font-weight:700}
+.battle-attack{padding:10px;border:1px solid var(--line);border-radius:8px;display:grid;gap:8px}.battle-feedback{padding:8px;color:var(--gold);background:var(--raised);border-radius:7px}
+@media(max-width:850px){body[data-atlas-mode=partida] #workspace[data-tool=battlePanel]{--layer-rail:clamp(245px,44vw,340px)}.play-hud{gap:5px;bottom:8px;padding:5px;max-width:96%}.battle-selection{width:94%}.battle-selection small{width:100%;text-align:center}}
+
+body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace[data-tool=battlePanel]{--layer-rail:clamp(280px,28vw,420px)}body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace[data-tool=battlePanel] .atlas-layer-rail{visibility:visible}body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace:not(.scenes-folded){--scene-rail:clamp(170px,18vw,275px)}body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace:not(.scenes-folded) .atlas-scene-rail{visibility:visible}
