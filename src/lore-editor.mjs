@@ -1,7 +1,7 @@
-import {syncCampaignNavigation} from './forja-theme.mjs';
-import {openForjaDB,readCandidateProfile,writeLore,equal} from './forja-db.mjs';
+import {syncCampaignNavigation} from './forja-theme.mjs?v=lore-load-2';
+import {openForjaDB,readLoreCampaigns,writeLore,equal} from './forja-db.mjs?v=lore-load-2';
 import {validateLore,loreMatches,filteredNotes,NOTE_TYPES} from './lore-model.mjs';
-import {boardBackupChanged} from './board-backup.mjs';
+const notifyBackup=()=>import('./board-backup.mjs').then(m=>m.boardBackupChanged()).catch(()=>{});
 const $=id=>document.getElementById(id),copy=structuredClone;
 let db,campaign,base,doc,chapterId,noteId,tab='book',filter='all',timer,saving=null,conflict=false,localOK=true,switching=false;
 const status=(text,error=false)=>{$('loreStatus').textContent=text;$('loreStatus').dataset.error=String(error);};
@@ -19,7 +19,7 @@ async function flush(){
  if(saving){await saving;return conflict?false:flush();}
  if(equal(base,doc))return true;
  const previous=copy(base),next=copy(doc),id=campaign.id;
- saving=(async()=>{try{await writeLore(db,id,previous,next);base=next;persist();boardBackupChanged();status(equal(base,doc)?'Guardado en este dispositivo':'Guardando…');return true;}catch(e){if(e.message==='LORE_CONFLICT')showConflict();else status('No se pudo guardar: '+e.message+(localOK?' · borrador local conservado':''),true);return false;}})();
+ saving=(async()=>{try{await writeLore(db,id,previous,next);base=next;persist();notifyBackup();status(equal(base,doc)?'Guardado en este dispositivo':'Guardando…');return true;}catch(e){if(e.message==='LORE_CONFLICT')showConflict();else status('No se pudo guardar: '+e.message+(localOK?' · borrador local conservado':''),true);return false;}})();
  const result=await saving;saving=null;if(result&&!equal(base,doc))return flush();return result;
 }
 function make(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -70,19 +70,19 @@ function setTab(id){tab=id;for(const b of document.querySelectorAll('[data-lore-
 for(const b of document.querySelectorAll('[data-lore-tab]'))b.onclick=()=>setTab(b.dataset.loreTab);
 function renderAll(){renderChapters();renderChapter();renderFilters();renderNotes();renderNote();}
 async function load(id){
- const snapshot=await readCandidateProfile(db);campaign=snapshot.profile.campaigns.find(c=>c.id===id)||snapshot.profile.campaigns.find(c=>c.id===snapshot.profile.activeCampaignId);if(!campaign)throw Error('No hay campaña activa');
- $('campaign').replaceChildren();for(const c of snapshot.profile.campaigns){const o=make('option',c.campaignName||c.id);o.value=c.id;$('campaign').append(o);}$('campaign').value=campaign.id;
+ const snapshot=await readLoreCampaigns(db,id);campaign=snapshot.campaign;
+ $('campaign').replaceChildren();for(const c of snapshot.campaigns){const o=make('option',c.campaignName||c.id);o.value=c.id;$('campaign').append(o);}$('campaign').value=campaign.id;
  base=validateLore(campaign.forjaLore);doc=copy(base);conflict=false;$('loreConflict').hidden=true;
  const draft=readDraft(campaign.id);if(draft){try{const draftDoc=validateLore(draft.document),draftBase=validateLore(draft.base);if(!equal(draftDoc,base)){doc=draftDoc;if(!equal(draftBase,base)){base=draftBase;showConflict();}}else localStorage.removeItem(key(campaign.id));}catch(e){status('Borrador antiguo no válido; se conserva en almacenamiento local.',true);}}
  chapterId=doc.chapters[0]?.id;noteId=null;filter='all';$('chapterSearch').value='';$('noteSearch').value='';$('loreCampaignName').textContent=campaign.campaignName||'Campaña';syncCampaignNavigation(campaign.id,campaign.campaignName);renderAll();$('loreContent').inert=false;$('campaign').disabled=false;
  if(!conflict){status('Guardado en este dispositivo');if(!equal(base,doc))changed();}
 }
 $('campaign').onchange=async()=>{if(switching)return;const id=$('campaign').value,old=campaign?.id;switching=true;$('loreContent').inert=true;$('campaign').disabled=true;try{if(await flush())await load(id);else $('campaign').value=old;}catch(e){status(e.message,true);$('campaign').value=old;}finally{switching=false;$('loreContent').inert=false;$('campaign').disabled=false;}};
-async function resolveConflict(keep){if(!conflict||switching)return;switching=true;try{const s=await readCandidateProfile(db),c=s.profile.campaigns.find(x=>x.id===campaign.id);base=validateLore(c.forjaLore);if(!keep)doc=copy(base);conflict=false;$('loreConflict').hidden=true;persist();if(!keep){try{localStorage.removeItem(key(campaign.id));}catch{}chapterId=doc.chapters[0]?.id;noteId=null;renderAll();status('Versión guardada cargada');}else {changed();await flush();}}catch(e){status(e.message,true);}finally{switching=false;}}
+async function resolveConflict(keep){if(!conflict||switching)return;switching=true;try{const s=await readLoreCampaigns(db,campaign.id),c=s.campaign;if(c.id!==campaign.id)throw Error('La campaña ya no está disponible');base=validateLore(c.forjaLore);if(!keep)doc=copy(base);conflict=false;$('loreConflict').hidden=true;persist();if(!keep){try{localStorage.removeItem(key(campaign.id));}catch{}chapterId=doc.chapters[0]?.id;noteId=null;renderAll();status('Versión guardada cargada');}else {changed();await flush();}}catch(e){status(e.message,true);}finally{switching=false;}}
 $('keepDraft').onclick=()=>{if(confirm('¿Conservar tu borrador en lugar del libro guardado?'))resolveConflict(true);};
 $('useSaved').onclick=()=>{if(confirm('¿Descartar tu borrador y usar la versión guardada?'))resolveConflict(false);};
 window.addEventListener('beforeunload',e=>{if(doc&&!equal(base,doc)){persist();if(!localOK){e.preventDefault();e.returnValue='';}}});
 window.addEventListener('pagehide',()=>{if(doc&&!equal(base,doc))persist();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
 window.addEventListener('forja-boards-backup',e=>{$('loreBackup').textContent=e.detail;});
-try{db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));}catch(e){status('No se pudo abrir el libro: '+e.message,true);}
+export async function startLore(){db=await openForjaDB();await load(new URLSearchParams(location.search).get('campaign'));}
