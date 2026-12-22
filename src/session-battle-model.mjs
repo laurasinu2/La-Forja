@@ -1,0 +1,49 @@
+/* Private battle preparation; use real linked stats, never fabricate missing values. */
+import {parseDiceFormula,formulaResult} from './play-model.mjs';
+const int=(v,min,max)=>v!==''&&v!==null&&v!==undefined&&Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
+const find=(xs,id)=>xs?.find(x=>x.id===id);
+export function markerCombatKey(m){return m.token?'token:'+m.token.id:'marker:'+m.id;}
+export function playerForMarker(c,m){
+ const players=c.players||[],ref=m.appearanceRef||m.token?.entityRef||m.entityRef,explicit=ref?.kind==='players'?ref.id:m.playerId||m.token?.playerId;
+ if(explicit)return find(players,explicit)||null;
+ if(m.worldRefId||m.internalSheetId||m.primaryEntryId||ref)return null;
+ const n=String(m.name||m.alias||'').trim().toLowerCase();if(!n)return null;
+ const matches=players.filter(p=>[p.characterName,p.name].some(v=>typeof v==='string'&&v.trim().toLowerCase()===n));return matches.length===1?matches[0]:null;
+}
+function refData(c,ref){if(!ref)return null;return find(({players:c.players,characters:c.world?.characters,creatures:c.world?.creatures,entries:c.entries,markerSheets:c.atlas?.markerSheets})[ref.kind],ref.id)||null;}
+function attackData(data){
+ const s=data?.stats||{},a=Array.isArray(data?.attacks)?data.attacks[0]:data?.attack||{};
+ let hit=int(a?.hitBonus??a?.toHit??a?.attackBonus??s.hitBonus??s.attackBonus??data?.hitBonus??data?.attackBonus,-1000,1000);
+ let dice=String(a?.damageDice??s.damageDice??data?.damageDice??''),bonus=int(a?.damageBonus??s.damageBonus??data?.damageBonus,-1000,1000);
+ const text=[data?.actions,data?.combatStyle,data?.modifiers].filter(v=>typeof v==='string').join('\n');
+ if(hit===null){const m=text.match(/([+-]\s*\d+)\s*(?:al\s+(?:ataque|impactar|acierto)|to hit|a golpear)/i)||text.match(/(?:bonificador de (?:ataque|acierto)|ataque|impacto)\s*[:=]?\s*([+-]\s*\d+)/i);if(m)hit=int(m[1].replace(/\s/g,''),-1000,1000);}
+ if(!dice){const m=text.match(/\b(\d+d\d+)\s*([+-]\s*\d+)?\b/i);if(m){dice=m[1];if(bonus===null&&m[2])bonus=int(m[2].replace(/\s/g,''),-1000,1000);}}
+ if(dice){try{parseDiceFormula(dice);}catch{dice='';}}
+ return {hitBonus:hit,damageDice:dice,damageBonus:bonus};
+}
+export function participantFromMarker(c,m){
+ const player=playerForMarker(c,m),ref=m.appearanceRef||m.token?.entityRef||m.entityRef,world= m.worldRefType==='character'?find(c.world?.characters,m.worldRefId):m.worldRefType==='creature'?find(c.world?.creatures,m.worldRefId):null;
+ const internal=find(c.atlas?.markerSheets,m.internalSheetId),entry=find(c.entries,m.primaryEntryId)||((m.relatedEntryIds||[]).length===1?find(c.entries,m.relatedEntryIds[0]):null);
+ const primary=player||refData(c,ref)|| (m.sheetMode==='internal'?internal:m.sheetMode==='notebook'?entry:null)||world||internal||entry;
+ const data={...primary,...m.worldCreatureOverrides,...m.token,...m,stats:{...(primary?.stats||{}),...(m.worldCreatureOverrides?.stats||{}),...(m.token?.stats||{}),...(m.stats||{})}},s=data.stats,prev=c.forjaCombatProfiles?.[markerCombatKey(m)]||{},attack=attackData(data);
+ const hp=int(s.hp,0,1000000),max=int(s.maxhp??s.maxHp,1,1000000)??(hp>0?hp:null)??int(prev.maxHp,1,1000000);
+ return {id:markerCombatKey(m),name:String(m.name||player?.characterName||primary?.name||'Participante').slice(0,100),markerId:m.token?null:m.id,tokenId:m.token?.id||null,playerId:player?.id||null,initiative:null,initiativeModifier:int(s.initiative,-1000,1000),maxHp:max,hp:hp===null?max:Math.min(hp,max??hp),ac:int(s.ac,0,1000)??int(prev.ac,0,1000),hitBonus:attack.hitBonus??int(prev.hitBonus,-1000,1000),damageDice:attack.damageDice||prev.damageDice||'',damageBonus:attack.damageBonus??int(prev.damageBonus,-1000,1000),condition:'',source:primary?'Ficha: '+(primary.name||primary.characterName||m.name):'Sin ficha de estadísticas'};
+}
+export function participantFromPlayer(c,p){return {...participantFromMarker(c,{id:'player:'+p.id,name:p.characterName||p.name,playerId:p.id,stats:p.stats}),id:'player:'+p.id,markerId:null};}
+export function validateBattleDraft(rows){
+ if(!rows.length)throw Error('Selecciona al menos un participante.');
+ return rows.map(p=>{
+  const initiative=int(p.initiative,-1000,1000),maxHp=int(p.maxHp,1,1000000),hp=int(p.hp,0,maxHp??0);
+  if(initiative===null||maxHp===null||hp===null)throw Error('Completa iniciativa y PG válidos de '+p.name);
+  const optional=(v,min,max,label)=>{if(v===null||v===undefined||v==='')return null;const n=int(v,min,max);if(n===null)throw Error(label+' no válido de '+p.name);return n;};
+  const ac=optional(p.ac,0,1000,'CA'),hitBonus=optional(p.hitBonus,-1000,1000,'Acierto'),damageBonus=optional(p.damageBonus,-1000,1000,'Daño');
+  const damageDice=String(p.damageDice||'').trim();if(damageDice)parseDiceFormula(damageDice);
+  return {...p,initiative,maxHp,hp,ac,hitBonus,damageDice,damageBonus,condition:p.condition||''};
+ });
+}
+export function attackResult(attacker,target,random){
+ if(attacker.hitBonus==null||target.ac==null)throw Error('Define el bonificador de acierto y la CA antes de tirar.');
+ const roll=random(20),total=roll+attacker.hitBonus,hit=roll===20||roll!==1&&total>=target.ac;
+ let damage=null;if(hit&&attacker.damageDice){const formula=attacker.damageDice+(attacker.damageBonus==null?'':attacker.damageBonus>=0?'+'+attacker.damageBonus:String(attacker.damageBonus));damage=Math.max(0,formulaResult(formula,random).total);}
+ return {roll,total,hit,damage,critical:roll===20};
+}
