@@ -1,50 +1,80 @@
-/* DM-only campaign shortcuts. Reads the selected local campaign, never publishes its data. */
-import {openForjaDB,readCandidateProfile,candidateRevision} from './forja-db.mjs';
+/* Private campaign controls and shortcuts. No campaign writes. */
+import {openForjaDB,readCandidateProfile,candidateRevision,listRecords} from './forja-db.mjs';
 import {entityKey} from './entities.mjs';
-const element=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;};
-export function mountCampaignDrawer({session,lockDM}){
- let scope='',scene='',generation=0;
- const d=element('dialog');d.id='campaignDrawer';d.className='campaign-drawer';d.setAttribute('aria-labelledby','drawerTitle');
- const header=element('header'),title=element('h2','Campaña y archivos'),close=element('button','×');title.id='drawerTitle';close.type='button';close.setAttribute('aria-label','Cerrar panel lateral');close.onclick=()=>d.close();header.append(title,close);d.append(header);
- const name=element('p','Selecciona una campaña');name.id='drawerCampaignName';d.append(name);
- const quick=element('section'),qTitle=element('h3','Accesos rápidos'),links=element('div');links.className='drawer-action-grid';quick.append(qTitle,links);d.append(quick);
- const playerSection=element('section'),playerHead=element('div'),playerTitle=element('h3','Jugadores de la campaña'),add=element('a','＋ Jugador'),list=element('div');playerHead.className='drawer-section-head';add.id='drawerPlayerAdd';add.className='drawer-link';list.id='drawerPlayers';playerHead.append(playerTitle,add);playerSection.append(playerHead,list);d.append(playerSection);
- const recovery=element('section'),rTitle=element('h3','Datos y recuperación'),rLinks=element('div');rLinks.className='drawer-action-grid';recovery.append(rTitle,rLinks);d.append(recovery);
- const security=element('section'),secTitle=element('h3','Sesión'),secText=element('p','Acceso privado del DM en este navegador.'),exit=element('button','Salir del modo DM');exit.type='button';exit.onclick=()=>{d.close();lockDM();};security.append(secTitle,secText,exit);d.append(security);
+const element=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
+export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSelect=null}){
+ let scope='',scene='',campaignLabel='',generation=0;
+ const css=element('link');css.rel='stylesheet';css.href='./src/campaign-drawer.css?v=panel-1';document.head.append(css);
+ const d=element('dialog',undefined,'campaign-drawer');d.id='campaignDrawer';d.setAttribute('aria-labelledby','drawerTitle');
+ const header=element('header',undefined,'drawer-header'),brand=element('div',undefined,'drawer-heading'),crest=element('img');crest.src='./assets/icon.svg';crest.alt='';const title=element('h2','Panel del DM');title.id='drawerTitle';brand.append(crest,title);
+ const close=element('button','×','drawer-close');close.type='button';close.setAttribute('aria-label','Cerrar panel lateral');close.onclick=()=>d.close();header.append(brand,close);d.append(header);
+ const body=element('div',undefined,'drawer-body');d.append(body);
+ function section(label,cls=''){const s=element('section',undefined,'drawer-section '+cls),h=element('h3',label);s.append(h);body.append(s);return s;}
+ const controls=section('Campaña','drawer-campaign');
+ const controlFields=element('div',undefined,'drawer-controls');
+ function field(label,select){const l=element('label',undefined,'drawer-field');l.append(element('span',label),select);controlFields.append(l);}
+ const name=element('p','Sin campaña seleccionada','drawer-campaign-name');name.id='drawerCampaignName';
+ if(campaignSelect)field('Campaña activa',campaignSelect);else controls.append(name);
+ if(modeSelect)field('Modo de trabajo',modeSelect);
+ controls.append(controlFields);
+ // Existing selects retain all of their original IDs, options and handlers.
+ const quick=section('Accesos rápidos'),links=element('div',undefined,'drawer-action-grid');quick.append(links);
+ const playerSection=element('section',undefined,'drawer-section drawer-players-section'),playerHead=element('div',undefined,'drawer-section-head'),playerTitle=element('h3','Jugadores'),count=element('span','','drawer-count'),add=element('a','+ Jugador','drawer-add-player'),list=element('div',undefined,'drawer-player-list');
+ add.id='drawerPlayerAdd';list.id='drawerPlayers';const playerLabel=element('div',undefined,'drawer-player-heading');playerLabel.append(playerTitle,count);playerHead.append(playerLabel,add);playerSection.append(playerHead,list);body.append(playerSection);
+ const recovery=section('Datos y recuperación'),rLinks=element('div',undefined,'drawer-action-grid');recovery.append(rLinks);
+ const footer=element('footer',undefined,'drawer-footer'),pref=element('div',undefined,'drawer-preference'),prefLabel=element('div');prefLabel.append(element('strong','Apariencia'),element('small','Tema de la interfaz'));
+ const themeButton=element('button','Tema','drawer-theme-toggle');themeButton.type='button';themeButton.setAttribute('data-forja-theme-toggle','');pref.append(prefLabel,themeButton);
+ const exit=element('button','↪  Salir del modo DM','drawer-exit');exit.type='button';exit.id='dmExit';exit.onclick=()=>{d.close();lockDM();};footer.append(pref,exit);d.append(footer);
  document.body.append(d);
  function url(file,id,extra={}){const p=new URLSearchParams(extra);if(id)p.set('campaign',id);return './'+file+(p.size?'?'+p:'');}
- function shortcut(host,label,file,id,extra={}){const a=element('a',label);a.className='drawer-link';a.href=url(file,id,extra);a.dataset.drawerLink='true';host.append(a);return a;}
+ function shortcut(host,icon,label,file,id,extra={}){
+  const a=element('a',undefined,'drawer-link');a.href=url(file,id,extra);a.dataset.drawerLink='true';const mark=element('span',icon,'drawer-link-icon');mark.setAttribute('aria-hidden','true');a.append(mark,element('span',label,'drawer-link-label'));
+  const current=location.pathname.split('/').pop()||'index.html',params=new URLSearchParams(location.search);
+  if(current===file&&(!extra.library||params.get('library')===extra.library)&&(!extra.trash||params.get('trash')===extra.trash)&&(!extra.create||params.get('create')===extra.create)&&!(file==='forja-entities.html'&&!extra.library&&!extra.trash&&params.has('library')))a.setAttribute('aria-current','page');
+  host.append(a);return a;
+ }
  function drawLinks(id){
   links.replaceChildren();rLinks.replaceChildren();const mode=session?{mode:'partida',...(scene?{scene}:{})}:{};
-  shortcut(links,'⌂ Inicio','index.html',id);
-  shortcut(links,'⌖ Atlas','forja-session.html',id,{mode:session?'partida':'desarrollador',...(scene?{scene}:{})});
-  shortcut(links,'☷ Cuaderno','forja-entities.html',id,{library:'notebook',...mode});
-  shortcut(links,'◈ Mundo','forja-entities.html',id,{library:'world',...mode});
-  shortcut(links,'⚑ Misiones','forja-entities.html',id,{library:'missions',...mode});
-  shortcut(links,'▦ Tiempo y calendario','forja-clock.html',id,mode);
-  shortcut(links,'Agendas','forja-agenda.html',id,mode);
-  shortcut(links,'⚔ Combate','forja-combat.html',id,scene?{scene}:{});
-  shortcut(rLinks,'↓ Datos y copias','forja-db-lab.html',id);
-  shortcut(rLinks,'Papelera','forja-entities.html',id,{trash:'1',...mode});
+  shortcut(links,'⌂','Inicio','index.html',id);
+  shortcut(links,'⌖','Atlas','forja-session.html',id,{mode:session?'partida':'desarrollador',...(scene?{scene}:{})});
+  shortcut(links,'☷','Cuaderno','forja-entities.html',id,{library:'notebook',...mode});
+  shortcut(links,'◈','Mundo','forja-entities.html',id,{library:'world',...mode});
+  shortcut(links,'▤','Lore','forja-lore.html',id,mode);
+  shortcut(links,'⚑','Misiones','forja-entities.html',id,{library:'missions',...mode});
+  if(!session){shortcut(links,'◇','Historia','forja-history.html',id);shortcut(links,'⌘','Tramas','forja-boards.html',id);}
+  shortcut(links,'◷','Agendas','forja-agenda.html',id,mode);
+  shortcut(links,'▦','Tiempo y calendario','forja-clock.html',id,mode);
+  if(!session)shortcut(links,'⚙','Reglas','forja-narrative.html',id);
+  shortcut(links,'⚔','Combate','forja-combat.html',id,scene?{scene}:{});
+  shortcut(rLinks,'↓','Datos y copias','forja-db-lab.html',id);
+  shortcut(rLinks,'⌫','Papelera','forja-entities.html',id,{trash:'1',...mode});
   add.href=url('forja-entities.html',id,{create:'players',...mode});add.hidden=!id;
  }
- async function refresh(){
-  const stamp=++generation;list.replaceChildren(element('p','Cargando jugadores…'));name.textContent='Consultando campaña…';drawLinks(scope);
-  let db;try{
-   db=await openForjaDB();if(await candidateRevision(db)===null){if(stamp===generation&&d.open){name.textContent='Sin campañas guardadas';list.replaceChildren(element('p','Crea o importa una campaña.'));drawLinks('');}return;}
-   const {profile}=await readCandidateProfile(db);if(stamp!==generation||!d.open)return;
-   const c=profile.campaigns.find(c=>c.id===scope)||profile.campaigns.find(c=>c.id===profile.activeCampaignId);if(!c){name.textContent='Sin campaña seleccionada';list.replaceChildren();drawLinks('');return;}
-   name.textContent=c.campaignName||c.id;drawLinks(c.id);list.replaceChildren();
-   const players=Array.isArray(c.players)?c.players:[];
-   for(const p of players){if(typeof p.id!=='string')continue;const a=element('a');a.className='drawer-player';a.href=url('forja-entities.html',c.id,{entity:entityKey({campaignId:c.id,kind:'players',owner:'',id:p.id}),...(session?{mode:'partida',...(scene?{scene}:{})}:{})});
-    const icon=element('span','♟'),info=element('span'),label=element('strong',p.name||p.id);icon.className='drawer-player-icon';icon.setAttribute('aria-hidden','true');info.append(label);if(typeof p.role==='string'&&p.role)info.append(element('small',p.role));a.append(icon,info,element('span','›'));list.append(a);
-   }if(!list.children.length)list.append(element('p','No hay jugadores registrados.'));
-  }catch(e){if(stamp===generation&&d.open){name.textContent='No se pudo leer la campaña';list.replaceChildren(element('p',e.message));add.hidden=true;}}finally{db?.close();}
+ function drawPlayers(players,id){
+  list.replaceChildren();let total=0;
+  for(const p of players){if(typeof p.id!=='string')continue;total++;const a=element('a',undefined,'drawer-player');a.href=url('forja-entities.html',id,{entity:entityKey({campaignId:id,kind:'players',owner:'',id:p.id}),...(session?{mode:'partida',...(scene?{scene}:{})}:{})});
+   const icon=element('span',(p.name||'?').trim().slice(0,1).toLocaleUpperCase('es')||'♟','drawer-player-icon'),info=element('span',undefined,'drawer-player-info'),label=element('strong',p.name||p.id);icon.setAttribute('aria-hidden','true');info.append(label);if(typeof p.role==='string'&&p.role)info.append(element('small',p.role));a.append(icon,info,element('span','›','drawer-player-arrow'));list.append(a);
+  }
+  count.textContent=String(total);if(!total)list.append(element('p','No hay jugadores registrados.','drawer-empty'));
  }
- d.addEventListener('close',()=>{generation++;list.replaceChildren();});
- const trigger=element('button','☰');trigger.id='campaignDrawerOpen';trigger.type='button';trigger.className='f-theme';trigger.title='Abrir panel lateral';trigger.setAttribute('aria-label','Abrir panel lateral');trigger.setAttribute('aria-controls',d.id);trigger.setAttribute('aria-expanded','false');
+ async function refresh(){
+  const stamp=++generation,id=scope||campaignSelect?.value||'';count.textContent='';list.replaceChildren(element('p','Cargando jugadores…','drawer-empty'));drawLinks(id);
+  if(!campaignSelect)name.textContent=campaignLabel||id||'Sin campaña seleccionada';
+  let db;try{
+   db=await openForjaDB();if(await candidateRevision(db)===null){if(stamp===generation&&d.open){name.textContent='Sin campañas guardadas';list.replaceChildren(element('p','Crea o importa una campaña.','drawer-empty'));drawLinks('');}return;}
+   if(id){
+    // Query only player records, rather than rebuilding every record in the campaign.
+    const records=await listRecords(db,id,'players');if(stamp!==generation||!d.open)return;
+    drawPlayers(records.sort((a,b)=>(a.position||0)-(b.position||0)).map(r=>r.value),id);return;
+   }
+   const {profile}=await readCandidateProfile(db);if(stamp!==generation||!d.open)return;
+   const c=profile.campaigns.find(c=>c.id===profile.activeCampaignId);if(!c){list.replaceChildren(element('p','Sin campaña seleccionada.','drawer-empty'));drawLinks('');return;}
+   name.textContent=c.campaignName||c.id;drawLinks(c.id);drawPlayers(Array.isArray(c.players)?c.players:[],c.id);
+  }catch(e){if(stamp===generation&&d.open){list.replaceChildren(element('p','No se pudieron cargar los jugadores.','drawer-empty'));add.hidden=true;}}finally{db?.close();}
+ }
+ const trigger=element('button','☰','f-theme drawer-trigger');trigger.id='campaignDrawerOpen';trigger.type='button';trigger.title='Abrir panel lateral';trigger.setAttribute('aria-label','Abrir panel lateral');trigger.setAttribute('aria-controls',d.id);trigger.setAttribute('aria-expanded','false');
  trigger.onclick=()=>{if(document.documentElement.dataset.forjaLocked==='true'||d.open)return;d.showModal();trigger.setAttribute('aria-expanded','true');refresh();};
- d.addEventListener('close',()=>trigger.setAttribute('aria-expanded','false'));
+ d.addEventListener('close',()=>{generation++;trigger.setAttribute('aria-expanded','false');list.replaceChildren();});
  d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});
- return {trigger,setScope(id,sid){scope=id||'';scene=sid||'';if(d.open)refresh();}};
+ return {trigger,themeButton,setScope(id,sid,label=''){const previous=scope;scope=id||'';scene=sid||'';campaignLabel=label;if(d.open){if(previous!==scope)refresh();else drawLinks(scope);}}};
 }
