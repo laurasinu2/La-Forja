@@ -81,13 +81,13 @@ function close(){selected=null;if(activeTool==='sheet')setTool('');$('sheet').hi
 // The same Cuaderno editor lives in the docked right rail.
 let closingLinkedSheet=false,linkedSheetChanged=false,linkedSheetRevision=null,linkedMarkerId=null,linkedSheetMapView=null;
 function fichaUrl(kind,id,owner=''){
- return './forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind,owner,id}),sheet:'1',embed:'atlas',v:'3',...(developerAtlas?{}:{mode:'partida',scene:scene.id})});
+ return './forja-entities.html?'+new URLSearchParams({campaign:campaign.id,entity:entityKey({campaignId:campaign.id,kind,owner,id}),sheet:'1',embed:'atlas',v:'atlas-sheet-10',...(developerAtlas?{}:{mode:'partida',scene:scene.id})});
 }
 async function closeLinkedSheet(after){
  if(closingLinkedSheet||busy)return false;
  const frame=$('linkedSheetFrame');
  try{if(frame.contentWindow?.forjaCanCloseSheet?.()===false)return false;}catch{}
- const priorView=linkedSheetMapView;linkedSheetMapView=null;closingLinkedSheet=true;frame.removeAttribute('src');setTool('');$('playControls').inert=false;linkedMarkerId=null;
+ const priorView=linkedSheetMapView;linkedSheetMapView=null;closingLinkedSheet=true;frame.onload=null;frame.removeAttribute('src');delete frame.dataset.sheetQuery;setTool('');$('playControls').inert=false;linkedMarkerId=null;
  try{
   if(linkedSheetChanged){await locked(()=>load(campaign.id,scene?.id));}
   linkedSheetChanged=false;linkedSheetRevision=null;if(priorView&&!stage.hidden){zoom=priorView.zoom;requestAnimationFrame(()=>resizeMap(false,priorView.center));}
@@ -98,8 +98,9 @@ function openLinkedSheet(href,title){
  if(busy||!campaign)return;
  if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>openLinkedSheet(href,title));return;}
  playDesk?.pause();rememberView();linkedSheetMapView={zoom,center:centerRatio()};zoom=1;linkedSheetChanged=false;linkedSheetRevision=snapshot.revision;linkedMarkerId=selected;
- $('linkedSheetTitle').textContent=title;$('linkedSheetFrame').title=title;$('linkedSheetFrame').src=href;
- setTool('linkedSheetPanel');$('playControls').inert=true;requestAnimationFrame(()=>resizeMap(false));
+ $('linkedSheetTitle').textContent=title;const frame=$('linkedSheetFrame'),message=$('linkedSheetLoading');frame.title=title;frame.dataset.sheetQuery=new URL(href,location.href).search;frame.style.visibility='hidden';message.hidden=false;message.textContent='Cargando ficha…';
+ frame.onload=()=>{if(activeTool!=='linkedSheetPanel')return;try{const doc=frame.contentDocument;if(doc?.documentElement?.dataset.atlasSheet==='true'||doc?.body?.dataset.atlasEmbed==='true'){frame.style.visibility='visible';message.hidden=true;return;}}catch{}message.textContent='No se pudo cargar la ficha en el lateral. Cierra y vuelve a abrir el marcador.';};
+ setTool('linkedSheetPanel');frame.src=href;$('playControls').inert=true;requestAnimationFrame(()=>resizeMap(false));
 }
 $('linkedSheetClose').onclick=()=>closeLinkedSheet();
 $('linkedSheetBack').onclick=()=>{const id=linkedMarkerId;closeLinkedSheet(()=>{const m=[...visible,...tokens].find(m=>m.id===id);if(m)select(m);});};
