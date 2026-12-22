@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-session-workspace";
+const CACHE = "forja-narrador-candidate-session-23122026";
 const ASSETS = [
   "./",
   "./index.html",
@@ -29,6 +29,13 @@ const ASSETS = [
   "./forja-narrative.html",
   "./forja-player-preview.html",
   "./forja-session.html",
+  "./src/session-preview.mjs?v=23122026",
+  "./src/session-battle.mjs",
+  "./src/session-battle-model.mjs",
+  "./src/session-battle.css?v=23122026",
+  "./src/forja-theme.mjs?v=23122026",
+  "./src/campaign-drawer.mjs?v=23122026",
+  "./src/campaign-drawer.css?v=23122026",
   "./forja.html",
   "./src/agenda-editor.mjs",
   "./src/agenda-pickers.mjs",
