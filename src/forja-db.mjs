@@ -737,3 +737,14 @@ export async function writeLore(db,campaignId,expected,document){
   history.add({revision,kind:'lore',campaignId,before,at:Date.now()});meta.put({...head,revision});meta.put({key:'boardsBackupPending',revision,changedAt:Date.now()});return revision;
  });
 }
+
+// Lore opens only campaign metadata and the selected book; no entity records or media.
+export async function readLoreCampaigns(db,requestedId){
+ return run(db,['meta','profiles','campaigns'],'readonly',async tx=>{
+  const [head,p,campaigns]=await Promise.all([req(tx.objectStore('meta').get('head')),req(tx.objectStore('profiles').get('main')),req(tx.objectStore('campaigns').getAll())]);
+  insist(head&&p,'No hay campaña importada. Abre Datos y copias.');
+  const chosen=campaigns.find(c=>c.id===requestedId)||campaigns.find(c=>c.id===p.root.activeCampaignId)||campaigns[0];
+  insist(chosen,'No hay campaña activa');
+  return {revision:head.revision,campaigns:campaigns.map(c=>({id:c.id,campaignName:c.value.campaignName||c.id})),campaign:{id:chosen.id,campaignName:chosen.value.campaignName||chosen.id,forjaLore:validateLore(chosen.value.forjaLore)}};
+ });
+}
