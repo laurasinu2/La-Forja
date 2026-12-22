@@ -12,9 +12,11 @@ import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
+import {createBattleDesk} from './session-battle.mjs';
 import {createPlayDesk} from './play-desk.mjs';
 import {createProjection} from './projection-controller.mjs?v=light7';
 const $=id=>document.getElementById(id);
+let battleDesk=null;
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
 const viewport=$('mapViewport'),stage=$('stage'),img=$('map');
 const status=s=>$('status').textContent=s;
@@ -46,8 +48,8 @@ function layerGroups(all){
 }
 function rail(id,body,flag,foldText,expandText){const b=$(id);b.onclick=()=>{const hidden=$(body).hidden=!$(body).hidden;$('workspace').classList.toggle(flag,hidden);b.textContent=hidden?expandText:foldText;b.setAttribute('aria-expanded',String(!hidden));b.setAttribute('aria-label',(hidden?'Expandir ':'Plegar ')+(flag==='scenes-folded'?'escenas':'capas'));};b.setAttribute('aria-expanded','true');}
 rail('sceneRailToggle','sceneRailBody','scenes-folded','‹','›');rail('layerRailToggle','atlasRightBody','layers-folded','›','‹');
-const toolTitles={linkedSheetPanel:'Ficha',sheet:'Marcador / ficha',mapLists:'Puntos del mapa',authorPanel:'Editar Atlas',objectsPanel:'Dibujos',fogPanel:'Niebla',lightingPanel:'Iluminación',animationPanel:'Animaciones',playPanel:'Mesa de partida',projectPanel:'Proyección'};
-const toolButtons={authorPanel:'authorToggle',objectsPanel:'objectsToggle',fogPanel:'fogToggle',mapLists:'pointsToggle',animationPanel:'animationToggle',playPanel:'playSidebar',projectPanel:'projectOpen'};
+const toolTitles={linkedSheetPanel:'Ficha',sheet:'Marcador / ficha',mapLists:'Puntos del mapa',authorPanel:'Editar Atlas',objectsPanel:'Dibujos',fogPanel:'Niebla',lightingPanel:'Iluminación',animationPanel:'Animaciones',playPanel:'Mesa de partida',projectPanel:'Proyección',battlePanel:'Combate'};
+const toolButtons={authorPanel:'authorToggle',objectsPanel:'objectsToggle',fogPanel:'fogToggle',mapLists:'pointsToggle',animationPanel:'animationToggle',playPanel:'playSidebar',projectPanel:'projectOpen',battlePanel:'playCombatOpen'};
 let activeTool='',lightTab='lights',authorTab='scene';
 let animationSelecting=false,animationSelection=new Map(),animationDrafts=new Map(),animationGroup=false,animationDraftKey='',animationSceneKey='',animationRaf=0,animationPaintAt=0,animationPositions=new Map(),animationPositionTime=null;
 function switchLightTab(tab){lightTab=tab;if((activeTool!=='lightingPanel'||tab!=='vision')&&$('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}for(const p of document.querySelectorAll('[data-light-pane]'))p.hidden=p.dataset.lightPane!==tab;for(const b of document.querySelectorAll('[data-light-tab]'))b.setAttribute('aria-pressed',String(b.dataset.lightTab===tab));$('lightingToggle').setAttribute('aria-expanded',String(activeTool==='lightingPanel'&&tab!=='ambient'));$('ambientToggle').setAttribute('aria-expanded',String(activeTool==='lightingPanel'&&tab==='ambient'));$('atlasToolTitle').textContent=tab==='ambient'&&activeTool==='lightingPanel'?'Ambiente':toolTitles[activeTool]||'Herramientas';drawLightingHandles();paintLight();}
@@ -184,14 +186,14 @@ function select(m){
  requestAnimationFrame(()=>resizeMap(true));
 }
 function markerButton(m,positioned){
- const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
+ const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
  const destination=markerDestination(m),isAccess=!!m.targetSceneId;
  b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(positioned?(m.token?' · Clic derecho: iluminación':' · Clic derecho: opciones'):'');b.setAttribute('aria-label',b.title);
  if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));}
  else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
- let moved=false;if(positioned&&m.token&&!route&&!animationSelecting){b.style.touchAction='none';b.style.cursor='grab';let drag=null;b.onpointerdown=e=>{if(e.button!==0||busy||placing)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;b.setPointerCapture(e.pointerId);};b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!moved)return;moved=true;const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';dragToken={id:m.token.id,position:p};queueFogPaint();};b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;if(moved){const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);dragToken=null;operate({type:'token',token:{...m.token,...p}});}};b.onpointercancel=()=>{drag=null;dragToken=null;moved=false;queueFogPaint();b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};b.onlostpointercapture=()=>{if(drag)b.onpointercancel();};b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing)tokenLightMenu(m.token);};}
- b.onclick=e=>{if(moved){moved=false;return;}if(busy||placing)return;if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}if(positioned&&isAccess){if(destination&&!locked)navigate(destination.id);else select(m);return;}if(positioned&&route&&!developerAtlas&&(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))){if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>toggleAnimatedRoute(route));else toggleAnimatedRoute(route);return;}if(positioned)openMarkerCard(m);else select(m);};if(positioned)b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing){if(m.token)tokenLightMenu(m.token);else select(m);}};return b;
+ let moved=false;if(positioned&&m.token&&!route&&!animationSelecting&&!battleDesk?.selecting()){b.style.touchAction='none';b.style.cursor='grab';let drag=null;b.onpointerdown=e=>{if(e.button!==0||busy||placing)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;b.setPointerCapture(e.pointerId);};b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!moved)return;moved=true;const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';dragToken={id:m.token.id,position:p};queueFogPaint();};b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;if(moved){const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);dragToken=null;operate({type:'token',token:{...m.token,...p}});}};b.onpointercancel=()=>{drag=null;dragToken=null;moved=false;queueFogPaint();b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};b.onlostpointercapture=()=>{if(drag)b.onpointercancel();};b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing)tokenLightMenu(m.token);};}
+ b.onclick=e=>{if(moved){moved=false;return;}if(busy||placing)return;if(positioned&&battleDesk?.markerClick(m,e))return;if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}if(positioned&&isAccess){if(destination&&!locked)navigate(destination.id);else select(m);return;}if(positioned&&route&&!developerAtlas&&(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))){if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>toggleAnimatedRoute(route));else toggleAnimatedRoute(route);return;}if(positioned)openMarkerCard(m);else select(m);};if(positioned)b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing){if(m.token)tokenLightMenu(m.token);else select(m);}};return b;
 }
 function paintLight(){
  if(!scene||!lighting||stage.hidden)return;
@@ -232,7 +234,7 @@ function queueFogPaint(){if(!fogFrame)fogFrame=requestAnimationFrame(()=>{fogFra
 function drawMarkers(){
  const host=$('markers');host.replaceChildren();$('lightingHandles').replaceChildren();if(stage.hidden)return;
  const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
- const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=all.filter(m=>m.targetSceneId||animationFor(scene,markerAnimationRef(m))),normal=all.filter(m=>!m.targetSceneId&&!animationFor(scene,markerAnimationRef(m)));const groups=$('groupMarkers').checked&&!animationSelecting?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
+ const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=all.filter(m=>m.targetSceneId||animationFor(scene,markerAnimationRef(m))),normal=all.filter(m=>!m.targetSceneId&&!animationFor(scene,markerAnimationRef(m)));const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&campaign.forjaCombat?.active)?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
  for(const g of groups){
   if(g.items.length===1){host.append(markerButton(g.items[0],true));continue;}
   const b=document.createElement('button');b.type='button';b.className='f-marker a-cluster';b.style.left=g.x*100+'%';b.style.top=g.y*100+'%';b.textContent=String(g.items.length);b.title=g.items.length+' marcadores cercanos';b.setAttribute('aria-label',b.title);
@@ -272,7 +274,7 @@ async function renderScene(id,keepSelected=null){
  tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:'Ficha móvil',visibility:'dm',token:t}));
  layerGroups(all);for(const m of tokens)$('token-list').append(markerButton(m,false));
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){if(previousTool==='sheet'){select(m);$('cards').hidden=!cardsOpen;}else selected=m.id;}}
- playDesk?.render();
+ playDesk?.render();battleDesk?.render();
  if(!scene.imageId){projection?.update();$('map-empty').textContent='Esta escena no tiene imagen de fondo.';return;}
  if(reuse){stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();return;}
  try{
@@ -310,7 +312,7 @@ async function load(id,sceneId,keepSelected){
 }
 async function locked(fn){
  if(activeTool==='linkedSheetPanel'&&!closingLinkedSheet){status('Cierra la ficha antes de modificar el Atlas.');return false;}if(busy)return;busy=true;projection?.beforeWrite();$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;document.querySelector('.atlas-topline').inert=true;document.querySelector('.atlas-controlbar-new').inert=true;$('lightingPanel').inert=true;$('fogPanel').inert=true;$('authorPanel').inert=true;$('objectsPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
- try{await fn();return true;}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);return false;}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;document.querySelector('.atlas-topline').inert=false;document.querySelector('.atlas-controlbar-new').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('authorPanel').inert=false;$('objectsPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();}
+ try{await fn();return true;}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);return false;}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;document.querySelector('.atlas-topline').inert=false;document.querySelector('.atlas-controlbar-new').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('authorPanel').inert=false;$('objectsPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();battleDesk?.render();}
 }
 async function operate(op){
  if(!scene||busy)return;if(activeTool==='linkedSheetPanel'){status('Cierra la ficha antes de modificar el mapa.');return false;}playDesk?.pause();const id=campaign.id,sid=scene.id,selection=selected;rememberView();
@@ -646,11 +648,24 @@ $('visionPreview').onchange=()=>{stage.dataset.visionPreview=String($('visionPre
 $('observer').onchange=paintLight;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintLight();scheduleAnimationFrame();}});
 
-playDesk=createPlayDesk({showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan}),status,transact:async(fn)=>{
+const sessionTransact=async(fn)=>{
  if(busy||!campaign)return false;const id=campaign.id,sid=scene?.id,selection=selected;rememberView();let ok=false;
  await locked(async()=>{await fn(db,id,snapshot.revision);await load(id,sid,selection);ok=true;});
  return ok;
-},navigate});
+};
+playDesk=createPlayDesk({showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan}),status,transact:sessionTransact,navigate});
+if(!developerAtlas){
+ battleDesk=createBattleDesk({getState:()=>({campaign,scene,busy,visible,tokens}),showTool:setTool,drawMarkers,pause:()=>playDesk.pause(),transact:sessionTransact,navigate,status});
+ const top=document.querySelector('.atlas-topline'),hud=$('playHud'),controls=$('playControls'),clock=document.querySelector('.atlas-clock-mini');
+ const sceneButton=$('playScenesToggle');sceneButton.hidden=false;top.insertBefore(sceneButton,top.firstChild);top.insertBefore($('playCombatOpen'),$('projectOpen'));
+ const more=$('playTimeOptions');more.append($('playActivity').closest('label'),...['play15','playHour','playFour','playRest','playDawn','playDusk','advancedClock'].map($));
+ top.insertBefore($('playSidebar'),$('projectOpen'));for(const b of document.querySelectorAll('[data-desk-shortcut]'))top.insertBefore(b,$('projectOpen'));top.insertBefore($('playFocus'),$('projectOpen'));
+ controls.append(more);hud.append(clock,controls);hud.hidden=false;
+ const syncSceneRail=()=>{sceneButton.setAttribute('aria-expanded',String(!$('workspace').classList.contains('scenes-folded')));requestAnimationFrame(()=>resizeMap(true));};
+ $('sceneRailToggle').addEventListener('click',syncSceneRail);sceneButton.onclick=()=>$('sceneRailToggle').click();$('sceneRailToggle').click();
+ window.addEventListener('forja-drawer-open',()=>playDesk.pause());
+ window.addEventListener('forja-player-xp-changed',async e=>{if(e.detail.campaignId!==campaign?.id||!db)return;try{const next=await readCandidateProfile(db);if(next.revision>=snapshot.revision){snapshot=next;campaign=next.profile.campaigns.find(c=>c.id===campaign.id)||campaign;scene=chooseScene(campaign,scene?.id);playDesk.render();battleDesk.render();}}catch(e){status('Recarga el Atlas: '+e.message);}});
+}
 projection=createProjection({showTool:setTool,getTool:()=>activeTool,getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
 const initialParams=new URLSearchParams(location.search);
 setTool('');await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene')));
