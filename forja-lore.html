@@ -51,8 +51,8 @@ body[data-page=lore] .lore-page{width:100%;max-width:none;flex:1;min-height:0;ma
 .lore-note-controls{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0}
 #noteSearch{width:min(100%,240px);min-height:34px;margin:0}
 .lore-filters{display:flex;gap:4px;flex-wrap:wrap}.lore-filters button{margin:0;padding:6px 9px;min-height:31px;font-size:.76rem}.lore-filters button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
-.lore-notes{columns:265px;column-gap:12px;column-fill:balance;min-width:0}.lore-notes>.lore-empty{column-span:all}
-.lore-note{--note-color:#e3c58c;display:inline-flex;flex-direction:column;gap:9px;width:100%;max-width:100%;box-sizing:border-box;vertical-align:top;break-inside:avoid;page-break-inside:avoid;margin:0 0 12px;padding:12px 14px;background:linear-gradient(145deg,#fff3 0%,transparent 50%),#e9dbbd;border:1px solid #bc9e70;border-top:4px solid var(--note-color);border-radius:4px 4px 9px 5px;min-width:0;min-height:0;color:#43352a;box-shadow:0 6px 12px #0003}
+.lore-notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;align-items:start;min-width:0;position:relative}.lore-notes>.lore-empty{grid-column:1/-1}.lore-notes[data-masonry=true]{display:block}.lore-notes[data-masonry=true]>.lore-note{position:absolute;top:0;left:0;margin:0}
+.lore-note{--note-color:#e3c58c;display:flex;flex-direction:column;gap:9px;width:100%;max-width:100%;box-sizing:border-box;margin:0;padding:12px 14px;background:linear-gradient(145deg,#fff3 0%,transparent 50%),#e9dbbd;border:1px solid #bc9e70;border-top:4px solid var(--note-color);border-radius:4px 4px 9px 5px;min-width:0;min-height:0;color:#43352a;box-shadow:0 6px 12px #0003}
 .lore-note[data-type=idea]{--note-color:#c79b48}.lore-note[data-type=note]{--note-color:#7c9a9d}.lore-note[data-type=task]{--note-color:#8c9a69}
 .lore-note[data-selected=true]{outline:2px solid var(--gold);outline-offset:2px}.lore-note[data-done=true]{opacity:.75}.lore-note[data-done=true] .lore-note-title{text-decoration:line-through;color:#766959}
 .lore-note-top{display:flex;align-items:center;justify-content:space-between;gap:7px}.lore-type{font-size:.7rem;font-weight:700;color:#70583b}
@@ -83,6 +83,6 @@ body[data-page=lore] .lore-page{width:100%;max-width:none;flex:1;min-height:0;ma
 </div></main><script type="module">
 const loading=document.getElementById('loreLoading'),status=document.getElementById('loreStatus'),content=document.getElementById('loreContent');
 const slow=setTimeout(()=>{loading.textContent='La carga está tardando más de lo previsto. Si no responde, puedes recargar sin perder el borrador local.';const b=document.createElement('button');b.textContent='Recargar';b.onclick=()=>location.reload();loading.append(' ',b);},6000);
-try{const editor=await import('./src/lore-editor.mjs?v=mosaic-5');await editor.startLore();clearTimeout(slow);loading.hidden=true;content.hidden=false;}
+try{const editor=await import('./src/lore-editor.mjs?v=masonry-6');await editor.startLore();clearTimeout(slow);loading.hidden=true;content.hidden=false;}
 catch(e){clearTimeout(slow);status.textContent='No se pudo abrir el libro';status.dataset.error='true';loading.textContent='No se pudo cargar Lore: '+(e.message||'error de inicialización')+'. ';const b=document.createElement('button');b.textContent='Reintentar';b.onclick=()=>location.reload();loading.append(b);console.error('Lore:',e);}
 </script></body></html>
