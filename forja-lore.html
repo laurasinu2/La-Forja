@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lore · La Forja del Narrador</title><link rel="stylesheet" href="./src/forja-ui.css"><style>
+body[data-page=lore]{min-height:100dvh;background:var(--bg);color:var(--text)}
+.lore-page{max-width:1450px;margin:0 auto;padding:24px clamp(12px,3vw,48px);width:100%;box-sizing:border-box}
+.lore-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.lore-top h1{font-size:clamp(23px,3vw,34px);margin:0}.lore-top p{margin:4px 0;color:var(--muted)}
+.lore-state{font-size:.8rem;color:var(--muted);max-width:420px;text-align:right}.lore-state[data-error=true]{color:#e5a678}.lore-tabs{display:flex;gap:5px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.lore-tabs button{border:0;background:transparent;border-radius:6px 6px 0 0;padding:13px 18px;font-weight:650;color:var(--muted)}
+.lore-tabs button[aria-pressed=true]{color:var(--gold);background:var(--surface);box-shadow:inset 0 -2px var(--gold)}
+.lore-grid{display:grid;grid-template-columns:minmax(210px,250px) minmax(0,1fr);gap:20px;align-items:start}
+.lore-rail{border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:12px;min-width:0}
+.lore-rail h2{font-size:1.05rem;margin:0 0 12px;color:var(--gold)}.lore-rail input{width:100%;box-sizing:border-box;margin-bottom:10px}
+.lore-list{display:flex;flex-direction:column;gap:4px;max-height:58vh;overflow:auto;margin:8px 0}
+.lore-list button{display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:1px solid transparent;color:var(--text);padding:10px 8px;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.lore-list button[aria-current=true]{background:var(--raised);border-color:var(--gold);color:var(--gold)}
+.lore-list button span:first-child{color:var(--gold);flex-shrink:0}.lore-list button span:last-child{min-width:0}
+.lore-paper{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:clamp(14px,3vw,32px);min-width:0;box-shadow:0 12px 40px #0001}
+.lore-paper-head{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:13px;color:var(--muted);font-size:.8rem}
+.lore-actions{display:flex;gap:5px;flex-wrap:wrap}.lore-actions button{margin:0}
+.lore-paper label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:7px}
+.lore-paper .lore-title{display:block;width:100%;box-sizing:border-box;font:700 clamp(24px,3vw,37px)/1.2 Georgia,serif;color:var(--gold);border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:9px 0 14px;margin:0 0 18px}
+.lore-paper textarea{display:block;width:100%;box-sizing:border-box;min-height:52vh;background:transparent;border:0;border-radius:0;font:1rem/1.8 Georgia,serif;padding:6px 0;resize:vertical;color:var(--text)}
+.lore-paper textarea:focus,.lore-paper .lore-title:focus{outline:1px dashed var(--gold);outline-offset:3px}
+.lore-note-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:20px;align-items:start}
+.lore-capture{display:flex;gap:8px;flex-wrap:wrap;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:12px}.lore-capture input{flex:1;min-width:160px}.lore-capture input,.lore-capture select,.lore-capture button{margin:0}
+.lore-filters{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px}.lore-filters button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.lore-notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:10px}
+.lore-note{display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0;min-height:115px}
+.lore-note[data-selected=true]{border-color:var(--gold)}.lore-note[data-done=true] .lore-note-title{text-decoration:line-through;color:var(--muted)}
+.lore-note-top{display:flex;align-items:center;justify-content:space-between;gap:7px}.lore-type{font-size:.74rem;color:var(--gold)}
+.lore-note-title{font:650 1rem/1.4 system-ui;text-align:left;background:transparent;border:0;color:var(--text);padding:0;overflow-wrap:anywhere}
+.lore-note p{color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;font-size:.84rem;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lore-note-edit{position:sticky;top:15px}.lore-note-edit input,.lore-note-edit textarea,.lore-note-edit select{width:100%;box-sizing:border-box}.lore-note-edit textarea{min-height:180px;resize:vertical}.lore-note-edit h2{color:var(--gold);margin-top:0;font-size:1.25rem}
+.lore-empty{padding:24px;color:var(--muted);text-align:center;border:1px dashed var(--line);border-radius:8px}.lore-conflict{padding:12px;border:1px solid var(--gold);border-radius:8px;margin-bottom:12px}
+.lore-page [hidden]{display:none!important}
+@media(max-width:850px){.lore-grid,.lore-note-layout{grid-template-columns:1fr}.lore-list{max-height:220px}.lore-note-edit{position:static}.lore-state{text-align:left}.lore-paper textarea{min-height:35vh}}
+</style><script type="module" src="./src/forja-theme.mjs"></script></head>
+<body data-page="lore"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
+<main class="lore-page" id="loreMain">
+<header class="lore-top"><div><h1>Lore y notas</h1><p id="loreCampaignName"></p></div><div><label>Campaña<select id="campaign" disabled></select></label><div class="lore-state" id="loreStatus" role="status" aria-live="polite">Cargando…</div><div class="lore-state" id="loreBackup" role="status"></div></div></header>
+<div id="loreConflict" class="lore-conflict" hidden><strong>Hay dos versiones distintas del libro.</strong><p>Tu borrador está conservado. Elige cuál quieres utilizar.</p><div class="lore-actions"><button id="keepDraft">Conservar mi borrador</button><button id="useSaved">Usar versión guardada</button></div></div>
+<nav class="lore-tabs" aria-label="Lore y notas"><button data-lore-tab="book" aria-pressed="true">▤ Libro del mundo</button><button data-lore-tab="notes" aria-pressed="false">✎ Notas e ideas</button></nav>
+<div id="loreContent" inert>
+<section id="book" class="lore-grid"><aside class="lore-rail"><h2>Capítulos</h2><input id="chapterSearch" type="search" placeholder="Buscar páginas…" aria-label="Buscar páginas"><div id="chapterList" class="lore-list"></div><button id="newChapter" class="f-primary" type="button">+ Nueva página</button></aside>
+<article class="lore-paper" id="chapterEditor"><div class="lore-paper-head"><span id="chapterPosition"></span><div class="lore-actions"><button id="chapterUp" aria-label="Subir página" title="Subir página">↑</button><button id="chapterDown" aria-label="Bajar página" title="Bajar página">↓</button><button id="chapterDelete" type="button">Eliminar</button></div></div><label for="chapterTitle">Título</label><input id="chapterTitle" class="lore-title" maxlength="200" placeholder="Título de la página"><label for="chapterBody">Contenido</label><textarea id="chapterBody" maxlength="200000" placeholder="Escribe aquí la historia, los detalles y las leyendas de tu mundo…"></textarea></article><p id="chapterEmpty" class="lore-empty" hidden>Elige una página o crea una nueva.</p></section>
+<section id="notes" class="lore-note-layout" hidden><div><form id="capture" class="lore-capture"><input id="captureTitle" required maxlength="200" placeholder="Apunta una idea, nota o tarea…" aria-label="Nueva nota"><select id="captureType" aria-label="Tipo"><option value="idea">Idea</option><option value="note">Nota</option><option value="task">Tarea</option></select><button class="f-primary">Añadir</button></form><input id="noteSearch" type="search" placeholder="Buscar notas…" aria-label="Buscar notas" style="width:100%;box-sizing:border-box"><nav class="lore-filters" aria-label="Filtrar notas" id="noteFilters"></nav><div id="noteList" class="lore-notes"></div></div>
+<aside id="noteEditor" class="lore-rail lore-note-edit" hidden><h2>Editar nota</h2><label>Título<input id="noteTitle" maxlength="200"></label><label>Tipo<select id="noteType"><option value="idea">Idea</option><option value="note">Nota</option><option value="task">Tarea</option></select></label><label>Contenido<textarea id="noteBody" maxlength="200000" placeholder="Desarrolla la idea…"></textarea></label><div class="lore-actions"><button id="notePin">Fijar</button><button id="noteDone">Completar</button><button id="noteDelete">Eliminar</button></div></aside></section>
+</div></main><script type="module" src="./src/lore-editor.mjs?v=1"></script></body></html>
