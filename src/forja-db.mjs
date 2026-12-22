@@ -1,4 +1,4 @@
-import {validateLore} from './lore-model.mjs';
+import {validateLore} from './lore-model.mjs?v=notes-4';
 import {planTrash} from './trash-model.mjs';
 import {editGeneratorTable} from './generator-templates.mjs';
 import {blankCampaign,campaignName,newCampaignProfile} from './campaign-management.mjs';
