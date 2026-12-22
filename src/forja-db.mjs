@@ -1,3 +1,4 @@
+import {validateLore} from './lore-model.mjs';
 import {planTrash} from './trash-model.mjs';
 import {editGeneratorTable} from './generator-templates.mjs';
 import {blankCampaign,campaignName,newCampaignProfile} from './campaign-management.mjs';
@@ -720,4 +721,19 @@ export async function configureBoardsBackup(db,handle){
 export async function finishBoardsBackup(db,filename,revision){
  return run(db,['meta'],'readwrite',async tx=>{const s=tx.objectStore('meta'),config=await req(s.get('boardsBackupConfig')),pending=await req(s.get('boardsBackupPending'));if(config?.filename!==filename)return;
  s.put({...config,lastRevision:revision,lastAt:Date.now()});if(pending?.revision===revision)s.delete('boardsBackupPending');});
+}
+
+// A lore-only compare-and-swap permits simultaneous unrelated campaign edits.
+export async function writeLore(db,campaignId,expected,document){
+ const base=validateLore(expected),next=validateLore(document);
+ return run(db,['meta','campaigns','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head')),before=await req(campaigns.get(campaignId));insist(head&&before,'Campaña no disponible');
+  const current=validateLore(before.value.forjaLore);
+  insist(equal(current,base),'LORE_CONFLICT');
+  if(equal(current,next))return head.revision;
+  const revision=head.revision+1;
+  campaigns.put({...before,value:{...before.value,forjaLore:next}});
+  history.add({revision,kind:'lore',campaignId,before,at:Date.now()});meta.put({...head,revision});meta.put({key:'boardsBackupPending',revision,changedAt:Date.now()});return revision;
+ });
 }
