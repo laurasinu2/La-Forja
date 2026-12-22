@@ -196,3 +196,11 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 #lightingPanel .atlas-dark-reference button{border-color:var(--gold);color:var(--gold);font-size:.69rem;min-height:23px;margin:0;padding:2px 6px}
 #lightingPanel #applyWideFalloff{width:100%;margin-top:7px}
 .atlas-light-row-actions{flex-wrap:wrap;margin-left:0}
+
+/* Scene links remain visible above ordinary markers and clusters. */
+#markers .a-scene-access{z-index:3;outline:2px solid #e8c78b;outline-offset:3px;box-shadow:0 2px 9px #0009;cursor:pointer}
+#markers .a-scene-access::after{content:'↗';position:absolute;top:-9px;right:-9px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#e8c78b;color:#211b12;font:700 13px/1 system-ui;box-shadow:0 1px 5px #0009;pointer-events:none}
+#markers .a-scene-access[data-scene-access=missing]{outline-style:dashed}
+#markers .a-scene-access[data-locked=true]::after{background:#777;color:white}
+.atlas-scene-access-action{flex:0 0 30px;padding:3px;color:var(--accent,#e8c78b)}
+#quickCard .f-row{flex-wrap:wrap}
