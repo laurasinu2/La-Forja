@@ -15,6 +15,7 @@ const ASSETS = [
   "./src/lore-model.mjs",
   "./src/lore-model.mjs?v=notes-4",
   "./src/forja-db.mjs?v=notes-4",
+  "./src/lore-editor.mjs?v=masonry-6",
   "./src/lore-editor.mjs?v=mosaic-5",
   "./src/lore-editor.mjs?v=notes-4",
   "./src/lore-editor.mjs",
