@@ -1,6 +1,6 @@
 import {syncCampaignNavigation} from './forja-theme.mjs?v=lore-load-2';
-import {openForjaDB,readLoreCampaigns,writeLore,equal} from './forja-db.mjs?v=lore-load-2';
-import {validateLore,loreMatches,filteredNotes,NOTE_TYPES} from './lore-model.mjs';
+import {openForjaDB,readLoreCampaigns,writeLore,equal} from './forja-db.mjs?v=notes-4';
+import {validateLore,loreMatches,filteredNotes,NOTE_TYPES} from './lore-model.mjs?v=notes-4';
 const notifyBackup=()=>import('./board-backup.mjs').then(m=>m.boardBackupChanged()).catch(()=>{});
 const $=id=>document.getElementById(id),copy=structuredClone;
 let db,campaign,base,doc,chapterId,noteId,tab='book',filter='all',timer,saving=null,conflict=false,localOK=true,switching=false,reading=false,darkPaper=false;
@@ -59,7 +59,7 @@ function renderNotes(){
   const top=make('div',undefined,'lore-note-top');top.append(make('span',typeLabel(n.type),'lore-type'));
   const actions=make('div',undefined,'lore-actions');if(n.type==='task'){const check=button(n.done?'✓':'○',()=>{n.done=!n.done;touch(n);renderNotes();if(noteId===n.id)renderNote();},n.done?'Marcar pendiente':'Completar tarea');check.setAttribute('aria-pressed',String(n.done));actions.append(check);}
   const pin=button(n.pinned?'★':'☆',()=>{n.pinned=!n.pinned;touch(n);renderNotes();if(noteId===n.id)renderNote();},n.pinned?'Desfijar nota':'Fijar nota');pin.setAttribute('aria-pressed',String(n.pinned));actions.append(pin);top.append(actions);
-  const title=button(n.title||'Sin título',()=>{noteId=n.id;renderNotes();renderNote();});title.className='lore-note-title';row.append(top,title);if(n.body)row.append(make('p',n.body));host.append(row);
+  const excerpt=(s,max)=>s.length>max?s.slice(0,max)+'…':s;const title=button(excerpt(n.title,400)||'Sin título',()=>{noteId=n.id;renderNotes();renderNote();});title.className='lore-note-title';row.append(top,title);if(n.body)row.append(make('p',excerpt(n.body,900)));host.append(row);
  }
  if(!host.children.length)host.append(make('div',doc.notes.length?'No hay notas con este filtro.':'Todavía no tienes notas. Añade tu primera idea.','lore-empty'));
 }
