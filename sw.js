@@ -80,7 +80,10 @@ const ASSETS = [
   "./src/trash-model.mjs",
   "./src/trash-service.mjs",
   "./src/forja-theme.mjs",
+  "./src/forja-theme.mjs?v=atlas-sheet-10",
   "./src/campaign-drawer.mjs",
+  "./src/campaign-drawer.mjs?v=panel-1",
+  "./src/campaign-drawer.css?v=panel-1",
   "./src/role-gate.mjs",
   "./src/role-gate.css",
   "./src/forja-ui.css",
@@ -135,14 +138,15 @@ self.addEventListener("fetch",event=>{
  const exact=STATIC.has(url.href);
  const clean=new URL(url.href);clean.search="";clean.hash="";
  const compatibilityNav=event.request.mode==="navigate"&&STATIC.has(clean.href);
- if(!exact&&!compatibilityNav)return;
+ const sharedPanel=["/src/forja-theme.mjs","/src/campaign-drawer.mjs","/src/campaign-drawer.css"].some(path=>clean.pathname.endsWith(path));
+ if(!exact&&!compatibilityNav&&!sharedPanel)return;
  event.respondWith((async()=>{
   try{
-   const response=await fetch(event.request);
-   if(response.ok&&exact){const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}
+   const response=await fetch(event.request,sharedPanel||compatibilityNav?{cache:'no-cache'}:undefined);
+   if(response.ok&&(exact||sharedPanel)){const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}
    return response;
   }catch(error){
-   const cache=await caches.open(CACHE),saved=await cache.match(exact?event.request:clean.href);
+   const cache=await caches.open(CACHE),saved=await cache.match(exact||sharedPanel?event.request:clean.href);
    if(saved)return saved;throw error;
   }
  })());
