@@ -52,6 +52,34 @@ $('chapterDelete').onclick=()=>{const c=currentChapter();if(!c||!confirm('¿Elim
 const typeLabel=id=>NOTE_TYPES.find(([v])=>v===id)?.[1]||'Nota';
 const filters=[['all','Todas'],['idea','Ideas'],['note','Notas'],['task','Tareas'],['pending','Pendientes'],['done','Completadas']];
 function renderFilters(){const host=$('noteFilters');host.replaceChildren();for(const [id,label] of filters){const b=button(label,()=>{filter=id;renderFilters();renderNotes();});b.setAttribute('aria-pressed',String(filter===id));host.append(b);}}
+// Place cards in original priority order, always in the shortest column.
+function noteMasonryPlan(heights,columns,gap){
+ const bottoms=Array(columns).fill(0),positions=[];
+ for(const height of heights){let col=0;for(let i=1;i<columns;i++)if(bottoms[i]<bottoms[col])col=i;
+  positions.push({col,top:bottoms[col]});bottoms[col]+=height+gap;
+ }
+ return {positions,height:heights.length?Math.max(...bottoms)-gap:0};
+}
+let notesLayoutFrame=0,notesLayoutWidth=-1;
+function scheduleNotesLayout(){if(notesLayoutFrame)return;notesLayoutFrame=requestAnimationFrame(()=>{notesLayoutFrame=0;layoutNotes();});}
+function layoutNotes(){
+ const host=$('noteList'),width=host.clientWidth;
+ if(!width||$('notes').hidden)return;
+ notesLayoutWidth=width;
+ const cards=[...host.querySelectorAll('.lore-note')];
+ if(!cards.length){delete host.dataset.masonry;host.style.height='';return;}
+ const gap=12,minimum=240,columns=Math.max(1,Math.floor((width+gap)/(minimum+gap))),cardWidth=(width-gap*(columns-1))/columns;
+ host.dataset.masonry='true';
+ // First set every width, then measure in one layout pass.
+ for(const card of cards)card.style.width=cardWidth+'px';
+ const heights=cards.map(card=>card.getBoundingClientRect().height),plan=noteMasonryPlan(heights,columns,gap);
+ for(const [i,card] of cards.entries()){const p=plan.positions[i];card.style.transform='translate('+p.col*(cardWidth+gap)+'px,'+p.top+'px)';}
+ host.style.height=Math.ceil(plan.height)+'px';
+}
+if(typeof ResizeObserver!=='undefined'){
+ const notesObserver=new ResizeObserver(()=>{if($('noteList').clientWidth!==notesLayoutWidth)scheduleNotesLayout();});notesObserver.observe($('noteList'));
+}else window.addEventListener('resize',scheduleNotesLayout);
+document.fonts?.ready.then(scheduleNotesLayout);
 function renderNotes(){
  const host=$('noteList');host.replaceChildren();
  for(const n of filteredNotes(doc.notes,filter,$('noteSearch').value)){
@@ -62,6 +90,7 @@ function renderNotes(){
   const title=button(n.title||'Sin título',()=>{noteId=n.id;renderNotes();renderNote();});title.className='lore-note-title';row.append(top,title);if(n.body)row.append(make('p',n.body));host.append(row);
  }
  if(!host.children.length)host.append(make('div',doc.notes.length?'No hay notas con este filtro.':'Todavía no tienes notas. Añade tu primera idea.','lore-empty'));
+ scheduleNotesLayout();
 }
 function renderNote(){const n=currentNote();$('noteEditor').hidden=!n;if(!n)return;$('noteTitle').value=n.title;$('noteType').value=n.type;$('noteBody').value=n.body;$('notePin').textContent=n.pinned?'Desfijar':'Fijar';$('noteDone').hidden=n.type!=='task';$('noteDone').textContent=n.done?'Marcar pendiente':'Completar';}
 function touch(n){n.updatedAt=Date.now();changed();}
@@ -74,7 +103,7 @@ $('notePin').onclick=()=>{const n=currentNote();if(n){n.pinned=!n.pinned;touch(n
 $('noteDone').onclick=()=>{const n=currentNote();if(n){n.done=!n.done;touch(n);renderNotes();renderNote();}};
 $('noteClose').onclick=()=>{noteId=null;renderNotes();renderNote();};
 $('noteDelete').onclick=()=>{const n=currentNote();if(!n||!confirm('¿Eliminar la nota «'+(n.title||'Sin título')+'»?'))return;doc.notes=doc.notes.filter(x=>x.id!==n.id);noteId=null;changed();renderNotes();renderNote();};
-function setTab(id){tab=id;$('bookTools').hidden=id!=='book';for(const b of document.querySelectorAll('[data-lore-tab]'))b.setAttribute('aria-pressed',String(b.dataset.loreTab===id));$('book').hidden=id!=='book';$('notes').hidden=id!=='notes';}
+function setTab(id){tab=id;$('bookTools').hidden=id!=='book';for(const b of document.querySelectorAll('[data-lore-tab]'))b.setAttribute('aria-pressed',String(b.dataset.loreTab===id));$('book').hidden=id!=='book';$('notes').hidden=id!=='notes';if(id==='notes')scheduleNotesLayout();}
 for(const b of document.querySelectorAll('[data-lore-tab]'))b.onclick=()=>setTab(b.dataset.loreTab);
 function renderAll(){renderChapters();renderChapter();renderFilters();renderNotes();renderNote();}
 async function load(id){
