@@ -1,5 +1,5 @@
 import {mountRoleGate,lockDM} from './role-gate.mjs';
-import {mountCampaignDrawer} from './campaign-drawer.mjs?v=panel-1';
+import {mountCampaignDrawer} from './campaign-drawer.mjs?v=23122026';
 /* One shell and theme for private candidate screens. No campaign writes. */
 const key='forja-candidate-theme-v1';
 let theme='dark';
