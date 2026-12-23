@@ -8,12 +8,14 @@ function receive(data){
  if(data?.type==='clear'){clear();return;}
  if(data?.type==='merchant'){const c=data.catalogue;if(!c||!Array.isArray(c.items))return;clear();const host=$('playerMerchant'),title=document.createElement('h1');title.textContent=String(c.title||'Comercio');host.append(title);const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');for(const t of ['Artículo','Precio','Descripción']){const th=document.createElement('th');th.textContent=t;tr.append(th);}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const item of c.items.slice(0,500)){const row=document.createElement('tr');for(const value of [item.name,item.amount+' '+item.currency,item.description]){const cell=document.createElement('td');cell.textContent=String(value??'');row.append(cell);}body.append(row);}table.append(body);host.append(table);host.hidden=false;$('playerStatus').hidden=true;return;}
  if(data?.type!=='frame'||!(data.image instanceof Blob)||data.image.type!=='image/png'||typeof data.id!=='string')return;
- if(data.id===frameId&&!img.hidden){
-  // Same authorised revision: decode before swapping, never clear between flicker frames.
+ if(!img.hidden){
+  // Decode a replacement authorised map before swapping. A clear message
+  // still hides it immediately (scene changes, private edits, disconnects).
+  if(data.id!==frameId){canMove=false;moving=false;img.dataset.move='false';$('playerMove').hidden=true;$('playerMove').textContent='Solicitar movimiento';}
   const g=++decodeGeneration;if(pendingURL)URL.revokeObjectURL(pendingURL);const next=URL.createObjectURL(data.image);pendingURL=next;const preloader=new Image();
-  preloader.onload=()=>{if(g!==decodeGeneration||pendingURL!==next)return;pendingURL=null;const old=url;url=next;img.src=next;if(old)URL.revokeObjectURL(old);};
+  preloader.onload=()=>{if(g!==decodeGeneration||pendingURL!==next)return;pendingURL=null;const old=url;url=next;frameId=data.id;img.src=next;if(old)URL.revokeObjectURL(old);canMove=data.canMove===true;$('playerMove').hidden=!canMove;$('publicTime').textContent=typeof data.time==='string'?data.time:'';};
   preloader.onerror=()=>{if(pendingURL===next){pendingURL=null;URL.revokeObjectURL(next);}};preloader.src=next;
-  canMove=data.canMove===true;$('playerMove').hidden=!canMove;$('publicTime').textContent=typeof data.time==='string'?data.time:'';return;
+  if(data.canMove!==true){canMove=false;moving=false;img.dataset.move='false';$('playerMove').hidden=true;$('playerMove').textContent='Solicitar movimiento';}return;
  }
  clear();frameId=data.id;canMove=data.canMove===true;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';$('playerMove').hidden=!canMove;
 }
