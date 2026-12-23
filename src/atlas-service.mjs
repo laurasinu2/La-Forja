@@ -1,6 +1,6 @@
 import {readCandidateProfile,writeNarrativeCampaign,appendAtlasRecord,hashBlob,writeAtlasImage} from './forja-db.mjs';
 import {campaignDocument,validateCampaignDocument} from './entity-service.mjs';
-import {planAtlasCreate,renameAtlas,editMarker,editScene,replaceSceneImage} from './atlas-authoring.mjs';
+import {planAtlasCreate,renameAtlas,editMarker,editScene,replaceSceneImage} from './atlas-authoring.mjs?v=tree-marker-1';
 import {planObjects} from './atlas-objects.mjs';
 import {planAtlas} from './atlas-model.mjs?v=party-follow-2';
 export async function saveAtlas(db,campaignId,revision,operation){
