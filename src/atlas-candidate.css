@@ -287,3 +287,7 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 .atlas-tree-picker footer{display:flex;justify-content:flex-end}
 .atlas-tree-picker footer:has(button[hidden]){display:none}
 .atlas-tree-picker button:focus-visible,.atlas-picker-trigger:focus-visible,.atlas-tree-picker summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* Linked ficha portraits remain real map markers: borders and badges stay intact. */
+#markers .f-marker[data-portrait=true]{width:var(--portrait-size,42px);height:var(--portrait-size,42px);min-height:0;border-radius:50%;background-size:cover;background-position:center;background-repeat:no-repeat;text-shadow:0 1px 5px #000;box-shadow:0 2px 6px #0009}
+#markers .f-marker[data-portrait=true][data-locked=true]{color:#fff;font-size:15px;text-shadow:0 1px 4px #000,0 0 7px #000}
