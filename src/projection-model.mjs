@@ -1,10 +1,11 @@
 /* Local projection: explicit publication, never serialize a campaign. */
-import {validPosition} from './atlas-model.mjs';
+import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=marker-visibility-1';
+import {appearanceMarkers} from './agenda.mjs?v=marker-visibility-1';
 import {markerRequirements} from './session-model.mjs';
 import {clockForCampaign,clockDate} from './campaign-clock.mjs';
 export function publicTokens(c,sceneId,allowed){
- const ids=new Set(allowed);
- return (c.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===sceneId&&ids.has(t.id)&&validPosition(t)).map(t=>({id:t.id,name:String(t.name).slice(0,100),x:t.x,y:t.y,color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#668e82'}));
+ const ids=new Set(allowed??(c.forjaAtlas?.tokens||[]).filter(tokenIsPublic).map(t=>t.id));
+ return (c.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===sceneId&&tokenIsPublic(t)&&ids.has(t.id)&&validPosition(t)).map(t=>({id:t.id,name:String(t.name).slice(0,100),x:t.x,y:t.y,color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#668e82'}));
 }
 export function publicHeader(c,showTime){
  if(!showTime)return '';
@@ -13,7 +14,7 @@ export function publicHeader(c,showTime){
 export function movementRequest(c,sceneId,tokenId,point,frameId,expectedFrame){
  if(!tokenId||frameId!==expectedFrame||!validPosition(point))throw Error('Solicitud caducada o inválida');
  const t=c.forjaAtlas?.tokens?.find(t=>t.id===tokenId&&t.sceneId===sceneId);
- if(!t)throw Error('Ficha no autorizada');
+ if(!t||!tokenIsPublic(t))throw Error('Ficha no autorizada');
  return {type:'token',token:{...t,x:point.x,y:point.y}};
 }
 export function visiblePixel(alpha,fogAlpha){return Number.isFinite(alpha)&&alpha<=166&&fogAlpha===0;}
@@ -52,8 +53,9 @@ export function merchantPresentation(c,key){
 
 /* Static and animated scene markers: use the DM's saved visibility and requirements. */
 export function publicMarkers(c,scene){
- return (scene?.markers||[]).filter(m=>m&&validPosition(m)&&['visible','discovered'].includes(m.visibility)&&!markerRequirements(c,m,scene.id).length).map(m=>{
-  const npc=['npc','enemy','ally','merchant'].includes(m.category);
+ const dynamic=scene&&c.forjaEntities?.appearances?appearanceMarkers(c,c.forjaEntities.appearances,scene.id).filter(m=>m.appearanceActive):[];
+ return [...(scene?.markers||[]),...dynamic].filter(m=>m&&validPosition(m)&&['visible','discovered'].includes(m.visibility)&&!markerRequirements(c,m,scene.id).length).map(m=>{
+  const npc=['npc','enemy','ally','merchant','appearance'].includes(m.category);
   // A creature's private name is never revealed automatically; use its public alias.
   return {x:m.x,y:m.y,icon:String(m.icon||'●').slice(0,12),name:String(m.alias||(npc?'':m.name)||'').slice(0,100),category:String(m.category||''),size:Number.isFinite(m.mapSize)?Math.max(.25,Math.min(8,m.mapSize)):1};
  });
