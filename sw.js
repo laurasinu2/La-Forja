@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-session-23122026";
+const CACHE = "forja-narrador-candidate-registry-23122026";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const ASSETS = [
   "./forja-combat.html",
   "./forja-db-lab.html",
   "./forja-entities.html",
+  "./src/entity-registry.css?v=23122026",
   "./forja-lore.html",
   "./src/lore-model.mjs",
   "./src/lore-model.mjs?v=notes-4",
