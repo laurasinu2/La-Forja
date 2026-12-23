@@ -3,7 +3,7 @@ import {entityKey,entityRef} from './entities.mjs';
 import {narrativeFor,validateNarrative} from './narrative-engine.mjs';
 import {validateRoutine} from './agenda.mjs';
 import {planAnimation} from './atlas-animations.mjs';
-import {planLighting} from './lighting.mjs';
+import {planLighting,lightingFor,validateLighting} from './lighting.mjs?v=light7';
 const clone=v=>structuredClone(v),check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
 export function scenePath(c,id){
@@ -43,10 +43,11 @@ export function groupMarkers(markers,width,height,radius=35){
  return groups;
 }
 export function atlasDocument(c){return clone(c.forjaAtlas??{version:1,tokens:[]});}
+export function isFollowingPlayer(t){return !!t&&t.tokenType==='player'&&t.followScenes===true;}
 export function validateAtlas(c,doc){
  check(doc?.version===1&&Array.isArray(doc.tokens)&&doc.tokens.length<=1000,'Invalid Atlas document');
- const seen=new Set();
- for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);}
+ const seen=new Set(),players=new Set();
+ for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);if(t.tokenType!==undefined)check(['normal','player'].includes(t.tokenType),'Tipo de ficha móvil inválido');if(t.playerId!=null){check((t.tokenType===undefined||t.tokenType==='player')&&typeof t.playerId==='string'&&!players.has(t.playerId),'El jugador ya tiene una ficha móvil');players.add(t.playerId);}if(t.followScenes!==undefined)check(typeof t.followScenes==='boolean'&&(!t.followScenes||t.tokenType==='player'),'Solo las fichas de jugador pueden viajar automáticamente');}
  return clone(doc);
 }
 // Same persisted fog representation as the legacy Atlas.
@@ -85,11 +86,53 @@ export function planFog(campaign,sceneId,op){
  }else throw Error('Unknown fog operation');
  return c;
 }
+
+// Party movement is one atomic Atlas write. It never relocates static/NPC markers.
+export function planPartyTravel(campaign,sceneId,fromSceneId=null){
+ const c=clone(campaign),destination=find(c.atlas?.scenes,sceneId);check(destination,'Escena de destino no disponible');
+ const doc=atlasDocument(c),moving=doc.tokens.filter(t=>isFollowingPlayer(t)&&t.sceneId!==sceneId);
+ const movingIds=new Set(moving.map(t=>t.id)),combat=c.forjaCombat;
+ check(!combat?.active||!combat.participants.some(p=>movingIds.has(p.tokenId)),'Termina el combate antes de trasladar a los jugadores que participan en él.');
+ const clamp=v=>Math.max(.04,Math.min(.96,v)),origins=new Map();
+ for(const t of moving){const origin=find(c.atlas?.scenes,t.sceneId);check(origin,'Escena de origen no disponible');check(!(origin.forjaAnimations||[]).some(a=>a.targets?.some(x=>x.kind==='token'&&x.id===t.id)),'Quita el recorrido del jugador antes de trasladar al grupo.');if(!origins.has(origin.id))origins.set(origin.id,origin);}
+ // Prefer a reciprocal scene portal; otherwise spawn at the center.
+ // Use a compact grid of separate positions offset from that portal.
+ const portal=(destination.markers||[]).find(m=>m.targetSceneId===fromSceneId&&validPosition(m))||
+  (destination.markers||[]).find(m=>origins.has(m.targetSceneId)&&validPosition(m));
+ const center=portal?{x:clamp(portal.x+(portal.x<.55?.075:-.075)),y:clamp(portal.y)}:{x:.5,y:.5};
+ const occupied=doc.tokens.filter(t=>t.sceneId===sceneId).map(t=>({x:t.x,y:t.y})),step=Math.min(.06,.8/Math.max(3,Math.ceil(Math.sqrt(moving.length+occupied.length))));
+ // Search the entire normalized map, nearest to the entry point first.
+ const cells=[];for(let x=.04;x<=.961;x+=step)for(let y=.04;y<=.961;y+=step)cells.push({x,y});
+ cells.sort((a,b)=>Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y));
+ const preferred=[center,...cells];let cursor=0;
+ for(const t of moving){
+  let pos;while(cursor<preferred.length){const p=preferred[cursor++];if(occupied.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=step*.8)&&(!portal||Math.hypot(p.x-portal.x,p.y-portal.y)>=.035)){pos=p;break;}}
+  check(pos,'No hay espacio suficiente para colocar al grupo.');occupied.push(pos);
+  t.sceneId=sceneId;t.x=pos.x;t.y=pos.y;
+ }
+ c.forjaAtlas=validateAtlas(c,doc);
+ // Follow the physical token with its lights and darkvision; leave ambient
+ // settings, barriers and all static lights exactly as they were.
+ let targetLighting=null;
+ for(const origin of origins.values()){
+  if(!origin.forjaLighting)continue;
+  const source=lightingFor(origin),lights=source.lights.filter(l=>movingIds.has(l.tokenId)),vision=source.darkvision.filter(v=>movingIds.has(v.tokenId));
+  if(!lights.length&&!vision.length)continue;
+  targetLighting??=lightingFor(destination);
+  source.lights=source.lights.filter(l=>!movingIds.has(l.tokenId));source.darkvision=source.darkvision.filter(v=>!movingIds.has(v.tokenId));
+  for(const light of lights){const token=find(doc.tokens,light.tokenId);targetLighting.lights.push({...light,x:token.x,y:token.y});}
+  targetLighting.darkvision.push(...vision);
+  origin.forjaLighting=validateLighting(c,origin,source);
+ }
+ if(targetLighting)destination.forjaLighting=validateLighting(c,destination,targetLighting);
+ c.atlas.currentSceneId=sceneId;return c;
+}
 export function planAtlas(campaign,registry,entities,op){
+ if(op.type==='travelParty')return planPartyTravel(campaign,op.sceneId,op.fromSceneId);
  const c=clone(campaign),scene=find(c.atlas?.scenes,op.sceneId);check(scene,'Unknown scene');
  if(op.type==='fog')return planFog(c,scene.id,op);
  if(op.type==='lighting')return planLighting(c,scene.id,op.document);
- if(op.type==='animation')return planAnimation(c,scene.id,op);
+ if(op.type==='animation'){if(op.action==='save')check(!(op.routes||[]).some(a=>a.targets?.some(t=>t.kind==='token'&&isFollowingPlayer(find(c.forjaAtlas?.tokens,t.id)))),'Desactiva el seguimiento entre escenas antes de asignar un recorrido al jugador.');return planAnimation(c,scene.id,op);}
  if(op.type==='navigate')c.atlas.currentSceneId=scene.id;
  else if(op.type==='discover'){check(typeof op.value==='boolean','Invalid discovery');scene.discovered=op.value;}
  else if(op.type==='unlock'){
@@ -114,6 +157,8 @@ export function planAtlas(campaign,registry,entities,op){
  }else if(op.type==='token'){
   const doc=atlasDocument(c),t=clone(op.token);check(t.sceneId===scene.id,'Wrong token scene');
   const old=find(doc.tokens,t.id);check(!old||old.sceneId===scene.id,'Token belongs to other scene');
+  if(t.playerId!=null&&(!old||old.playerId!==t.playerId))check(find(c.players,t.playerId),'La ficha del jugador no está disponible');
+  if(isFollowingPlayer(t))check(!(scene.forjaAnimations||[]).some(a=>a.targets?.some(x=>x.kind==='token'&&x.id===t.id)),'Quita el recorrido de animación antes de activar el seguimiento entre escenas.');
   if(old)Object.assign(old,t);else doc.tokens.push(t);c.forjaAtlas=validateAtlas(c,doc);
  }else if(op.type==='removeToken'){
   check(!c.forjaCombat?.active||!c.forjaCombat.participants.some(p=>p.tokenId===op.id),'Remove participant from combat first');
