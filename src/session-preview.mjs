@@ -1,3 +1,4 @@
+import {markerPortraitId,createPortraitCache} from './atlas-portraits.mjs?v=portrait-1';
 import {bindTreePicker,flattenNodes,sceneNodes,sourceNodes,notebookNodes,historyNodes,worldNodes,group,leaf,encodeRef,noRef} from './atlas-pickers.mjs?v=tree-marker-1';
 import {syncCampaignNavigation} from './forja-theme.mjs';
 import {openForjaDB,readCandidateProfile,readCandidateMedia,undoAtlas} from './forja-db.mjs';
@@ -15,12 +16,13 @@ import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
 import {createBattleDesk} from './session-battle.mjs?v=dnd-xp-1';
 import {createPlayDesk} from './play-desk.mjs';
-import {createProjection} from './projection-controller.mjs?v=marker-visibility-1';
+import {createProjection} from './projection-controller.mjs?v=portrait-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null;
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
 let markerMenu=null,contextMarkerId=null;
 const viewport=$('mapViewport'),stage=$('stage'),img=$('map');
+const portraitCache=createPortraitCache(id=>readCandidateMedia(db,id));
 const status=s=>$('status').textContent=s;
 const developerAtlas=new URLSearchParams(location.search).get('mode')==='desarrollador';document.body.dataset.atlasMode=developerAtlas?'desarrollador':'partida';
 const sceneBranches=new Set(),layerBranches=new Map();let sceneTreeCampaign='';
@@ -195,12 +197,18 @@ function select(m){
  for(const b of $('markers').children)b.setAttribute('aria-pressed',String(b.dataset.markerId===selected));
  requestAnimationFrame(()=>resizeMap(true));
 }
+function applyMarkerPortrait(b,m,locked){
+ const imageId=markerPortraitId(campaign,m);if(!imageId)return;
+ function paint(portrait){if(!portrait)return;b.dataset.portrait='true';b.style.setProperty('--portrait-size',Math.max(28,Math.min(104,42*(Number.isFinite(m.mapSize)?Math.max(.25,m.mapSize):1)))+'px');b.style.backgroundImage='url("'+portrait.src+'")';b.textContent=locked?'🔒':'';}
+ const cached=portraitCache.peek(imageId);if(cached)paint(cached);
+ else portraitCache.get(imageId).then(portrait=>{if(b.isConnected)paint(portrait);});
+}
 function markerButton(m,positioned){
  const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;b.dataset.projectionVisible=String(!!markerCanProject(m));b.dataset.contextOpen=String(contextMarkerId===m.id);const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
  const destination=markerDestination(m),isAccess=!!m.targetSceneId;
  b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?' · Visible para jugadores':' · Oculto para jugadores')+(isPlayerToken(m.token)?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'');b.setAttribute('aria-label',b.title);
- if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(isPlayerToken(m.token));b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));}
+ if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(isPlayerToken(m.token));b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));applyMarkerPortrait(b,m,locked);}
  else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
  let moved=false;if(positioned&&m.token&&!route&&!animationSelecting&&!battleDesk?.selecting()){b.style.touchAction='none';b.style.cursor='grab';let drag=null;b.onpointerdown=e=>{if(e.button!==0||busy||placing)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;b.setPointerCapture(e.pointerId);};b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!moved)return;moved=true;const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';dragToken={id:m.token.id,position:p};queueFogPaint();};b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;if(moved){const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);dragToken=null;operate({type:'token',token:{...m.token,...p}});}};b.onpointercancel=()=>{drag=null;dragToken=null;moved=false;queueFogPaint();b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};b.onlostpointercapture=()=>{if(drag)b.onpointercancel();};}
  b.onclick=e=>{if(moved){moved=false;return;}if(busy||placing)return;if(positioned&&battleDesk?.markerClick(m,e))return;if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}if(positioned&&isAccess){if(destination&&!locked)navigate(destination.id);else select(m);return;}if(positioned&&route&&!developerAtlas&&(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))){if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>toggleAnimatedRoute(route));else toggleAnimatedRoute(route);return;}if(positioned)openMarkerCard(m);else select(m);};b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing)openMarkerMenu(m,e.clientX,e.clientY);};return b;
@@ -339,7 +347,7 @@ async function renderScene(id,keepSelected=null){
 }
 function selectCampaign(id,sceneId,keepSelected,restore=false){
  const previousCampaign=campaign?.id;campaign=snapshot.profile.campaigns.find(c=>c.id===id)||snapshot.profile.campaigns[0];
- if(previousCampaign!==campaign.id)projection?.beforeScene();
+ if(previousCampaign!==campaign.id){portraitCache.clear();projection?.beforeScene();}
  try{agendaState=campaignDocument(snapshot.profile,campaign.id);}catch(e){agendaState=null;console.warn('Appearance data invalid',e);}
  $('campaign').value=campaign.id;const scenes=campaign.atlas?.scenes||[];options($('scene'),scenes,sceneForOpen(campaign,sceneId,restore)?.id,s=>s.name||s.id);
  try{const d=clockDate(clockForCampaign(campaign));$('session-time').textContent='Día '+d.day+' · '+String(d.hour).padStart(2,'0')+':'+String(d.minute).padStart(2,'0');$('time-pointer').style.left=d.fraction*100+'%';}
@@ -425,7 +433,7 @@ viewport.onlostpointercapture=e=>{if(fogGesture?.pointerId===e.pointerId||lightG
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelPlace();}});
 let lastWidth=0,lastHeight=0;
 new ResizeObserver(()=>{if(viewport.clientWidth===lastWidth&&viewport.clientHeight===lastHeight)return;lastWidth=viewport.clientWidth;lastHeight=viewport.clientHeight;if(!stage.hidden)resizeMap(true);}).observe(viewport);
-window.addEventListener('pagehide',()=>{rememberView();release();});
+window.addEventListener('pagehide',()=>{rememberView();release();portraitCache.clear();});
 window.addEventListener('pageshow',e=>{if(e.persisted)locked(()=>load(campaign?.id,scene?.id));});
 
 function markerEditForm(host,m){
@@ -797,7 +805,7 @@ if(!developerAtlas){
  window.addEventListener('forja-drawer-open',()=>playDesk.pause());
  window.addEventListener('forja-player-xp-changed',async e=>{if(e.detail.campaignId!==campaign?.id||!db)return;try{const next=await readCandidateProfile(db);if(next.revision>=snapshot.revision){snapshot=next;campaign=next.profile.campaigns.find(c=>c.id===campaign.id)||campaign;scene=chooseScene(campaign,scene?.id);playDesk.render();battleDesk.render();}}catch(e){status('Recarga el Atlas: '+e.message);}});
 }
-projection=createProjection({showTool:setTool,getTool:()=>activeTool,getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
+projection=createProjection({showTool:setTool,getTool:()=>activeTool,loadPortrait:id=>portraitCache.get(id),getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
 const initialParams=new URLSearchParams(location.search);
 const restoringScene=performance.getEntriesByType('navigation')[0]?.type==='reload';
 setTool('');await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene'),null,restoringScene));
