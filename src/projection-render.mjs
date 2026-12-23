@@ -2,9 +2,9 @@ import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
 import {lightingFor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=marker-visibility-1';
+import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=portrait-1';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
-export async function makeProjection(c,scene,image,settings,time=0){
+export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=null){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
  if(!image.complete||!image.naturalWidth||!image.naturalHeight)throw Error('Mapa no disponible');
  const scale=Math.min(1,1400/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
@@ -17,21 +17,27 @@ export async function makeProjection(c,scene,image,settings,time=0){
  const pixels=ctx.getImageData(0,0,w,h),data=pixels.data;
  redactPixels(data,l,f);
  ctx.putImageData(pixels,0,0);
- // Markers are composited onto the same player-safe bitmap as the map.
- if(settings.markers!==false)for(const m of publicMarkers(c,scene)){
+ // Only resolve portraits after applying both publication requirements and the
+ // light/fog masks. The popup receives the flattened, re-redacted bitmap only.
+ const coords=m=>{const x=Math.min(w-1,Math.round(m.x*w)),y=Math.min(h-1,Math.round(m.y*h));return {x,y,i:(y*w+x)*4};};
+ const revealed=m=>{const {i}=coords(m);return visiblePixel(l[i+3],f[i+3]);};
+ const markers=settings.markers===false?[]:publicMarkers(c,scene,settings.portraits===true).filter(revealed),tokens=settings.markers===false?[]:publicTokens(c,scene.id,settings.tokens,settings.portraits===true).filter(revealed);
+ const portraits=new Map();if(settings.portraits===true&&loadPortrait){const ids=new Set([...markers,...tokens].map(m=>m.portraitId).filter(Boolean));await Promise.all([...ids].map(async id=>{try{const p=await loadPortrait(id);if(p?.canvas)portraits.set(id,p.canvas);}catch{}}));}
+ function drawPortrait(marker,x,y,radius,stroke){const picture=portraits.get(marker.portraitId);if(!picture)return false;ctx.save();ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.clip();ctx.drawImage(picture,x-radius,y-radius,radius*2,radius*2);ctx.restore();ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.strokeStyle=stroke;ctx.lineWidth=Math.max(1.5,radius*.1);ctx.stroke();return true;}
+ for(const m of markers){
   const x=Math.min(w-1,Math.round(m.x*w)),y=Math.min(h-1,Math.round(m.y*h)),i=(y*w+x)*4;
   if(!visiblePixel(l[i+3],f[i+3]))continue;
-  const radius=Math.max(6,Math.min(w,h)*.014)*Math.min(3,Math.max(.6,m.size));
+  const radius=Math.max(6,Math.min(w,h)*(portraits.has(m.portraitId) ? .021 : .014))*Math.min(3,Math.max(.6,m.size));
   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=({npc:'#725025',enemy:'#823d40',ally:'#427858',merchant:'#896731',mission:'#876629',secret:'#6f557d'})[m.category]||'#725025';ctx.fill();ctx.strokeStyle='#fff4d8';ctx.lineWidth=Math.max(1,radius*.1);ctx.stroke();
-  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=Math.max(9,radius*1.25)+'px sans-serif';ctx.fillText(m.icon,x,y,radius*1.65);ctx.textBaseline='alphabetic';
+  const hasPortrait=drawPortrait(m,x,y,radius,'#fff4d8');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';if(!hasPortrait){ctx.font=Math.max(9,radius*1.25)+'px sans-serif';ctx.fillText(m.icon,x,y,radius*1.65);}ctx.textBaseline='alphabetic';
   if(settings.names&&m.name){ctx.font='bold 14px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(m.name,x,y-radius-4);ctx.fillText(m.name,x,y-radius-4);}
  }
  const visibleIds=[];
- for(const t of settings.markers===false?[]:publicTokens(c,scene.id,settings.tokens)){
+ for(const t of tokens){
   const x=Math.min(w-1,Math.round(t.x*w)),y=Math.min(h-1,Math.round(t.y*h)),i=(y*w+x)*4;
   if(!visiblePixel(l[i+3],f[i+3]))continue;visibleIds.push(t.id);
-  ctx.beginPath();ctx.arc(x,y,Math.max(5,Math.min(w,h)*.014),0,Math.PI*2);ctx.fillStyle=t.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
-  if(settings.names){ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(t.name,x,y-14);ctx.fillStyle='#fff';ctx.fillText(t.name,x,y-14);}
+  const radius=Math.max(5,Math.min(w,h)*(portraits.has(t.portraitId) ? .021 : .014));ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=t.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();drawPortrait(t,x,y,radius,'#fff');
+  if(settings.names){ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(t.name,x,y-radius-4);ctx.fillStyle='#fff';ctx.fillText(t.name,x,y-radius-4);}
  }
  // Reapply redaction after labels/tokens so nothing spills into a covered region.
  const final=ctx.getImageData(0,0,w,h);
