@@ -490,3 +490,18 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 /* Marker relocation: the picked-up marker remains under the pointer until placed. */
 .f-marker[data-point-dragging=true]{cursor:grabbing!important;z-index:12;outline:2px solid var(--gold);outline-offset:3px}
 .f-marker[data-move-preview=true]{pointer-events:none!important;z-index:15;outline:2px dashed var(--gold);outline-offset:4px;box-shadow:0 0 0 5px color-mix(in srgb,var(--gold) 20%,transparent),0 5px 16px #0007}
+
+/* Three-way publication mode */
+#markers .f-marker[data-visibility-mode=lit][data-projection-visible=true]{border-style:dotted!important;border-color:#ffc969!important}
+#markers .f-marker[data-visibility-mode=lit].a-scene-access{outline-style:dotted}
+.marker-menu-visibility{display:grid;gap:8px;align-items:stretch}
+.marker-menu-visibility>div.marker-menu-visibility-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.marker-menu-visibility-options button{padding:7px 4px;min-width:0;font-size:.73rem;white-space:nowrap}
+.marker-menu-visibility-options button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 17%,var(--surface));color:var(--gold)}
+#atlasRightBody #mapLists .atlas-point-visibility{height:27px;min-height:27px;border-radius:7px;font-size:1rem;color:var(--muted)}
+#mapLists .atlas-point-visibility::before{content:none}
+#atlasRightBody #mapLists .atlas-point-visibility[data-visibility-mode=visible]{color:#87be9d}
+#atlasRightBody #mapLists .atlas-point-visibility[data-visibility-mode=lit]{color:var(--gold);border-style:dotted;border-color:var(--gold)}
+#projectPanel .atlas-project-token[data-visibility-mode=dm] .atlas-project-token-icon{border-style:dashed}
+#projectPanel .atlas-project-token[data-visibility-mode=lit] .atlas-project-token-icon{border-style:dotted}
+#atlasRightBody #projectPanel .atlas-project-token select{width:auto;max-width:112px;min-width:0;padding:6px;font-size:.75rem}
