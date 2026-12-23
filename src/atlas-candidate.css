@@ -419,3 +419,70 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 #mapLists .atlas-mobile-points{display:grid;gap:8px}
 #mapLists .atlas-points-list>p{margin:6px 3px;color:var(--muted);font-size:.78rem}
 @media(prefers-reduced-motion:reduce){#mapLists .atlas-point-visibility::before,#mapLists .atlas-point-group>summary::after{transition:none}}
+
+/* Projection: connection and publication remain visible; options use compact tabs. */
+#atlasRightBody #projectPanel .atlas-project-layout{display:grid;gap:10px;min-width:0;padding:2px}
+#atlasRightBody #projectPanel .atlas-tool-card{padding:12px}
+#projectPanel .atlas-project-connection-head{display:flex;align-items:center;gap:10px;min-width:0}
+#projectPanel .atlas-project-emblem{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:10px;background:color-mix(in srgb,var(--gold) 9%,var(--raised));border:1px solid color-mix(in srgb,var(--gold) 32%,var(--line));color:var(--gold);font-size:1.55rem}
+#projectPanel .atlas-project-connection-copy{min-width:0;flex:1}
+#atlasRightBody #projectPanel .atlas-project-connection-copy h3{margin:0 0 3px;font-size:.95rem;line-height:1.3}
+#projectPanel .atlas-project-connection-state{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:.74rem;line-height:1.3}
+#projectPanel .atlas-project-connection-state i{width:7px;height:7px;flex:none;border-radius:50%;background:var(--muted)}
+#projectPanel[data-connection=pending] .atlas-project-connection-state i{background:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 16%,transparent)}
+#projectPanel[data-connection=connected] .atlas-project-connection-state i{background:#75ae8e;box-shadow:0 0 0 3px #75ae8e22}
+#atlasRightBody #projectPanel #projectStop{margin:0;min-height:32px;padding:5px 8px;flex:none;font-size:.73rem;background:transparent;color:var(--muted)}
+#projectPanel #projectStop:disabled{display:none}
+#projectPanel .atlas-project-connect-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}
+#atlasRightBody #projectPanel .atlas-project-connect-options button{display:grid;justify-items:start;gap:3px;padding:10px;min-height:84px;min-width:0;margin:0;text-align:left;background:var(--raised);border:1px solid var(--line);border-radius:8px}
+#atlasRightBody #projectPanel .atlas-project-connect-options button:hover{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 8%,var(--raised))}
+#projectPanel .atlas-project-device-icon{color:var(--gold);font-size:1.3rem;line-height:1}
+#projectPanel .atlas-project-connect-options strong{font-size:.82rem;line-height:1.35}
+#atlasRightBody #projectPanel .atlas-project-connect-options small{margin:0;font-size:.69rem;color:var(--muted);line-height:1.2}
+#projectPanel .atlas-project-pair{display:grid;gap:12px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#projectPanel .atlas-project-pair-step{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:7px}
+#projectPanel .atlas-project-pair-step>div{display:grid;gap:5px}
+#projectPanel .atlas-project-step-number{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--raised);color:var(--gold);border:1px solid var(--line);font-size:.75rem;font-weight:650}
+#atlasRightBody #projectPanel .atlas-project-pair label{font-size:.82rem;font-weight:650;margin:0;color:var(--text)}
+#atlasRightBody #projectPanel .atlas-project-pair textarea{width:100%;min-height:44px;resize:vertical;font-size:.72rem;line-height:1.35}
+#atlasRightBody #projectPanel .atlas-project-pair button{margin:0;min-height:34px}
+#atlasRightBody #projectPanel .atlas-project-network-hint,#atlasRightBody #projectPanel .atlas-project-wifi-status{margin:6px 0 0;font-size:.73rem;line-height:1.4;overflow-wrap:anywhere}
+#projectPanel .atlas-project-action-buttons{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:7px}
+#atlasRightBody #projectPanel .atlas-project-action-buttons button{margin:0;min-height:39px;font-size:.82rem;font-weight:650;white-space:normal}
+#atlasRightBody #projectPanel .atlas-project-primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:700}
+#atlasRightBody #projectPanel .atlas-project-primary:disabled{background:var(--raised);color:var(--muted);border-color:var(--line);opacity:.7}
+#atlasRightBody #projectPanel .atlas-project-status{margin:8px 0 0;color:var(--muted);font-size:.74rem;line-height:1.35;overflow-wrap:anywhere}
+#projectPanel .atlas-project-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:9px}
+#atlasRightBody #projectPanel .atlas-project-tabs button{min-width:0;margin:0;padding:7px 3px;min-height:36px;border:1px solid transparent;background:transparent;color:var(--muted);font-weight:600;white-space:normal;font-size:.76rem}
+#atlasRightBody #projectPanel .atlas-project-tabs button[aria-pressed=true]{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 36%,var(--line));background:var(--raised)}
+#atlasRightBody #projectPanel .atlas-project-tabs button:hover{background:var(--raised);color:var(--text)}
+#projectPanel .atlas-project-content{display:grid;gap:10px}
+#projectPanel .atlas-project-switch-list{display:grid}
+#atlasRightBody #projectPanel .atlas-project-switch{padding:10px 0;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);white-space:normal;color:var(--text);font-size:.82rem}
+#atlasRightBody #projectPanel .atlas-project-switch:last-child{border-bottom:0;padding-bottom:2px}
+#projectPanel .atlas-project-switch span{display:grid;gap:3px;min-width:0;line-height:1.35}
+#atlasRightBody #projectPanel .atlas-project-switch small{margin:0;color:var(--muted);font-size:.69rem}
+#atlasRightBody #projectPanel .atlas-project-field{display:grid;gap:5px;margin:0;font-size:.79rem;color:var(--muted)}
+#atlasRightBody #projectPanel .atlas-project-field select{margin:0;min-height:36px;width:100%;font-size:.82rem}
+#atlasRightBody #projectPanel .atlas-project-field small{margin:0;font-size:.7rem;line-height:1.3}
+#projectPanel .atlas-project-token-heading{display:flex;align-items:center;justify-content:space-between;margin-top:4px;padding-top:10px;border-top:1px solid var(--line)}
+#atlasRightBody #projectPanel .atlas-project-token-heading h3{margin:0;font-size:.85rem}
+#projectPanel .atlas-project-count{display:grid;place-items:center;min-width:22px;height:22px;border-radius:20px;background:var(--raised);border:1px solid var(--line);color:var(--gold);font-size:.73rem}
+#projectPanel .atlas-project-token-list{display:grid;gap:5px}
+#atlasRightBody #projectPanel .atlas-project-token{display:flex;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--raised);white-space:normal}
+#projectPanel .atlas-project-token-icon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;border:1px solid var(--gold);background:var(--surface);color:var(--gold);font-size:1.05rem}
+#projectPanel .atlas-project-token:has(input:not(:checked)) .atlas-project-token-icon{border-style:dashed}
+#projectPanel .atlas-project-token-copy{display:grid;gap:2px;min-width:0;flex:1}
+#projectPanel .atlas-project-token-copy strong{color:var(--text);font-size:.8rem;overflow-wrap:anywhere}
+#atlasRightBody #projectPanel .atlas-project-token-copy small{margin:0;color:var(--muted);font-size:.68rem}
+#projectPanel .atlas-project-picture{display:grid;place-items:center;min-height:142px;border:1px dashed var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+#projectPanel #projectPicturePreview{width:100%;max-height:230px;object-fit:contain}
+#projectPanel .atlas-project-picture:has(img:not([hidden])) .atlas-project-picture-empty{display:none}
+#projectPanel .atlas-project-picture-empty{display:grid;justify-items:center;gap:4px;color:var(--muted);padding:16px;text-align:center}
+#projectPanel .atlas-project-picture-empty span{color:var(--gold);font-size:2rem;line-height:1}
+#atlasRightBody #projectPanel #projectPicturePublish{min-height:37px;margin:0}
+#projectPanel .atlas-project-requests:empty{display:none}
+#projectPanel .atlas-project-requests:not(:empty){border:1px solid var(--gold);border-radius:9px;background:var(--surface);padding:10px}
+#atlasRightBody #projectPanel .atlas-project-requests p{margin:0 0 6px;color:var(--text);overflow-wrap:anywhere}
+#atlasRightBody #projectPanel .atlas-project-requests button{min-height:33px;margin:2px 3px 0 0}
+#projectPanel [hidden]{display:none!important}
