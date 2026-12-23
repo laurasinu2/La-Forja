@@ -1,6 +1,12 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-tree-marker-23122026";
+const CACHE = "forja-narrador-candidate-portrait-23122026";
 const ASSETS = [
+  "./src/atlas-portraits.mjs?v=portrait-1",
+  "./src/projection-model.mjs?v=portrait-1",
+  "./src/projection-render.mjs?v=portrait-1",
+  "./src/projection-controller.mjs?v=portrait-1",
+  "./src/atlas-candidate.css?v=portrait-1",
+  "./src/session-preview.mjs?v=portrait-1",
   "./src/atlas-pickers.mjs?v=tree-marker-1",
   "./src/atlas-authoring.mjs?v=tree-marker-1",
   "./src/atlas-service.mjs?v=tree-marker-1",
