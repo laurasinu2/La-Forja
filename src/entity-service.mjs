@@ -32,7 +32,7 @@ export function legacyExtensions(profile,campaignId,registry=buildRegistry(profi
     const entity=ref(kind,m.worldRefId);
     if(resolveEntity(registry,entity)){
      relation(marker,entity,'representa','Referencia Mundo',m.id);
-     doc.appearances.push({id:id('legacy-appearance',s.id,m.id),entity,scene,position:Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.x>=0&&m.x<=1&&m.y>=0&&m.y<=1?{x:m.x,y:m.y}:null,mode:m.unlockEventId?'conditional':'manual',visibility:m.visibility==='dm'?'dm':m.visibility==='visible'?'public':'discovered',legacyMarker:marker,unlockEventId:m.unlockEventId||''});
+     doc.appearances.push({id:id('legacy-appearance',s.id,m.id),entity,scene,position:Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.x>=0&&m.x<=1&&m.y>=0&&m.y<=1?{x:m.x,y:m.y}:null,mode:m.unlockEventId?'conditional':'manual',visibility:m.visibility==='dm'?'dm':m.visibility==='visible'?'public':m.visibility==='lit'?'lit':'discovered',legacyMarker:marker,unlockEventId:m.unlockEventId||''});
     }else warnings.push({type:'worldRef',key:m.id});
    }
   }
