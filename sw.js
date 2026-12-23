@@ -1,6 +1,12 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-live-drag-23122026";
+const CACHE = "forja-narrador-candidate-wifi-23122026";
 const ASSETS = [
+  "./src/projection-wifi.mjs?v=wifi-1",
+  "./src/projection-wifi.mjs",
+  "./src/projection-controller.mjs?v=wifi-1",
+  "./src/session-preview.mjs?v=wifi-1",
+  "./forja-player-preview.html?v=wifi-1",
+  "./src/player-view.mjs?v=wifi-1",
   "./forja-player-preview.html?v=live-drag-1",
   "./src/player-view.mjs?v=live-drag-1",
   "./src/session-preview.mjs?v=live-drag-1",
