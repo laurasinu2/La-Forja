@@ -2,10 +2,13 @@ import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
 import {lightingFor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=portrait-1';
+import {publicTokens,publicMarkers,visiblePixel,redactPixels,projectionTokenPreview} from './projection-model.mjs?v=live-drag-1';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
-export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=null){
+export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=null,dragPreview=null){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
+ // Apply the transient position before rendering lights, fog and portraits.
+ // Mobile lights and darkvision resolve the same temporary token position.
+ c=projectionTokenPreview(c,scene.id,dragPreview,settings.tokens);
  if(!image.complete||!image.naturalWidth||!image.naturalHeight)throw Error('Mapa no disponible');
  const scale=Math.min(1,1400/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
  const output=canvas(w,h),ctx=output.getContext('2d',{alpha:false});
