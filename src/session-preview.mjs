@@ -261,13 +261,35 @@ function resizeMap(preserve=false,center=null){
  viewport.scrollLeft=p.x*stage.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=p.y*stage.offsetHeight-viewport.clientHeight/2;drawMarkers();
 }
 function rememberView(){if(scene&&!stage.hidden)views.set(viewKey(),{zoom,center:centerRatio()});}
+// The game location is canonical in the campaign. Developer browsing has its
+// own remembered location so preparing a map never relocates the party.
+function developerSceneKey(campaignId){return 'forja.atlas.developerScene:'+campaignId;}
+function rememberedDeveloperScene(campaignId){try{return localStorage.getItem(developerSceneKey(campaignId));}catch{return null;}}
+function rememberAtlasLocation(c, current){
+ if(developerAtlas){try{if(current)localStorage.setItem(developerSceneKey(c.id),current.id);else localStorage.removeItem(developerSceneKey(c.id));}catch{}}
+ // Keep the address bar in sync, without adding one history entry per portal.
+ try{const address=new URL(location.href);address.searchParams.set('campaign',c.id);if(current)address.searchParams.set('scene',current.id);else address.searchParams.delete('scene');if(address.href!==location.href)history.replaceState(history.state,'',address.href);}catch(e){console.warn('No se pudo actualizar la dirección del Atlas',e);}
+}
+function sceneForOpen(c,requested,restore=false){
+ const exists=id=>!!id&&(c.atlas?.scenes||[]).some(s=>s.id===id);
+ const remembered=developerAtlas?rememberedDeveloperScene(c.id):c.atlas?.currentSceneId;
+ // A reload resumes the saved scene, even for an old address that points
+ // somewhere else. Explicit links on a fresh navigation still work.
+ const preferred=restore&&exists(remembered)?remembered:exists(requested)?requested:exists(remembered)?remembered:null;
+ return chooseScene(c,preferred);
+}
 async function navigate(id){
  if(busy||!campaign)return;if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>navigate(id));return;}
  if(!campaign.atlas?.scenes?.some(s=>s.id===id))return;if(id!==scene?.id&&playDesk&&!playDesk.canLeave()){$('scene').value=scene?.id||'';return;}
  playDesk?.pause();rememberView();const from=scene?.id;
- const party=!developerAtlas&&id!==from?(campaign.forjaAtlas?.tokens||[]).filter(isFollowingPlayer):[],moving=party.filter(t=>t.sceneId!==id);
- if(!party.length){locked(()=>renderScene(id));return;}
- const campaignId=campaign.id,ok=await locked(async()=>{await saveAtlas(db,campaignId,snapshot.revision,{type:'travelParty',sceneId:id,fromSceneId:from});await load(campaignId,id);status((moving.length?moving.length+' '+(moving.length===1?'ficha de jugador trasladada':'fichas de jugadores trasladadas'):'Grupo en la escena')+' · '+(scene?.name||'Escena'));});
+ if(developerAtlas){await locked(()=>renderScene(id));return;}
+ const moving=(campaign.forjaAtlas?.tokens||[]).filter(t=>isFollowingPlayer(t)&&t.sceneId!==id);
+ if(!moving.length&&campaign.atlas.currentSceneId===id){if(id!==from)await locked(()=>renderScene(id));else rememberAtlasLocation(campaign,scene);return;}
+ const campaignId=campaign.id,ok=await locked(async()=>{
+  const op=moving.length?{type:'travelParty',sceneId:id,fromSceneId:from}:{type:'navigate',sceneId:id};
+  await saveAtlas(db,campaignId,snapshot.revision,op);await load(campaignId,id);
+  status((moving.length?moving.length+' '+(moving.length===1?'ficha de jugador trasladada':'fichas de jugadores trasladadas'):'Escena guardada')+' · '+(scene?.name||'Escena'));
+ });
  if(!ok)$('scene').value=from||'';
 }
 function sceneTools(){
@@ -278,7 +300,7 @@ function sceneTools(){
  $('discover').textContent=scene.discovered?'Marcar no descubierta':'Descubrir escena';
 }
 async function renderScene(id,keepSelected=null){
- const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
+ const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);rememberAtlasLocation(campaign,scene);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  loadAuthor();loadObjects();
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
  if(!scene){$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
@@ -312,19 +334,19 @@ async function renderScene(id,keepSelected=null){
   stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();
  }catch(e){if(token===request){release();stage.hidden=true;$('map-empty').hidden=false;$('map-empty').textContent='No se pudo mostrar la imagen: '+e.message;throw e;}}
 }
-function selectCampaign(id,sceneId,keepSelected){
+function selectCampaign(id,sceneId,keepSelected,restore=false){
  const previousCampaign=campaign?.id;campaign=snapshot.profile.campaigns.find(c=>c.id===id)||snapshot.profile.campaigns[0];
  if(previousCampaign!==campaign.id)projection?.beforeScene();
  try{agendaState=campaignDocument(snapshot.profile,campaign.id);}catch(e){agendaState=null;console.warn('Appearance data invalid',e);}
- $('campaign').value=campaign.id;const scenes=campaign.atlas?.scenes||[];options($('scene'),scenes,chooseScene(campaign,sceneId)?.id,s=>s.name||s.id);
+ $('campaign').value=campaign.id;const scenes=campaign.atlas?.scenes||[];options($('scene'),scenes,sceneForOpen(campaign,sceneId,restore)?.id,s=>s.name||s.id);
  try{const d=clockDate(clockForCampaign(campaign));$('session-time').textContent='Día '+d.day+' · '+String(d.hour).padStart(2,'0')+':'+String(d.minute).padStart(2,'0');$('time-pointer').style.left=d.fraction*100+'%';}
  catch(e){$('session-time').textContent='Reloj no disponible';}
  return renderScene($('scene').value,keepSelected);
 }
-async function load(id,sceneId,keepSelected){
+async function load(id,sceneId,keepSelected,restore=false){
  db??=await openForjaDB();snapshot=await readCandidateProfile(db);
  options($('campaign'),snapshot.profile.campaigns,id||snapshot.profile.activeCampaignId,c=>c.campaignName||c.id);
- await selectCampaign($('campaign').value,sceneId,keepSelected);
+ await selectCampaign($('campaign').value,sceneId,keepSelected,restore);
  status('Revisión '+snapshot.revision+' · Atlas privado de DM.');
 }
 async function locked(fn){
@@ -338,7 +360,7 @@ async function operate(op){
 $('campaign').onchange=()=>{if(activeTool==='linkedSheetPanel'){const id=$('campaign').value;$('campaign').value=campaign.id;closeLinkedSheet(()=>{ $('campaign').value=id;$('campaign').onchange();});return;}if(playDesk&&!playDesk.canLeave()){$('campaign').value=campaign.id;return;}playDesk?.pause();rememberView();locked(()=>selectCampaign($('campaign').value));};
 $('scene').onchange=()=>navigate($('scene').value);
 $('parent').onclick=()=>{if(scene?.parentSceneId)navigate(scene.parentSceneId);};
-$('rememberScene').onclick=()=>operate({type:'navigate'});
+$('rememberScene').hidden=!developerAtlas;$('rememberScene').textContent='Establecer escena inicial de partida';$('rememberScene').onclick=()=>operate({type:'navigate'});
 $('discover').onclick=()=>{if(scene&&confirm(scene.discovered?'Marcar esta escena como no descubierta?':'Marcar esta escena como descubierta?'))operate({type:'discover',value:!scene.discovered});};
 $('unlockScene').onclick=()=>{if(scene&&confirm('Ignorar el requisito propio de esta escena? Los ancestros mantienen sus requisitos.'))operate({type:'unlock',value:true});};
 $('restoreScene').onclick=()=>operate({type:'unlock',value:null});
@@ -735,4 +757,5 @@ if(!developerAtlas){
 }
 projection=createProjection({showTool:setTool,getTool:()=>activeTool,getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
 const initialParams=new URLSearchParams(location.search);
-setTool('');await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene')));
+const restoringScene=performance.getEntriesByType('navigation')[0]?.type==='reload';
+setTool('');await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene'),null,restoringScene));
