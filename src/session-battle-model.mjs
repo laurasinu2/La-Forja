@@ -1,5 +1,6 @@
 /* Private battle preparation: linked data has priority; missing fields receive editable, level-scaled suggestions. */
 import {parseDiceFormula,formulaResult} from './play-model.mjs';
+import {numericCR,dndLevel,playerLevel} from './dnd-encounter.mjs';
 const int=(v,min,max)=>v!==''&&v!==null&&v!==undefined&&Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
 const find=(xs,id)=>xs?.find(x=>x.id===id);
 export function markerCombatKey(m){return m.token?'token:'+m.token.id:'marker:'+m.id;}
@@ -28,7 +29,7 @@ export function participantFromMarker(c,m){
  const primary=player||refData(c,ref)|| (m.sheetMode==='internal'?internal:m.sheetMode==='notebook'?entry:null)||world||internal||entry||(named.length===1?named[0]:null);
  const data={...primary,...m.worldCreatureOverrides,...m.token,...m,stats:{...(primary?.stats||{}),...(m.worldCreatureOverrides?.stats||{}),...(m.token?.stats||{}),...(m.stats||{})}},s=data.stats,prev=c.forjaCombatProfiles?.[markerCombatKey(m)]||{},attack=attackData(data);
  const hp=int(s.hp,0,1000000),max=int(s.maxhp??s.maxHp,1,1000000)??(hp>0?hp:null)??int(prev.maxHp,1,1000000);
- return {id:markerCombatKey(m),name:String(m.name||player?.characterName||primary?.name||'Participante').slice(0,100),markerId:m.token?null:m.id,tokenId:m.token?.id||null,playerId:player?.id||null,initiative:null,initiativeModifier:int(s.initiative,-1000,1000),maxHp:max,hp:hp===null?max:Math.min(hp,max??hp),ac:int(s.ac,0,1000)??int(prev.ac,0,1000),hitBonus:attack.hitBonus??int(prev.hitBonus,-1000,1000),damageDice:attack.damageDice||prev.damageDice||'',damageBonus:attack.damageBonus??int(prev.damageBonus,-1000,1000),condition:'',source:primary?'Ficha: '+(primary.name||primary.characterName||m.name):'Sin ficha de estadísticas'};
+ return {id:markerCombatKey(m),name:String(m.name||player?.characterName||primary?.name||'Participante').slice(0,100),markerId:m.token?null:m.id,tokenId:m.token?.id||null,playerId:player?.id||null,side:player||m.token?.tokenType==='player'?'player':data.disposition==='ally'?'ally':'enemy',level:player?playerLevel(player):null,cr:[s.cr,s.challengeRating,data.cr,data.challengeRating,data.challenge,prev.cr].map(numericCR).find(v=>v!==null)??null,crAuto:false,xpOverride:[s.xp,data.xp,data.experiencePoints,prev.xpOverride].map(v=>int(v,0,1000000000)).find(v=>v!==null)??null,initiative:null,initiativeModifier:int(s.initiative,-1000,1000),maxHp:max,hp:hp===null?max:Math.min(hp,max??hp),ac:int(s.ac,0,1000)??int(prev.ac,0,1000),hitBonus:attack.hitBonus??int(prev.hitBonus,-1000,1000),damageDice:attack.damageDice||prev.damageDice||'',damageBonus:attack.damageBonus??int(prev.damageBonus,-1000,1000),condition:'',source:primary?'Ficha: '+(primary.name||primary.characterName||m.name):'Sin ficha de estadísticas'};
 }
 export function participantFromPlayer(c,p){return {...participantFromMarker(c,{id:'player:'+p.id,name:p.characterName||p.name,playerId:p.id,stats:p.stats}),id:'player:'+p.id,markerId:null};}
 
@@ -51,7 +52,9 @@ export function generateCombatStats(p,level,random=Math.random,{reroll=false}={}
  const generated=new Set(already);
  const set=(k,v)=>{next[k]=v;generated.add(k);};
  // PCs receive a modest adventurer fallback, enemies vary independently by level.
- const pc=!!p.playerId,base=pc?9:7,perLevel=pc?6:7,expected=base+(level-1)*perLevel;
+ const pc=p.side==='player'||p.side==='ally'||!!p.playerId,cr=numericCR(p.cr)??0,expected=pc?9+(level-1)*6:cr<1?({0:3,.125:7,.25:13,.5:22})[cr]:35+(cr-1)*19;
+ // Original, approximate stat profiles calibrated to the assigned challenge;
+ // the 2024 rules do not provide a unique monster-stat generator.
  if(needs('maxHp')){
   const low=Math.max(1,Math.floor(expected*.78)),high=Math.max(low,Math.ceil(expected*1.25));
   const knownHp=!needs('hp')?int(next.hp,0,1000000):null;
@@ -62,10 +65,10 @@ export function generateCombatStats(p,level,random=Math.random,{reroll=false}={}
  if(typeof next.hp==='number'&&typeof next.maxHp==='number'&&next.hp>next.maxHp){
   if(generated.has('maxHp'))next.maxHp=next.hp;else if(generated.has('hp'))next.hp=next.maxHp;
  }
- if(needs('ac'))set('ac',Math.min(30,11+Math.floor((level-1)/4)+pick(0,3)));
- if(needs('hitBonus'))set('hitBonus',2+Math.floor((level-1)/4)+Math.floor((level-1)/6)+pick(0,2));
- if(needs('damageDice'))set('damageDice',(1+Math.floor((level-1)/6))+'d'+[6,8,10][pick(0,2)]);
- if(needs('damageBonus'))set('damageBonus',1+Math.floor((level-1)/5)+pick(0,2));
+ if(needs('ac'))set('ac',Math.min(25,pc?11+Math.floor((level-1)/4)+pick(0,3):11+Math.floor(cr/3)+pick(0,2)));
+ if(needs('hitBonus'))set('hitBonus',pc?2+Math.floor((level-1)/4)+Math.floor((level-1)/6)+pick(0,2):2+Math.floor(cr/2)+pick(0,2));
+ if(needs('damageDice')){if(pc)set('damageDice',(1+Math.floor((level-1)/6))+'d'+[6,8,10][pick(0,2)]);else{const sides=cr<=.125?[2,4][pick(0,1)]:cr<=.5?[4,6][pick(0,1)]:[6,8,10][pick(0,2)],count=cr<1?1:Math.max(1,Math.round((6+cr*3.2)/(sides/2+.5)));set('damageDice',count+'d'+sides);}}
+ if(needs('damageBonus'))set('damageBonus',pc?1+Math.floor((level-1)/5)+pick(0,2):cr<.25?pick(0,1):1+Math.floor(cr/3)+pick(0,2));
  return {...next,generatedFields:battleFields.filter(k=>generated.has(k)),generationLevel:level};
 }
 export function editGeneratedField(p,key,value){
@@ -80,7 +83,7 @@ export function validateBattleDraft(rows){
   const optional=(v,min,max,label)=>{if(v===null||v===undefined||v==='')return null;const n=int(v,min,max);if(n===null)throw Error(label+' no válido de '+p.name);return n;};
   const ac=optional(p.ac,0,1000,'CA'),hitBonus=optional(p.hitBonus,-1000,1000,'Acierto'),damageBonus=optional(p.damageBonus,-1000,1000,'Daño');
   const damageDice=String(p.damageDice||'').trim();if(damageDice)parseDiceFormula(damageDice);
-  return {...p,initiative,maxHp,hp,ac,hitBonus,damageDice,damageBonus,condition:p.condition||''};
+  const cr=numericCR(p.cr),xpOverride=optional(p.xpOverride,0,1000000000,'XP');if(p.side==='enemy'&&cr===null)throw Error('Selecciona el VD de '+p.name);return {...p,initiative,maxHp,hp,ac,hitBonus,damageDice,damageBonus,cr,xpOverride,condition:p.condition||''};
  });
 }
 export function attackResult(attacker,target,random){
