@@ -12,7 +12,7 @@ import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {createBattleDesk} from './session-battle.mjs';
+import {createBattleDesk} from './session-battle.mjs?v=auto-stats-1';
 import {createPlayDesk} from './play-desk.mjs';
 import {createProjection} from './projection-controller.mjs?v=light7';
 const $=id=>document.getElementById(id);
