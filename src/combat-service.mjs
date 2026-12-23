@@ -1,5 +1,5 @@
 import {readCandidateProfile,writeNarrativeCampaign} from './forja-db.mjs';
-import {planCombat} from './combat.mjs?v=auto-stats-1';
+import {planCombat} from './combat.mjs?v=dnd-xp-1';
 export async function saveCombat(db,campaignId,revision,op){
  const s=await readCandidateProfile(db);if(s.revision!==revision)throw Error('Revision conflict');
  const c=s.profile.campaigns.find(c=>c.id===campaignId);if(!c)throw Error('Unknown campaign');
