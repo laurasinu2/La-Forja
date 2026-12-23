@@ -725,7 +725,7 @@ if(!developerAtlas){
  battleDesk=createBattleDesk({getState:()=>({campaign,scene,busy,visible,tokens}),showTool:setTool,drawMarkers,pause:()=>playDesk.pause(),transact:sessionTransact,navigate,status});
  const top=document.querySelector('.atlas-topline'),hud=$('playHud'),controls=$('playControls'),clock=document.querySelector('.atlas-clock-mini');
  const sceneButton=$('playScenesToggle');sceneButton.hidden=false;top.insertBefore(sceneButton,top.firstChild);top.insertBefore($('playCombatOpen'),$('projectOpen'));
- const more=$('playTimeOptions');more.append($('playActivity').closest('label'),...['play15','playHour','playFour','playRest','playDawn','playDusk','advancedClock'].map($));
+ const more=$('playTimeOptions'),timeMenu=more.querySelector('.play-time-menu');timeMenu.append($('playActivity').closest('label'),...['play15','playHour','playFour','playRest','playDawn','playDusk','advancedClock'].map($));
  top.insertBefore($('playSidebar'),$('projectOpen'));for(const b of document.querySelectorAll('[data-desk-shortcut]'))top.insertBefore(b,$('projectOpen'));top.insertBefore($('playFocus'),$('projectOpen'));
  controls.append(more);hud.append(clock,controls);hud.hidden=false;
  const syncSceneRail=()=>{sceneButton.setAttribute('aria-expanded',String(!$('workspace').classList.contains('scenes-folded')));requestAnimationFrame(()=>resizeMap(true));};
