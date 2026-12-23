@@ -1,4 +1,4 @@
-/* Private battle preparation; use real linked stats, never fabricate missing values. */
+/* Private battle preparation: linked data has priority; missing fields receive editable, level-scaled suggestions. */
 import {parseDiceFormula,formulaResult} from './play-model.mjs';
 const int=(v,min,max)=>v!==''&&v!==null&&v!==undefined&&Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
 const find=(xs,id)=>xs?.find(x=>x.id===id);
@@ -18,7 +18,7 @@ function attackData(data){
  const text=[data?.actions,data?.combatStyle,data?.modifiers].filter(v=>typeof v==='string').join('\n');
  if(hit===null){const m=text.match(/([+-]\s*\d+)\s*(?:al\s+(?:ataque|impactar|acierto)|to hit|a golpear)/i)||text.match(/(?:bonificador de (?:ataque|acierto)|ataque|impacto)\s*[:=]?\s*([+-]\s*\d+)/i);if(m)hit=int(m[1].replace(/\s/g,''),-1000,1000);}
  if(!dice){const m=text.match(/\b(\d+d\d+)\s*([+-]\s*\d+)?\b/i);if(m){dice=m[1];if(bonus===null&&m[2])bonus=int(m[2].replace(/\s/g,''),-1000,1000);}}
- if(dice){try{parseDiceFormula(dice);}catch{dice='';}}
+ if(dice){try{const terms=parseDiceFormula(dice);if(bonus===null&&terms.some(t=>t.kind==='number'))bonus=0;}catch{dice='';}}
  return {hitBonus:hit,damageDice:dice,damageBonus:bonus};
 }
 export function participantFromMarker(c,m){
@@ -31,6 +31,47 @@ export function participantFromMarker(c,m){
  return {id:markerCombatKey(m),name:String(m.name||player?.characterName||primary?.name||'Participante').slice(0,100),markerId:m.token?null:m.id,tokenId:m.token?.id||null,playerId:player?.id||null,initiative:null,initiativeModifier:int(s.initiative,-1000,1000),maxHp:max,hp:hp===null?max:Math.min(hp,max??hp),ac:int(s.ac,0,1000)??int(prev.ac,0,1000),hitBonus:attack.hitBonus??int(prev.hitBonus,-1000,1000),damageDice:attack.damageDice||prev.damageDice||'',damageBonus:attack.damageBonus??int(prev.damageBonus,-1000,1000),condition:'',source:primary?'Ficha: '+(primary.name||primary.characterName||m.name):'Sin ficha de estadísticas'};
 }
 export function participantFromPlayer(c,p){return {...participantFromMarker(c,{id:'player:'+p.id,name:p.characterName||p.name,playerId:p.id,stats:p.stats}),id:'player:'+p.id,markerId:null};}
+
+// Reference level: selected PCs first; otherwise active campaign PCs, then level 1.
+// Rounded party average avoids scaling every enemy to the single highest-level PC.
+export function battleLevel(c,rows=[]){
+ const pcs=c.players||[],ids=new Set(rows.map(p=>p.playerId).filter(Boolean));
+ const levels=players=>players.map(p=>int(p.stats?.level,1,100)??int(p.level,1,100)).filter(n=>n!==null);
+ const chosen=levels(pcs.filter(p=>ids.has(p.id))),active=levels(pcs.filter(p=>p.active!==false)),all=levels(pcs);
+ const values=chosen.length?chosen:active.length?active:all;
+ return values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):1;
+}
+const battleFields=['maxHp','hp','ac','hitBonus','damageDice','damageBonus'];
+const absent=(p,k)=>p[k]===null||p[k]===undefined||p[k]==='';
+export function generateCombatStats(p,level,random=Math.random,{reroll=false}={}){
+ level=int(level,1,100)??1;
+ const pick=(min,max)=>Math.floor(Math.max(0,Math.min(.999999999,random()))*(max-min+1))+min;
+ const already=new Set(p.generatedFields||[]),next={...p};
+ const needs=k=>absent(next,k)||(reroll&&already.has(k));
+ const generated=new Set(already);
+ const set=(k,v)=>{next[k]=v;generated.add(k);};
+ // PCs receive a modest adventurer fallback, enemies vary independently by level.
+ const pc=!!p.playerId,base=pc?9:7,perLevel=pc?6:7,expected=base+(level-1)*perLevel;
+ if(needs('maxHp')){
+  const low=Math.max(1,Math.floor(expected*.78)),high=Math.max(low,Math.ceil(expected*1.25));
+  const knownHp=!needs('hp')?int(next.hp,0,1000000):null;
+  set('maxHp',Math.max(1,knownHp??0,pick(low,high)));
+ }
+ if(needs('hp'))set('hp',next.maxHp);
+ // Keep any real current HP or user edit valid if regenerated maximum changes.
+ if(typeof next.hp==='number'&&typeof next.maxHp==='number'&&next.hp>next.maxHp){
+  if(generated.has('maxHp'))next.maxHp=next.hp;else if(generated.has('hp'))next.hp=next.maxHp;
+ }
+ if(needs('ac'))set('ac',Math.min(30,11+Math.floor((level-1)/4)+pick(0,3)));
+ if(needs('hitBonus'))set('hitBonus',2+Math.floor((level-1)/4)+Math.floor((level-1)/6)+pick(0,2));
+ if(needs('damageDice'))set('damageDice',(1+Math.floor((level-1)/6))+'d'+[6,8,10][pick(0,2)]);
+ if(needs('damageBonus'))set('damageBonus',1+Math.floor((level-1)/5)+pick(0,2));
+ return {...next,generatedFields:battleFields.filter(k=>generated.has(k)),generationLevel:level};
+}
+export function editGeneratedField(p,key,value){
+ p[key]=value;
+ p.generatedFields=(p.generatedFields||[]).filter(k=>k!==key);
+}
 export function validateBattleDraft(rows){
  if(!rows.length)throw Error('Selecciona al menos un participante.');
  return rows.map(p=>{
