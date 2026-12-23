@@ -1,5 +1,5 @@
 /* Additive Atlas authoring; preserve existing scene/marker fields and references. */
-import {validPosition} from './atlas-model.mjs';
+import {validPosition} from './atlas-model.mjs?v=light-visibility-1';
 import {buildRegistry,entityKey} from './entities.mjs';
 import {legacyExtensions,validateCampaignDocument} from './entity-service.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
@@ -62,7 +62,7 @@ export function planAtlasCreate(profile,campaignId,op,now){
   ref={campaignId,kind:'scenes',owner:'',id:op.id};
  }else if(op.type==='createMarker'){
   const s=find(c.atlas.scenes,op.sceneId);check(s&&!find(s.markers,op.id)&&validPosition(op.position),'Invalid marker or scene');
-  check(Object.hasOwn(MARKER_TYPES,op.category)&&['dm','visible','discovered'].includes(op.visibility),'Invalid marker category or visibility');
+  check(Object.hasOwn(MARKER_TYPES,op.category)&&['dm','visible','discovered','lit'].includes(op.visibility),'Invalid marker category or visibility');
   check(!op.targetSceneId||find(c.atlas.scenes,op.targetSceneId),'Unknown target scene');
   check(!op.entryId||find(c.entries,op.entryId),'Unknown notebook entry');
   const worldType=op.worldRefType||'',worldId=op.worldRefId||'';
@@ -108,7 +108,7 @@ export function editMarker(campaign,op){
  const p=op.patch||{};
  check(Object.keys(p).every(k=>['category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds','worldLink'].includes(k)),'Unsupported marker field');
  if(Object.hasOwn(p,'category')){check(Object.hasOwn(MARKER_TYPES,p.category),'Invalid category');if(p.category!==m.category){m.category=p.category;m.icon=MARKER_TYPES[p.category];}}
- if(Object.hasOwn(p,'visibility')){check(['dm','visible','discovered'].includes(p.visibility),'Invalid visibility');m.visibility=p.visibility;}
+ if(Object.hasOwn(p,'visibility')){check(['dm','visible','discovered','lit'].includes(p.visibility),'Invalid visibility');m.visibility=p.visibility;}
  if(Object.hasOwn(p,'disposition')){check(['neutral','ally','enemy'].includes(p.disposition),'Invalid disposition');m.disposition=p.disposition;}
  if(Object.hasOwn(p,'mapSize')){check(Number.isFinite(p.mapSize)&&p.mapSize>=.25&&p.mapSize<=8,'Invalid size');m.mapSize=p.mapSize;}
  for(const [key,list] of [['unlockEventId',c.history?.events],['targetSceneId',c.atlas?.scenes]]){
@@ -168,7 +168,7 @@ export function editMarker(campaign,op){
    }
   }
   for(const a of d.appearances||[])if(a.legacyMarker&&entityKey(a.legacyMarker)===key){
-   if(Object.hasOwn(p,'visibility'))a.visibility=m.visibility==='dm'?'dm':m.visibility==='visible'?'public':'discovered';
+   if(Object.hasOwn(p,'visibility'))a.visibility=m.visibility==='dm'?'dm':m.visibility==='visible'?'public':m.visibility==='lit'?'lit':'discovered';
    if(Object.hasOwn(p,'unlockEventId')){a.unlockEventId=m.unlockEventId;a.mode=m.unlockEventId?'conditional':'manual';}
   }
   c.forjaEntities=validateCampaignDocument(registry,c.id,d);
