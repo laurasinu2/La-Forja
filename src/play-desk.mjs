@@ -12,12 +12,12 @@ function button(el,label,fn,disabled=false){const b=document.createElement('butt
 function link(el,label,url){const a=document.createElement('a');a.textContent=label;a.href=url;el.append(a);}
 function randomDie(sides){const max=2**32-(2**32%sides),v=new Uint32Array(1);do{crypto.getRandomValues(v);}while(v[0]>=max);return v[0]%sides+1;}
 export function createPlayDesk({getState,status,transact,navigate,showTool}){
- let running=false,last=0,fraction=0,saving=false,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false,deskTab='combat';
+ let running=false,last=0,fraction=0,saving=false,pendingClock=null,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false,deskTab='combat';
  function pause(){running=false;last=0;fraction=0;renderClock();}
  function renderClock(){
   const {campaign,busy}=getState();if(!campaign)return;
-  const c=clockForCampaign(campaign),d=clockDate(c),combat=!!campaign.forjaCombat?.active,blocked=c.pending.some(p=>p.blocking);
-  if(combat||blocked)running=false;
+  const c=clockForCampaign(campaign),d=clockDate({...c,seconds:Math.floor(animationTime())}),combat=!!campaign.forjaCombat?.active,blocked=c.pending.some(p=>p.blocking);
+  if(combat||blocked){running=false;last=0;fraction=0;}
   $('session-time').textContent='Día '+d.day+' · '+[d.hour,d.minute,d.second].map(v=>String(v).padStart(2,'0')).join(':')+(d.night?' ☾':' ☀');
   $('time-pointer').style.left=d.fraction*100+'%';$('playActivity').value=c.activity;
   $('playClockState').textContent=(combat?'Combate':blocked?'Aviso bloqueante':running?'En marcha':'Pausado')+' · ×'+c.settings.speeds[c.activity];
@@ -29,10 +29,10 @@ export function createPlayDesk({getState,status,transact,navigate,showTool}){
  async function run(fn,auto=false){
   if(saving||getState().busy||!getState().campaign)return false;
   if(!auto)pause();saving=true;renderClock();
-  try{const ok=await transact(fn);if(!ok)pause();return ok;}catch(e){pause();status('Error: '+e.message);return false;}
-  finally{saving=false;renderClock();}
+  try{const ok=await transact(fn,{auto});if(!ok)pause();return ok;}catch(e){pause();status('Error: '+e.message);return false;}
+  finally{saving=false;pendingClock=null;renderClock();}
  }
- async function clockOp(op,auto=false){const c=getState().campaign;if(!c)return false;try{const next=sessionClock(c,op);return run((db,id,rev)=>saveClock(db,id,rev,next),auto);}catch(e){pause();status(e.message);return false;}}
+ async function clockOp(op,auto=false){const c=getState().campaign;if(!c)return false;try{const next=sessionClock(c,op);if(auto)pendingClock={campaignId:c.id,clock:next};return run((db,id,rev)=>saveClock(db,id,rev,next),auto);}catch(e){pause();status(e.message);return false;}}
  function renderNote(c){
   const current=c.session?.note??'',valid=typeof current==='string';
   if(noteScope!==c.id||!noteDirty){noteScope=c.id;noteBase=current;$('playNote').value=valid?current:'';noteDirty=false;}
@@ -96,7 +96,7 @@ export function createPlayDesk({getState,status,transact,navigate,showTool}){
   if(combat.active)run((db,id,rev)=>saveCombat(db,id,rev,{type:'add',participant:p}));else{if(draft.length>=200){status('Límite de participantes');return;}draft.push(p);render();}
  }
  function tab(key){deskTab=key;for(const p of document.querySelectorAll('[data-desk-pane]'))p.hidden=p.dataset.deskPane!==key;for(const b of document.querySelectorAll('[data-desk-tab]'))b.setAttribute('aria-pressed',String(b.dataset.deskTab===key));}
- function open(key=deskTab){pause();if(showTool)showTool('playPanel');else if($('atlasRightBody')?.hidden)$('layerRailToggle').click();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');tab(key);$('playPanel').scrollIntoView({block:'nearest'});}
+ function open(key=deskTab){if(showTool)showTool('playPanel');else if($('atlasRightBody')?.hidden)$('layerRailToggle').click();$('playPanel').hidden=false;$('workspace').dataset.desk='open';$('playSidebar').setAttribute('aria-expanded','true');tab(key);$('playPanel').scrollIntoView({block:'nearest'});}
  for(const b of document.querySelectorAll('[data-desk-tab]'))b.onclick=()=>tab(b.dataset.deskTab);
  for(const b of document.querySelectorAll('[data-desk-shortcut]'))b.onclick=()=>open(b.dataset.deskShortcut);
  $('playSidebar').onclick=()=>{if($('playPanel').hidden)open();else $('playClose').click();};$('playCombatOpen').onclick=()=>open('combat');
@@ -118,14 +118,29 @@ export function createPlayDesk({getState,status,transact,navigate,showTool}){
  $('playFormula').onsubmit=e=>{e.preventDefault();try{const r=formulaResult($('diceFormula').value,randomDie);run((db,id,rev)=>saveSessionRoll(db,id,rev,r));}catch(e){status(e.message);}};
  $('playDice').onsubmit=e=>{e.preventDefault();try{const r=diceResult(Number($('diceCount').value),Number($('diceSides').value),Number($('diceModifier').value),randomDie);run((db,id,rev)=>saveSessionRoll(db,id,rev,r));}catch(e){status(e.message);}};
  setInterval(async()=>{
-  if(!running||saving)return;const {campaign,busy,placing,pan}=getState();if(!campaign||document.hidden||campaign.forjaCombat?.active||placing||$('lightingPanel').open){pause();return;}
-  if(busy||pan){last=performance.now();return;}
+  if(!running||saving)return;const {campaign,busy,placing,pan}=getState();if(!campaign||document.hidden||campaign.forjaCombat?.active||placing){pause();return;}
+  // Keep the campaign-time anchor through navigation, panning and writes.
+  // Busy periods are included in the next advance instead of discarded.
+  if(busy||pan)return;
   const now=performance.now(),c=clockForCampaign(campaign);if(c.pending.some(p=>p.blocking)){pause();return;}
-  const amount=Math.min(5,(now-last)/1000)*c.settings.speeds[c.activity]+fraction;last=now;const seconds=Math.floor(amount);fraction=amount-seconds;
-  if(seconds){await clockOp({type:'advance',seconds,reason:'auto'},true);last=performance.now();}
+  const amount=Math.max(0,(now-last)/1000)*c.settings.speeds[c.activity]+fraction;last=now;const seconds=Math.floor(amount);fraction=amount-seconds;
+  if(seconds)await clockOp({type:'advance',seconds,reason:'auto'},true);
  },5000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
  window.addEventListener('pagehide',pause);window.addEventListener('beforeunload',e=>{if(saving||draft.length||noteDirty){e.preventDefault();e.returnValue='';}});
- function animationTime(){const {campaign,busy}=getState();if(!campaign)return 0;const c=campaign.forjaTime||clockForCampaign(campaign);if(!running||saving||busy||document.hidden)return c.seconds;const estimate=c.seconds+Math.min(5,Math.max(0,(performance.now()-last)/1000))*c.settings.speeds[c.activity]+fraction;const next=c.events.filter(e=>e.enabled&&e.blocking&&e.nextAt!==null&&e.nextAt>=c.seconds).reduce((min,e)=>Math.min(min,e.nextAt),Infinity);return Math.min(estimate,next);}
+ function animationTime(){
+  const {campaign}=getState();if(!campaign)return 0;
+  const stored=campaign.forjaTime||clockForCampaign(campaign);
+  // A tick in flight already accounts for elapsed time, even before its
+  // revision is read back. Never jump backward to the previous snapshot.
+  const queued=pendingClock?.campaignId===campaign.id?pendingClock.clock:null;
+  const c=queued&&queued.seconds>=stored.seconds?queued:stored;
+  if(!running||document.hidden||campaign.forjaCombat?.active||c.pending.some(p=>p.blocking))return c.seconds;
+  const estimate=c.seconds+Math.max(0,(performance.now()-last)/1000)*c.settings.speeds[c.activity]+fraction;
+  const next=c.events.filter(e=>e.enabled&&e.blocking&&e.nextAt!==null&&e.nextAt>=c.seconds).reduce((min,e)=>Math.min(min,e.nextAt),Infinity);
+  return Math.min(estimate,next);
+ }
+ // The displayed time and all route positions share the same estimate.
+ setInterval(()=>{if(running)renderClock();},250);
  return {render,pause,animationTime,canLeave:()=>{if(draft.length&&!confirm('Descartar participantes aún sin guardar?'))return false;if(noteDirty&&!confirm('¿Descartar nota sin guardar?'))return false;noteDirty=false;if(getState().campaign)renderNote(getState().campaign);return true;}};
 }
