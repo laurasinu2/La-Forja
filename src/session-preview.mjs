@@ -16,7 +16,7 @@ import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
 import {createBattleDesk} from './session-battle.mjs?v=dnd-xp-1';
 import {createPlayDesk} from './play-desk.mjs?v=world-clock-1';
-import {createProjection} from './projection-controller.mjs?v=wifi-1';
+import {createProjection} from './projection-controller.mjs?v=projection-ui-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null;
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
