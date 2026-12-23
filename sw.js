@@ -1,6 +1,9 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-scene-memory-23122026";
+const CACHE = "forja-narrador-candidate-party-follow-23122026";
 const ASSETS = [
+  "./src/session-preview.mjs?v=party-follow-2",
+  "./src/atlas-model.mjs?v=party-follow-2",
+  "./src/atlas-service.mjs?v=party-follow-2",
   "./src/session-preview.mjs?v=scene-memory-1",
   "./src/session-battle.css?v=clock-corner-1",
   "./src/session-preview.mjs?v=clock-corner-1",
