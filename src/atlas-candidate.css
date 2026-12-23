@@ -250,3 +250,40 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 .atlas-marker-menu .marker-menu-light-power{font-size:.7rem;min-height:26px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;color:var(--text);background:var(--raised)}
 .atlas-marker-menu .marker-menu-light-power[aria-pressed=true]{color:var(--gold)}
 @media(prefers-reduced-motion:reduce){.atlas-marker-menu .marker-menu-switch,.atlas-marker-menu .marker-menu-switch span{transition:none}}
+
+/* Atlas authoring: choose a source first, optional details second. */
+#markerCreate h3{margin:0 0 9px!important;font-size:1.04rem}
+.marker-create-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0 12px}
+#atlasRightBody .marker-create-modes button{min-width:0;min-height:58px;display:grid;place-items:center;gap:3px;padding:7px 3px;line-height:1.1;font-size:.73rem;background:var(--raised);border:1px solid var(--line);border-radius:8px;white-space:normal;overflow-wrap:anywhere}
+.marker-create-modes button span{font-size:1.25rem;color:var(--gold)}
+#atlasRightBody .marker-create-modes button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:color-mix(in srgb,var(--gold) 9%,var(--surface))}
+#atlasRightBody #markerCreate>label,#atlasRightBody .marker-create-options>label{display:grid;gap:5px;margin:9px 0}
+#atlasRightBody #markerCreate [hidden],select[data-tree-select=true]{display:none!important}
+.marker-create-options{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:8px}
+.marker-create-options summary{cursor:pointer;color:var(--muted);font-size:.8rem}
+.marker-create-options[open] summary{color:var(--gold);margin-bottom:8px}
+#atlasRightBody .marker-place-button{width:100%;margin-top:7px;min-height:38px;white-space:normal;font-weight:650}
+.atlas-picker-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:34px;text-align:left;background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:7px 9px;color:var(--text);cursor:pointer}
+#atlasRightBody .atlas-picker-trigger{min-height:36px;padding:6px 9px;margin:0}
+.atlas-picker-trigger>span:first-child{min-width:0;display:grid;gap:3px}
+.atlas-picker-trigger strong{min-width:0;font-size:.81rem;font-weight:500;overflow-wrap:anywhere}
+.atlas-picker-trigger small{font-size:.68rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin:0!important}
+.atlas-picker-chevron{color:var(--gold);flex:none;font-size:1.1rem}
+.atlas-tree-picker{width:min(510px,calc(100vw - 24px));max-height:min(80dvh,700px);padding:14px;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 14px 50px #0008;overflow:hidden}
+.atlas-tree-picker[open]{display:flex;flex-direction:column;gap:10px}
+.atlas-tree-picker::backdrop{background:#0007;backdrop-filter:blur(2px)}
+.atlas-tree-picker header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.atlas-tree-picker h2{font-size:1.18rem;margin:0;color:var(--gold)}
+.atlas-tree-picker button{margin:0}
+.atlas-tree-picker .atlas-picker-close{min-width:32px;height:32px;padding:2px;font-size:1.1rem}
+.atlas-tree-picker input[type=search]{width:100%;min-height:36px;margin:0;padding:7px 10px}
+.atlas-picker-tree{min-height:80px;overflow:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:4px;padding-right:3px;scrollbar-width:thin}
+.atlas-picker-branch>summary{cursor:pointer;padding:7px 8px;font-size:.88rem;color:var(--gold);border-radius:5px;background:var(--raised);overflow-wrap:anywhere}
+.atlas-picker-branch>summary:hover,.atlas-picker-choice:hover{border-color:var(--gold);color:var(--gold)}
+.atlas-picker-children{display:grid;gap:4px;margin:4px 0 4px 11px;padding-left:9px;border-left:1px solid var(--line)}
+.atlas-picker-choice{display:grid;text-align:left;width:100%;padding:7px 9px;min-height:30px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text);overflow-wrap:anywhere;white-space:normal;font-size:.84rem;line-height:1.25}
+.atlas-picker-choice[data-selected=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--surface));color:var(--gold)}
+.atlas-picker-choice small{font-size:.7rem;color:var(--muted)}
+.atlas-tree-picker footer{display:flex;justify-content:flex-end}
+.atlas-tree-picker footer:has(button[hidden]){display:none}
+.atlas-tree-picker button:focus-visible,.atlas-picker-trigger:focus-visible,.atlas-tree-picker summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
