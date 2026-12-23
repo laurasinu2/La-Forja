@@ -214,3 +214,39 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 .party-follow-hint{margin:0;font-size:.81rem;line-height:1.45}
 .party-token-dialog p[role=alert]:empty{display:none}
 .party-token-dialog p[role=alert]{color:#e99d8e;margin:0;font-size:.84rem}
+
+/* Atlas: per-marker projection state and compact context menu. */
+#markers .f-marker[data-projection-visible=false],#markers .f-marker[data-projection-visible=mixed]{border-style:dashed!important}
+#markers .f-marker[data-projection-visible=false].a-scene-access{outline-style:dashed}
+#markers .f-marker[data-context-open=true]{outline:2px solid var(--gold);outline-offset:4px;box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 20%,transparent);z-index:10}
+.atlas-marker-menu{position:fixed;z-index:1000;width:min(318px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface,#202326);color:var(--text);box-shadow:0 14px 42px #0007,var(--shadow);outline:none;font-size:.87rem;line-height:1.35}
+.atlas-marker-menu button{font:inherit;margin:0;cursor:pointer}
+.atlas-marker-menu button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.marker-menu-header{display:flex;align-items:center;gap:10px;padding:4px 3px 12px}
+.marker-menu-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--gold);font-weight:700}
+.marker-menu-identity{flex:1;min-width:0;display:grid;gap:3px}
+.marker-menu-identity strong{font-size:1rem;overflow-wrap:anywhere}
+.marker-menu-identity small,.marker-menu-muted{font-size:.76rem;opacity:.72}
+.atlas-marker-menu .marker-menu-close{flex:none;padding:0;width:30px;height:30px;min-height:0;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font-size:1.15rem}
+.marker-menu-visibility{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
+.marker-menu-visibility[data-visible=true]{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+.marker-menu-visibility>div{display:grid;gap:4px;min-width:0}
+.marker-menu-visibility small{opacity:.76;font-size:.75rem}
+.atlas-marker-menu .marker-menu-switch{flex:none;position:relative;width:44px;height:25px;min-height:0;padding:0;border:1px solid var(--line);border-radius:20px;background:#73777c;transition:background .16s}
+.atlas-marker-menu .marker-menu-switch span{display:block;position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .16s}
+.atlas-marker-menu .marker-menu-switch[aria-checked=true]{background:#4b8567;border-color:#76a78a}
+.atlas-marker-menu .marker-menu-switch[aria-checked=true] span{transform:translateX(19px)}
+.marker-menu-actions{display:grid;gap:2px;padding:8px 0 2px}
+.atlas-marker-menu .marker-menu-action{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:36px;padding:7px 8px;color:var(--text);background:transparent;border:1px solid transparent;border-radius:8px}
+.atlas-marker-menu .marker-menu-action:hover:not(:disabled),.atlas-marker-menu .marker-menu-close:hover{background:var(--raised);border-color:var(--line)}
+.atlas-marker-menu button:disabled{opacity:.45;cursor:default}
+.marker-menu-action-icon{display:grid;place-items:center;width:22px;flex:none;color:var(--gold);font-size:1rem}
+.marker-menu-lights{margin-top:7px;padding:9px 3px 2px;border-top:1px solid var(--line);display:grid;gap:7px}
+.marker-menu-light-head{display:flex;align-items:center;justify-content:space-between;color:var(--gold)}
+.atlas-marker-menu .marker-menu-light-add,.atlas-marker-menu .marker-menu-light-edit{width:auto;min-height:28px;padding:4px 6px;gap:3px;font-size:.76rem}
+.marker-menu-light-row{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;padding:5px;min-width:0}
+.marker-menu-light-row>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere;font-size:.79rem}
+.marker-menu-light-swatch{flex:none;width:11px;height:11px;border-radius:50%}
+.atlas-marker-menu .marker-menu-light-power{font-size:.7rem;min-height:26px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;color:var(--text);background:var(--raised)}
+.atlas-marker-menu .marker-menu-light-power[aria-pressed=true]{color:var(--gold)}
+@media(prefers-reduced-motion:reduce){.atlas-marker-menu .marker-menu-switch,.atlas-marker-menu .marker-menu-switch span{transition:none}}
