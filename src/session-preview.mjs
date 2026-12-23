@@ -15,7 +15,7 @@ import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,a
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
 import {createBattleDesk} from './session-battle.mjs?v=dnd-xp-1';
-import {createPlayDesk} from './play-desk.mjs';
+import {createPlayDesk} from './play-desk.mjs?v=world-clock-1';
 import {createProjection} from './projection-controller.mjs?v=portrait-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null;
@@ -51,10 +51,36 @@ async function changeMarkerVisibility(m,value=!markerIsPublic(m)){
  return operate(m.token?{type:'tokenVisibility',id:m.token.id,visible:value}:m.appearanceId?{type:'appearanceVisibility',id:m.appearanceId,visible:value}:{type:'editMarker',markerId:m.id,patch:{visibility:value?'visible':'dm'}});
 }
 function markerDestination(m){return m?.targetSceneId?(campaign?.atlas?.scenes||[]).find(s=>s.id===m.targetSceneId)||null:null;}
+const pointCategories={world:'Mundo',city:'Ciudades',shop:'Tiendas',tavern:'Tabernas',castle:'Castillos',tower:'Torres',ruins:'Ruinas',dungeon:'Mazmorras',road:'Caminos',port:'Puertos',temple:'Templos',camp:'Campamentos',treasure:'Tesoros',danger:'Peligros',combat:'Combates',creature:'Criaturas',npc:'Personajes',merchant:'Comerciantes',secret:'Secretos',mission:'Misiones',chest:'Cofres',portal:'Portales',poi:'Puntos de interés',place:'Lugares'};
+function pointRow(m){
+ const row=document.createElement('div');row.className='atlas-point-row';row.dataset.public=String(markerIsPublic(m));
+ const destination=markerDestination(m),name=m.name||m.alias||'Marcador';
+ const item=markerButton(m,false);item.className='atlas-point-open';item.replaceChildren();
+ const icon=document.createElement('span');icon.className='atlas-point-icon';icon.setAttribute('aria-hidden','true');icon.textContent=m.targetSceneId?'↗':m.token?(isPlayerToken(m.token)?'♟':'●'):String(m.icon||MARKER_TYPES[m.category]||'●').slice(0,6);
+ const imageId=markerPortraitId(campaign,m);if(imageId&&!m.targetSceneId){const display=portrait=>{if(portrait&&icon.isConnected){icon.style.backgroundImage='url("'+portrait.src+'")';icon.textContent='';icon.dataset.portrait='true';}};const cached=portraitCache.peek(imageId);if(cached){icon.style.backgroundImage='url("'+cached.src+'")';icon.textContent='';icon.dataset.portrait='true';}else portraitCache.get(imageId).then(display);}
+ const copy=document.createElement('span');copy.className='atlas-point-copy';const title=document.createElement('strong');title.textContent=destination?.name||name;const meta=document.createElement('small');meta.textContent=[destination&&destination.name!==name?name:m.token?(isPlayerToken(m.token)?'Jugador':'Ficha móvil'):null,m.appearanceState?(m.appearanceActive?'Presente':'Ausente'):null,markerIsPublic(m)?'Visible':'Solo DM'].filter(Boolean).join(' · ');copy.append(title,meta);item.append(icon,copy);row.append(item);
+ if(destination){const go=button(row,'↗',()=>{if(markerRequirements(campaign,m,scene.id).length)select(m);else navigate(destination.id);});go.className='atlas-point-go';go.title='Abrir '+(destination.name||'escena');go.setAttribute('aria-label',go.title);}
+ const eye=button(row,'',()=>changeMarkerVisibility(m));eye.className='atlas-point-visibility';eye.title=markerIsPublic(m)?'Ocultar a jugadores':'Mostrar a jugadores';eye.setAttribute('aria-label',eye.title+' · '+name);eye.setAttribute('aria-pressed',String(markerIsPublic(m)));
+ return row;
+}
 function layerGroups(all){
- const host=$('marker-list'),groups=new Map();for(const m of all){const key=m.targetSceneId?'Accesos a escenas':m.category||'Otros';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(m);}
- for(const [category,items] of groups){const d=document.createElement('details'),head=document.createElement('summary');head.textContent=category+' · '+items.length;d.append(head);const key=JSON.stringify([campaign.id,scene.id,category]);d.open=layerBranches.has(key)?layerBranches.get(key):all.length<=20||items.some(m=>m.id===selected);d.ontoggle=()=>{if(d.isConnected)layerBranches.set(key,d.open);};for(const m of items){const row=document.createElement('div');row.className='atlas-marker-visibility-row';row.style.cssText='display:flex;align-items:center;gap:4px';const item=markerButton(m,false);item.style.cssText='flex:1;min-width:0';row.append(item);const destination=markerDestination(m);if(destination){const go=button(row,'↗',()=>{if(markerRequirements(campaign,m,scene.id).length)select(m);else navigate(destination.id);});go.title='Abrir '+(destination.name||'escena');go.setAttribute('aria-label',go.title);go.className='atlas-scene-access-action';}{const eye=button(row,markerIsPublic(m)?'◉':'⊘',()=>changeMarkerVisibility(m));eye.title=markerIsPublic(m)?'Ocultar a jugadores':'Mostrar a jugadores';eye.setAttribute('aria-label',eye.title);eye.setAttribute('aria-pressed',String(markerIsPublic(m)));eye.style.cssText='flex:0 0 30px;width:30px;text-align:center;padding:3px';}d.append(row);}host.append(d);}
+ const host=$('marker-list'),groups=new Map();host.replaceChildren();
+ for(const m of all){const key=m.targetSceneId?'access':m.category||'other';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(m);}
+ const entries=[...groups].sort(([a],[b])=>a==='access'?-1:b==='access'?1:(pointCategories[a]||a).localeCompare(pointCategories[b]||b,'es'));
+ for(const [category,items] of entries){
+  const d=document.createElement('details'),head=document.createElement('summary');d.className='atlas-point-group';
+  const symbol=document.createElement('span');symbol.className='atlas-point-group-icon';symbol.textContent=category==='access'?'↗':MARKER_TYPES[category]||'●';symbol.setAttribute('aria-hidden','true');
+  const label=document.createElement('strong');label.textContent=category==='access'?'Accesos a escenas':pointCategories[category]||(category==='other'?'Otros':category);
+  const count=document.createElement('small');count.textContent=String(items.length);head.append(symbol,label,count);d.append(head);
+  const key=JSON.stringify([campaign.id,scene.id,category]);d.open=layerBranches.has(key)?layerBranches.get(key):all.length<=20||items.some(m=>m.id===selected);d.ontoggle=()=>{if(d.isConnected)layerBranches.set(key,d.open);};
+  const rows=document.createElement('div');rows.className='atlas-point-rows';for(const m of items)rows.append(pointRow(m));d.append(rows);host.append(d);
+ }
+ if(!all.length)text(host,'No hay marcadores en esta escena.');
  $('atlasMarkerCount').textContent=String(all.length);
+}
+function renderTokenList(){
+ const host=$('token-list');host.replaceChildren();$('atlasTokenCount').textContent=String(tokens.length);
+ for(const m of tokens)host.append(pointRow(m));if(!tokens.length)text(host,'No hay fichas móviles en esta escena.');
 }
 function rail(id,body,flag,foldText,expandText){const b=$(id);b.onclick=()=>{const hidden=$(body).hidden=!$(body).hidden;$('workspace').classList.toggle(flag,hidden);b.textContent=hidden?expandText:foldText;b.setAttribute('aria-expanded',String(!hidden));b.setAttribute('aria-label',(hidden?'Expandir ':'Plegar ')+(flag==='scenes-folded'?'escenas':'capas'));};b.setAttribute('aria-expanded','true');}
 rail('sceneRailToggle','sceneRailBody','scenes-folded','‹','›');rail('layerRailToggle','atlasRightBody','layers-folded','›','‹');
@@ -74,7 +100,7 @@ function setTool(id='',tab=null){
  for(const [key,buttonId] of Object.entries(toolButtons))$(buttonId)?.setAttribute('aria-expanded',String(key===id));
  if(id==='authorPanel')switchAuthorTab(tab||authorTab);if(id==='animationPanel')renderAnimationPanel();
  switchLightTab(id==='lightingPanel'?(tab||lightTab):lightTab);
- if(id)playDesk?.pause();if(id)$('atlasRightBody').scrollTop=0;if(!stage.hidden){drawMarkers();drawAnimationRoutes();requestAnimationFrame(()=>resizeMap(true));}return true;
+ if(id)$('atlasRightBody').scrollTop=0;if(!stage.hidden){drawMarkers();drawAnimationRoutes();requestAnimationFrame(()=>resizeMap(true));}return true;
 }
 function toggleTool(id,tab=null){if(busy)return;setTool(activeTool===id&&(!tab||tab===(id==='lightingPanel'?lightTab:authorTab))?'':id,tab);}
 $('layerRailToggle').onclick=()=>toggleTool(activeTool||'mapLists');
@@ -287,7 +313,7 @@ function drawMarkers(){
  for(const g of groups){
   if(g.items.length===1){host.append(markerButton(g.items[0],true));continue;}
   const b=document.createElement('button');b.type='button';b.className='f-marker a-cluster';b.style.left=g.x*100+'%';b.style.top=g.y*100+'%';b.textContent=String(g.items.length);b.dataset.projectionVisible=g.items.every(markerCanProject)?'true':g.items.some(markerCanProject)?'mixed':'false';b.title=g.items.length+' marcadores cercanos · '+g.items.filter(markerCanProject).length+' visibles';b.setAttribute('aria-label',b.title);
-  b.onclick=()=>{if(busy||placing)return;setTool('mapLists');playDesk?.pause();const list=$('cluster-list');list.replaceChildren();text(list,'Marcadores agrupados:');for(const m of g.items)list.append(markerButton(m,false));button(list,'Cerrar grupo',()=>list.replaceChildren());list.scrollIntoView({block:'nearest'});};b.oncontextmenu=e=>{e.preventDefault();b.click();};host.append(b);
+  b.onclick=()=>{if(busy||placing)return;setTool('mapLists');const list=$('cluster-list');list.replaceChildren();text(list,'Marcadores agrupados:');for(const m of g.items)list.append(markerButton(m,false));button(list,'Cerrar grupo',()=>list.replaceChildren());list.scrollIntoView({block:'nearest'});};b.oncontextmenu=e=>{e.preventDefault();b.click();};host.append(b);
  }
  for(const m of tokens)host.append(markerButton({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
 }
@@ -322,7 +348,7 @@ function sceneForOpen(c,requested,restore=false){
 async function navigate(id){
  if(busy||!campaign)return;if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>navigate(id));return;}
  if(!campaign.atlas?.scenes?.some(s=>s.id===id))return;if(id!==scene?.id&&playDesk&&!playDesk.canLeave()){$('scene').value=scene?.id||'';return;}
- playDesk?.pause();rememberView();const from=scene?.id;
+ rememberView();const from=scene?.id;
  const followers=(campaign.forjaAtlas?.tokens||[]).filter(isFollowingPlayer),moving=followers.filter(t=>t.sceneId!==id);
  if(developerAtlas&&!followers.length){await locked(()=>renderScene(id));return;}
  if(!moving.length&&campaign.atlas.currentSceneId===id){if(id!==from)await locked(()=>renderScene(id));else rememberAtlasLocation(campaign,scene);return;}
@@ -345,7 +371,7 @@ async function renderScene(id,keepSelected=null){
  const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);rememberAtlasLocation(campaign,scene);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  loadAuthor();loadObjects();
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
- if(!scene){$('fogStatus').dataset.revealed='false';$('fogStats').textContent='';$('fogZoneCount').textContent='0';for(const id of ['fogReveal','fogHide','fogRadius','fogOpacity','fogOpacitySave','fogZone','fogAll','fogReset'])$(id).disabled=true; $('bringPartyHere').hidden=true;$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
+ if(!scene){$('fogStatus').dataset.revealed='false';$('fogStats').textContent='';$('fogZoneCount').textContent='0';for(const id of ['fogReveal','fogHide','fogRadius','fogOpacity','fogOpacitySave','fogZone','fogAll','fogReset'])$(id).disabled=true; $('bringPartyHere').hidden=true;$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('atlasTokenCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
  $('scene').value=scene.id;sceneTools();loadLighting();loadFog();renderAnimationPanel();$('map-empty').textContent='Cargando mapa…';
  const view=views.get(viewKey());zoom=view?.zoom||1;
  let dynamic=[];
@@ -353,7 +379,7 @@ async function renderScene(id,keepSelected=null){
  const ids=new Set((scene.markers||[]).map(m=>m.id));dynamic=dynamic.filter(m=>!ids.has(m.id));
  const all=[...(scene.markers||[]),...dynamic];visible=positionedMarkers({...scene,markers:[...(scene.markers||[]),...dynamic.filter(m=>m.appearanceActive)]});
  tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:isPlayerToken(t)?'Jugador':'Ficha móvil',visibility:t.visibility||'dm',token:t}));
- layerGroups(all);for(const m of tokens)$('token-list').append(markerButton(m,false));
+ layerGroups(all);renderTokenList();
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){if(previousTool==='sheet'){select(m);$('cards').hidden=!cardsOpen;}else selected=m.id;}}
  playDesk?.render();battleDesk?.render();
  if(!scene.imageId){projection?.update();$('map-empty').textContent='Esta escena no tiene imagen de fondo.';return;}
@@ -396,7 +422,7 @@ async function locked(fn){
  try{await fn();return true;}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);return false;}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;document.querySelector('.atlas-topline').inert=false;document.querySelector('.atlas-controlbar-new').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('authorPanel').inert=false;$('objectsPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();battleDesk?.render();projection?.afterWrite();}
 }
 async function operate(op){
- if(!scene||busy)return;if(activeTool==='linkedSheetPanel'){status('Cierra la ficha antes de modificar el mapa.');return false;}playDesk?.pause();const id=campaign.id,sid=scene.id,selection=selected;rememberView();
+ if(!scene||busy)return;if(activeTool==='linkedSheetPanel'){status('Cierra la ficha antes de modificar el mapa.');return false;}const id=campaign.id,sid=scene.id,selection=selected;rememberView();
  const ok=await locked(async()=>{const revision=await saveAtlas(db,id,snapshot.revision,{...op,sceneId:sid});await load(id,sid,selection);status('Guardado confirmado · revisión '+revision);});if(!ok){dragLight=null;dragToken=null;lightDraft=null;if(lighting)syncAmbientControls();drawMarkers();}return ok;
 }
 $('campaign').onchange=()=>{if(activeTool==='linkedSheetPanel'){const id=$('campaign').value;$('campaign').value=campaign.id;closeLinkedSheet(()=>{ $('campaign').value=id;$('campaign').onchange();});return;}if(playDesk&&!playDesk.canLeave()){$('campaign').value=campaign.id;return;}playDesk?.pause();rememberView();locked(()=>selectCampaign($('campaign').value));};
@@ -841,9 +867,27 @@ $('visionPreview').onchange=()=>{stage.dataset.visionPreview=String($('visionPre
 $('observer').onchange=paintLight;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintLight();scheduleAnimationFrame();}});
 
-const sessionTransact=async(fn)=>{
+// A regular clock tick must not re-open the map or close the selected tool.
+function clockMapSignature(c){
+ const {forjaTime,gameCalendar,...rest}=c;return JSON.stringify(rest);
+}
+function clockAppearances(c,doc,sid){
+ try{return doc&&sid?JSON.stringify(appearanceMarkers(c,doc.document.appearances,sid)):'';}catch{return null;}
+}
+const sessionTransact=async(fn,{auto=false}={})=>{
  if(busy||!campaign)return false;const id=campaign.id,sid=scene?.id,selection=selected;rememberView();let ok=false;
- await locked(async()=>{await fn(db,id,snapshot.revision);await load(id,sid,selection);ok=true;});
+ await locked(async()=>{
+  const before=campaign,oldAgenda=agendaState;
+  await fn(db,id,snapshot.revision);
+  if(auto){
+   const next=await readCandidateProfile(db),c=next.profile.campaigns.find(x=>x.id===id);
+   let doc=null;try{doc=campaignDocument(next.profile,id);}catch{}
+   if(c&&clockMapSignature(before)===clockMapSignature(c)&&clockAppearances(before,oldAgenda,sid)===clockAppearances(c,doc,sid)){
+    snapshot=next;campaign=c;scene=chooseScene(c,sid);agendaState=doc;animationPositionTime=null;paintLight();scheduleAnimationFrame();
+   }else await load(id,sid,selection);
+  }else await load(id,sid,selection);
+  ok=true;
+ });
  return ok;
 };
 playDesk=createPlayDesk({showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan}),status,transact:sessionTransact,navigate});
