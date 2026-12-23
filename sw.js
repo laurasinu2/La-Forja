@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-tool-panels-23122026";
+const CACHE = "forja-narrador-candidate-ficha-theme-23122026";
 const ASSETS = [
   "./src/atlas-candidate.css?v=tool-panels-1",
   "./src/session-preview.mjs?v=tool-panels-1",
@@ -140,6 +140,7 @@ const ASSETS = [
   "./src/role-gate.mjs",
   "./src/role-gate.css",
   "./src/forja-ui.css",
+  "./src/forja-ui.css?v=ficha-theme-1",
   "./src/generator-chain.mjs",
   "./src/generator-editor.mjs",
   "./src/generator-engine.mjs",
