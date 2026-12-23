@@ -44,11 +44,12 @@ export function groupMarkers(markers,width,height,radius=35){
 }
 export function atlasDocument(c){return clone(c.forjaAtlas??{version:1,tokens:[]});}
 export function tokenIsPublic(t){return !!t&&['visible','discovered'].includes(t.visibility);}
-export function isFollowingPlayer(t){return !!t&&t.tokenType==='player'&&t.followScenes===true;}
+export function isPlayerToken(t){return !!t&&(t.tokenType==='player'||(t.tokenType===undefined&&typeof t.playerId==='string'&&t.playerId.length>0));}
+export function isFollowingPlayer(t){return isPlayerToken(t)&&t.followScenes!==false;}
 export function validateAtlas(c,doc){
  check(doc?.version===1&&Array.isArray(doc.tokens)&&doc.tokens.length<=1000,'Invalid Atlas document');
  const seen=new Set(),players=new Set();
- for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);if(t.tokenType!==undefined)check(['normal','player'].includes(t.tokenType),'Tipo de ficha móvil inválido');if(t.playerId!=null){check((t.tokenType===undefined||t.tokenType==='player')&&typeof t.playerId==='string'&&!players.has(t.playerId),'El jugador ya tiene una ficha móvil');players.add(t.playerId);}if(t.visibility!==undefined)check(['dm','visible','discovered'].includes(t.visibility),'Visibilidad de ficha inválida');if(t.followScenes!==undefined)check(typeof t.followScenes==='boolean'&&(!t.followScenes||t.tokenType==='player'),'Solo las fichas de jugador pueden viajar automáticamente');}
+ for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);if(t.tokenType!==undefined)check(['normal','player'].includes(t.tokenType),'Tipo de ficha móvil inválido');if(t.playerId!=null){check((t.tokenType===undefined||t.tokenType==='player')&&typeof t.playerId==='string'&&!players.has(t.playerId),'El jugador ya tiene una ficha móvil');players.add(t.playerId);}if(t.visibility!==undefined)check(['dm','visible','discovered'].includes(t.visibility),'Visibilidad de ficha inválida');if(t.followScenes!==undefined)check(typeof t.followScenes==='boolean'&&(!t.followScenes||isPlayerToken(t)),'Solo las fichas de jugador pueden viajar automáticamente');}
  return clone(doc);
 }
 // Same persisted fog representation as the legacy Atlas.
