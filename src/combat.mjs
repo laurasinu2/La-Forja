@@ -1,6 +1,7 @@
 /* Phase 10: turn order and campaign time, no separate wall clock. */
 import {clockForCampaign,clockDate,advanceClock} from './campaign-clock.mjs';
 import {planClockRules} from './narrative-engine.mjs';
+import {numericCR,awardEncounterXP} from './dnd-encounter.mjs';
 const clone=v=>structuredClone(v),check=(v,m)=>{if(!v)throw Error(m);};
 const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 export function combatFor(c){return clone(c.forjaCombat??{version:1,active:false,sceneId:null,round:0,currentId:null,remaining:0,participants:[],history:[]});}
@@ -13,6 +14,7 @@ function validate(c,b){
   check(typeof p.id==='string'&&p.id&&!ids.has(p.id)&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=100&&int(p.initiative,-1000,1000)&&int(p.order,0,100000000)&&int(p.maxHp,1,1000000)&&int(p.hp,0,p.maxHp)&&typeof p.condition==='string'&&p.condition.length<=500,'Invalid participant');ids.add(p.id);
   if(p.markerId!=null){check(typeof p.markerId==='string'&&!markers.has(p.markerId),'Duplicate marker');markers.add(p.markerId);}
   for(const [key,min,max] of [['ac',0,1000],['hitBonus',-1000,1000],['damageBonus',-1000,1000]])if(p[key]!=null)check(int(p[key],min,max),'Invalid '+key);
+  if(p.side!=null)check(['player','ally','enemy'].includes(p.side),'Bando inválido');if(p.cr!=null)check(numericCR(p.cr)!==null,'VD inválido');if(p.xpOverride!=null)check(int(p.xpOverride,0,1000000000),'XP inválida');
   if(p.damageDice!=null)check(typeof p.damageDice==='string'&&p.damageDice.length<=160,'Invalid damage formula');
   if(p.tokenId!==null){check(typeof p.tokenId==='string'&&!tokens.has(p.tokenId),'Duplicate token');tokens.add(p.tokenId);if(b.active)check(c.forjaAtlas?.tokens?.some(t=>t.id===p.tokenId&&t.sceneId===b.sceneId),'Unknown combat token');}
  }
@@ -25,16 +27,16 @@ export function planCombat(campaign,op){
  if(op.type==='start'){
   check(!b.active,'Combat already active');check(c.atlas?.scenes?.some(s=>s.id===op.sceneId),'Unknown scene');
   check(Array.isArray(op.participants)&&op.participants.length>0,'Add participants first');
-  b={...b,active:true,sceneId:op.sceneId,round:1,currentId:null,remaining:0,participants:clone(op.participants).map((p,i)=>({...p,order:i}))};
+  b={...b,active:true,sceneId:op.sceneId,round:1,currentId:null,remaining:0,reward:null,difficulty:op.difficulty??null,encounterBudget:op.encounterBudget??null,participants:clone(op.participants).map((p,i)=>({...p,order:i}))};
   b.currentId=ordered(b)[0].id;log(b,c,'start');
-  if(op.rememberProfiles){c.forjaCombatProfiles={...(c.forjaCombatProfiles||{})};for(const p of b.participants)if(p.markerId||p.tokenId){const key=p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId,profile={...(c.forjaCombatProfiles[key]||{})};for(const field of ['maxHp','ac','hitBonus','damageDice','damageBonus']){if(!(p.generatedFields||[]).includes(field)&&p[field]!=null&&p[field]!=='')profile[field]=p[field];}if(Object.keys(profile).length)c.forjaCombatProfiles[key]=profile;}}
+  if(op.rememberProfiles){c.forjaCombatProfiles={...(c.forjaCombatProfiles||{})};for(const p of b.participants)if(p.markerId||p.tokenId){const key=p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId,profile={...(c.forjaCombatProfiles[key]||{})};for(const field of ['maxHp','ac','hitBonus','damageDice','damageBonus']){if(!(p.generatedFields||[]).includes(field)&&p[field]!=null&&p[field]!=='')profile[field]=p[field];}if(!p.crAuto&&p.cr!=null)profile.cr=p.cr;if(p.xpOverride!=null)profile.xpOverride=p.xpOverride;else delete profile.xpOverride;if(Object.keys(profile).length)c.forjaCombatProfiles[key]=profile;}}
  }else{
   check(b.active,'No active combat');
-  if(op.type==='finish'){check(!b.remaining,'Finish interrupted round first');b.active=false;b.currentId=null;log(b,c,'finish');}
+  if(op.type==='finish'){check(!b.remaining,'Finish interrupted round first');if(op.xpAward){check(Array.isArray(op.xpAward.enemyIds)&&Array.isArray(op.xpAward.recipientIds),'Selección de XP inválida');b.reward=awardEncounterXP(c,b.participants,op.xpAward.enemyIds,op.xpAward.recipientIds);log(b,c,'xpAward',b.reward);}b.active=false;b.currentId=null;log(b,c,'finish');}
   else if(op.type==='update'){
    const p=b.participants.find(p=>p.id===op.id);check(p,'Unknown participant');
-   const changed=[];for(const k of ['hp','maxHp','condition','ac','hitBonus','damageDice','damageBonus'])if(Object.hasOwn(op,k)&&p[k]!==op[k]){p[k]=op[k];changed.push(k);}
-   if(op.rememberProfile){p.generatedFields=(p.generatedFields||[]).filter(k=>!changed.includes(k));if(p.markerId||p.tokenId){const key=p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId,all={...(c.forjaCombatProfiles||{})},profile={...(all[key]||{})};for(const k of changed)if(['maxHp','ac','hitBonus','damageDice','damageBonus'].includes(k)){if(p[k]==null||p[k]==='')delete profile[k];else profile[k]=p[k];}all[key]=profile;c.forjaCombatProfiles=all;}}
+   const changed=[];for(const k of ['hp','maxHp','condition','ac','hitBonus','damageDice','damageBonus','cr','xpOverride','crAuto','autoZeroXP'])if(Object.hasOwn(op,k)&&p[k]!==op[k]){p[k]=op[k];changed.push(k);}
+   if(op.rememberProfile){p.generatedFields=(p.generatedFields||[]).filter(k=>!changed.includes(k));if(p.markerId||p.tokenId){const key=p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId,all={...(c.forjaCombatProfiles||{})},profile={...(all[key]||{})};for(const k of changed)if(['maxHp','ac','hitBonus','damageDice','damageBonus','cr','xpOverride'].includes(k)){if(p[k]==null||p[k]==='')delete profile[k];else profile[k]=p[k];}all[key]=profile;c.forjaCombatProfiles=all;}}
    log(b,c,'update',{id:p.id,hp:p.hp,condition:p.condition});
   }else if(op.type==='add'){
    check(!b.remaining,'Round interrupted');const p={...clone(op.participant),order:Math.max(-1,...b.participants.map(p=>p.order))+1};
