@@ -20,7 +20,7 @@ import {createProjection} from './projection-controller.mjs?v=projection-ui-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null;
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
-let markerMenu=null,contextMarkerId=null;
+let markerMenu=null,contextMarkerId=null,markerClickPending=null,markerMovePreview=null,markerClickBlockedUntil=0;
 const viewport=$('mapViewport'),stage=$('stage'),img=$('map');
 const portraitCache=createPortraitCache(id=>readCandidateMedia(db,id));
 const status=s=>$('status').textContent=s;
@@ -109,7 +109,7 @@ $('pointsToggle').onclick=()=>toggleTool('mapLists');$('animationToggle').onclic
 $('ambientToggle').onclick=()=>toggleTool('lightingPanel','ambient');
 for(const b of document.querySelectorAll('[data-light-tab]'))b.onclick=()=>switchLightTab(b.dataset.lightTab);
 for(const b of document.querySelectorAll('[data-author-tab]'))b.onclick=()=>switchAuthorTab(b.dataset.authorTab);
-let projection,playDesk,loadedImageId=null,fogGesture=null,fogFrame=0,lightDraft=null,dragLight=null,dragToken=null,draggingToken=false,lightPlacementPreview=null,lightGesture=null,lightAnimation=0,lightFrame=0;
+let projection,playDesk,loadedImageId=null,fogGesture=null,fogFrame=0,lightDraft=null,dragLight=null,dragToken=null,draggingMapPoint=false,lightPlacementPreview=null,lightGesture=null,lightAnimation=0,lightFrame=0;
 const views=new Map(),viewKey=()=>JSON.stringify([campaign?.id,scene?.id]);
 function button(host,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{if(!busy)fn();};host.append(b);return b;}
 function text(host,value){const p=document.createElement('p');p.textContent=value;host.append(p);}
@@ -164,7 +164,36 @@ function section(title,data,kind='',id='',owner=''){
  else {const description=data.description||data.notes||data.summary;if(description){const p=document.createElement('p');p.textContent=String(description);e.append(p);}}
  return e;
 }
-function cancelPlace(){const previousLight=lightGesture;lightGesture=null;if(previousLight&&viewport.hasPointerCapture(previousLight.pointerId))viewport.releasePointerCapture(previousLight.pointerId);if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}if(placing?.type==='animationPath')$('animationFinish').hidden=true;const previous=fogGesture;fogGesture=null;if(previous&&viewport.hasPointerCapture(previous.pointerId))viewport.releasePointerCapture(previous.pointerId);if(previous)queueFogPaint();placing=null;viewport.dataset.place='false';$('cancelPlace').hidden=true;$('placeHint').textContent='';syncPanelPlacement();drawLightingHandles();drawAnimationRoutes();}
+function clearMarkerClick(){if(markerClickPending){clearTimeout(markerClickPending.timer);markerClickPending=null;}}
+function markerPlaceOperation(m){return m.appearanceId?{type:'place',appearanceId:m.appearanceId}:{type:'place',markerId:m.id};}
+function applyMarkerMovePreview(){
+ if(!markerMovePreview)return;
+ const b=[...$('markers').children].find(x=>x.dataset.markerId===markerMovePreview.id);
+ if(b){b.dataset.movePreview='true';b.style.left=markerMovePreview.position.x*100+'%';b.style.top=markerMovePreview.position.y*100+'%';}
+}
+function clearMarkerMovePreview(){
+ if(!markerMovePreview)return;
+ const p=markerMovePreview;markerMovePreview=null;
+ const b=[...$('markers').children].find(x=>x.dataset.markerId===p.id);
+ if(b){delete b.dataset.movePreview;b.style.left=p.origin.x*100+'%';b.style.top=p.origin.y*100+'%';}
+}
+function startMarkerMove(m){
+ clearMarkerClick();if(busy||placing||stage.hidden||m.token||animationSelecting||battleDesk?.selecting())return;
+ if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>startMarkerMove(m));return;}
+ const current=visible.find(x=>x.id===m.id);if(!current||animationFor(scene,markerAnimationRef(current)))return;
+ closeMarkerMenu();beginPlace(markerPlaceOperation(current),current.name||'Marcador');
+ if(!placing)return;
+ markerMovePreview={id:current.id,origin:{x:current.x,y:current.y},position:{x:current.x,y:current.y}};
+ $('placeHint').textContent='Mueve '+(current.name||'el marcador')+' · clic para colocar · Esc para cancelar';
+ drawMarkers();
+}
+function updateMarkerMovePreview(e){
+ if(!markerMovePreview||busy)return false;
+ const r=img.getBoundingClientRect();
+ if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){markerMovePreview.position=normalPoint(r,e.clientX,e.clientY);applyMarkerMovePreview();}
+ return true;
+}
+function cancelPlace(){clearMarkerMovePreview();const previousLight=lightGesture;lightGesture=null;if(previousLight&&viewport.hasPointerCapture(previousLight.pointerId))viewport.releasePointerCapture(previousLight.pointerId);if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}if(placing?.type==='animationPath')$('animationFinish').hidden=true;const previous=fogGesture;fogGesture=null;if(previous&&viewport.hasPointerCapture(previous.pointerId))viewport.releasePointerCapture(previous.pointerId);if(previous)queueFogPaint();placing=null;viewport.dataset.place='false';$('cancelPlace').hidden=true;$('placeHint').textContent='';syncPanelPlacement();drawLightingHandles();drawAnimationRoutes();}
 function beginPlace(op,label){if(op.type==='lightPoint'&&!label.includes('arrastra'))label+=' · clic para colocar o arrastra para ajustar el radio';playDesk?.pause();if($('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}cancelPlace();if(stage.hidden){status('La escena necesita una imagen de fondo para colocar fichas.');return;}placing=op;viewport.dataset.place='true';syncPanelPlacement();drawLightingHandles();$('cancelPlace').hidden=false;$('placeHint').textContent='Pulsa sobre el mapa: '+label;}
 function openMarkerCard(m){
  if(!m||busy||closingLinkedSheet)return;
@@ -232,23 +261,38 @@ function applyMarkerPortrait(b,m,locked){
 function markerButton(m,positioned){
  const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;b.dataset.projectionVisible=String(!!markerCanProject(m));b.dataset.contextOpen=String(contextMarkerId===m.id);const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
- const destination=markerDestination(m),isAccess=!!m.targetSceneId;
- b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?' · Visible para jugadores':' · Oculto para jugadores')+(isPlayerToken(m.token)?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'');b.setAttribute('aria-label',b.title);
+ const destination=markerDestination(m),isAccess=!!m.targetSceneId,canMovePoint=positioned&&!m.token&&!route;
+ b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?' · Visible para jugadores':' · Oculto para jugadores')+(isPlayerToken(m.token)?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'')+(canMovePoint?' · Doble clic o arrastrar: mover':'');b.setAttribute('aria-label',b.title);
  if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(isPlayerToken(m.token));b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));applyMarkerPortrait(b,m,locked);}
  else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
- let moved=false;if(positioned&&m.token&&!route&&!animationSelecting&&!battleDesk?.selecting()){
+ let moved=false;if(positioned&&!route&&!animationSelecting&&!battleDesk?.selecting()){
   b.style.touchAction='none';b.style.cursor='grab';let drag=null;
-  b.onpointerdown=e=>{if(e.button!==0||busy||placing||draggingToken||activeTool==='linkedSheetPanel')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};draggingToken=true;moved=false;b.setPointerCapture(e.pointerId);};
-  b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId||busy)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!moved)return;moved=true;
-   const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';dragToken={id:m.token.id,position:p};queueFogPaint();projection?.previewToken(dragToken);
+  b.onpointerdown=e=>{if(e.button!==0||e.ctrlKey||e.metaKey||busy||placing||draggingMapPoint||activeTool==='linkedSheetPanel')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};draggingMapPoint=true;moved=false;b.setPointerCapture(e.pointerId);};
+  const dragPosition=(e,g)=>{const r=img.getBoundingClientRect();return m.token?normalPoint(r,e.clientX,e.clientY):{x:Math.max(0,Math.min(1,m.x+(e.clientX-g.x)/r.width)),y:Math.max(0,Math.min(1,m.y+(e.clientY-g.y)/r.height))};};
+  b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId||busy)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!moved)return;moved=true;clearMarkerClick();b.dataset.pointDragging='true';
+   const p=dragPosition(e,drag);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';if(m.token){dragToken={id:m.token.id,position:p};queueFogPaint();projection?.previewToken(dragToken);}
   };
-  b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;draggingToken=false;
-   if(moved){const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);dragToken=null;projection?.previewToken({id:m.token.id,position:p});void operate({type:'token',token:{...m.token,...p}},{tokenDrop:true});}
+  b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const g=drag;drag=null;draggingMapPoint=false;delete b.dataset.pointDragging;
+   if(moved){const p=dragPosition(e,g);if(m.token){dragToken=null;projection?.previewToken({id:m.token.id,position:p});void operate({type:'token',token:{...m.token,...p}},{tokenDrop:true});}else void operate({...markerPlaceOperation(m),position:p});}
   };
-  b.onpointercancel=()=>{drag=null;draggingToken=false;dragToken=null;moved=false;projection?.previewToken(null);queueFogPaint();b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};
+  b.onpointercancel=()=>{drag=null;draggingMapPoint=false;delete b.dataset.pointDragging;moved=false;if(m.token){dragToken=null;projection?.previewToken(null);queueFogPaint();}b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};
   b.onlostpointercapture=()=>{if(drag)b.onpointercancel();};
  }
- b.onclick=e=>{if(moved){moved=false;return;}if(busy||placing)return;if(positioned&&battleDesk?.markerClick(m,e))return;if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}if(positioned&&isAccess){if(destination&&!locked)navigate(destination.id);else select(m);return;}if(positioned&&route&&!developerAtlas&&(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))){if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>toggleAnimatedRoute(route));else toggleAnimatedRoute(route);return;}if(positioned)openMarkerCard(m);else select(m);};b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing)openMarkerMenu(m,e.clientX,e.clientY);};return b;
+ const activate=()=>{if(busy||placing)return;if(positioned&&isAccess){if(destination&&!locked)navigate(destination.id);else select(m);return;}if(positioned&&route&&!developerAtlas&&(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))){if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>toggleAnimatedRoute(route));else toggleAnimatedRoute(route);return;}if(positioned)openMarkerCard(m);else select(m);};
+ b.onclick=e=>{
+  if(moved){moved=false;return;}if(busy||placing||performance.now()<markerClickBlockedUntil)return;if(positioned&&battleDesk?.markerClick(m,e))return;
+  if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}
+  if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}
+  if(canMovePoint&&e.detail>0&&!e.ctrlKey&&!e.metaKey){
+   if(e.detail>=2||markerClickPending?.id===m.id){clearMarkerClick();startMarkerMove(m);return;}
+   clearMarkerClick();const cid=campaign.id,sid=scene.id;
+   markerClickPending={id:m.id,timer:setTimeout(()=>{markerClickPending=null;if(campaign?.id===cid&&scene?.id===sid)activate();},350)};
+   return;
+  }
+  clearMarkerClick();activate();
+ };
+ if(canMovePoint)b.ondblclick=e=>{e.preventDefault();e.stopPropagation();if(!busy&&!placing&&!animationSelecting&&!battleDesk?.selecting()){clearMarkerClick();startMarkerMove(m);}};
+ b.oncontextmenu=e=>{e.preventDefault();clearMarkerClick();if(!busy&&!placing)openMarkerMenu(m,e.clientX,e.clientY);};return b;
 }
 function paintLight(){
  if(!scene||!lighting||stage.hidden)return;
@@ -320,13 +364,13 @@ function queueFogPaint(){if(!fogFrame)fogFrame=requestAnimationFrame(()=>{fogFra
 function drawMarkers(){
  const host=$('markers');host.replaceChildren();$('lightingHandles').replaceChildren();if(stage.hidden)return;
  const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
- const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=all.filter(m=>m.targetSceneId||animationFor(scene,markerAnimationRef(m))),normal=all.filter(m=>!m.targetSceneId&&!animationFor(scene,markerAnimationRef(m)));const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&campaign.forjaCombat?.active)?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
+ const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=all.filter(m=>m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m))),normal=all.filter(m=>!m.targetSceneId&&markerMovePreview?.id!==m.id&&!animationFor(scene,markerAnimationRef(m)));const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&campaign.forjaCombat?.active)?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
  for(const g of groups){
   if(g.items.length===1){host.append(markerButton(g.items[0],true));continue;}
   const b=document.createElement('button');b.type='button';b.className='f-marker a-cluster';b.style.left=g.x*100+'%';b.style.top=g.y*100+'%';b.textContent=String(g.items.length);b.dataset.projectionVisible=g.items.every(markerCanProject)?'true':g.items.some(markerCanProject)?'mixed':'false';b.title=g.items.length+' marcadores cercanos · '+g.items.filter(markerCanProject).length+' visibles';b.setAttribute('aria-label',b.title);
   b.onclick=()=>{if(busy||placing)return;setTool('mapLists');const list=$('cluster-list');list.replaceChildren();text(list,'Marcadores agrupados:');for(const m of g.items)list.append(markerButton(m,false));button(list,'Cerrar grupo',()=>list.replaceChildren());list.scrollIntoView({block:'nearest'});};b.oncontextmenu=e=>{e.preventDefault();b.click();};host.append(b);
  }
- for(const m of tokens)host.append(markerButton({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
+ for(const m of tokens)host.append(markerButton({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));applyMarkerMovePreview();drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
 }
 function centerRatio(){return {x:stage.offsetWidth<=viewport.clientWidth ? .5 :Math.min(1,Math.max(0,(viewport.scrollLeft+viewport.clientWidth/2)/stage.offsetWidth)),y:stage.offsetHeight<=viewport.clientHeight ? .5 :Math.min(1,Math.max(0,(viewport.scrollTop+viewport.clientHeight/2)/stage.offsetHeight))};}
 function resizeMap(preserve=false,center=null){
@@ -379,7 +423,7 @@ function sceneTools(){
  $('discover').textContent=scene.discovered?'Marcar no descubierta':'Descubrir escena';
 }
 async function renderScene(id,keepSelected=null){
- const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);rememberAtlasLocation(campaign,scene);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
+ clearMarkerClick();const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);rememberAtlasLocation(campaign,scene);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  loadAuthor();loadObjects();
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
  if(!scene){$('fogStatus').dataset.revealed='false';$('fogStats').textContent='';$('fogZoneCount').textContent='0';for(const id of ['fogReveal','fogHide','fogRadius','fogOpacity','fogOpacitySave','fogZone','fogAll','fogReset'])$(id).disabled=true; $('bringPartyHere').hidden=true;$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('atlasTokenCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
@@ -475,8 +519,9 @@ function editMobileToken(token=null){
 $('tokenNew').onclick=()=>editMobileToken();
 $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
- if(busy||stage.hidden||e.button!==0||e.target.closest('button')||e.target===viewport)return;
- if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='animationPath'){appendAnimationPoint(position);return;}if(op.type==='objectPoint'){if(op.kind!=='text'&&!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo';syncPanelPlacement();return;}const a=op.a||position,object={id:op.id,kind:op.kind,x1:a.x,y1:a.y,x2:position.x,y2:position.y,text:op.label};if(!validObject(object)){status('Forma demasiado pequeña o inválida');return;}cancelPlace();operate({type:'objects',action:'add',object});return;}if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';syncPanelPlacement();return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'||op.type==='lightResize'){
+ if(busy||stage.hidden||e.button!==0||e.target===viewport)return;
+ const dropOnMarker=!!markerMovePreview&&!!e.target.closest('#markers .f-marker');if(e.target.closest('button')&&!dropOnMarker)return;
+ if(placing){if(e.target!==img&&e.target!==stage&&!dropOnMarker)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(markerMovePreview){e.preventDefault();markerClickBlockedUntil=performance.now()+350;cancelPlace();void operate({...op,position});return;}if(op.type==='animationPath'){appendAnimationPoint(position);return;}if(op.type==='objectPoint'){if(op.kind!=='text'&&!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo';syncPanelPlacement();return;}const a=op.a||position,object={id:op.id,kind:op.kind,x1:a.x,y1:a.y,x2:position.x,y2:position.y,text:op.label};if(!validObject(object)){status('Forma demasiado pequeña o inválida');return;}cancelPlace();operate({type:'objects',action:'add',object});return;}if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';syncPanelPlacement();return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'||op.type==='lightResize'){
   if(lightGesture)return;const origin=op.type==='lightResize'?op.center:position;lightGesture={pointerId:e.pointerId,x:e.clientX,y:e.clientY,origin,light:op.light,resize:op.type==='lightResize',moved:false};viewport.setPointerCapture(e.pointerId);updateLightGesture(e);return;
  }if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';drawLightingHandles();return;}if(Math.hypot(position.x-op.a.x,position.y-op.a.y)<.001){status('Selecciona otro extremo del obstáculo.');return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture(e.pointerId);viewport.dataset.pan='true';
@@ -489,7 +534,7 @@ function updateLightGesture(e){
  lightPlacementPreview={...g.light,tokenId:null,...g.origin,radius};drawLightPlacementGuide();queueFogPaint();
  $('placeHint').textContent='Radio '+(Math.round(radius*1000)/10)+'% · alcance total '+(Math.round(lightReach(lightPlacementPreview)*1000)/10)+'% · suelta para guardar';
 }
-viewport.onpointermove=e=>{if(lightGesture?.pointerId===e.pointerId){updateLightGesture(e);return;}if((placing?.type==='lightPoint'||placing?.type==='lightResize')&&!busy){const rect=img.getBoundingClientRect();if(e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom){const origin=placing.type==='lightResize'?placing.center:normalPoint(rect,e.clientX,e.clientY);lightPlacementPreview={...placing.light,tokenId:null,...origin,...(placing.type==='lightResize'?{radius:radiusFromPointer(rect,origin,e.clientX,e.clientY)}:null)};drawLightPlacementGuide();queueFogPaint();}else if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}return;}if(fogGesture?.pointerId===e.pointerId){extendFog(e);return;}if(pan?.id===e.pointerId){viewport.scrollLeft=pan.left-(e.clientX-pan.x);viewport.scrollTop=pan.top-(e.clientY-pan.y);}};
+viewport.onpointermove=e=>{if(updateMarkerMovePreview(e))return;if(lightGesture?.pointerId===e.pointerId){updateLightGesture(e);return;}if((placing?.type==='lightPoint'||placing?.type==='lightResize')&&!busy){const rect=img.getBoundingClientRect();if(e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom){const origin=placing.type==='lightResize'?placing.center:normalPoint(rect,e.clientX,e.clientY);lightPlacementPreview={...placing.light,tokenId:null,...origin,...(placing.type==='lightResize'?{radius:radiusFromPointer(rect,origin,e.clientX,e.clientY)}:null)};drawLightPlacementGuide();queueFogPaint();}else if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}return;}if(fogGesture?.pointerId===e.pointerId){extendFog(e);return;}if(pan?.id===e.pointerId){viewport.scrollLeft=pan.left-(e.clientX-pan.x);viewport.scrollTop=pan.top-(e.clientY-pan.y);}};
 viewport.addEventListener('pointerleave',()=>{if(!lightGesture&&lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}});
 function endPan(e){if(pan?.id===e.pointerId){pan=null;viewport.dataset.pan='false';rememberView();}}
 viewport.onpointerup=e=>{
@@ -498,7 +543,7 @@ viewport.onpointerup=e=>{
 };
 viewport.onpointercancel=e=>{if(fogGesture?.pointerId===e.pointerId||lightGesture?.pointerId===e.pointerId)cancelPlace();endPan(e);};
 viewport.onlostpointercapture=e=>{if(fogGesture?.pointerId===e.pointerId||lightGesture?.pointerId===e.pointerId)cancelPlace();endPan(e);};
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelPlace();}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){clearMarkerClick();const moving=!!markerMovePreview;cancelPlace();if(moving)drawMarkers();}});
 let lastWidth=0,lastHeight=0;
 new ResizeObserver(()=>{if(viewport.clientWidth===lastWidth&&viewport.clientHeight===lastHeight)return;lastWidth=viewport.clientWidth;lastHeight=viewport.clientHeight;if(!stage.hidden)resizeMap(true);}).observe(viewport);
 window.addEventListener('pagehide',()=>{rememberView();release();portraitCache.clear();});
@@ -901,7 +946,7 @@ const sessionTransact=async(fn,{auto=false}={})=>{
  });
  return ok;
 };
-playDesk=createPlayDesk({showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan:pan||draggingToken}),status,transact:sessionTransact,navigate});
+playDesk=createPlayDesk({showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan:pan||draggingMapPoint}),status,transact:sessionTransact,navigate});
 if(!developerAtlas){
  battleDesk=createBattleDesk({getState:()=>({campaign,scene,busy,visible,tokens}),showTool:setTool,drawMarkers,pause:()=>playDesk.pause(),transact:sessionTransact,navigate,status});
  const top=document.querySelector('.atlas-topline'),hud=$('playHud'),controls=$('playControls'),clock=document.querySelector('.atlas-clock-mini');
