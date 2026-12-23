@@ -8,6 +8,15 @@ export function publicTokens(c,sceneId,allowed,portraits=false){
  const ids=new Set(allowed??(c.forjaAtlas?.tokens||[]).filter(tokenIsPublic).map(t=>t.id));
  return (c.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===sceneId&&tokenIsPublic(t)&&ids.has(t.id)&&validPosition(t)).map(t=>({id:t.id,name:String(t.name).slice(0,100),x:t.x,y:t.y,color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#668e82',...(portraits?{portraitId:projectionPortraitId(c,{token:t})}:{})}));
 }
+// A drag preview changes only the coordinates of an explicitly public token.
+ // No private positions or mutable campaign data are sent to the player window.
+export function projectionTokenPreview(c,sceneId,draft,allowed){
+ if(!draft||!validPosition(draft.position))return c;
+ const tokens=c.forjaAtlas?.tokens||[],token=tokens.find(t=>t.id===draft.id&&t.sceneId===sceneId);
+ if(!token||!tokenIsPublic(token)||(Array.isArray(allowed)&&!allowed.includes(token.id)))return c;
+ const {x,y}=draft.position;if(token.x===x&&token.y===y)return c;
+ return {...c,forjaAtlas:{...c.forjaAtlas,tokens:tokens.map(t=>t===token?{...t,x,y}:t)}};
+}
 export function publicHeader(c,showTime){
  if(!showTime)return '';
  const d=clockDate(clockForCampaign(c));return 'Día '+d.day+' · '+String(d.hour).padStart(2,'0')+':'+String(d.minute).padStart(2,'0');
