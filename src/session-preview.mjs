@@ -5,10 +5,10 @@ import {markerRequirements,markerCards,positionedMarkers,chooseScene} from './se
 import {campaignDocument} from './entity-service.mjs';
 import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs';
-import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment} from './atlas-model.mjs';
+import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment,isFollowingPlayer} from './atlas-model.mjs?v=party-travel-1';
 import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
 import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData,canReparentScene} from './atlas-authoring.mjs';
-import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs';
+import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs?v=party-travel-1';
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
@@ -136,6 +136,8 @@ function openMarkerCard(m){
   if(linkedMarkerId===m.id)return;
   closeLinkedSheet(()=>openMarkerCard(m));return;
  }
+ const player=m.token?.playerId&&(campaign.players||[]).find(p=>p.id===m.token.playerId);
+ if(player){selected=m.id;openLinkedSheet(fichaUrl('players',player.id),player.characterName||player.name||m.name);return;}
  const cards=markerCards(campaign,m),kinds={'Ficha interna':'markerSheets','Personaje':'characters','Criatura':'creatures','Organización':'organisations','Cuaderno':'entries','Misión':'missions'};
  // Respect the designated main sheet; when there are several without a main
  // sheet, use the marker's own editor rather than opening a list of links.
@@ -159,7 +161,7 @@ function select(m){
   if(target)button(actions,'Abrir '+(target.name||'escena')+' (DM)',()=>navigate(target.id));
  }
  if(m.appearanceId)button(actions,'Colocar aparición',()=>beginPlace({type:'place',appearanceId:m.appearanceId},m.name));
- else if(m.token){button(actions,'Mover ficha',()=>beginPlace({type:'token',token:m.token},m.name));button(actions,'Iluminación de la ficha',()=>tokenLightMenu(m.token));button(actions,'Retirar ficha móvil',()=>{if(confirm('Retirar únicamente esta ficha móvil?'))operate({type:'removeToken',id:m.token.id});});}
+ else if(m.token){if(m.token.tokenType==='player'){const player=(campaign.players||[]).find(p=>p.id===m.token.playerId);text(actions,isFollowingPlayer(m.token)?'Jugador · acompaña al grupo':'Jugador · permanece en esta escena');if(player)sheetLink(actions,'Abrir ficha de '+(player.characterName||player.name),'players',player.id);}button(actions,'Editar ficha móvil',()=>editMobileToken(m.token));button(actions,'Mover ficha',()=>beginPlace({type:'token',token:m.token},m.name));button(actions,'Iluminación de la ficha',()=>tokenLightMenu(m.token));button(actions,'Retirar ficha móvil',()=>{if(confirm('Retirar únicamente esta ficha móvil?'))operate({type:'removeToken',id:m.token.id});});}
  else{
   button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
   button(actions,markerIsPublic(m)?'Ocultar a jugadores':'Mostrar a jugadores',()=>changeMarkerVisibility(m));
@@ -189,8 +191,8 @@ function markerButton(m,positioned){
  const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
  const destination=markerDestination(m),isAccess=!!m.targetSceneId;
- b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(positioned?(m.token?' · Clic derecho: iluminación':' · Clic derecho: opciones'):'');b.setAttribute('aria-label',b.title);
- if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));}
+ b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(m.token?.tokenType==='player'?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'');b.setAttribute('aria-label',b.title);
+ if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(m.token.tokenType==='player');b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));}
  else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
  let moved=false;if(positioned&&m.token&&!route&&!animationSelecting&&!battleDesk?.selecting()){b.style.touchAction='none';b.style.cursor='grab';let drag=null;b.onpointerdown=e=>{if(e.button!==0||busy||placing)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;b.setPointerCapture(e.pointerId);};b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!moved)return;moved=true;const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';dragToken={id:m.token.id,position:p};queueFogPaint();};b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;if(moved){const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);dragToken=null;operate({type:'token',token:{...m.token,...p}});}};b.onpointercancel=()=>{drag=null;dragToken=null;moved=false;queueFogPaint();b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};b.onlostpointercapture=()=>{if(drag)b.onpointercancel();};b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing)tokenLightMenu(m.token);};}
  b.onclick=e=>{if(moved){moved=false;return;}if(busy||placing)return;if(positioned&&battleDesk?.markerClick(m,e))return;if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}if(positioned&&isAccess){if(destination&&!locked)navigate(destination.id);else select(m);return;}if(positioned&&route&&!developerAtlas&&(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))){if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>toggleAnimatedRoute(route));else toggleAnimatedRoute(route);return;}if(positioned)openMarkerCard(m);else select(m);};if(positioned)b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing){if(m.token)tokenLightMenu(m.token);else select(m);}};return b;
@@ -252,7 +254,15 @@ function resizeMap(preserve=false,center=null){
  viewport.scrollLeft=p.x*stage.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=p.y*stage.offsetHeight-viewport.clientHeight/2;drawMarkers();
 }
 function rememberView(){if(scene&&!stage.hidden)views.set(viewKey(),{zoom,center:centerRatio()});}
-function navigate(id){if(busy||!campaign)return;if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>navigate(id));return;}if(id!==scene?.id&&playDesk&&!playDesk.canLeave()){$('scene').value=scene?.id||'';return;}playDesk?.pause();rememberView();locked(()=>renderScene(id));}
+async function navigate(id){
+ if(busy||!campaign)return;if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>navigate(id));return;}
+ if(!campaign.atlas?.scenes?.some(s=>s.id===id))return;if(id!==scene?.id&&playDesk&&!playDesk.canLeave()){$('scene').value=scene?.id||'';return;}
+ playDesk?.pause();rememberView();const from=scene?.id;
+ const party=!developerAtlas&&id!==from?(campaign.forjaAtlas?.tokens||[]).filter(isFollowingPlayer):[],moving=party.filter(t=>t.sceneId!==id);
+ if(!party.length){locked(()=>renderScene(id));return;}
+ const campaignId=campaign.id,ok=await locked(async()=>{await saveAtlas(db,campaignId,snapshot.revision,{type:'travelParty',sceneId:id,fromSceneId:from});await load(campaignId,id);status((moving.length?moving.length+' '+(moving.length===1?'ficha de jugador trasladada':'fichas de jugadores trasladadas'):'Grupo en la escena')+' · '+(scene?.name||'Escena'));});
+ if(!ok)$('scene').value=from||'';
+}
 function sceneTools(){
  $('atlasSceneTitle').textContent=scene.name||'Atlas';drawSceneTree();
  const path=scenePath(campaign,scene.id),host=$('breadcrumbs');host.replaceChildren();
@@ -271,7 +281,7 @@ async function renderScene(id,keepSelected=null){
  try{if(agendaState)dynamic=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).map(m=>({...m,name:agendaState.registry.get(entityKey(m.appearanceRef))?.label||'Aparición'}));}catch(e){status('Apariciones no disponibles: '+e.message);}
  const ids=new Set((scene.markers||[]).map(m=>m.id));dynamic=dynamic.filter(m=>!ids.has(m.id));
  const all=[...(scene.markers||[]),...dynamic];visible=positionedMarkers({...scene,markers:[...(scene.markers||[]),...dynamic.filter(m=>m.appearanceActive)]});
- tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:'Ficha móvil',visibility:'dm',token:t}));
+ tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:t.tokenType==='player'?'Jugador':'Ficha móvil',visibility:'dm',token:t}));
  layerGroups(all);for(const m of tokens)$('token-list').append(markerButton(m,false));
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){if(previousTool==='sheet'){select(m);$('cards').hidden=!cardsOpen;}else selected=m.id;}}
  playDesk?.render();battleDesk?.render();
@@ -332,7 +342,28 @@ $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await docume
 function changeZoom(next){if(busy||stage.hidden)return;const center=centerRatio();zoom=Math.max(.5,Math.min(4,next));resizeMap(false,center);}
 $('zoomIn').onclick=()=>changeZoom(zoom+.25);$('zoomOut').onclick=()=>changeZoom(zoom-.25);$('fit').onclick=()=>{zoom=1;resizeMap();};
 $('groupMarkers').onchange=()=>{if(!busy){$('cluster-list').replaceChildren();drawMarkers();}};
-$('tokenNew').onclick=()=>{if(!scene||busy)return;lightDialog('Nueva ficha móvil',[{key:'name',label:'Nombre',maxlength:100,value:''},{key:'color',label:'Color',type:'color',value:'#668e82'}],({name,color})=>beginPlace({type:'token',token:{id:crypto.randomUUID(),name:name.trim(),sceneId:scene.id,color}},name.trim()));};
+function editMobileToken(token=null){
+ if(!scene||busy)return;
+ const d=document.createElement('dialog');d.className='f-panel atlas-edit-dialog party-token-dialog';d.setAttribute('aria-label',token?'Editar ficha móvil':'Nueva ficha móvil');
+ const form=document.createElement('form'),h=document.createElement('h2');h.textContent=token?'Editar ficha móvil':'Nueva ficha móvil';form.append(h);
+ const addField=(label,input)=>{const l=document.createElement('label');l.textContent=label;l.append(input);form.append(l);return l;};
+ const kind=document.createElement('select');kind.add(new Option('Ficha móvil normal','normal'));kind.add(new Option('Jugador sin ficha vinculada','player'));
+ const used=new Set((campaign.forjaAtlas?.tokens||[]).filter(t=>t.id!==token?.id&&t.playerId).map(t=>t.playerId));
+ const players=campaign.players||[];for(const p of players){const opt=new Option((p.characterName||p.name||'Jugador')+(used.has(p.id)?' · ya tiene ficha móvil':''),'linked:'+p.id);opt.disabled=used.has(p.id);kind.add(opt);}
+ if(token?.playerId&&!players.some(p=>p.id===token.playerId))kind.add(new Option('Jugador vinculado no disponible','linked:'+token.playerId));
+ kind.value=token?.playerId?'linked:'+token.playerId:token?.tokenType==='player'?'player':'normal';addField('Representa a',kind);
+ const name=document.createElement('input');name.required=true;name.maxLength=100;name.value=token?.name||'';name.placeholder='Nombre del marcador';addField('Nombre en el mapa',name);
+ const color=document.createElement('input');color.type='color';color.value=token?.color||'#668e82';addField('Color',color);
+ const follow=document.createElement('input');follow.type='checkbox';follow.checked=token?isFollowingPlayer(token):false;const followLabel=addField('Acompañar al grupo al cambiar de escena',follow);followLabel.className='party-follow-label';
+ const help=document.createElement('p');help.className='muted party-follow-hint';form.append(help);
+ function selectedPlayer(){return kind.value.startsWith('linked:')?players.find(p=>p.id===kind.value.slice(7)):null;}
+ function sync(changed=false){const player=kind.value!=='normal',p=selectedPlayer();followLabel.hidden=!player;if(!player)follow.checked=false;else if(changed)follow.checked=true;if(changed&&p){name.value=(p.characterName||p.name||'Jugador').slice(0,100);}help.textContent=player?(follow.checked?'En modo partida, esta ficha aparecerá en cada escena a la que viajes. Sus luces móviles viajarán con ella.':'Esta ficha se queda en su escena hasta que la muevas o actives el seguimiento.'):'Las fichas móviles normales permanecen en la escena donde las colocas.';}
+ kind.onchange=()=>sync(true);follow.onchange=()=>sync();sync();
+ const actions=document.createElement('div');actions.className='f-row';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>d.close();const save=document.createElement('button');save.type='submit';save.className='f-primary';save.textContent=token?'Guardar ficha móvil':'Colocar en mapa';actions.append(cancel,save);const error=document.createElement('p');error.setAttribute('role','alert');form.append(actions,error);
+ form.onsubmit=e=>{e.preventDefault();const p=selectedPlayer(),player=kind.value!=='normal';if(kind.value.startsWith('linked:')&&(!p||used.has(p.id))){error.textContent='Selecciona una ficha de jugador disponible.';return;}if(!name.value.trim()){error.textContent='Introduce el nombre del marcador.';return;}if(player&&follow.checked&&token&&animationFor(scene,{kind:'token',id:token.id})){error.textContent='Quita el recorrido de animación antes de activar el seguimiento entre escenas.';return;}const next={...(token||{id:crypto.randomUUID(),sceneId:scene.id}),name:name.value.trim(),color:color.value,tokenType:player?'player':'normal',playerId:p?.id||null,followScenes:player&&follow.checked};d.close();if(token)operate({type:'token',token:next});else beginPlace({type:'token',token:next},next.name);};
+ d.append(form);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+}
+$('tokenNew').onclick=()=>editMobileToken();
 $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
  if(busy||stage.hidden||e.button!==0||e.target.closest('button')||e.target===viewport)return;
@@ -505,6 +536,7 @@ function buildAnimationDrafts(){
  renderAnimationPanel();drawAnimationRoutes();
 }
 function chooseAnimationTarget(t,multi){
+ if(t.kind==='token'&&isFollowingPlayer((campaign.forjaAtlas?.tokens||[]).find(x=>x.id===t.id))){status('Desactiva el seguimiento entre escenas de este jugador para asignarle un recorrido.');return;}
  if(!animationTarget(campaign,scene,t)){status('Selecciona un marcador colocado, una ficha móvil o una luz fija. Las apariciones de agenda tienen su propio horario.');return;}
  captureAnimationForm();const key=animationKey(t);if(!multi){animationSelection.clear();animationSelection.set(key,t);}else if(animationSelection.has(key))animationSelection.delete(key);else if(animationSelection.size<50)animationSelection.set(key,t);
  buildAnimationDrafts();drawMarkers();
@@ -627,7 +659,7 @@ function editLight(old=null,token=null,mode='any'){
  {key:'flickerLevel',label:'Parpadeo',options:Object.entries(FLICKER_LEVELS).map(([key,v])=>[key,v.label]),value:flickerLevel(old)}
  ],v=>{const light={...old,id:old?.id||crypto.randomUUID(),name:v.name.trim(),radius:v.radius/100,falloff:v.falloff/100,intensity:v.intensity/100,color:v.color,when:v.when,enabled:old?.enabled??true,flicker:v.flickerLevel!=='off',flickerLevel:v.flickerLevel,tokenId:v.tokenId||null,x:old?.x??token?.x??.5,y:old?.y??token?.y??.5};if(!light.name)return;if(light.tokenId||old&&!old.tokenId){changeLighting(d=>{d.enabled=true;d.lights=d.lights.filter(l=>l.id!==light.id);d.lights.push(light);});}else beginPlace({type:'lightPoint',light},light.name);},{preview:true,saveLabel:old?'Guardar luz':mode==='fixed'?'Colocar en mapa':'Continuar'});
 }
-function tokenLightMenu(token){const list=lighting?.lights.filter(l=>l.tokenId===token.id)||[];const d=document.createElement('dialog');d.className='f-panel atlas-edit-dialog';const h=document.createElement('h2');h.textContent='Iluminación · '+token.name;d.append(h);for(const l of list){const row=document.createElement('div');text(row,l.name);button(row,l.enabled?'Apagar':'Encender',()=>{d.close();changeLighting(doc=>{doc.lights.find(x=>x.id===l.id).enabled=!l.enabled;});});button(row,'Editar',()=>{d.close();editLight(l,token);});d.append(row);}button(d,'Añadir luz móvil',()=>{d.close();editLight(null,token);});button(d,'Cerrar',()=>d.close());document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();}
+function tokenLightMenu(token){const list=lighting?.lights.filter(l=>l.tokenId===token.id)||[];const d=document.createElement('dialog');d.className='f-panel atlas-edit-dialog';const h=document.createElement('h2');h.textContent=token.name;d.append(h);const player=(campaign.players||[]).find(p=>p.id===token.playerId);if(player)button(d,'Abrir ficha del jugador',()=>{d.close();selected='token:'+token.id;openLinkedSheet(fichaUrl('players',player.id),player.characterName||player.name);});button(d,'Editar ficha móvil',()=>{d.close();editMobileToken(token);});if(token.tokenType==='player')text(d,isFollowingPlayer(token)?'Jugador · sigue al grupo':'Jugador · se queda en la escena');const lh=document.createElement('h3');lh.textContent='Iluminación';d.append(lh);for(const l of list){const row=document.createElement('div');text(row,l.name);button(row,l.enabled?'Apagar':'Encender',()=>{d.close();changeLighting(doc=>{doc.lights.find(x=>x.id===l.id).enabled=!l.enabled;});});button(row,'Editar',()=>{d.close();editLight(l,token);});d.append(row);}button(d,'Añadir luz móvil',()=>{d.close();editLight(null,token);});button(d,'Cerrar',()=>d.close());document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();}
 $('lightingToggle').onclick=()=>toggleTool('lightingPanel','lights');
 
 for(const b of document.querySelectorAll('[data-dark-reference]'))b.onclick=()=>{if(!lighting||busy)return;$(b.dataset.darkReference).value=String(Math.round(REFERENCE_DARKNESS*100));$('lightEnabled').checked=true;commitAmbient();};
