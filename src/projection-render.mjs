@@ -1,8 +1,8 @@
 import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
-import {lightingFor} from './lighting.mjs?v=light7';
+import {lightingFor,ambient} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {publicTokens,publicMarkers,visiblePixel,redactPixels,projectionTokenPreview} from './projection-model.mjs?v=live-drag-1';
+import {publicTokens,publicMarkers,visiblePixel,markerVisiblePixel,redactPixels,projectionTokenPreview} from './projection-model.mjs?v=light-visibility-1';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=null,dragPreview=null){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
@@ -23,7 +23,8 @@ export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=
  // Only resolve portraits after applying both publication requirements and the
  // light/fog masks. The popup receives the flattened, re-redacted bitmap only.
  const coords=m=>{const x=Math.min(w-1,Math.round(m.x*w)),y=Math.min(h-1,Math.round(m.y*h));return {x,y,i:(y*w+x)*4};};
- const revealed=m=>{const {i}=coords(m);return visiblePixel(l[i+3],f[i+3]);};
+ const {darkness}=ambient(c,lighting);
+ const revealed=m=>{const {i}=coords(m);return markerVisiblePixel(m,l[i+3],f[i+3],darkness);};
  const markers=settings.markers===false?[]:publicMarkers(c,scene,settings.portraits===true).filter(revealed),tokens=settings.markers===false?[]:publicTokens(c,scene.id,settings.tokens,settings.portraits===true).filter(revealed);
  const portraits=new Map();if(settings.portraits===true&&loadPortrait){const ids=new Set([...markers,...tokens].map(m=>m.portraitId).filter(Boolean));await Promise.all([...ids].map(async id=>{try{const p=await loadPortrait(id);if(p?.canvas)portraits.set(id,p.canvas);}catch{}}));}
  function drawPortrait(marker,x,y,radius,stroke){const picture=portraits.get(marker.portraitId);if(!picture)return false;ctx.save();ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.clip();ctx.drawImage(picture,x-radius,y-radius,radius*2,radius*2);ctx.restore();ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.strokeStyle=stroke;ctx.lineWidth=Math.max(1.5,radius*.1);ctx.stroke();return true;}
