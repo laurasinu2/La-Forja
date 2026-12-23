@@ -5,10 +5,10 @@ import {markerRequirements,markerCards,positionedMarkers,chooseScene} from './se
 import {campaignDocument} from './entity-service.mjs';
 import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs?v=marker-visibility-1';
-import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment,isFollowingPlayer,tokenIsPublic} from './atlas-model.mjs?v=marker-visibility-1';
+import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment,isPlayerToken,isFollowingPlayer,tokenIsPublic} from './atlas-model.mjs?v=party-follow-2';
 import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
 import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData,canReparentScene} from './atlas-authoring.mjs';
-import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs?v=marker-visibility-1';
+import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs?v=party-follow-2';
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
@@ -168,7 +168,7 @@ function select(m){
   if(target)button(actions,'Abrir '+(target.name||'escena')+' (DM)',()=>navigate(target.id));
  }
  if(m.appearanceId)button(actions,'Colocar aparición',()=>beginPlace({type:'place',appearanceId:m.appearanceId},m.name));
- else if(m.token){if(m.token.tokenType==='player'){const player=(campaign.players||[]).find(p=>p.id===m.token.playerId);text(actions,isFollowingPlayer(m.token)?'Jugador · acompaña al grupo':'Jugador · permanece en esta escena');if(player)sheetLink(actions,'Abrir ficha de '+(player.characterName||player.name),'players',player.id);}button(actions,'Editar ficha móvil',()=>editMobileToken(m.token));button(actions,'Mover ficha',()=>beginPlace({type:'token',token:m.token},m.name));button(actions,'Iluminación de la ficha',()=>tokenLightMenu(m.token));button(actions,'Retirar ficha móvil',()=>{if(confirm('Retirar únicamente esta ficha móvil?'))operate({type:'removeToken',id:m.token.id});});}
+ else if(m.token){if(isPlayerToken(m.token)){const player=(campaign.players||[]).find(p=>p.id===m.token.playerId);text(actions,isFollowingPlayer(m.token)?'Jugador · acompaña al grupo':'Jugador · permanece en esta escena');if(player)sheetLink(actions,'Abrir ficha de '+(player.characterName||player.name),'players',player.id);}button(actions,'Editar ficha móvil',()=>editMobileToken(m.token));button(actions,'Mover ficha',()=>beginPlace({type:'token',token:m.token},m.name));button(actions,'Iluminación de la ficha',()=>tokenLightMenu(m.token));button(actions,'Retirar ficha móvil',()=>{if(confirm('Retirar únicamente esta ficha móvil?'))operate({type:'removeToken',id:m.token.id});});}
  else{
   button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
   button(actions,markerIsPublic(m)?'Ocultar a jugadores':'Mostrar a jugadores',()=>changeMarkerVisibility(m));
@@ -198,8 +198,8 @@ function markerButton(m,positioned){
  const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;b.dataset.projectionVisible=String(!!markerCanProject(m));b.dataset.contextOpen=String(contextMarkerId===m.id);const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
  const destination=markerDestination(m),isAccess=!!m.targetSceneId;
- b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?' · Visible para jugadores':' · Oculto para jugadores')+(m.token?.tokenType==='player'?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'');b.setAttribute('aria-label',b.title);
- if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(m.token.tokenType==='player');b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));}
+ b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?' · Visible para jugadores':' · Oculto para jugadores')+(isPlayerToken(m.token)?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'');b.setAttribute('aria-label',b.title);
+ if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(isPlayerToken(m.token));b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));}
  else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
  let moved=false;if(positioned&&m.token&&!route&&!animationSelecting&&!battleDesk?.selecting()){b.style.touchAction='none';b.style.cursor='grab';let drag=null;b.onpointerdown=e=>{if(e.button!==0||busy||placing)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;b.setPointerCapture(e.pointerId);};b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5&&!moved)return;moved=true;const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';dragToken={id:m.token.id,position:p};queueFogPaint();};b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;drag=null;if(moved){const p=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);dragToken=null;operate({type:'token',token:{...m.token,...p}});}};b.onpointercancel=()=>{drag=null;dragToken=null;moved=false;queueFogPaint();b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};b.onlostpointercapture=()=>{if(drag)b.onpointercancel();};}
  b.onclick=e=>{if(moved){moved=false;return;}if(busy||placing)return;if(positioned&&battleDesk?.markerClick(m,e))return;if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}if(positioned&&isAccess){if(destination&&!locked)navigate(destination.id);else select(m);return;}if(positioned&&route&&!developerAtlas&&(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))){if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>toggleAnimatedRoute(route));else toggleAnimatedRoute(route);return;}if(positioned)openMarkerCard(m);else select(m);};b.oncontextmenu=e=>{e.preventDefault();if(!busy&&!placing)openMarkerMenu(m,e.clientX,e.clientY);};return b;
@@ -261,8 +261,8 @@ function resizeMap(preserve=false,center=null){
  viewport.scrollLeft=p.x*stage.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=p.y*stage.offsetHeight-viewport.clientHeight/2;drawMarkers();
 }
 function rememberView(){if(scene&&!stage.hidden)views.set(viewKey(),{zoom,center:centerRatio()});}
-// The game location is canonical in the campaign. Developer browsing has its
-// own remembered location so preparing a map never relocates the party.
+// A following player travels with the active Atlas in either DM mode.
+// Without a following player, standalone developer browsing stays independent.
 function developerSceneKey(campaignId){return 'forja.atlas.developerScene:'+campaignId;}
 function rememberedDeveloperScene(campaignId){try{return localStorage.getItem(developerSceneKey(campaignId));}catch{return null;}}
 function rememberAtlasLocation(c, current){
@@ -272,7 +272,8 @@ function rememberAtlasLocation(c, current){
 }
 function sceneForOpen(c,requested,restore=false){
  const exists=id=>!!id&&(c.atlas?.scenes||[]).some(s=>s.id===id);
- const remembered=developerAtlas?rememberedDeveloperScene(c.id):c.atlas?.currentSceneId;
+ const hasFollowingPlayers=(c.forjaAtlas?.tokens||[]).some(isFollowingPlayer);
+ const remembered=developerAtlas&&!hasFollowingPlayers?rememberedDeveloperScene(c.id):c.atlas?.currentSceneId;
  // A reload resumes the saved scene, even for an old address that points
  // somewhere else. Explicit links on a fresh navigation still work.
  const preferred=restore&&exists(remembered)?remembered:exists(requested)?requested:exists(remembered)?remembered:null;
@@ -282,8 +283,8 @@ async function navigate(id){
  if(busy||!campaign)return;if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>navigate(id));return;}
  if(!campaign.atlas?.scenes?.some(s=>s.id===id))return;if(id!==scene?.id&&playDesk&&!playDesk.canLeave()){$('scene').value=scene?.id||'';return;}
  playDesk?.pause();rememberView();const from=scene?.id;
- if(developerAtlas){await locked(()=>renderScene(id));return;}
- const moving=(campaign.forjaAtlas?.tokens||[]).filter(t=>isFollowingPlayer(t)&&t.sceneId!==id);
+ const followers=(campaign.forjaAtlas?.tokens||[]).filter(isFollowingPlayer),moving=followers.filter(t=>t.sceneId!==id);
+ if(developerAtlas&&!followers.length){await locked(()=>renderScene(id));return;}
  if(!moving.length&&campaign.atlas.currentSceneId===id){if(id!==from)await locked(()=>renderScene(id));else rememberAtlasLocation(campaign,scene);return;}
  const campaignId=campaign.id,ok=await locked(async()=>{
   const op=moving.length?{type:'travelParty',sceneId:id,fromSceneId:from}:{type:'navigate',sceneId:id};
@@ -293,6 +294,7 @@ async function navigate(id){
  if(!ok)$('scene').value=from||'';
 }
 function sceneTools(){
+ const missing=(campaign.forjaAtlas?.tokens||[]).filter(t=>isFollowingPlayer(t)&&t.sceneId!==scene.id);const bring=$('bringPartyHere');bring.hidden=!missing.length;bring.textContent=missing.length===1?'↪ Traer jugador':'↪ Traer grupo';bring.title=missing.map(t=>t.name).join(', ');
  $('atlasSceneTitle').textContent=scene.name||'Atlas';drawSceneTree();
  const path=scenePath(campaign,scene.id),host=$('breadcrumbs');host.replaceChildren();
  for(const s of path){button(host,s.name||s.id,()=>navigate(s.id));}
@@ -303,14 +305,14 @@ async function renderScene(id,keepSelected=null){
  const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);rememberAtlasLocation(campaign,scene);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  loadAuthor();loadObjects();
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
- if(!scene){$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
+ if(!scene){$('bringPartyHere').hidden=true;$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
  $('scene').value=scene.id;sceneTools();loadLighting();loadFog();renderAnimationPanel();$('map-empty').textContent='Cargando mapa…';
  const view=views.get(viewKey());zoom=view?.zoom||1;
  let dynamic=[];
  try{if(agendaState)dynamic=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).map(m=>({...m,name:agendaState.registry.get(entityKey(m.appearanceRef))?.label||'Aparición'}));}catch(e){status('Apariciones no disponibles: '+e.message);}
  const ids=new Set((scene.markers||[]).map(m=>m.id));dynamic=dynamic.filter(m=>!ids.has(m.id));
  const all=[...(scene.markers||[]),...dynamic];visible=positionedMarkers({...scene,markers:[...(scene.markers||[]),...dynamic.filter(m=>m.appearanceActive)]});
- tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:t.tokenType==='player'?'Jugador':'Ficha móvil',visibility:t.visibility||'dm',token:t}));
+ tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:isPlayerToken(t)?'Jugador':'Ficha móvil',visibility:t.visibility||'dm',token:t}));
  layerGroups(all);for(const m of tokens)$('token-list').append(markerButton(m,false));
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){if(previousTool==='sheet'){select(m);$('cards').hidden=!cardsOpen;}else selected=m.id;}}
  playDesk?.render();battleDesk?.render();
@@ -360,6 +362,7 @@ async function operate(op){
 $('campaign').onchange=()=>{if(activeTool==='linkedSheetPanel'){const id=$('campaign').value;$('campaign').value=campaign.id;closeLinkedSheet(()=>{ $('campaign').value=id;$('campaign').onchange();});return;}if(playDesk&&!playDesk.canLeave()){$('campaign').value=campaign.id;return;}playDesk?.pause();rememberView();locked(()=>selectCampaign($('campaign').value));};
 $('scene').onchange=()=>navigate($('scene').value);
 $('parent').onclick=()=>{if(scene?.parentSceneId)navigate(scene.parentSceneId);};
+$('bringPartyHere').onclick=()=>{if(scene)navigate(scene.id);};
 $('rememberScene').hidden=!developerAtlas;$('rememberScene').textContent='Establecer escena inicial de partida';$('rememberScene').onclick=()=>operate({type:'navigate'});
 $('discover').onclick=()=>{if(scene&&confirm(scene.discovered?'Marcar esta escena como no descubierta?':'Marcar esta escena como descubierta?'))operate({type:'discover',value:!scene.discovered});};
 $('unlockScene').onclick=()=>{if(scene&&confirm('Ignorar el requisito propio de esta escena? Los ancestros mantienen sus requisitos.'))operate({type:'unlock',value:true});};
@@ -380,13 +383,13 @@ function editMobileToken(token=null){
  const used=new Set((campaign.forjaAtlas?.tokens||[]).filter(t=>t.id!==token?.id&&t.playerId).map(t=>t.playerId));
  const players=campaign.players||[];for(const p of players){const opt=new Option((p.characterName||p.name||'Jugador')+(used.has(p.id)?' · ya tiene ficha móvil':''),'linked:'+p.id);opt.disabled=used.has(p.id);kind.add(opt);}
  if(token?.playerId&&!players.some(p=>p.id===token.playerId))kind.add(new Option('Jugador vinculado no disponible','linked:'+token.playerId));
- kind.value=token?.playerId?'linked:'+token.playerId:token?.tokenType==='player'?'player':'normal';addField('Representa a',kind);
+ kind.value=token?.playerId?'linked:'+token.playerId:isPlayerToken(token)?'player':'normal';addField('Representa a',kind);
  const name=document.createElement('input');name.required=true;name.maxLength=100;name.value=token?.name||'';name.placeholder='Nombre del marcador';addField('Nombre en el mapa',name);
  const color=document.createElement('input');color.type='color';color.value=token?.color||'#668e82';addField('Color',color);
  const follow=document.createElement('input');follow.type='checkbox';follow.checked=token?isFollowingPlayer(token):false;const followLabel=addField('Acompañar al grupo al cambiar de escena',follow);followLabel.className='party-follow-label';
  const help=document.createElement('p');help.className='muted party-follow-hint';form.append(help);
  function selectedPlayer(){return kind.value.startsWith('linked:')?players.find(p=>p.id===kind.value.slice(7)):null;}
- function sync(changed=false){const player=kind.value!=='normal',p=selectedPlayer();followLabel.hidden=!player;if(!player)follow.checked=false;else if(changed)follow.checked=true;if(changed&&p){name.value=(p.characterName||p.name||'Jugador').slice(0,100);}help.textContent=player?(follow.checked?'En modo partida, esta ficha aparecerá en cada escena a la que viajes. Sus luces móviles viajarán con ella.':'Esta ficha se queda en su escena hasta que la muevas o actives el seguimiento.'):'Las fichas móviles normales permanecen en la escena donde las colocas.';}
+ function sync(changed=false){const player=kind.value!=='normal',p=selectedPlayer();followLabel.hidden=!player;if(!player)follow.checked=false;else if(changed)follow.checked=true;if(changed&&p){name.value=(p.characterName||p.name||'Jugador').slice(0,100);}help.textContent=player?(follow.checked?'Esta ficha acompañará al DM al cambiar de escena, tanto en partida como en desarrollador. Sus luces móviles viajarán con ella.':'Esta ficha se queda en su escena hasta que la muevas o actives el seguimiento.'):'Las fichas móviles normales permanecen en la escena donde las colocas.';}
  kind.onchange=()=>sync(true);follow.onchange=()=>sync();sync();
  const actions=document.createElement('div');actions.className='f-row';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>d.close();const save=document.createElement('button');save.type='submit';save.className='f-primary';save.textContent=token?'Guardar ficha móvil':'Colocar en mapa';actions.append(cancel,save);const error=document.createElement('p');error.setAttribute('role','alert');form.append(actions,error);
  form.onsubmit=e=>{e.preventDefault();const p=selectedPlayer(),player=kind.value!=='normal';if(kind.value.startsWith('linked:')&&(!p||used.has(p.id))){error.textContent='Selecciona una ficha de jugador disponible.';return;}if(!name.value.trim()){error.textContent='Introduce el nombre del marcador.';return;}if(player&&follow.checked&&token&&animationFor(scene,{kind:'token',id:token.id})){error.textContent='Quita el recorrido de animación antes de activar el seguimiento entre escenas.';return;}const next={...(token||{id:crypto.randomUUID(),sceneId:scene.id}),name:name.value.trim(),color:color.value,tokenType:player?'player':'normal',playerId:p?.id||null,followScenes:player&&follow.checked};d.close();if(token)operate({type:'token',token:next});else beginPlace({type:'token',token:next},next.name);};
@@ -696,7 +699,7 @@ function openMarkerMenu(m,x=null,y=null){
  x??=window.innerWidth/2;y??=window.innerHeight/2;
  const menu=document.createElement('div');markerMenu=menu;menu.className='atlas-marker-menu';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','Opciones de '+(m.name||'marcador'));menu.tabIndex=-1;
  const el=(tag,label,cls)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;if(cls)n.className=cls;return n;};
- const header=el('header',null,'marker-menu-header'),icon=el('span',m.icon||'●','marker-menu-icon'),identity=el('div',null,'marker-menu-identity'),name=el('strong',m.name||m.alias||'Marcador'),kind=el('small',m.token?(m.token.tokenType==='player'?'Jugador':'Ficha móvil'):m.targetSceneId?'Acceso a escena':m.appearanceId?'Aparición':'Marcador');
+ const header=el('header',null,'marker-menu-header'),icon=el('span',m.icon||'●','marker-menu-icon'),identity=el('div',null,'marker-menu-identity'),name=el('strong',m.name||m.alias||'Marcador'),kind=el('small',m.token?(isPlayerToken(m.token)?'Jugador':'Ficha móvil'):m.targetSceneId?'Acceso a escena':m.appearanceId?'Aparición':'Marcador');
  if(m.token)icon.style.background=m.token.color;identity.append(name,kind);const close=el('button','×','marker-menu-close');close.type='button';close.setAttribute('aria-label','Cerrar opciones');close.onclick=closeMarkerMenu;header.append(icon,identity,close);menu.append(header);
  const visibility=el('section',null,'marker-menu-visibility'),copy=el('div'),title=el('strong','Visible para jugadores'),hint=el('small'),toggle=el('button',null,'marker-menu-switch');toggle.type='button';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Visible para jugadores');toggle.append(el('span'));copy.append(title,hint);visibility.append(copy,toggle);menu.append(visibility);
  function paintVisibility(){m=latestMarker(m);const checked=markerIsPublic(m),effective=markerCanProject(m);toggle.setAttribute('aria-checked',String(checked));hint.textContent=checked&&!effective?'Autorizado · pendiente de requisitos o presencia':checked?'Se proyecta en zonas reveladas e iluminadas':'Solo lo ve el DM';visibility.dataset.visible=String(checked);}
