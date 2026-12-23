@@ -1,6 +1,9 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-wifi-23122026";
+const CACHE = "forja-narrador-candidate-projection-ui-23122026";
 const ASSETS = [
+  "./src/atlas-candidate.css?v=projection-ui-1",
+  "./src/session-preview.mjs?v=projection-ui-1",
+  "./src/projection-controller.mjs?v=projection-ui-1",
   "./src/projection-wifi.mjs?v=wifi-1",
   "./src/projection-wifi.mjs",
   "./src/projection-controller.mjs?v=wifi-1",
