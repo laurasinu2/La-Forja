@@ -1,6 +1,9 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-ficha-theme-23122026";
+const CACHE = "forja-narrador-candidate-world-clock-23122026";
 const ASSETS = [
+  "./src/atlas-candidate.css?v=world-clock-1",
+  "./src/session-preview.mjs?v=world-clock-1",
+  "./src/play-desk.mjs?v=world-clock-1",
   "./src/atlas-candidate.css?v=tool-panels-1",
   "./src/session-preview.mjs?v=tool-panels-1",
   "./src/atlas-portraits.mjs?v=portrait-1",
