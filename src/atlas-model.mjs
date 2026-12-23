@@ -1,7 +1,7 @@
 /* Phase 8: non-destructive Atlas operations and coordinate helpers. */
 import {entityKey,entityRef} from './entities.mjs';
 import {narrativeFor,validateNarrative} from './narrative-engine.mjs';
-import {validateRoutine} from './agenda.mjs';
+import {validateRoutine} from './agenda.mjs?v=light-visibility-1';
 import {planAnimation} from './atlas-animations.mjs';
 import {planLighting,lightingFor,validateLighting} from './lighting.mjs?v=light7';
 const clone=v=>structuredClone(v),check=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -43,13 +43,13 @@ export function groupMarkers(markers,width,height,radius=35){
  return groups;
 }
 export function atlasDocument(c){return clone(c.forjaAtlas??{version:1,tokens:[]});}
-export function tokenIsPublic(t){return !!t&&['visible','discovered'].includes(t.visibility);}
+export function tokenIsPublic(t){return !!t&&['visible','discovered','lit'].includes(t.visibility);}
 export function isPlayerToken(t){return !!t&&(t.tokenType==='player'||(t.tokenType===undefined&&typeof t.playerId==='string'&&t.playerId.length>0));}
 export function isFollowingPlayer(t){return isPlayerToken(t)&&t.followScenes!==false;}
 export function validateAtlas(c,doc){
  check(doc?.version===1&&Array.isArray(doc.tokens)&&doc.tokens.length<=1000,'Invalid Atlas document');
  const seen=new Set(),players=new Set();
- for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);if(t.tokenType!==undefined)check(['normal','player'].includes(t.tokenType),'Tipo de ficha móvil inválido');if(t.playerId!=null){check((t.tokenType===undefined||t.tokenType==='player')&&typeof t.playerId==='string'&&!players.has(t.playerId),'El jugador ya tiene una ficha móvil');players.add(t.playerId);}if(t.visibility!==undefined)check(['dm','visible','discovered'].includes(t.visibility),'Visibilidad de ficha inválida');if(t.followScenes!==undefined)check(typeof t.followScenes==='boolean'&&(!t.followScenes||isPlayerToken(t)),'Solo las fichas de jugador pueden viajar automáticamente');}
+ for(const t of doc.tokens){check(typeof t.id==='string'&&t.id&&!seen.has(t.id)&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=100&&find(c.atlas?.scenes,t.sceneId)&&validPosition(t)&&/^#[0-9a-f]{6}$/i.test(t.color),'Invalid token');seen.add(t.id);if(t.tokenType!==undefined)check(['normal','player'].includes(t.tokenType),'Tipo de ficha móvil inválido');if(t.playerId!=null){check((t.tokenType===undefined||t.tokenType==='player')&&typeof t.playerId==='string'&&!players.has(t.playerId),'El jugador ya tiene una ficha móvil');players.add(t.playerId);}if(t.visibility!==undefined)check(['dm','visible','discovered','lit'].includes(t.visibility),'Visibilidad de ficha inválida');if(t.followScenes!==undefined)check(typeof t.followScenes==='boolean'&&(!t.followScenes||isPlayerToken(t)),'Solo las fichas de jugador pueden viajar automáticamente');}
  return clone(doc);
 }
 // Same persisted fog representation as the legacy Atlas.
@@ -157,9 +157,9 @@ export function planAtlas(campaign,registry,entities,op){
    if(c.forjaEntities)for(const a of c.forjaEntities.appearances||[])if(a.legacyMarker?.owner===scene.id&&a.legacyMarker.id===m.id)a.position={x:op.position.x,y:op.position.y};
   }
  }else if(op.type==='tokenVisibility'){
-  check(typeof op.visible==='boolean','Visibilidad inválida');const doc=atlasDocument(c),t=find(doc.tokens,op.id);check(t&&t.sceneId===scene.id,'Ficha móvil no disponible');t.visibility=op.visible?'visible':'dm';c.forjaAtlas=validateAtlas(c,doc);
+  const visibility=op.visibility??(typeof op.visible==='boolean'?(op.visible?'visible':'dm'):null);check(['dm','visible','lit'].includes(visibility),'Visibilidad inválida');const doc=atlasDocument(c),t=find(doc.tokens,op.id);check(t&&t.sceneId===scene.id,'Ficha móvil no disponible');t.visibility=visibility;c.forjaAtlas=validateAtlas(c,doc);
  }else if(op.type==='appearanceVisibility'){
-  check(typeof op.visible==='boolean','Visibilidad inválida');const doc=clone(entities),a=find(doc.appearances,op.id);check(a&&a.scene.id===scene.id&&!a.legacyMarker,'Aparición no disponible');a.projectionVisible=op.visible;validateRoutine(c,registry,a);c.forjaEntities=doc;
+  const visibility=op.visibility??(typeof op.visible==='boolean'?(op.visible?'visible':'dm'):null);check(['dm','visible','lit'].includes(visibility),'Visibilidad inválida');const doc=clone(entities),a=find(doc.appearances,op.id);check(a&&a.scene.id===scene.id&&!a.legacyMarker,'Aparición no disponible');a.projectionVisible=visibility!=='dm';if(visibility==='lit')a.projectionVisibility='lit';else delete a.projectionVisibility;validateRoutine(c,registry,a);c.forjaEntities=doc;
  }else if(op.type==='token'){
   const doc=atlasDocument(c),t=clone(op.token);check(t.sceneId===scene.id,'Wrong token scene');
   const old=find(doc.tokens,t.id);check(!old||old.sceneId===scene.id,'Token belongs to other scene');
