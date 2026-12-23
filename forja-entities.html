@@ -4,8 +4,8 @@
 <script>
 (()=>{const urlParams=new URLSearchParams(location.search);let frame=null;try{frame=window.frameElement;}catch{}const atlas=window.parent!==window&&(frame?.id==="linkedSheetFrame"||urlParams.get("embed")==="atlas"&&urlParams.get("sheet")==="1");if(atlas)document.documentElement.dataset.atlasSheet="true";})();
 </script>
-<link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/entity-registry.css?v=23122026"><script type="module" src="./src/forja-theme.mjs?v=atlas-sheet-10"></script><style>
-html[data-atlas-sheet]{background:#141617}html[data-atlas-sheet] body>.f-shell,html[data-atlas-sheet] body>main>aside{display:none!important}
+<link rel="stylesheet" href="./src/forja-ui.css?v=ficha-theme-1"><link rel="stylesheet" href="./src/entity-registry.css?v=23122026"><script type="module" src="./src/forja-theme.mjs?v=atlas-sheet-10"></script><style>
+html[data-atlas-sheet]{background:var(--bg,#141617)}html[data-atlas-sheet] body>.f-shell,html[data-atlas-sheet] body>main>aside{display:none!important}
 html[data-atlas-sheet] body>header h1,html[data-atlas-sheet] body>header>p:not(#status),html[data-atlas-sheet] #reload,html[data-atlas-sheet] #undo,html[data-atlas-sheet] #title{display:none!important}
 html[data-atlas-sheet] body{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,#141617)}
 html[data-atlas-sheet] body>main{display:block!important;flex:1;min-height:0;min-width:0;overflow:auto!important;padding:0!important;margin:0!important;width:100%!important}
