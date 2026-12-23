@@ -27,13 +27,15 @@ export function planCombat(campaign,op){
   check(Array.isArray(op.participants)&&op.participants.length>0,'Add participants first');
   b={...b,active:true,sceneId:op.sceneId,round:1,currentId:null,remaining:0,participants:clone(op.participants).map((p,i)=>({...p,order:i}))};
   b.currentId=ordered(b)[0].id;log(b,c,'start');
-  if(op.rememberProfiles){c.forjaCombatProfiles={...(c.forjaCombatProfiles||{})};for(const p of b.participants)if(p.markerId||p.tokenId)c.forjaCombatProfiles[p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId]={maxHp:p.maxHp,ac:p.ac??null,hitBonus:p.hitBonus??null,damageDice:p.damageDice||'',damageBonus:p.damageBonus??null};}
+  if(op.rememberProfiles){c.forjaCombatProfiles={...(c.forjaCombatProfiles||{})};for(const p of b.participants)if(p.markerId||p.tokenId){const key=p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId,profile={...(c.forjaCombatProfiles[key]||{})};for(const field of ['maxHp','ac','hitBonus','damageDice','damageBonus']){if(!(p.generatedFields||[]).includes(field)&&p[field]!=null&&p[field]!=='')profile[field]=p[field];}if(Object.keys(profile).length)c.forjaCombatProfiles[key]=profile;}}
  }else{
   check(b.active,'No active combat');
   if(op.type==='finish'){check(!b.remaining,'Finish interrupted round first');b.active=false;b.currentId=null;log(b,c,'finish');}
   else if(op.type==='update'){
    const p=b.participants.find(p=>p.id===op.id);check(p,'Unknown participant');
-   for(const k of ['hp','maxHp','condition','ac','hitBonus','damageDice','damageBonus'])if(Object.hasOwn(op,k))p[k]=op[k];log(b,c,'update',{id:p.id,hp:p.hp,condition:p.condition});
+   const changed=[];for(const k of ['hp','maxHp','condition','ac','hitBonus','damageDice','damageBonus'])if(Object.hasOwn(op,k)&&p[k]!==op[k]){p[k]=op[k];changed.push(k);}
+   if(op.rememberProfile){p.generatedFields=(p.generatedFields||[]).filter(k=>!changed.includes(k));if(p.markerId||p.tokenId){const key=p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId,all={...(c.forjaCombatProfiles||{})},profile={...(all[key]||{})};for(const k of changed)if(['maxHp','ac','hitBonus','damageDice','damageBonus'].includes(k)){if(p[k]==null||p[k]==='')delete profile[k];else profile[k]=p[k];}all[key]=profile;c.forjaCombatProfiles=all;}}
+   log(b,c,'update',{id:p.id,hp:p.hp,condition:p.condition});
   }else if(op.type==='add'){
    check(!b.remaining,'Round interrupted');const p={...clone(op.participant),order:Math.max(-1,...b.participants.map(p=>p.order))+1};
    // Reinforcements join at the start of the next round, avoiding mid-round initiative skips.
