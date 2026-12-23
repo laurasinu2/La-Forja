@@ -1,3 +1,4 @@
+import {xpProgress,nextLevelXP} from './dnd-encounter.mjs';
 /* Private campaign controls and shortcuts. No campaign writes. */
 import {openForjaDB,readCandidateProfile,candidateRevision,listRecords,updateRecord} from './forja-db.mjs';
 import {entityKey} from './entities.mjs';
@@ -58,16 +59,16 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
   function field(label,input){const l=element('label',label);l.append(input);return l;}
   const values=element('div',undefined,'drawer-xp-grid');values.append(field('XP actual',current),field('Objetivo de XP',goal));
   const buttons=element('div',undefined,'drawer-xp-actions'),save=element('button','Guardar objetivo y XP'),plus=element('button','+ XP'),minus=element('button','− XP'),message=element('small',''),link=element('a','Abrir ficha completa');link.href=href;for(const b of [save,plus,minus])b.type='button';
-  buttons.append(amount,plus,minus);panel.append(title,summary,progress,values,save,buttons,message,link);
+  buttons.append(amount,plus,minus);const standard=element('button','Objetivo D&D por nivel');standard.type='button';standard.onclick=()=>{goal.value=nextLevelXP(p);message.textContent='Pulsa Guardar objetivo y XP para aplicar.';};panel.append(title,summary,progress,values,standard,save,buttons,message,link);
   const number=v=>v!==''&&Number.isSafeInteger(Number(v))&&Number(v)>=0&&Number(v)<=1000000000?Number(v):null;
-  const xp=v=>({current:number(v?.current)??0,goal:number(v?.goal)??0});
+  const xp=v=>xpProgress(p,v);
   function paint(value){const x=xp(value);current.value=x.current;goal.value=x.goal;progress.max=x.goal||1;progress.value=x.goal?Math.min(x.current,x.goal):0;summary.textContent=x.current.toLocaleString('es')+' XP'+(x.goal?' / '+x.goal.toLocaleString('es')+(x.current>=x.goal?' · Objetivo alcanzado':' · Faltan '+(x.goal-x.current).toLocaleString('es')):' · Sin objetivo');}
   paint(p.forjaExperience);
   async function change(kind){
    const a=number(amount.value),c=number(current.value),g=number(goal.value);
    if(kind==='set'&&(c===null||g===null)||kind!=='set'&&(a===null||a===0)){message.textContent='Introduce una cantidad entera válida.';return;}
    let db;for(const b of [save,plus,minus])b.disabled=true;message.textContent='Guardando…';
-   try{db=await openForjaDB();const rev=await candidateRevision(db),r=(await listRecords(db,id,'players')).find(r=>r.value.id===p.id);if(!r)throw Error('Jugador no encontrado');const prev=xp(r.value.forjaExperience),next=kind==='set'?{current:c,goal:g}:{...prev,current:Math.min(1000000000,Math.max(0,prev.current+(kind==='plus'?a:-a)))};
+   try{db=await openForjaDB();const rev=await candidateRevision(db),r=(await listRecords(db,id,'players')).find(r=>r.value.id===p.id);if(!r)throw Error('Jugador no encontrado');const prev=xpProgress(r.value),next=kind==='set'?{current:c,goal:g}:{...prev,current:Math.min(1000000000,Math.max(0,prev.current+(kind==='plus'?a:-a)))};
     const revision=await updateRecord(db,r.key,rev,{...r.value,forjaExperience:next});paint(next);message.textContent='Guardado.';window.dispatchEvent(new CustomEvent('forja-player-xp-changed',{detail:{campaignId:id,revision}}));
    }catch(e){message.textContent='No se ha guardado: '+e.message;}finally{db?.close();for(const b of [save,plus,minus])b.disabled=false;}
   }
