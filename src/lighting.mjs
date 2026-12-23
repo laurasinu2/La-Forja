@@ -23,7 +23,7 @@ export function flickerFactor(light,time=0){
  const wave=.5+.3*Math.sin(t+phase)+.2*Math.sin(t*.61+phase*1.7);
  return 1-depth*Math.max(0,Math.min(1,wave));
 }
-export const REFERENCE_DARKNESS=.58;
+export const REFERENCE_DARKNESS=.53;
 export function radiusFromPointer(rect,origin,clientX,clientY){const side=Math.min(rect.width,rect.height);if(!(side>0))return .005;const dx=clientX-(rect.left+origin.x*rect.width),dy=clientY-(rect.top+origin.y*rect.height);return Math.max(.005,Math.min(2,Math.round(Math.hypot(dx,dy)/side*200)/200));}
 export function lightFalloff(light){return range(light?.falloff,.1,2)?light.falloff:DEFAULT_LIGHT_FALLOFF;}
 export function lightReach(light){return light.radius*(1+lightFalloff(light));}
