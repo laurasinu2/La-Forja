@@ -45,7 +45,7 @@ export function validateAppearance(registry,appearance){
  check(['always','manual','scheduled','conditional','random'].includes(appearance.mode),'Invalid appearance mode');
  const p=appearance.position;
  check(p===null||(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1),'Invalid map position');
- check(['dm','public','discovered'].includes(appearance.visibility),'Invalid visibility');
+ check(['dm','public','discovered','lit'].includes(appearance.visibility),'Invalid visibility');
  return clone(appearance);
 }
 // Separate private annotations from public data; never expose original raw ficha.
