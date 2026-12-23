@@ -65,7 +65,14 @@ export function planAtlasCreate(profile,campaignId,op,now){
   check(Object.hasOwn(MARKER_TYPES,op.category)&&['dm','visible','discovered'].includes(op.visibility),'Invalid marker category or visibility');
   check(!op.targetSceneId||find(c.atlas.scenes,op.targetSceneId),'Unknown target scene');
   check(!op.entryId||find(c.entries,op.entryId),'Unknown notebook entry');
-  s.markers??=[];s.markers.push({id:op.id,name:name(op.name),alias:'',x:op.position.x,y:op.position.y,category:op.category,icon:MARKER_TYPES[op.category],visibility:op.visibility,unlockEventId:'',targetSceneId:op.targetSceneId||'',relatedEntryIds:op.entryId?[op.entryId]:[],disposition:'neutral',mapSize:1,size:42,autoOpenDmSheet:false,worldRefType:'',worldRefId:'',diaryRefs:[],sheetMode:op.entryId?'notebook':'',primaryEntryId:op.entryId||'',internalSheetId:'',worldCreatureOverrides:{}});
+  const worldType=op.worldRefType||'',worldId=op.worldRefId||'';
+  check(typeof worldType==='string'&&typeof worldId==='string'&&(!worldType&&!worldId||Object.hasOwn(WORLD_LINK_KINDS,worldType)&&!!worldId),'Invalid world link');
+  const world=worldType?find(c.world?.[WORLD_LINK_KINDS[worldType]],worldId):null;
+  check(!worldType||world,'Unknown world entity');
+  const linked=world||find(c.entries,op.entryId)||find(c.atlas.scenes,op.targetSceneId);
+  const markerName=typeof op.name==='string'&&op.name.trim()?op.name:name(String(linked?.name||linked?.title||'').slice(0,100));
+  const disposition=['neutral','ally','enemy'].includes(world?.disposition)?world.disposition:'neutral';
+  s.markers??=[];s.markers.push({id:op.id,name:name(markerName),alias:'',x:op.position.x,y:op.position.y,category:op.category,icon:MARKER_TYPES[op.category],visibility:op.visibility,unlockEventId:'',targetSceneId:op.targetSceneId||'',relatedEntryIds:op.entryId?[op.entryId]:[],disposition,mapSize:1,size:42,autoOpenDmSheet:false,worldRefType:worldType,worldRefId:worldId,diaryRefs:[],sheetMode:op.entryId?'notebook':'',primaryEntryId:op.entryId||'',internalSheetId:'',worldCreatureOverrides:{}});
   ref={campaignId,kind:'markers',owner:s.id,id:op.id};
  }else throw Error('Unknown creation operation');
  // If the extensions have already been persisted, append only the newly derived links.
