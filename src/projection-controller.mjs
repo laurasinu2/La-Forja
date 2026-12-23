@@ -1,8 +1,8 @@
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
-import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=live-drag-1';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=live-drag-1';
+import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light-visibility-1';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=light-visibility-1';
 import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=live-drag-1';
-import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=marker-visibility-1';
+import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
 export function createProjection({getState,move,showTool,getTool,loadPortrait}){
@@ -82,10 +82,10 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   $('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));
   $('projectTokenCount').textContent=String(ts.length);
   for(const t of ts){
-   const label=document.createElement('label'),input=document.createElement('input'),icon=document.createElement('span'),copy=document.createElement('span'),name=document.createElement('strong'),meta=document.createElement('small');
-   label.className='atlas-project-token atlas-visual-switch';icon.className='atlas-project-token-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');copy.className='atlas-project-token-copy';name.textContent=t.name;input.type='checkbox';input.value=t.id;input.checked=tokenIsPublic(t);input.setAttribute('aria-label','Visibilidad de '+t.name);meta.textContent=input.checked?'Visible para jugadores':'Solo DM';copy.append(name,meta);
-   input.onchange=async()=>{const visible=input.checked;input.disabled=true;if(visible)$('projectMarkers').checked=true;await move({type:'tokenVisibility',id:t.id,visible});options();};
-   label.append(icon,copy,input);$('projectTokens').append(label);$('projectObserver').add(new Option(t.name,t.id));if(input.checked)$('projectControl').add(new Option(t.name,t.id));
+   const label=document.createElement('label'),input=document.createElement('select'),icon=document.createElement('span'),copy=document.createElement('span'),name=document.createElement('strong'),meta=document.createElement('small');
+   label.className='atlas-project-token';label.dataset.visibilityMode=t.visibility==='lit'?'lit':tokenIsPublic(t)?'visible':'dm';icon.className='atlas-project-token-icon';icon.textContent='♟';icon.setAttribute('aria-hidden','true');copy.className='atlas-project-token-copy';name.textContent=t.name;input.add(new Option('Solo DM','dm'));input.add(new Option('Visible','visible'));input.add(new Option('Con luz','lit'));input.value=label.dataset.visibilityMode;input.setAttribute('aria-label','Visibilidad de '+t.name);meta.textContent=input.value==='lit'?'Con más del 40 % de oscuridad, requiere luz':input.value==='visible'?'Visible para jugadores':'Solo DM';copy.append(name,meta);
+   input.onchange=async()=>{const visibility=input.value;input.disabled=true;if(visibility!=='dm')$('projectMarkers').checked=true;await move({type:'tokenVisibility',id:t.id,visibility});options();};
+   label.append(icon,copy,input);$('projectTokens').append(label);$('projectObserver').add(new Option(t.name,t.id));if(tokenIsPublic(t))$('projectControl').add(new Option(t.name,t.id));
   }
   if(!ts.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='No hay fichas móviles en esta escena.';$('projectTokens').append(empty);}
   if(ts.some(t=>t.id===obs))$('projectObserver').value=obs;
