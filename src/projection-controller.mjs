@@ -1,6 +1,7 @@
-import {publicTokens,publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light7';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=light7';
+import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=marker-visibility-1';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=marker-visibility-1';
 import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=light7';
+import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=marker-visibility-1';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
 export function createProjection({getState,move,showTool,getTool}){
@@ -31,13 +32,13 @@ export function createProjection({getState,move,showTool,getTool}){
   const oldPicture=$('projectPicture').value,items=choices(s);$('projectPicture').replaceChildren(new Option('Seleccionar ilustración',''));
   for(const item of items)$('projectPicture').add(new Option(item.label,item.key));if(items.some(x=>x.key===oldPicture))$('projectPicture').value=oldPicture;
   clearPreview();if($('projectPicture').value)previewPicture();
-  const ts=publicTokens(s.campaign||{},s.scene?.id,(s.campaign?.forjaAtlas?.tokens||[]).map(t=>t.id)),old=new Set([...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value)),obs=$('projectObserver').value,ctrl=$('projectControl').value;
+  const ts=(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&validPosition(t)),obs=$('projectObserver').value,ctrl=$('projectControl').value;
   $('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));
-  for(const t of ts){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=t.id;input.checked=old.has(t.id);label.append(input,document.createTextNode(t.name));$('projectTokens').append(label);$('projectObserver').add(new Option(t.name,t.id));if(input.checked)$('projectControl').add(new Option(t.name,t.id));}
+  for(const t of ts){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=t.id;input.checked=tokenIsPublic(t);input.onchange=async()=>{const visible=input.checked;input.disabled=true;if(visible)$('projectMarkers').checked=true;await move({type:'tokenVisibility',id:t.id,visible});options();};label.append(input,document.createTextNode(t.name));$('projectTokens').append(label);$('projectObserver').add(new Option(t.name,t.id));if(input.checked)$('projectControl').add(new Option(t.name,t.id));}
   if(ts.some(t=>t.id===obs))$('projectObserver').value=obs;
-  if(old.has(ctrl)&&ts.some(t=>t.id===ctrl))$('projectControl').value=ctrl;
+  if(ts.some(t=>t.id===ctrl&&tokenIsPublic(t)))$('projectControl').value=ctrl;
  }
- function settings(){return {tokens:[...$('projectTokens').querySelectorAll('input:checked')].map(e=>e.value),observer:$('projectObserver').value,names:$('projectNames').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
+ function settings(){const s=getState();return {tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
  async function publish(refresh=false){
   if(!port||!published)return;
   if(rendering){if(refresh)return;invalidate();pending=true;return;}
@@ -89,11 +90,11 @@ export function createProjection({getState,move,showTool,getTool}){
  $('projectHide').onclick=hide;$('projectStop').onclick=stop;
  $('projectOpen').onclick=()=>{if(showTool)showTool(getTool?.()==='projectPanel'?'':'projectPanel');else $('projectPanel').open=!$('projectPanel').open;};
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
- $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture')return;if(e.target.closest('#projectTokens'))options();if(published==='map'){invalidate();publish();}};
+ $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture'||e.target.closest('#projectTokens'))return;if(published==='map'){invalidate();publish();}};
  setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
  // Refresh only a published scene with active flickering lights; skip if an
  // encoder is busy or a player movement request awaits confirmation.
  setInterval(()=>{if(!port||published!=='map'||rendering||request||!frameId)return;const s=getState();if(s.busy||scope!==key(s)||s.snapshot?.revision!==revision||!s.scene)return;if(resolvedLights(s.campaign,s.scene,lightingFor(s.scene)).some(l=>flickerLevel(l)!=='off'))publish(true);},320);
  window.addEventListener('pagehide',()=>{clearPreview();stop();});
- return {update(){options();if(published)publish();},beforeScene(){hide();clearPreview();},beforeWrite(){if(published==='image'||published==='merchant')hide();else if(published)invalidate();clearPreview();},showScene,showImage,showMerchant,stop};
+ return {update(){options();if(published)publish();},enableMarkers(){$('projectMarkers').checked=true;},afterWrite(){if(published==='map')publish();},beforeScene(){hide();clearPreview();},beforeWrite(){if(published==='image'||published==='merchant')hide();else if(published)invalidate();clearPreview();},showScene,showImage,showMerchant,stop};
 }
