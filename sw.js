@@ -1,6 +1,13 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-world-clock-23122026";
+const CACHE = "forja-narrador-candidate-live-drag-23122026";
 const ASSETS = [
+  "./forja-player-preview.html?v=live-drag-1",
+  "./src/player-view.mjs?v=live-drag-1",
+  "./src/session-preview.mjs?v=live-drag-1",
+  "./src/projection-controller.mjs?v=live-drag-1",
+  "./src/projection-render.mjs?v=live-drag-1",
+  "./src/projection-model.mjs?v=live-drag-1",
+  "./src/lighting.mjs?v=live-drag-1",
   "./src/atlas-candidate.css?v=world-clock-1",
   "./src/session-preview.mjs?v=world-clock-1",
   "./src/play-desk.mjs?v=world-clock-1",
