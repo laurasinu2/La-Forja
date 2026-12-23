@@ -2,7 +2,7 @@ import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
 import {lightingFor} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=light7';
+import {publicTokens,publicMarkers,visiblePixel,redactPixels} from './projection-model.mjs?v=marker-visibility-1';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 export async function makeProjection(c,scene,image,settings,time=0){
  const animated=animationWorld(c,scene);c=animated.campaign;scene=animated.scene;
@@ -27,7 +27,7 @@ export async function makeProjection(c,scene,image,settings,time=0){
   if(settings.names&&m.name){ctx.font='bold 14px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(m.name,x,y-radius-4);ctx.fillText(m.name,x,y-radius-4);}
  }
  const visibleIds=[];
- for(const t of publicTokens(c,scene.id,settings.tokens)){
+ for(const t of settings.markers===false?[]:publicTokens(c,scene.id,settings.tokens)){
   const x=Math.min(w-1,Math.round(t.x*w)),y=Math.min(h-1,Math.round(t.y*h)),i=(y*w+x)*4;
   if(!visiblePixel(l[i+3],f[i+3]))continue;visibleIds.push(t.id);
   ctx.beginPath();ctx.arc(x,y,Math.max(5,Math.min(w,h)*.014),0,Math.PI*2);ctx.fillStyle=t.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
