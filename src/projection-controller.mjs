@@ -1,10 +1,10 @@
-import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=marker-visibility-1';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=marker-visibility-1';
+import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=portrait-1';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=portrait-1';
 import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=light7';
 import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=marker-visibility-1';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
-export function createProjection({getState,move,showTool,getTool}){
+export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,merchantKey=null,previewGeneration=0,previewURL=null;
  const key=s=>JSON.stringify([s.campaign?.id,s.scene?.id]);
  const status=s=>$('projectStatus').textContent=s;
@@ -38,7 +38,7 @@ export function createProjection({getState,move,showTool,getTool}){
   if(ts.some(t=>t.id===obs))$('projectObserver').value=obs;
   if(ts.some(t=>t.id===ctrl&&tokenIsPublic(t)))$('projectControl').value=ctrl;
  }
- function settings(){const s=getState();return {tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
+ function settings(){const s=getState();return {tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,portraits:$('projectPortraits').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
  async function publish(refresh=false){
   if(!port||!published)return;
   if(rendering){if(refresh)return;invalidate();pending=true;return;}
@@ -51,7 +51,7 @@ export function createProjection({getState,move,showTool,getTool}){
   try{
    let frame,visibleIds=[];
    if(presenting){const media=await readCandidateMedia(s.db,chosen.imageId);if(!media)throw Error('Imagen no disponible');frame=await makePresentation(media.blob);}
-   else ({frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config,performance.now()));
+   else {const mapIds=new Set((s.snapshot.profile.campaigns||[]).flatMap(c=>(c.atlas?.scenes||[]).map(x=>x.imageId)));({frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config,performance.now(),id=>mapIds.has(id)?null:loadPortrait?.(id)));}
    const now=getState();if(!published||now.busy||g!==generation||scope!==key(now)||rev!==now.snapshot?.revision){pending=published;return;}
    const nextControl=visibleIds.includes(config.control)?config.control:null;if(!continuous||nextControl!==controlId){clearRequest();frameId=crypto.randomUUID();}revision=rev;controlId=nextControl;
    send({type:'frame',id:frameId,image:frame,time:presenting?'':publicHeader(s.campaign,config.showTime),canMove:!presenting&&!!controlId});
