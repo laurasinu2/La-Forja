@@ -1,3 +1,4 @@
+import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
 import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=live-drag-1';
 import {makeProjection,makePresentation} from './projection-render.mjs?v=live-drag-1';
 import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=live-drag-1';
@@ -6,6 +7,7 @@ import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
 export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,merchantKey=null,previewGeneration=0,previewURL=null;
+ let wifiSession=null,wifiOpening=false,wifiAttempt=0;
  let tokenPreview=null,dragDirty=false,dragTimer=0,dragEpoch=0,lastDragFrame=-Infinity,retainMapFrame=false;
  const key=s=>JSON.stringify([s.campaign?.id,s.scene?.id]);
  function resetTokenPreview(){
@@ -51,8 +53,12 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
    $('projectPicturePublish').disabled=!port;
   }catch(e){if(g===previewGeneration)status('Imagen no disponible: '+e.message);}
  }
- function stop(){hide();if(port){port.close();port=null;}if(popup&&!popup.closed)popup.close();popup=null;nonce='';buttons();}
- function buttons(){$('hideProjectionDirect').disabled=!port;for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectPicturePublish').disabled=!port||!previewURL;$('projectStop').disabled=!popup||popup.closed;$('projectStart').disabled=!!popup&&!popup.closed;}
+ function stop(){
+  wifiAttempt++;const session=wifiSession;wifiSession=null;wifiOpening=false;
+  hide();if(port){port.close();port=null;}session?.close();if(popup&&!popup.closed)popup.close();popup=null;nonce='';
+  $('projectWifiPair').hidden=true;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiStatus').textContent='Sin conexión Wi-Fi';buttons();
+ }
+ function buttons(){$('hideProjectionDirect').disabled=!port;for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectPicturePublish').disabled=!port||!previewURL;const local=!!popup&&!popup.closed,wifi=wifiOpening||!!wifiSession;$('projectStop').disabled=!local&&!wifi&&!port;$('projectStart').disabled=local||wifi||!!port;$('projectWifiStart').disabled=local||wifi||!!port;}
  function options(){
   const s=getState(),next=key(s);
   if(scope!==next){hide();clearPreview();$('projectPicture').value='';scope=next;$('projectObjects').checked=false;$('projectTokens').replaceChildren();$('projectObserver').replaceChildren(new Option('Visión compartida',''));$('projectControl').replaceChildren(new Option('Sin control',''));}
@@ -103,10 +109,38 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   const channel=new MessageChannel();port=channel.port1;port.onmessage=e=>incoming(e.data);
   popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published)publish();
  });
- function openScreen(){if(port||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=live-drag-1#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
+ function openScreen(){if(port||wifiSession||wifiOpening||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=wifi-1#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
  function showScene(){const s=getState();if(s.busy||!s.scene||!s.snapshot)return false;if(!openScreen())return false;hide();published='map';scope=key(s);publish();return true;}
  function showImage(presentationKey){const s=getState(),choice=choices(s).find(x=>x.key===presentationKey);if(s.busy||!choice){status('Esta ficha no tiene una imagen autorizable.');return false;}if(!openScreen())return false;hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();return true;}
  function showMerchant(presentationKey){const s=getState();if(s.busy||!merchantPresentation(s.campaign,presentationKey))return false;if(!openScreen())return false;hide();merchantKey=presentationKey;published='merchant';scope=key(s);publish();return true;}
+ async function openWifi(){
+  if(port||popup&&!popup.closed||wifiSession||wifiOpening)return;
+  const attempt=++wifiAttempt;wifiOpening=true;$('projectWifiPair').hidden=false;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiConnect').disabled=true;$('projectWifiCopy').disabled=true;$('projectWifiStatus').textContent='Preparando invitación Wi-Fi…';status('Preparando conexión remota…');buttons();
+  try{
+   const session=await createWifiOffer({
+    onOpen(remote){
+     if(attempt!==wifiAttempt){remote.close();return;}
+     port=remote;port.onmessage=e=>incoming(e.data);wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published)void publish();
+    },
+    onClose(reason){
+     if(attempt!==wifiAttempt)return;
+     wifiOpening=false;wifiSession=null;port=null;hide();$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=reason||'Conexión Wi-Fi cerrada';buttons();
+    }
+   });
+   if(attempt!==wifiAttempt){session.close();return;}
+   wifiSession=session;wifiOpening=false;
+   const address=new URL('./forja-player-preview.html?v=wifi-1',location.href);address.hash='wifi='+session.code;
+   $('projectWifiLink').value=address.href;$('projectWifiCopy').disabled=false;$('projectWifiConnect').disabled=false;
+   $('projectWifiStatus').textContent=['localhost','127.0.0.1','[::1]'].includes(address.hostname)?'La dirección es local. Abre la misma página del jugador desde una URL accesible en el otro dispositivo y conserva el fragmento #wifi=…':'Comparte el enlace y pega el código del jugador.';status('Esperando confirmación del jugador');buttons();
+  }catch(e){if(attempt!==wifiAttempt)return;wifiOpening=false;wifiSession=null;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=e.message;status('No se pudo preparar la conexión Wi-Fi.');buttons();}
+ }
+ $('projectWifiStart').onclick=openWifi;
+ $('projectWifiCopy').onclick=async()=>{if(await copyWifiText($('projectWifiLink')))$('projectWifiStatus').textContent='Enlace copiado. Ábrelo en el otro dispositivo.';else $('projectWifiStatus').textContent='Copia el enlace seleccionado manualmente.';};
+ $('projectWifiConnect').onclick=async()=>{
+  if(!wifiSession)return;const session=wifiSession,answer=$('projectWifiAnswer').value;$('projectWifiConnect').disabled=true;
+  try{await session.answer(answer);if(wifiSession===session&&!port)$('projectWifiStatus').textContent='Conectando pantallas…';}
+  catch(e){if(wifiSession===session){$('projectWifiStatus').textContent=e.message;$('projectWifiConnect').disabled=false;}}
+ };
  $('projectStart').onclick=openScreen;
  $('projectPublish').onclick=showScene;$('showSceneDirect').onclick=showScene;
  $('showImageDirect').onclick=()=>{showTool?.('projectPanel');};
@@ -119,7 +153,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  $('projectHide').onclick=hide;$('projectStop').onclick=stop;
  $('projectOpen').onclick=()=>{if(showTool)showTool(getTool?.()==='projectPanel'?'':'projectPanel');else $('projectPanel').open=!$('projectPanel').open;};
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
- $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture'||e.target.closest('#projectTokens'))return;if(published==='map'){invalidate();publish();}};
+ $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture'||e.target.closest('#projectTokens')||e.target.closest('#projectWifi'))return;if(published==='map'){invalidate();publish();}};
  setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
  // Refresh only a published scene with active flickering lights; skip if an
  // encoder is busy or a player movement request awaits confirmation.
