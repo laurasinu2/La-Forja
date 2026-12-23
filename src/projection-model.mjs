@@ -1,12 +1,12 @@
 import {projectionPortraitId} from './atlas-portraits.mjs?v=portrait-1';
 /* Local projection: explicit publication, never serialize a campaign. */
-import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=marker-visibility-1';
-import {appearanceMarkers} from './agenda.mjs?v=marker-visibility-1';
+import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
+import {appearanceMarkers} from './agenda.mjs?v=light-visibility-1';
 import {markerRequirements} from './session-model.mjs';
 import {clockForCampaign,clockDate} from './campaign-clock.mjs';
 export function publicTokens(c,sceneId,allowed,portraits=false){
  const ids=new Set(allowed??(c.forjaAtlas?.tokens||[]).filter(tokenIsPublic).map(t=>t.id));
- return (c.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===sceneId&&tokenIsPublic(t)&&ids.has(t.id)&&validPosition(t)).map(t=>({id:t.id,name:String(t.name).slice(0,100),x:t.x,y:t.y,color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#668e82',...(portraits?{portraitId:projectionPortraitId(c,{token:t})}:{})}));
+ return (c.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===sceneId&&tokenIsPublic(t)&&ids.has(t.id)&&validPosition(t)).map(t=>({id:t.id,name:String(t.name).slice(0,100),x:t.x,y:t.y,color:/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#668e82',...(t.visibility==='lit'?{visibility:'lit'}:{}),...(portraits?{portraitId:projectionPortraitId(c,{token:t})}:{})}));
 }
 // A drag preview changes only the coordinates of an explicitly public token.
  // No private positions or mutable campaign data are sent to the player window.
@@ -28,6 +28,11 @@ export function movementRequest(c,sceneId,tokenId,point,frameId,expectedFrame){
  return {type:'token',token:{...t,x:point.x,y:point.y}};
 }
 export function visiblePixel(alpha,fogAlpha){return Number.isFinite(alpha)&&alpha<=166&&fogAlpha===0;}
+// Conditional markers are visible only where the actual light mask is brighter than ambient.
+export function markerVisiblePixel(marker,alpha,fogAlpha,ambientDarkness){
+ if(!visiblePixel(alpha,fogAlpha))return false;
+ return marker?.visibility!=='lit'||ambientDarkness<=.4||alpha<=Math.round(ambientDarkness*255)-2;
+}
 
 export function redactPixels(data,light,fog,smooth=false){
  if(data.length!==light.length||data.length!==fog.length||data.length%4!==0)throw Error('Invalid projection mask');
@@ -64,9 +69,9 @@ export function merchantPresentation(c,key){
 /* Static and animated scene markers: use the DM's saved visibility and requirements. */
 export function publicMarkers(c,scene,portraits=false){
  const dynamic=scene&&c.forjaEntities?.appearances?appearanceMarkers(c,c.forjaEntities.appearances,scene.id).filter(m=>m.appearanceActive):[];
- return [...(scene?.markers||[]),...dynamic].filter(m=>m&&validPosition(m)&&['visible','discovered'].includes(m.visibility)&&!markerRequirements(c,m,scene.id).length).map(m=>{
+ return [...(scene?.markers||[]),...dynamic].filter(m=>m&&validPosition(m)&&['visible','discovered','lit'].includes(m.visibility)&&!markerRequirements(c,m,scene.id).length).map(m=>{
   const npc=['npc','enemy','ally','merchant','appearance'].includes(m.category);
   // A creature's private name is never revealed automatically; use its public alias.
-  return {x:m.x,y:m.y,icon:String(m.icon||'●').slice(0,12),name:String(m.alias||(npc?'':m.name)||'').slice(0,100),category:String(m.category||''),size:Number.isFinite(m.mapSize)?Math.max(.25,Math.min(8,m.mapSize)):1,...(portraits?{portraitId:projectionPortraitId(c,m)}:{})};
+  return {x:m.x,y:m.y,icon:String(m.icon||'●').slice(0,12),name:String(m.alias||(npc?'':m.name)||'').slice(0,100),category:String(m.category||''),...(m.visibility==='lit'?{visibility:'lit'}:{}),size:Number.isFinite(m.mapSize)?Math.max(.25,Math.min(8,m.mapSize)):1,...(portraits?{portraitId:projectionPortraitId(c,m)}:{})};
  });
 }
