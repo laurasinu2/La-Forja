@@ -11,16 +11,26 @@ body[data-atlas-mode=partida] .atlas-topline{gap:6px;flex-wrap:wrap}
 body[data-atlas-mode=partida] .atlas-identity{flex:1;min-width:130px}
 body[data-atlas-mode=partida] #playCombatOpen{color:var(--gold);border:1px solid var(--gold);background:var(--surface);white-space:nowrap}
 body[data-atlas-mode=partida] #playCombatOpen[aria-pressed=true]{background:#5b302c;color:#ffe0b0;border-color:#e1a16d}
-.play-hud{position:absolute;z-index:6;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 12px;color:#f4eadb;background:#141719b8;border:1px solid #e8c78b42;border-radius:12px;box-shadow:0 6px 24px #0006;backdrop-filter:blur(8px);max-width:calc(100% - 24px)}
-.play-hud .atlas-clock-mini{min-width:115px;max-width:220px;flex:1;color:#f4eadb}
-.play-hud .f-time{font-size:1.04rem;white-space:nowrap;color:#f2d89e;font-variant-numeric:tabular-nums}
-.play-hud #playClockState{color:#ddd3bf}
-.play-hud .atlas-play-tools{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
-.play-hud button,.play-hud summary{color:#f4eadb;background:#25292bb0;border:1px solid #a68d6555;border-radius:7px;padding:6px;cursor:pointer}
+/* A dedicated footer keeps every part of the map available for interaction. */
+body[data-atlas-mode=partida] .atlas-map-column{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+body[data-page=session][data-atlas-mode=partida] #mapViewport{grid-column:1;grid-row:1;min-width:0;min-height:0;height:100%;box-sizing:border-box}
+.play-hud{grid-column:1;grid-row:2;position:relative;z-index:6;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 12px;min-width:0;padding:4px 8px;background:var(--surface);border-top:1px solid var(--line);color:var(--text);font-size:.78rem}
+.play-hud .atlas-clock-mini{display:grid;grid-template-columns:minmax(0,auto) auto;align-items:center;gap:2px 8px;min-width:0;max-width:100%;line-height:1.15}
+.play-hud .atlas-clock-mini #session-time{font-size:.82rem;white-space:nowrap;color:var(--gold);font-variant-numeric:tabular-nums}
+.play-hud .atlas-clock-mini .f-time-track{grid-row:2;grid-column:1/-1;margin:0;height:3px}
+.play-hud #playClockState{grid-column:2;grid-row:1;color:var(--muted);white-space:nowrap;font-size:.67rem}
+.play-hud .atlas-play-tools{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.play-hud button,.play-hud summary{box-sizing:border-box;min-height:26px;margin:0;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:inherit;line-height:1.15;cursor:pointer}
+.play-hud button:disabled{opacity:.45;cursor:default}
+.play-hud #playStart,.play-hud #playPause{width:28px;padding:3px}
 #playTimeOptions{position:relative}
-#playTimeOptions[open]{min-width:0}
-#playTimeOptions[open]>*:not(summary){display:block;width:100%;margin:4px 0}
-#playTimeOptions[open]{position:absolute;bottom:calc(100% + 6px);right:0;background:#1a1d1ff5;border:1px solid #bca37166;padding:9px;border-radius:9px;width:180px}
+#playTimeOptions>summary{white-space:nowrap}
+#playTimeOptions[open]>summary{color:var(--gold);border-color:var(--gold)}
+#playTimeOptions .play-time-menu{display:none}
+#playTimeOptions[open] .play-time-menu{display:grid;gap:5px;position:absolute;bottom:calc(100% + 6px);right:0;box-sizing:border-box;background:var(--surface);color:var(--text);border:1px solid var(--line);padding:9px;border-radius:9px;width:180px;max-height:40vh;overflow:auto;box-shadow:var(--shadow)}
+#playTimeOptions .play-time-menu>*{width:100%;margin:0;box-sizing:border-box}
+#playTimeOptions .play-time-menu label{display:grid}
+#playTimeOptions .play-time-menu select{width:100%}
 .battle-selection{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:96%;padding:10px 14px;background:#1c2024ee;color:#f7ecd5;border:1px solid #e5bf76;border-radius:12px;box-shadow:0 5px 16px #0008}
 .battle-selection small{color:#e5cda2}
 .play-hud[hidden],.battle-selection[hidden],.battle-panel[hidden],#playScenesToggle[hidden]{display:none!important}
@@ -41,7 +51,7 @@ body[data-atlas-mode=partida] #playCombatOpen[aria-pressed=true]{background:#5b3
 .battle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.battle-grid label{display:grid;gap:3px;font-size:.78rem;color:var(--muted)}.battle-grid input{width:100%;min-width:0}
 .battle-panel .battle-primary,#battleConfirm{background:#dca75d;color:#20170d;border-color:#dca75d;font-weight:700}
 .battle-attack{padding:10px;border:1px solid var(--line);border-radius:8px;display:grid;gap:8px}.battle-feedback{padding:8px;color:var(--gold);background:var(--raised);border-radius:7px}
-@media(max-width:850px){body[data-atlas-mode=partida] #workspace[data-tool=battlePanel]{--layer-rail:clamp(245px,44vw,340px)}.play-hud{gap:5px;bottom:8px;padding:5px;max-width:96%}.battle-selection{width:94%}.battle-selection small{width:100%;text-align:center}}
+@media(max-width:850px){body[data-atlas-mode=partida] #workspace[data-tool=battlePanel]{--layer-rail:clamp(245px,44vw,340px)} .play-hud{gap:4px 8px;padding:4px 6px}.battle-selection{width:94%}.battle-selection small{width:100%;text-align:center}}
 
 body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace[data-tool=battlePanel]{--layer-rail:clamp(280px,28vw,420px)}body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace[data-tool=battlePanel] .atlas-layer-rail{visibility:visible}body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace:not(.scenes-folded){--scene-rail:clamp(170px,18vw,275px)}body[data-page=session][data-atlas-mode=partida][data-immersive=true] #workspace:not(.scenes-folded) .atlas-scene-rail{visibility:visible}
 
