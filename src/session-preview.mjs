@@ -63,7 +63,7 @@ const toolButtons={authorPanel:'authorToggle',objectsPanel:'objectsToggle',fogPa
 let activeTool='',lightTab='lights',authorTab='scene';
 let animationSelecting=false,animationSelection=new Map(),animationDrafts=new Map(),animationGroup=false,animationDraftKey='',animationSceneKey='',animationRaf=0,animationPaintAt=0,animationPositions=new Map(),animationPositionTime=null;
 function switchLightTab(tab){lightTab=tab;if((activeTool!=='lightingPanel'||tab!=='vision')&&$('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}for(const p of document.querySelectorAll('[data-light-pane]'))p.hidden=p.dataset.lightPane!==tab;for(const b of document.querySelectorAll('[data-light-tab]'))b.setAttribute('aria-pressed',String(b.dataset.lightTab===tab));$('lightingToggle').setAttribute('aria-expanded',String(activeTool==='lightingPanel'&&tab!=='ambient'));$('ambientToggle').setAttribute('aria-expanded',String(activeTool==='lightingPanel'&&tab==='ambient'));$('atlasToolTitle').textContent=tab==='ambient'&&activeTool==='lightingPanel'?'Ambiente':toolTitles[activeTool]||'Herramientas';drawLightingHandles();paintLight();}
-function switchAuthorTab(tab){authorTab=tab;for(const p of document.querySelectorAll('[data-author-pane]'))p.hidden=p.dataset.authorPane!==tab;for(const b of document.querySelectorAll('[data-author-tab]'))b.setAttribute('aria-pressed',String(b.dataset.authorTab===tab));}
+function switchAuthorTab(tab){if(placing&&activeTool==='authorPanel'&&tab!==authorTab)cancelPlace();authorTab=tab;for(const p of document.querySelectorAll('[data-author-pane]'))p.hidden=p.dataset.authorPane!==tab;for(const b of document.querySelectorAll('[data-author-tab]'))b.setAttribute('aria-pressed',String(b.dataset.authorTab===tab));}
 function setTool(id='',tab=null){
  if(activeTool==='linkedSheetPanel'&&id!=='linkedSheetPanel'&&!closingLinkedSheet){closeLinkedSheet(()=>setTool(id,tab));return false;}
  if(placing&&(id!==activeTool||id==='lightingPanel'&&tab&&tab!==lightTab))cancelPlace();
@@ -138,8 +138,8 @@ function section(title,data,kind='',id='',owner=''){
  else {const description=data.description||data.notes||data.summary;if(description){const p=document.createElement('p');p.textContent=String(description);e.append(p);}}
  return e;
 }
-function cancelPlace(){const previousLight=lightGesture;lightGesture=null;if(previousLight&&viewport.hasPointerCapture(previousLight.pointerId))viewport.releasePointerCapture(previousLight.pointerId);if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}if(placing?.type==='animationPath')$('animationFinish').hidden=true;const previous=fogGesture;fogGesture=null;if(previous&&viewport.hasPointerCapture(previous.pointerId))viewport.releasePointerCapture(previous.pointerId);if(previous)queueFogPaint();placing=null;viewport.dataset.place='false';$('cancelPlace').hidden=true;$('placeHint').textContent='';drawLightingHandles();drawAnimationRoutes();}
-function beginPlace(op,label){if(op.type==='lightPoint'&&!label.includes('arrastra'))label+=' · clic para colocar o arrastra para ajustar el radio';playDesk?.pause();if($('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}cancelPlace();if(stage.hidden){status('La escena necesita una imagen de fondo para colocar fichas.');return;}placing=op;viewport.dataset.place='true';drawLightingHandles();$('cancelPlace').hidden=false;$('placeHint').textContent='Pulsa sobre el mapa: '+label;}
+function cancelPlace(){const previousLight=lightGesture;lightGesture=null;if(previousLight&&viewport.hasPointerCapture(previousLight.pointerId))viewport.releasePointerCapture(previousLight.pointerId);if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}if(placing?.type==='animationPath')$('animationFinish').hidden=true;const previous=fogGesture;fogGesture=null;if(previous&&viewport.hasPointerCapture(previous.pointerId))viewport.releasePointerCapture(previous.pointerId);if(previous)queueFogPaint();placing=null;viewport.dataset.place='false';$('cancelPlace').hidden=true;$('placeHint').textContent='';syncPanelPlacement();drawLightingHandles();drawAnimationRoutes();}
+function beginPlace(op,label){if(op.type==='lightPoint'&&!label.includes('arrastra'))label+=' · clic para colocar o arrastra para ajustar el radio';playDesk?.pause();if($('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}cancelPlace();if(stage.hidden){status('La escena necesita una imagen de fondo para colocar fichas.');return;}placing=op;viewport.dataset.place='true';syncPanelPlacement();drawLightingHandles();$('cancelPlace').hidden=false;$('placeHint').textContent='Pulsa sobre el mapa: '+label;}
 function openMarkerCard(m){
  if(!m||busy||closingLinkedSheet)return;
  if(activeTool==='linkedSheetPanel'){
@@ -233,21 +233,52 @@ function paintObjects(w,h){
  // Preview is conservative: no annotations appear in the private vision preview.
  if(!$('visionPreview').checked&&$('objectsShow').checked)drawObjects(ctx,scene,w,h);
 }
-function loadObjects(){
- const host=$('objectList');host.replaceChildren();
- $('objectNew').disabled=!scene;
- for(const o of scene?.objects||[]){
-  const row=document.createElement('article');
-  text(row,(OBJECT_TYPES[o.kind]||o.kind||'Objeto')+' · '+(o.text||'')+' · '+(o.visibleToPlayers===true?'Autorizado':'Privado'));
-  if(validObject(o))button(row,o.visibleToPlayers===true?'Hacer privado':'Autorizar dibujo',()=>{if(o.visibleToPlayers===true||confirm('¿Autorizar este dibujo para la proyección cuando se active Mostrar dibujos autorizados?'))operate({type:'objects',action:'visibility',id:o.id,value:o.visibleToPlayers!==true});});
-  if(o.kind==='text')button(row,'Editar texto',()=>{const value=prompt('Texto',o.text||'');if(value?.trim())operate({type:'objects',action:'text',id:o.id,value});});
-  button(row,'Retirar dibujo',()=>{if(confirm('¿Retirar este dibujo? Puedes deshacer el último cambio.'))operate({type:'objects',action:'remove',id:o.id});});host.append(row);
- }
+const drawingGlyphs={text:'T',line:'╱',arrow:'↗',rect:'▭',circle:'◯'};
+function syncPanelPlacement(){
+ const draw=placing?.type==='objectPoint',brush=placing?.type==='fogPoint',zone=placing?.type==='fogZonePoint';
+ for(const b of document.querySelectorAll('[data-draw-kind]'))b.setAttribute('aria-pressed',String(!!draw&&placing.kind===b.dataset.drawKind));
+ $('drawingHint').textContent=draw?(placing.kind==='text'?'Pulsa en el mapa para colocar el texto.':placing.a?'Pulsa el segundo punto de la forma.':'Pulsa el primer punto de la forma.'):'Elige una herramienta y pulsa en el mapa.';
+ $('fogReveal').setAttribute('aria-pressed',String(!!brush&&placing.mode==='reveal'));
+ $('fogHide').setAttribute('aria-pressed',String(!!brush&&placing.mode==='hide'));
+ $('fogZone').setAttribute('aria-pressed',String(!!zone));
+ $('fogBrushHint').textContent=brush?(placing.mode==='reveal'?'Arrastra sobre el mapa para revelar.':'Arrastra sobre el mapa para cubrir.'):zone?(placing.a?'Selecciona la esquina opuesta.':'Selecciona la primera esquina de la zona.'):'Elige un pincel y arrastra sobre el mapa.';
+ for(const b of document.querySelectorAll('[data-cancel-placement]'))b.hidden=b.dataset.cancelPlacement==='objects'?!draw:!brush&&!zone;
 }
+for(const b of document.querySelectorAll('[data-cancel-placement]'))b.onclick=cancelPlace;
+function atlasListHeader(row,glyph,title,status,active){
+ const head=document.createElement('header');head.className='atlas-list-head';
+ const icon=document.createElement('span');icon.className='atlas-list-icon';icon.textContent=glyph;icon.setAttribute('aria-hidden','true');
+ const copy=document.createElement('div'),name=document.createElement('strong'),badge=document.createElement('span');name.textContent=title;badge.textContent=status;badge.className='atlas-list-badge';badge.dataset.active=String(active);copy.append(name,badge);head.append(icon,copy);row.append(head);
+}
+function filterObjectList(){
+ const q=$('objectSearch').value.toLocaleLowerCase('es').trim(),rows=[...$('objectList').children];let hits=0;
+ for(const row of rows){row.hidden=!!q&&!row.dataset.search.includes(q);if(!row.hidden)hits++;}
+ $('objectEmpty').hidden=hits>0;$('objectEmpty').textContent=rows.length?'No hay coincidencias.':'Todavía no hay dibujos.';
+}
+function loadObjects(){
+ const host=$('objectList');host.replaceChildren();const objects=scene?.objects||[];
+ for(const b of document.querySelectorAll('[data-draw-kind]'))b.disabled=!scene;
+ $('objectCount').textContent=objects.length;$('objectSearch').hidden=objects.length<6;if($('objectSearch').hidden)$('objectSearch').value='';
+ for(const o of objects){
+  const row=document.createElement('article');row.className='atlas-list-row';const title=o.kind==='text'?(o.text||'Texto'):(OBJECT_TYPES[o.kind]||o.kind||'Dibujo'),authorized=o.visibleToPlayers===true;
+  row.dataset.search=(title+' '+(OBJECT_TYPES[o.kind]||'')+' '+(authorized?'Visible autorizado':'Privado')).toLocaleLowerCase('es');
+  atlasListHeader(row,drawingGlyphs[o.kind]||'◇',title,authorized?'Autorizado para proyectar':'Solo DM',authorized);
+  const actions=document.createElement('div');actions.className='atlas-list-actions';row.append(actions);
+  if(validObject(o))button(actions,authorized?'Ocultar':'Autorizar',()=>{if(authorized)operate({type:'objects',action:'visibility',id:o.id,value:false});else lightDialog('Autorizar dibujo',[],()=>operate({type:'objects',action:'visibility',id:o.id,value:true}),{description:'El dibujo se podrá mostrar al activar los dibujos autorizados en el proyector.',saveLabel:'Autorizar'});});
+  if(o.kind==='text')button(actions,'Editar',()=>lightDialog('Editar texto',[{key:'name',label:'Texto',value:o.text||'',maxlength:500}],({name})=>operate({type:'objects',action:'text',id:o.id,value:name.trim()}),{saveLabel:'Guardar'}));
+  const remove=button(actions,'Eliminar',()=>lightDialog('Eliminar dibujo',[],()=>operate({type:'objects',action:'remove',id:o.id}),{description:'Puedes deshacer el último cambio del Atlas.',saveLabel:'Eliminar',danger:true}));remove.className='atlas-danger-action';host.append(row);
+ }
+ filterObjectList();
+}
+$('objectSearch').oninput=filterObjectList;
 $('objectsToggle').onclick=()=>toggleTool('objectsPanel');
-
 $('objectsShow').onchange=paintLight;
-$('objectNew').onclick=()=>{if(!scene||busy)return;const kind=$('objectKind').value;let label='';if(kind==='text'){label=prompt('Texto privado del mapa','');if(!label?.trim()||label.length>500)return;}beginPlace({type:'objectPoint',id:crypto.randomUUID(),kind,label},kind==='text'?'posición del texto':'primer extremo de la forma');};
+function startDrawing(kind){
+ if(!scene||busy||!Object.hasOwn(OBJECT_TYPES,kind))return;
+ const place=label=>{$('objectsShow').checked=true;beginPlace({type:'objectPoint',id:crypto.randomUUID(),kind,label},kind==='text'?'posición del texto':'primer extremo de la forma');paintLight();};
+ if(kind==='text'){cancelPlace();lightDialog('Texto en el mapa',[{key:'name',label:'Texto',value:'',maxlength:500}],({name})=>place(name.trim()),{description:'Se creará como dibujo privado del DM.',saveLabel:'Colocar texto'});}else place('');
+}
+for(const b of document.querySelectorAll('[data-draw-kind]'))b.onclick=()=>startDrawing(b.dataset.drawKind);
 function queueFogPaint(){if(!fogFrame)fogFrame=requestAnimationFrame(()=>{fogFrame=0;paintLight();});}
 function drawMarkers(){
  const host=$('markers');host.replaceChildren();$('lightingHandles').replaceChildren();if(stage.hidden)return;
@@ -314,7 +345,7 @@ async function renderScene(id,keepSelected=null){
  const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);rememberAtlasLocation(campaign,scene);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  loadAuthor();loadObjects();
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
- if(!scene){$('bringPartyHere').hidden=true;$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
+ if(!scene){$('fogStatus').dataset.revealed='false';$('fogStats').textContent='';$('fogZoneCount').textContent='0';for(const id of ['fogReveal','fogHide','fogRadius','fogOpacity','fogOpacitySave','fogZone','fogAll','fogReset'])$(id).disabled=true; $('bringPartyHere').hidden=true;$('lightingHandles').replaceChildren();$('atlasSceneTitle').textContent='Atlas';drawSceneTree();$('atlasMarkerCount').textContent='0';$('fogZones').replaceChildren();$('fogStatus').textContent='Selecciona una escena.';lighting=null;$('lightingStatus').textContent='Selecciona una escena.';for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();$('map-empty').textContent='Campaña sin escenas.';$('breadcrumbs').replaceChildren();$('sceneState').textContent='';return;}
  $('scene').value=scene.id;sceneTools();loadLighting();loadFog();renderAnimationPanel();$('map-empty').textContent='Cargando mapa…';
  const view=views.get(viewKey());zoom=view?.zoom||1;
  let dynamic=[];
@@ -408,7 +439,7 @@ $('tokenNew').onclick=()=>editMobileToken();
 $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
  if(busy||stage.hidden||e.button!==0||e.target.closest('button')||e.target===viewport)return;
- if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='animationPath'){appendAnimationPoint(position);return;}if(op.type==='objectPoint'){if(op.kind!=='text'&&!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo';return;}const a=op.a||position,object={id:op.id,kind:op.kind,x1:a.x,y1:a.y,x2:position.x,y2:position.y,text:op.label};if(!validObject(object)){status('Forma demasiado pequeña o inválida');return;}cancelPlace();operate({type:'objects',action:'add',object});return;}if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'||op.type==='lightResize'){
+ if(placing){if(e.target!==img&&e.target!==stage)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(op.type==='animationPath'){appendAnimationPoint(position);return;}if(op.type==='objectPoint'){if(op.kind!=='text'&&!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo';syncPanelPlacement();return;}const a=op.a||position,object={id:op.id,kind:op.kind,x1:a.x,y1:a.y,x2:position.x,y2:position.y,text:op.label};if(!validObject(object)){status('Forma demasiado pequeña o inválida');return;}cancelPlace();operate({type:'objects',action:'add',object});return;}if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';syncPanelPlacement();return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'||op.type==='lightResize'){
   if(lightGesture)return;const origin=op.type==='lightResize'?op.center:position;lightGesture={pointerId:e.pointerId,x:e.clientX,y:e.clientY,origin,light:op.light,resize:op.type==='lightResize',moved:false};viewport.setPointerCapture(e.pointerId);updateLightGesture(e);return;
  }if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';drawLightingHandles();return;}if(Math.hypot(position.x-op.a.x,position.y-op.a.y)<.001){status('Selecciona otro extremo del obstáculo.');return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture(e.pointerId);viewport.dataset.pan='true';
@@ -507,6 +538,8 @@ $('newMarkerSource').onchange=()=>{$('newMarkerName').value='';syncMarkerDraft(t
 $('newMarkerTarget').onchange=()=>{if(markerCreateMode==='portal')$('newMarkerName').value='';syncMarkerDraft(markerCreateMode==='portal');};
 function loadAuthor(){
  if(!campaign)return;
+ $('authorCurrentTitle').textContent=scene?.name||'Sin escena';$('authorCurrentPath').textContent=scene?scenePath(campaign,scene.id).slice(0,-1).map(s=>s.name||s.id).join(' › ')||'Raíz':'';
+ $('authorMapTitle').textContent=scene?.imageId?(scene.imageName||scene.name||'Imagen de escena'):'Sin imagen';$('authorMapMeta').textContent=scene?.imageId&&scene.imageWidth&&scene.imageHeight?scene.imageWidth+' × '+scene.imageHeight+' px':scene?.sourceType==='dungeon'||scene?.mapProject?'Proyecto de mazmorra':'';
  const scenes=campaign.atlas?.scenes||[],empty={id:'',name:'Sin vínculo'},sameCampaign=markerDraftCampaign===campaign.id;markerDraftCampaign=campaign.id;
  const previousSource=sameCampaign?$('newMarkerSource').value:noRef;
  const sources=sourceNodes(campaign);options($('newMarkerSource'),[{id:noRef,name:'Elegir ficha existente…'},...flattenNodes(sources).map(n=>({id:n.value,name:n.label}))],previousSource,n=>n.name);if(!$('newMarkerSource').value)$('newMarkerSource').value=noRef;
@@ -531,7 +564,7 @@ async function createRecord(op,file=null){
  await locked(async()=>{
   const result=await createAtlasRecord(db,id,snapshot.revision,op,file);
   await load(id,result.ref.kind==='scenes'?result.ref.id:sid,result.ref.kind==='markers'?result.ref.id:result.ref.kind==='markerSheets'?op.markerId:null);
-  $('newSceneName').value='';$('newSceneFile').value='';$('newMarkerName').value='';
+  $('newSceneName').value='';$('newSceneFile').value='';$('newMarkerName').value='';if(result.ref.kind==='scenes')$('newScenePanel').open=false;
   status('Guardado confirmado · revisión '+result.revision);
  });
 }
@@ -543,15 +576,17 @@ $('newMarkerCategory').value='poi';
 $('sceneCreate').onsubmit=e=>{e.preventDefault();if(!campaign||busy)return;createRecord({type:'createScene',id:crypto.randomUUID(),name:$('newSceneName').value,parentId:$('newSceneParent').value},$('newSceneFile').files[0]||null);};
 $('mapReplace').onsubmit=e=>{
  e.preventDefault();if(!scene||busy)return;const file=$('replacementFile').files[0];if(!file)return;
- if(!confirm('¿Asignar esta imagen? Conserva las posiciones y la niebla existentes. Comprueba que corresponde al mismo mapa y orientación antes de volver a proyectarlo.'))return;
- playDesk?.pause();projection?.beforeScene();const id=campaign.id,sid=scene.id,selection=selected;rememberView();
- locked(async()=>{const revision=await replaceAtlasImage(db,id,snapshot.revision,sid,file);await load(id,sid,selection);$('replacementFile').value='';status('Guardado confirmado · revisión '+revision);});
+ lightDialog('Sustituir mapa',[],()=>{
+  playDesk?.pause();projection?.beforeScene();const id=campaign.id,sid=scene.id,selection=selected;rememberView();
+  locked(async()=>{const revision=await replaceAtlasImage(db,id,snapshot.revision,sid,file);await load(id,sid,selection);$('replacementFile').value='';status('Guardado confirmado · revisión '+revision);});
+ },{description:'Se conservan las posiciones y la niebla. Comprueba que la nueva imagen corresponde a la misma orientación y distribución.',saveLabel:'Asignar imagen'});
 };
 $('duplicateScene').onclick=()=>{
- if(!scene||busy)return;
- const name=prompt('Nombre de la copia',(scene.name||'Escena')+' (copia)');if(!name?.trim())return;
- const copyMarkers=confirm('¿Copiar también los marcadores? Aceptar: mapa y marcadores privados con sus fichas vinculadas. Cancelar: solo mapa. No se copian luces, objetos, combate ni niebla explorada.');
- createRecord({type:'duplicateScene',id:crypto.randomUUID(),sourceId:scene.id,name,copyMarkers,markerIds:copyMarkers?(scene.markers||[]).map(()=>crypto.randomUUID()):[]});
+ if(!scene||busy)return;const sourceId=scene.id;
+ lightDialog('Duplicar escena',[{key:'name',label:'Nombre de la copia',value:((scene.name||'Escena')+' (copia)').slice(0,100),maxlength:100},{key:'copyMarkers',label:'Copiar marcadores y fichas vinculadas',type:'checkbox',value:true}],({name,copyMarkers})=>{
+  if(scene?.id!==sourceId)return;
+  createRecord({type:'duplicateScene',id:crypto.randomUUID(),sourceId,name:name.trim(),copyMarkers,markerIds:copyMarkers?(scene.markers||[]).map(()=>crypto.randomUUID()):[]});
+ },{description:'Se reutiliza la imagen. No se copian luces, dibujos, combate ni niebla explorada.',saveLabel:'Duplicar escena'});
 };
 $('openDungeon').onclick=()=>{if(!scene||busy)return;if(!playDesk?.canLeave())return;playDesk?.pause();projection?.beforeScene();location.assign('./forja-dungeon.html?'+new URLSearchParams({campaign:campaign.id,scene:scene.id,mode:developerAtlas?'desarrollador':'partida'}));};
 $('sceneSettings').onsubmit=e=>{
@@ -559,28 +594,47 @@ $('sceneSettings').onsubmit=e=>{
  const patch={};if($('editSceneParent').value!==(scene.parentSceneId||''))patch.parentSceneId=$('editSceneParent').value;
  if($('editSceneRequirement').value!==(scene.unlockEventId||''))patch.unlockEventId=$('editSceneRequirement').value;
  if(!Object.keys(patch).length)return;
- if(confirm('¿Guardar jerarquía y requisitos? Puede cambiar el acceso a esta escena y a sus descendientes. No se modificarán sus mapas ni descubrimiento.'))operate({type:'editScene',patch});
+ lightDialog('Guardar organización',[],()=>operate({type:'editScene',patch}),{description:'Puede cambiar el acceso a la escena y a sus descendientes. No se modificarán sus mapas ni su descubrimiento.',saveLabel:'Guardar cambios'});
 };
-$('renameScene').onclick=()=>{if(!scene||busy)return;const name=prompt('Nombre de escena',scene.name||'');if(name?.trim())operate({type:'renameScene',name});};
+$('renameScene').onclick=()=>{if(!scene||busy)return;lightDialog('Renombrar escena',[{key:'name',label:'Nombre',value:scene.name||'',maxlength:100}],({name})=>operate({type:'renameScene',name:name.trim()}),{saveLabel:'Guardar nombre'});};
 $('markerCreate').onsubmit=e=>{e.preventDefault();if(!scene||busy)return;const mode=markerCreateMode,src=markerSource(),targetId=mode==='source'?'':$('newMarkerTarget').value;if(mode==='source'&&!src.row||mode==='portal'&&!targetId)return;
  const entryId=mode==='source'&&src.kind==='entry'?src.id:mode==='portal'?'':$('newMarkerEntry').value,worldType=mode==='source'&&src.kind!=='entry'?src.kind:'',worldId=worldType?src.id:'',dest=(campaign.atlas?.scenes||[]).find(s=>s.id===targetId);
  const markerName=$('newMarkerName').value.trim()||String((mode==='source'?src.row?.name||src.row?.title:mode==='portal'?dest?.name:'')||'').slice(0,100);
  if(!markerName){$('markerAdvanced').open=true;$('newMarkerName').focus();status('Introduce el nombre del marcador.');return;}
  beginPlace({type:'createMarker',id:crypto.randomUUID(),sceneId:scene.id,name:markerName,category:$('newMarkerCategory').value,visibility:$('newMarkerVisibility').value,targetSceneId:targetId,entryId,worldRefType:worldType,worldRefId:worldId},markerName);
 };
+function fogSavedOpacity(){return Math.round((Number.isFinite(scene?.fogOpacity)?Math.max(0,Math.min(1,scene.fogOpacity)):.45)*100);}
+function updateFogRadius(){
+ const radius=Number($('fogRadius').value);$('fogRadiusValue').textContent=radius+'%';
+ for(const b of document.querySelectorAll('[data-fog-radius]'))b.setAttribute('aria-pressed',String(Number(b.dataset.fogRadius)===radius));
+ if(placing?.type==='fogPoint'&&!fogGesture)placing.radius=radius/100;
+}
+function updateFogOpacity(){
+ $('fogOpacityValue').textContent=$('fogOpacity').value+'%';$('fogOpacitySave').disabled=!scene||Number($('fogOpacity').value)===fogSavedOpacity();
+}
 function loadFog(){
- const host=$('fogZones');host.replaceChildren();$('fogOpacity').value=Math.round((Number.isFinite(scene.fogOpacity)?Math.max(0,Math.min(1,scene.fogOpacity)):.45)*100);$('fogOpacityValue').textContent=$('fogOpacity').value+'%';
- $('fogStatus').textContent=(scene.fogBase==='revealed'?'Base revelada':'Base cubierta')+' · '+(scene.fogStrokes||[]).length+' trazos';
- for(const z of scene.fogZones||[]){const row=document.createElement('article');text(row,(z.name||'Zona')+' · '+(z.revealed?'Revelada':'Cubierta'));button(row,z.revealed?'Cerrar zona':'Revelar zona',()=>operate({type:'fog',action:'toggleZone',id:z.id,revealed:!z.revealed}));button(row,'Quitar zona',()=>{if(confirm('Eliminar esta zona de niebla?'))operate({type:'fog',action:'removeZone',id:z.id});});host.append(row);}
+ const host=$('fogZones');host.replaceChildren();
+ for(const id of ['fogReveal','fogHide','fogRadius','fogOpacity','fogZone','fogAll','fogReset'])$(id).disabled=false;
+ $('fogOpacity').value=fogSavedOpacity();updateFogOpacity();updateFogRadius();
+ const base=scene.fogBase==='revealed',zones=scene.fogZones||[];
+ $('fogStatus').textContent=base?'Base revelada':'Base cubierta';$('fogStatus').dataset.revealed=String(base);
+ $('fogStats').textContent=(scene.fogStrokes||[]).length+' trazos · '+zones.length+' zonas';$('fogZoneCount').textContent=zones.length;
+ for(const z of zones){
+  const row=document.createElement('article');row.className='atlas-list-row';atlasListHeader(row,'▭',z.name||'Zona',z.revealed?'Revelada':'Cubierta',!!z.revealed);
+  const actions=document.createElement('div');actions.className='atlas-list-actions';row.append(actions);
+  button(actions,z.revealed?'Cubrir':'Revelar',()=>operate({type:'fog',action:'toggleZone',id:z.id,revealed:!z.revealed}));
+  button(actions,'Eliminar',()=>lightDialog('Eliminar zona',[],()=>operate({type:'fog',action:'removeZone',id:z.id}),{description:'Se eliminará esta zona de niebla.',saveLabel:'Eliminar',danger:true})).className='atlas-danger-action';host.append(row);
+ }
 }
 $('fogToggle').onclick=()=>toggleTool('fogPanel');
-
 $('fogShow').onchange=paintLight;
-$('fogOpacity').oninput=()=>{$('fogOpacityValue').textContent=$('fogOpacity').value+'%';paintLight();};
+$('fogRadius').oninput=updateFogRadius;
+for(const b of document.querySelectorAll('[data-fog-radius]'))b.onclick=()=>{if(!scene||busy)return;$('fogRadius').value=b.dataset.fogRadius;updateFogRadius();};
+$('fogOpacity').oninput=()=>{updateFogOpacity();paintLight();};
 $('fogOpacitySave').onclick=()=>{if(!scene||busy)return;const value=$('fogOpacity').valueAsNumber/100;if(!Number.isFinite(value)||value<0||value>1){status('Opacidad inválida');return;}operate({type:'fog',action:'opacity',value});};
-for(const [id,mode] of [['fogReveal','reveal'],['fogHide','hide']])$(id).onclick=()=>{if(!scene||busy)return;const radius=Number($('fogRadius').value)/100;if(!Number.isFinite(radius)||radius<.005||radius>1){status('Radio de niebla inválido');return;}beginPlace({type:'fogPoint',mode,radius},mode==='reveal'?'arrastra para revelar':'arrastra para cubrir');};
-$('fogZone').onclick=()=>{if(!scene||busy)return;lightDialog('Nueva zona de niebla',[{key:'name',label:'Nombre',value:'Zona '+((scene.fogZones||[]).length+1),maxlength:100}],({name})=>beginPlace({type:'fogZonePoint',id:crypto.randomUUID(),name:name.trim()},'primer extremo de la zona'));};
-for(const [id,base] of [['fogAll','revealed'],['fogReset','covered']])$(id).onclick=()=>{if(scene&&!busy&&confirm('Cambiar toda la niebla? Se eliminarán los trazos y cambiará el estado de todas las zonas. Puedes deshacer el último guardado.'))operate({type:'fog',action:'reset',base});};
+for(const [id,mode] of [['fogReveal','reveal'],['fogHide','hide']])$(id).onclick=()=>{if(!scene||busy)return;const radius=Number($('fogRadius').value)/100;if(!Number.isFinite(radius)||radius<.005||radius>1){status('Radio de niebla inválido');return;}$('fogShow').checked=true;beginPlace({type:'fogPoint',mode,radius},mode==='reveal'?'arrastra para revelar':'arrastra para cubrir');paintLight();};
+$('fogZone').onclick=()=>{if(!scene||busy)return;lightDialog('Nueva zona de niebla',[{key:'name',label:'Nombre',value:'Zona '+((scene.fogZones||[]).length+1),maxlength:100}],({name})=>{ $('fogShow').checked=true;beginPlace({type:'fogZonePoint',id:crypto.randomUUID(),name:name.trim()},'primer extremo de la zona');paintLight();},{saveLabel:'Dibujar zona'});};
+for(const [id,base] of [['fogAll','revealed'],['fogReset','covered']])$(id).onclick=()=>{if(!scene||busy)return;lightDialog(base==='revealed'?'Revelar todo el mapa':'Cubrir todo el mapa',[],()=>operate({type:'fog',action:'reset',base}),{description:'Se eliminarán los trazos y cambiará el estado de todas las zonas. Puedes deshacer el último guardado.',saveLabel:base==='revealed'?'Revelar mapa':'Cubrir mapa',danger:base==='covered'});};
 function changeLighting(fn){if(!lighting||busy)return;const d=structuredClone(lightDraft||lighting);fn(d);return operate({type:'lighting',document:d});}
 /* Route editor and clock-driven playback. No coordinates are written per frame. */
 function markerAnimationRef(m){return m.token?{kind:'token',id:m.token.id}:{kind:'marker',id:m.id};}
@@ -719,11 +773,11 @@ function loadLighting(){
  }
 }
 function lightDialog(title,fields,onSave,config={}){
- const d=document.createElement('dialog');d.className='f-panel atlas-edit-dialog';d.setAttribute('aria-label',title);const form=document.createElement('form');const h=document.createElement('h2');h.textContent=title;form.append(h);const inputs={};let advanced=null;
+ const d=document.createElement('dialog');d.className='f-panel atlas-edit-dialog';d.setAttribute('aria-label',title);const form=document.createElement('form');const h=document.createElement('h2');h.textContent=title;form.append(h);if(config.description){const desc=document.createElement('p');desc.className='atlas-dialog-description';desc.textContent=config.description;form.append(desc);}const inputs={};let advanced=null;
  if(config.preview){const preview=document.createElement('div');preview.className='atlas-light-preview';preview.innerHTML='<span class="atlas-light-core"></span><span class="atlas-light-preview-caption"></span>';form.append(preview);}
  const read=()=>Object.fromEntries(Object.entries(inputs).map(([k,el])=>[k,el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?el.valueAsNumber:el.value]));
  for(const f of fields){const label=document.createElement('label');label.textContent=f.label;const el=document.createElement(f.options?'select':'input');if(f.options){for(const [v,t] of f.options)el.add(new Option(t,v));}else{el.type=f.type||'text';for(const k of ['min','max','step','maxlength'])if(f[k]!==undefined)el.setAttribute(k,f[k]);}if(el.type==='checkbox')el.checked=!!f.value;else el.value=f.value??'';el.required=el.type!=='checkbox'&&f.key!=='tokenId';inputs[f.key]=el;if(el.type==='range'){const out=document.createElement('output');const update=()=>{out.textContent=el.value+'%';el.style.setProperty('--range-value',(Number(el.value)-Number(el.min))/(Number(el.max)-Number(el.min))*100+'%');};el.addEventListener('input',update);update();label.append(out);}label.append(el);if(f.key==='radius'&&config.preview){const slider=document.createElement('input');slider.type='range';slider.min=el.min;slider.max=String(Math.max(50,Number(el.value)||50));slider.step=el.step;slider.value=el.value;slider.setAttribute('aria-label','Ajustar radio de luz');slider.oninput=()=>{el.value=slider.value;el.dispatchEvent(new Event('input',{bubbles:true}));};el.addEventListener('input',()=>{slider.max=String(Math.max(50,Number(el.value)||50));slider.value=el.value;});label.append(slider);}if(f.advanced){if(!advanced){advanced=document.createElement('details');advanced.className='atlas-light-advanced';const summary=document.createElement('summary');summary.textContent='Opciones avanzadas';advanced.append(summary);form.append(advanced);}advanced.append(label);}else form.append(label);}
- const actions=document.createElement('div');actions.className='f-row';const save=document.createElement('button');save.type='submit';save.textContent=config.saveLabel||'Aceptar';save.className='f-primary';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>d.close();actions.append(cancel,save);form.append(actions);const error=document.createElement('p');error.setAttribute('role','alert');form.append(error);d.append(form);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});form.onsubmit=e=>{e.preventDefault();const values=read();if(Object.hasOwn(values,'name')&&!values.name.trim()){error.textContent='Introduce un nombre.';return;}try{onSave(values);d.close();}catch(err){error.textContent=err.message;}};if(config.preview){const preview=form.querySelector('.atlas-light-preview'),caption=preview.querySelector('.atlas-light-preview-caption');const paint=()=>{const v=read(),radius=Math.max(.5,v.radius||12),falloff=Math.max(10,v.falloff||DEFAULT_LIGHT_FALLOFF*100)/100;preview.style.setProperty('--light-preview-color',v.color||'#ffc66d');preview.style.setProperty('--light-preview-alpha',(v.intensity??100)/100*flickerFactor({id:'preview',flickerLevel:v.flickerLevel},performance.now()));preview.style.setProperty('--light-core',(100/(1+falloff))+'%');caption.textContent='Radio '+radius+'% · alcance total '+(Math.round(radius*(1+falloff)*10)/10)+'%';};form.addEventListener('input',paint);paint();const timer=setInterval(()=>{if(d.open&&read().flickerLevel!=='off')paint();},90);d.addEventListener('close',()=>clearInterval(timer),{once:true});}d.showModal();
+ const actions=document.createElement('div');actions.className='f-row';const save=document.createElement('button');save.type='submit';save.textContent=config.saveLabel||'Aceptar';save.className=config.danger?'atlas-danger-action':'f-primary';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>d.close();actions.append(cancel,save);form.append(actions);const error=document.createElement('p');error.setAttribute('role','alert');form.append(error);d.append(form);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});form.onsubmit=e=>{e.preventDefault();const values=read();if(Object.hasOwn(values,'name')&&!values.name.trim()){error.textContent='Introduce un nombre.';return;}try{onSave(values);d.close();}catch(err){error.textContent=err.message;}};if(config.preview){const preview=form.querySelector('.atlas-light-preview'),caption=preview.querySelector('.atlas-light-preview-caption');const paint=()=>{const v=read(),radius=Math.max(.5,v.radius||12),falloff=Math.max(10,v.falloff||DEFAULT_LIGHT_FALLOFF*100)/100;preview.style.setProperty('--light-preview-color',v.color||'#ffc66d');preview.style.setProperty('--light-preview-alpha',(v.intensity??100)/100*flickerFactor({id:'preview',flickerLevel:v.flickerLevel},performance.now()));preview.style.setProperty('--light-core',(100/(1+falloff))+'%');caption.textContent='Radio '+radius+'% · alcance total '+(Math.round(radius*(1+falloff)*10)/10)+'%';};form.addEventListener('input',paint);paint();const timer=setInterval(()=>{if(d.open&&read().flickerLevel!=='off')paint();},90);d.addEventListener('close',()=>clearInterval(timer),{once:true});}d.showModal();
 }
 function editLight(old=null,token=null,mode='any'){
  if(!scene||busy)return;const ts=(campaign.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===scene.id);if(mode==='mobile'&&!ts.length){status('Crea primero una ficha móvil y selecciónala como portadora.');return;}
