@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DECKS,TYPES,emptyDraft,drawCard,addCard,fillSpread,rerollCard,rerollSpread,resetSpread,randomIndex,generateName,encounterMeta,fromEntry} from '../src/oracle-model.mjs';
+import {DECKS,TYPES,emptyDraft,nextGuidedDeck,fanCandidates,shuffledFan,pickFanCard,drawCard,addCard,fillSpread,rerollCard,rerollSpread,resetSpread,randomIndex,generateName,encounterMeta,fromEntry} from '../src/oracle-model.mjs';
 import {sourceNodes,flattenNodes,encodeRef} from '../src/atlas-pickers.mjs';
 test('every guided type has original prompts and a valid spread',()=>{
  for(const [type,t] of Object.entries(TYPES)){const d=fillSpread(emptyDraft(type));assert.equal(d.cards.length,t.slots.length);assert.equal(new Set(d.cards.map(x=>x.deck)).size,t.slots.length);for(const c of d.cards){assert.ok(c.title&&c.meaning);}}
@@ -21,4 +21,19 @@ test('canonical encounter passes the existing database append validator and reco
  const before=splitProfile(profile),planned=planManualFicha(profile,'c',{kind:'entries',id:'e',name:'Encuentro',type:'things',subtype:'story'},'2026-12-25T00:00:00Z');
  const e=planned.profile.campaigns[0].entries.find(e=>e.id==='e');e.descriptionMarkdown='Historia';e.descriptionHtml='<p>Historia</p>';e.oracleEncounter=encounterMeta(fillSpread(emptyDraft('encounter')));
  const after=splitProfile(planned.profile);const added=validateGeneratedAppend(before.campaigns[0],before.records,after.campaigns[0],after.records,[planned.ref],'manualFicha');assert.equal(added.length,1);assert.equal(added[0].value.oracleEncounter.cards.length,6);assert.deepEqual(joinProfile(after),planned.profile);assert.equal(buildRegistry(planned.profile).get(entityKey(planned.ref)).data.oracleEncounter.type,'encounter');
+});
+
+test('guided fan advances automatically through every category and completes',()=>{
+ let d=emptyDraft('npc');for(const deck of TYPES.npc.slots){assert.equal(nextGuidedDeck(d),deck);const fan=shuffledFan(d,deck,()=>0);assert.equal(new Set(fan).size,fan.length);d=pickFanCard(d,deck,fan[0]);}
+ assert.equal(nextGuidedDeck(d),null);assert.equal(d.cards.length,TYPES.npc.slots.length);
+});
+test('restoring an existing spread resumes at the first missing category; removed card reopens it',()=>{
+ let d=emptyDraft('npc');const deck=nextGuidedDeck(d);d=pickFanCard(d,deck,fanCandidates(d,deck)[0]);const restored=JSON.parse(JSON.stringify(d));assert.equal(nextGuidedDeck(restored),TYPES.npc.slots[1]);
+ assert.throws(()=>pickFanCard(restored,deck,fanCandidates(restored,deck)[0]));
+ restored.cards=[];assert.equal(nextGuidedDeck(restored),deck);
+});
+test('fan is a shuffled candidate list, rejects used cards and excludes last choice after reset',()=>{
+ let d=emptyDraft('free'),deck='answer';const first=shuffledFan(d,deck,()=>0);assert.deepEqual([...first].sort(),[...fanCandidates(d,deck)].sort());d=pickFanCard(d,deck,first[0]);
+ assert.throws(()=>pickFanCard(d,deck,first[0]));
+ assert.ok(!fanCandidates(resetSpread(d),deck).includes(first[0]));
 });
