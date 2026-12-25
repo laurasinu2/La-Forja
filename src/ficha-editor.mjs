@@ -141,6 +141,14 @@ export function renderExpanded(host,kind,data,changed,options={}){
    if(ops.length)patch[f.key]=ops;
   });
  }
+ if(kind==='entries'&&data.oracleEncounter?.version===1){
+  const panel=element('section');panel.className='legacy-sheet-panel oracle-ficha-results';
+  const header=element('div');header.className='legacy-panel-titlebar';header.append(element('h2','Cartas del oráculo'));const body=element('div');body.className='legacy-panel-body';
+  if(data.oracleEncounter.question)body.append(element('p','Pregunta: '+data.oracleEncounter.question));
+  for(const card of data.oracleEncounter.cards||[]){const row=element('div');row.className='oracle-ficha-result';row.append(element('strong',String(card.context||'Carta')+' · '+String(card.title||'')),element('p',String(card.meaning||'')));if(card.interpretation)row.append(element('p',String(card.interpretation)));body.append(row);}
+  const url=new URLSearchParams(location.search),p=new URLSearchParams({campaign:url.get('campaign')||'',entry:data.id});for(const k of ['mode','scene'])if(url.has(k))p.set(k,url.get(k));const link=element('a','✦ Editar tirada en el oráculo');link.href='./forja-oracle.html?'+p;link.target='_blank';body.append(link);panel.append(header,body);
+  const description=groups.get('description')?.parentElement;if(description)description.after(panel);else host.append(panel);
+ }
  if(!heading.querySelector('input'))heading.remove();
  return ()=>{const patch={};for(const read of readers)read(patch);return patch;};
 }
