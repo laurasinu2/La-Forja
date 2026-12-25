@@ -240,6 +240,37 @@ No, pero…|Una alternativa emerge pese al resultado negativo.
 Aún no|El desenlace depende de lo que ocurra después.
 Indeterminado|Hace falta una pista adicional antes de decidir.`)
 };
+// Row-major positions in the original 4 × 6 illustration sheet. Stable deck keys, not draw order.
+export const DECK_ART=Object.freeze({
+ lineage:Object.freeze({index:0,color:'#8fb7ff',back:'#234a8a'}),
+ vocation:Object.freeze({index:1,color:'#ffc276',back:'#8b4e14'}),
+ origin:Object.freeze({index:2,color:'#b9a2ff',back:'#49317b'}),
+ personality:Object.freeze({index:3,color:'#e2a2eb',back:'#672b70'}),
+ inclination:Object.freeze({index:4,color:'#b7cf7e',back:'#48632a'}),
+ bond:Object.freeze({index:5,color:'#66d9c6',back:'#09635c'}),
+ past:Object.freeze({index:6,color:'#d9a475',back:'#75401e'}),
+ goal:Object.freeze({index:7,color:'#f3d16b',back:'#80601a'}),
+ secret:Object.freeze({index:8,color:'#cc8be0',back:'#54245f'}),
+ environment:Object.freeze({index:9,color:'#76dc94',back:'#236a3a'}),
+ site:Object.freeze({index:10,color:'#8fd4f6',back:'#245d79'}),
+ faction:Object.freeze({index:11,color:'#f2aa6d',back:'#80411f'}),
+ culture:Object.freeze({index:12,color:'#7be4bb',back:'#256f58'}),
+ situation:Object.freeze({index:13,color:'#b6c8d8',back:'#435a72'}),
+ obstacle:Object.freeze({index:14,color:'#ff9c9b',back:'#852e35'}),
+ twist:Object.freeze({index:15,color:'#fa819d',back:'#95233f'}),
+ reward:Object.freeze({index:16,color:'#ffe293',back:'#947017'}),
+ object:Object.freeze({index:17,color:'#bce3de',back:'#496d60'}),
+ power:Object.freeze({index:18,color:'#ff9c5e',back:'#a34413'}),
+ cost:Object.freeze({index:19,color:'#e2a6bc',back:'#793d56'}),
+ action:Object.freeze({index:20,color:'#a5afff',back:'#3c458e'}),
+ disposition:Object.freeze({index:21,color:'#7bc9d9',back:'#166078'}),
+ theme:Object.freeze({index:22,color:'#c6a9f3',back:'#665394'}),
+ answer:Object.freeze({index:23,color:'#c0c6ff',back:'#2a3269'})
+});
+export function deckArt(deck){
+ const art=DECK_ART[deck];if(!art)return null;
+ return {...art,x:(art.index%4)*100/3,y:Math.floor(art.index/4)*100/5};
+}
 export const TYPES={
  npc:{label:'PNJ',icon:'♟',slots:['lineage','vocation','origin','personality','inclination','bond','past','goal','secret']},
  encounter:{label:'Encuentro',icon:'⚔',slots:['site','situation','disposition','action','obstacle','reward']},

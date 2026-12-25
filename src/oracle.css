@@ -148,3 +148,35 @@
 .oracle-fan[data-complete=true]{height:auto}
 @media(max-width:850px){.oracle-fan{height:clamp(145px,28vw,205px)}}
 @media(max-width:440px){.oracle-fan{height:130px}.oracle-fan-card{width:48px}}
+
+/* Original oracle illustrations: one optimized sprite; each deck has its own vivid suit. */
+.oracle-slot-label{color:var(--suit,#d8c49c);font-weight:700}
+.oracle-slot-back:disabled{opacity:.68}
+.oracle-slot[data-active=true] .oracle-slot-back{filter:drop-shadow(0 0 7px var(--suit,#e6b96b))}
+.oracle-slot[data-active=true] .oracle-slot-label{color:var(--suit,#ffe7a7);text-shadow:0 0 12px var(--deck-tone,#cba86e)}
+.oracle-back{border-color:var(--suit,#c5a36d);background:var(--deck-tone,#101b22);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--suit,#c5a36d) 40%,#231a0f),0 4px 8px #0008}
+.oracle-back::before{border-color:color-mix(in srgb,var(--suit,#c5a36d) 72%,transparent);background:
+ radial-gradient(circle at 16% 23%,var(--suit,#c8a772) 0 .7px,transparent 1.2px),
+ radial-gradient(circle at 78% 39%,var(--suit,#c8a772) 0 .7px,transparent 1.2px),
+ radial-gradient(circle at 39% 83%,var(--suit,#c8a772) 0 .7px,transparent 1.2px),
+ radial-gradient(circle at 69% 71%,var(--suit,#c8a772) 0 .7px,transparent 1.2px),
+ radial-gradient(circle at 54% 17%,var(--suit,#c8a772) 0 .7px,transparent 1.2px),
+ radial-gradient(ellipse at center,color-mix(in srgb,var(--deck-tone,#1e3944) 88%,#d1a96c),var(--deck-tone,#111c24) 49%,color-mix(in srgb,var(--deck-tone,#111c24) 52%,#090f14) 100%)}
+.oracle-back::after{border-color:color-mix(in srgb,var(--suit,#a4804e) 65%,transparent)}
+.oracle-back-frame,.oracle-back-star,.oracle-back-star::before{border-color:color-mix(in srgb,var(--suit,#b68f58) 70%,transparent)}
+.oracle-back-frame,.oracle-back-frame::before,.oracle-back-frame::after{color:var(--suit,#d1ad70)}
+.oracle-back-star{text-shadow:0 0 9px color-mix(in srgb,var(--suit,#d6a64c) 55%,transparent)}
+.oracle-fan-card:hover,.oracle-fan-card:focus-visible{filter:drop-shadow(0 0 8px var(--suit,#f4c572))}
+.oracle-next strong{color:var(--suit,#f1dbb1)}
+.oracle-card{border:2px solid var(--suit,#c39a61);padding:3px;background:var(--deck-tone,#121e1d)}
+.oracle-card-face{position:relative;isolation:isolate;overflow:hidden;grid-template-rows:minmax(0,1fr) auto;align-content:stretch;justify-items:stretch;padding:3px!important;border-color:color-mix(in srgb,var(--suit,#c8a36d) 78%,#b2935a)!important;background:linear-gradient(160deg,var(--deck-tone,#263b37),#111a22)!important}
+.oracle-card-picture{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at center,var(--deck-tone,#20352f),#131d1c)}
+.oracle-card-illustration{position:absolute;height:100%;width:auto;aspect-ratio:1;left:50%;top:0;transform:translateX(-50%);background-image:url('../assets/oracle-scenes-v1.webp');background-repeat:no-repeat;background-size:400% 600%;background-position:var(--art-x,0%) var(--art-y,0%)}
+.oracle-card-picture::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#06101908 45%,#080d1455 73%,#080c12ce 100%);box-shadow:inset 0 0 14px #0006;pointer-events:none}
+.oracle-card-emblem{align-self:start;justify-self:start;display:grid;place-items:center;margin:3px;width:22px;height:22px;background:#111923b8;color:var(--suit,#d6c6a7);border:1px solid var(--suit,#d6c6a7);border-radius:50%;font-size:.84rem;line-height:1;text-shadow:0 1px 3px #000;z-index:1}
+.oracle-card-title{position:relative;align-self:end;color:#fff4db;background:linear-gradient(150deg,var(--deck-tone,#453b30),color-mix(in srgb,var(--deck-tone,#453b30) 62%,#111722));border-color:var(--suit,#e1c28a);padding:5px 3px;font-weight:700;text-shadow:0 1px 3px #000}
+.oracle-card-face::before,.oracle-card-face::after{display:none}
+.oracle-reading{border-left-color:var(--suit,#d3ae6e)}.oracle-reading span{color:var(--suit,#c2a878)}
+.oracle-library-art{position:relative;isolation:isolate;overflow:hidden;height:125px;background:var(--deck-tone,#253d35);border-bottom:2px solid var(--suit,#c5a36d)}
+.oracle-library-art .oracle-card-illustration{width:100%;height:auto;aspect-ratio:1;top:50%;left:0;transform:translateY(-42%)}
+.oracle-library-emblem{display:grid;place-items:center;position:absolute;left:9px;bottom:9px;width:36px;height:36px;border-radius:6px;border:1px solid var(--suit);background:#101820c9;color:var(--suit);font-size:1.35rem}
