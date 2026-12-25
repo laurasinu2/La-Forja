@@ -5,6 +5,7 @@
 (()=>{const urlParams=new URLSearchParams(location.search);let frame=null;try{frame=window.frameElement;}catch{}const atlas=window.parent!==window&&(frame?.id==="linkedSheetFrame"||urlParams.get("embed")==="atlas"&&urlParams.get("sheet")==="1");if(atlas)document.documentElement.dataset.atlasSheet="true";})();
 </script>
 <link rel="stylesheet" href="./src/forja-ui.css?v=ficha-theme-1"><link rel="stylesheet" href="./src/entity-registry.css?v=23122026"><script type="module" src="./src/forja-theme.mjs?v=atlas-sheet-10"></script><style>
+.oracle-ficha-result{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}.oracle-ficha-result strong{color:var(--gold)}.oracle-ficha-result p{margin:4px 0;font-size:.88rem}
 html[data-atlas-sheet]{background:var(--bg,#141617)}html[data-atlas-sheet] body>.f-shell,html[data-atlas-sheet] body>main>aside{display:none!important}
 html[data-atlas-sheet] body>header h1,html[data-atlas-sheet] body>header>p:not(#status),html[data-atlas-sheet] #reload,html[data-atlas-sheet] #undo,html[data-atlas-sheet] #title{display:none!important}
 html[data-atlas-sheet] body{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg,#141617)}
@@ -58,7 +59,7 @@ import {saveStory} from './src/story-service.mjs';
 import {STORY_KINDS} from './src/story-model.mjs';
 import {archiveFicha,restoreFicha} from './src/trash-service.mjs';
 import {TRASH_KINDS,restorableTrash,legacyTrashDescriptor,trashReferenceReport} from './src/trash-model.mjs';
-import {renderExpanded,CLASSIC_SUBTYPES,renderWorldProfile,worldColor} from './src/ficha-editor.mjs';
+import {renderExpanded,CLASSIC_SUBTYPES,renderWorldProfile,worldColor} from './src/ficha-editor.mjs?v=oracle-1';
 import {saveBasicFicha,saveExpandedFicha} from './src/developer-service.mjs';
 import {undoLatest} from './src/forja-db.mjs';
 const $=id=>document.getElementById(id);
@@ -93,6 +94,7 @@ function renderLibraryTabs(){
  for(const [key,icon,label] of libraryTypes[library]){const b=document.createElement('button');b.type='button';b.textContent=icon+' '+label;b.setAttribute('aria-pressed',String(key===libraryTab));b.onclick=()=>{
   if(!canOrganize()||libraryTab===key)return;libraryTab=key;selected=null;libraryLimit=150;$('search').value='';setManualLibrary();populate();
  };host.append(b);}
+ if(library==='world'){const b=document.createElement('button');b.type='button';b.textContent='✦ Encuentros';b.onclick=()=>{if(!canOrganize())return;const p=new URLSearchParams({campaign:$('campaign').value,view:'library'});for(const k of ['mode','scene'])if(params.has(k))p.set(k,params.get(k));location.assign('./forja-oracle.html?'+p);};host.append(b);}
 }
 function setManualLibrary(){
  if(!library)return;
