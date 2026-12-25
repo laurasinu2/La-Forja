@@ -279,6 +279,9 @@ const CARD_ART_SHEETS = Object.freeze([
  ['obstacle','twist'],
  ['past','goal'],
  ['inclination','bond'],
+ ['environment','site'],
+ ['site','faction'],
+ ['reward','object'],
 ]);
 export function cardArt(deck,cardId){
  const sheet=CARD_ART_SHEETS.find(pair=>pair.includes(deck));

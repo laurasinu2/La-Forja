@@ -1,7 +1,9 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-oracle-4-23122026";
+const CACHE = "forja-narrador-candidate-oracle-5-23122026";
 const ASSETS = [
   "./assets/oracle-scenes-v1.webp",
+  "./src/oracle-editor.mjs?v=5",
+  "./src/oracle-model.mjs?v=5",
   "./src/oracle.css?v=4",
   "./src/oracle-editor.mjs?v=4",
   "./src/oracle-model.mjs?v=4",

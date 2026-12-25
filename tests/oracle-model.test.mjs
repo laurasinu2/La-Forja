@@ -50,5 +50,5 @@ test('individual artwork has stable distinct positions and unknown ids fall back
   assert.ok(art.x>=0&&art.x<=100&&art.y>=0&&art.y<=100);
   assert.deepEqual(cardArt(deck,c.id),art);
  }
- assert.ok(seen.size>=118);assert.equal(cardArt('lineage','bad'),null);assert.equal(cardArt('unknown','0'),null);
+ assert.ok(seen.size===168);assert.equal(cardArt('lineage','bad'),null);assert.equal(cardArt('unknown','0'),null);
 });
