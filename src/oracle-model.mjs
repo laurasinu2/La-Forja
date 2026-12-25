@@ -277,6 +277,30 @@ export function drawCard(draft,deckId,context=DECKS[deckId]?.label,rng=randomInd
  const candidates=pool.filter(c=>c.id!==exclude),c=(candidates.length?candidates:pool)[rng(candidates.length||pool.length)];
  return {id:globalThis.crypto.randomUUID(),deck:deckId,cardId:c.id,context:context||d.label,title:c.title,meaning:c.meaning,originalTitle:c.title,originalMeaning:c.meaning,interpretation:'',locked:false};
 }
+
+/* Guided slots are derived from saved cards, so reloads never restart the sequence. */
+export function nextGuidedDeck(draft){
+ return (TYPES[draft.type]?.slots||[]).find(deck=>!draft.cards.some(card=>card.deck===deck))||null;
+}
+export function fanCandidates(draft,deck){
+ const d=DECKS[deck];if(!d)return [];
+ const used=new Set(draft.cards.filter(c=>c.deck===deck).map(c=>c.cardId)),pool=d.cards.filter(c=>!used.has(c.id));
+ const previous=!used.size?draft.last?.find(c=>c.deck===deck)?.cardId:null,filtered=pool.filter(c=>c.id!==previous);
+ return (filtered.length?filtered:pool).map(c=>c.id);
+}
+export function shuffledFan(draft,deck,rng=randomIndex){
+ const cards=fanCandidates(draft,deck);
+ for(let i=cards.length-1;i>0;i--){const j=rng(i+1);[cards[i],cards[j]]=[cards[j],cards[i]];}
+ return cards;
+}
+export function pickFanCard(draft,deck,cardId){
+ if(draft.cards.length>=60)throw Error('Máximo de 60 cartas por tirada');
+ if(draft.type!=='free'&&nextGuidedDeck(draft)!==deck)throw Error('Esta baraja ya no corresponde al paso actual');
+ if(!fanCandidates(draft,deck).includes(cardId))throw Error('Carta no disponible');
+ const c=DECKS[deck].cards.find(c=>c.id===cardId);
+ const card={id:globalThis.crypto.randomUUID(),deck,cardId:c.id,context:DECKS[deck].label,title:c.title,meaning:c.meaning,originalTitle:c.title,originalMeaning:c.meaning,interpretation:'',locked:false};
+ return {...draft,cards:[...draft.cards,card]};
+}
 export function addCard(draft,deck,rng=randomIndex){
  if(draft.cards.length>=60)throw Error('Máximo de 60 cartas por tirada');
  return {...draft,cards:[...draft.cards,drawCard(draft,deck,DECKS[deck]?.label,rng,draft.cards.some(c=>c.deck===deck)?null:draft.last?.find(c=>c.deck===deck)?.cardId)]};
