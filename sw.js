@@ -1,6 +1,14 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-light-visibility-23122026";
+const CACHE = "forja-narrador-candidate-oracle-1-23122026";
 const ASSETS = [
+  "./forja-oracle.html",
+  "./src/oracle.css?v=1",
+  "./src/oracle-editor.mjs?v=1",
+  "./src/oracle-model.mjs?v=1",
+  "./src/forja-theme.mjs?v=oracle-1",
+  "./src/ficha-editor.mjs?v=oracle-1",
+  "./src/atlas-pickers.mjs?v=oracle-1",
+  "./src/session-preview.mjs?v=oracle-1",
   "./src/atlas-candidate.css?v=light-visibility-1",
   "./src/session-preview.mjs?v=light-visibility-1",
   "./src/projection-controller.mjs?v=light-visibility-1",
