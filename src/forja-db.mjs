@@ -229,7 +229,18 @@ export async function listRecords(db,campaignId,kind){
 }
 // Optimistic revision check prevents stale tabs from silently overwriting.
 // Only existing records can be edited in phase 2; structural operations belong to phase 3.
-export async function updateRecord(db,key,expectedRevision,value){
+async function validateAttachedMedia(media){
+ if(!media)return;
+ insist(typeof media.id==='string'&&media.id&&media.blob instanceof Blob&&media.blob.size>0&&media.index?.id===media.id&&media.index.path==='media/'+media.id&&media.sha256===await hashBlob(media.blob),'Invalid attached portrait');
+}
+async function addAttachedMedia(tx,media,values){
+ if(!media)return;
+ insist(values.some(value=>value.imageId===media.id),'Portrait must belong to saved record');
+ const images=tx.objectStore('media');insist(!(await req(images.getKey(media.id))),'Duplicate image ID');
+ const existing=await req(images.getAll());const order=existing.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;images.add({...media,order});
+}
+export async function updateRecord(db,key,expectedRevision,value,media=null){
+ await validateAttachedMedia(media);
  insist(object(value)&&Array.isArray(key)&&key.length===4&&value.id===key[3],'Record identity cannot change');
  const next=copy(value);
  return run(db,['meta','records','revisions','media'],'readwrite',async tx=>{
@@ -239,10 +250,11 @@ export async function updateRecord(db,key,expectedRevision,value){
   // Child collection membership is separately managed.
   insist(!Object.keys(before.children||{}).some(k=>own(next,k)),'Child collections cannot be overwritten');
   insist(Object.keys(before.value).every(k=>own(next,k)),'Existing fields cannot be omitted');
+  await addAttachedMedia(tx,media,[next]);
   for(const id of imageRefs(next))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing referenced image');
   const revision=head.revision+1;
   records.put({...before,value:next});
-  history.add({revision,kind:'edit',campaignId:before.campaignId,key,before,at:Date.now()});
+  history.add({revision,kind:'edit',campaignId:before.campaignId,key,before,...(media?{addedMedia:[media.id]}:{}),at:Date.now()});
   meta.put({...head,revision});return revision;
  });
 }
@@ -454,7 +466,8 @@ export function validateGeneratedAppend(before,old,next,all,newRefs,mode='genera
  insist(equal(a,b),'Unexpected campaign change');
  return added;
 }
-export async function appendGenerated(db,campaignId,expectedRevision,campaign,newRef,mode='generated'){
+export async function appendGenerated(db,campaignId,expectedRevision,campaign,newRef,mode='generated',media=null){
+ await validateAttachedMedia(media);
  const refs=Array.isArray(newRef)?newRef:[newRef];
  insist(campaign.id===campaignId&&refs.every(r=>r.campaignId===campaignId),'Wrong campaign');
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
@@ -463,8 +476,9 @@ export async function appendGenerated(db,campaignId,expectedRevision,campaign,ne
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
   const old=await req(records.index('byCampaign').getAll(campaignId)),added=validateGeneratedAppend(before,old,next,parts.records,refs,mode);
+  await addAttachedMedia(tx,media,added.map(r=>r.value));
   for(const r of added)for(const imageId of imageRefs(r.value))insist(await req(tx.objectStore('media').get(imageId)),'Missing image');
-  const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:mode,campaignId,before,addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision});return revision;
+  const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:mode,campaignId,before,addedKeys:added.map(r=>r.key),...(media?{addedMedia:[media.id]}:{}),at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
 export async function undoGenerated(db,campaignId,expectedRevision,mode='generated'){

@@ -319,7 +319,7 @@ export function generateName(style='common',previous='',rng=randomIndex){
  const parts=names[style]||names.common,all=parts[0].flatMap(a=>parts[1].map(b=>a+(['place','title'].includes(style)?' ':'')+b)).filter(x=>x!==previous);
  return all[rng(all.length)];
 }
-export function emptyDraft(type='npc'){return {id:null,type:TYPES[type]?type:'npc',name:'',story:'',question:'',state:'prepared',cards:[],last:[],style:'common'};}
+export function emptyDraft(type='npc'){return {id:null,type:TYPES[type]?type:'npc',name:'',story:'',question:'',state:'prepared',cards:[],last:[],style:'common',character:null,portrait:null};}
 export function drawCard(draft,deckId,context=DECKS[deckId]?.label,rng=randomIndex,exclude=null){
  const d=DECKS[deckId];if(!d)throw Error('Mazo desconocido');
  const used=new Set(draft.cards.filter(c=>c.deck===deckId).map(c=>c.cardId)),pool=d.cards.filter(c=>!used.has(c.id));if(!pool.length)throw Error('No quedan cartas en este mazo');
@@ -371,6 +371,6 @@ export function fillSpread(draft,rng=randomIndex){
 }
 export function rerollSpread(draft,rng=randomIndex){if(!draft.cards.length)return fillSpread(draft,rng);let next=draft;for(const c of draft.cards)if(!c.locked)next=rerollCard(next,c.id,rng);return next;}
 export function resetSpread(draft){const next=emptyDraft(draft.type);next.last=draft.cards.length?draft.cards.map(({deck,cardId})=>({deck,cardId})):draft.last||[];return next;}
-export function encounterMeta(draft){return {version:1,type:draft.type,question:draft.question||'',state:draft.state||'prepared',cards:structuredClone(draft.cards)};}
-export function fromEntry(entry){let m=entry.oracleEncounter;return {...emptyDraft(m.type),id:entry.id,name:entry.name||'',story:entry.descriptionMarkdown||'',question:m.question||'',state:m.state||'prepared',cards:structuredClone(m.cards||[])};}
+export function encounterMeta(draft){return {version:1,type:draft.type,question:draft.question||'',state:draft.state||'prepared',cards:structuredClone(draft.cards),...(draft.character?{character:structuredClone(draft.character)}:{})};}
+export function fromEntry(entry){let m=entry.oracleEncounter;return {...emptyDraft(m.type),id:entry.id,name:entry.name||'',story:entry.descriptionMarkdown||'',question:m.question||'',state:m.state||'prepared',cards:structuredClone(m.cards||[]),character:m.character?structuredClone(m.character):null,portrait:entry.imageId?{kind:'existing',imageId:entry.imageId}:null};}
 export const isEncounter=e=>e?.oracleEncounter?.version===1&&Object.hasOwn(TYPES,e.oracleEncounter.type);

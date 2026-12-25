@@ -144,6 +144,12 @@ export function renderExpanded(host,kind,data,changed,options={}){
  if(kind==='entries'&&data.oracleEncounter?.version===1){
   const panel=element('section');panel.className='legacy-sheet-panel oracle-ficha-results';
   const header=element('div');header.className='legacy-panel-titlebar';header.append(element('h2','Cartas del oráculo'));const body=element('div');body.className='legacy-panel-body';
+  const pc=data.oracleEncounter.character;
+  if(pc){
+   const stats=data.stats||{},attack=data.attack||{},summary=element('div');summary.className='oracle-ficha-result';
+   summary.append(element('strong',(pc.className||'Personaje')+' · Nivel '+(stats.level??pc.level)),element('p','PG '+(stats.maxhp??pc.hp)+' · CA '+(stats.ac??pc.ac)+' · VD '+(stats.cr??pc.cr)+' · XP '+(stats.xp??pc.xp)),element('p',(attack.name||pc.attackName||'Ataque')+' · Acierto '+(attack.hitBonus??pc.hitBonus)+' · Daño '+(attack.damageDice||pc.damageDice)+' + ('+(attack.damageBonus??pc.damageBonus)+')'));
+   body.append(summary);
+  }
   if(data.oracleEncounter.question)body.append(element('p','Pregunta: '+data.oracleEncounter.question));
   for(const card of data.oracleEncounter.cards||[]){const row=element('div');row.className='oracle-ficha-result';row.append(element('strong',String(card.context||'Carta')+' · '+String(card.title||'')),element('p',String(card.meaning||'')));if(card.interpretation)row.append(element('p',String(card.interpretation)));body.append(row);}
   const url=new URLSearchParams(location.search),p=new URLSearchParams({campaign:url.get('campaign')||'',entry:data.id});for(const k of ['mode','scene'])if(url.has(k))p.set(k,url.get(k));const link=element('a','✦ Editar tirada en el oráculo');link.href='./forja-oracle.html?'+p;link.target='_blank';body.append(link);panel.append(header,body);
