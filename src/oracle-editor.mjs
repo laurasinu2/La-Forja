@@ -1,7 +1,7 @@
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
-import {DECKS,deckArt,TYPES,NAME_STYLES,emptyDraft,nextGuidedDeck,fanCandidates,shuffledFan,pickFanCard,randomIndex,fillSpread,rerollCard,rerollSpread,resetSpread,generateName,encounterMeta,fromEntry,isEncounter} from './oracle-model.mjs?v=3';
+import {DECKS,deckArt,cardArt,TYPES,NAME_STYLES,emptyDraft,nextGuidedDeck,fanCandidates,shuffledFan,pickFanCard,randomIndex,fillSpread,rerollCard,rerollSpread,resetSpread,generateName,encounterMeta,fromEntry,isEncounter} from './oracle-model.mjs?v=4';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const btn=(text,action,title)=>{const b=el('button',text);b.type='button';b.onclick=action;if(title){b.title=title;b.setAttribute('aria-label',title);}return b;};
@@ -34,10 +34,12 @@ function renderTabs(){
  $('createTabs').replaceChildren();for(const [id,t] of Object.entries(TYPES)){const b=btn(t.icon+' '+t.label,()=>selectType(id));b.setAttribute('aria-pressed',String(id===draft.type));$('createTabs').append(b);}
 }
 function currentDeck(){return draft.type==='free'?activeDeck:nextGuidedDeck(draft);}
-function styleDeck(node,deck){
+function styleDeck(node,deck,cardId){
  const art=deckArt(deck);if(!art)return node;
  node.dataset.deck=deck;node.style.setProperty('--suit',art.color);node.style.setProperty('--deck-tone',art.back);
- node.style.setProperty('--art-x',art.x+'%');node.style.setProperty('--art-y',art.y+'%');return node;
+ const specific=cardArt(deck,cardId);
+ if(specific)node.style.setProperty('--art-image','url("'+new URL('../assets/'+specific.file,import.meta.url).href+'")');else node.style.removeProperty('--art-image');
+ node.style.setProperty('--art-x',(specific||art).x+'%');node.style.setProperty('--art-y',(specific||art).y+'%');return node;
 }
 function cardIllustration(){const art=el('span',undefined,'oracle-card-picture');art.setAttribute('aria-hidden','true');art.append(el('span',undefined,'oracle-card-illustration'));return art;}
 function cardBack(){
@@ -79,7 +81,7 @@ function renderCards(){
  const rows=draft.type==='free'?draft.cards.map(c=>({deck:c.deck,card:c})):[...slots.map(deck=>({deck,card:draft.cards.find(c=>c.deck===deck)})),...draft.cards.filter(c=>!slots.includes(c.deck)||draft.cards.find(x=>x.deck===c.deck)!==c).map(c=>({deck:c.deck,card:c}))];
  if(!rows.length){host.append(el('p','Elige la primera carta para comenzar tu tirada libre.','oracle-free-empty'));}
  for(const {deck,card:c} of rows){
-  const d=DECKS[deck],slot=el('div',undefined,'oracle-slot');styleDeck(slot,deck);slot.dataset.active=String(!c&&deck===next);slot.append(el('span',c?.context||d.label,'oracle-slot-label'));
+  const d=DECKS[deck],slot=el('div',undefined,'oracle-slot');styleDeck(slot,deck,c?.cardId);slot.dataset.active=String(!c&&deck===next);slot.append(el('span',c?.context||d.label,'oracle-slot-label'));
   if(!c){
    const b=btn('',()=>{const fanCard=$('oracleFan').querySelector('button');fanCard?.focus();},'Baraja de '+d.label);b.className='oracle-slot-back';b.disabled=deck!==next||busy;b.append(cardBack());slot.append(b);host.append(slot);continue;
   }
@@ -114,7 +116,7 @@ function render(){
 function renderLibrary(){
  const host=$('encounterList');host.replaceChildren();const q=$('encounterSearch').value.trim().toLocaleLowerCase('es'),kind=$('libraryFilter').value,state=$('stateFilter').value;
  const rows=(campaign?.entries||[]).filter(isEncounter).filter(e=>(!kind||e.oracleEncounter.type===kind)&&(!state?e.oracleEncounter.state!=='archived':e.oracleEncounter.state===state)&&(!q||[e.name,e.descriptionMarkdown,TYPES[e.oracleEncounter.type].label].join(' ').toLocaleLowerCase('es').includes(q))).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
- for(const e of rows){const meta=e.oracleEncounter,t=TYPES[meta.type],b=btn('',()=>openEntry(e));b.className='oracle-library-card';const art=el('span',undefined,'oracle-library-art'),copy=el('div',undefined,'oracle-library-card-copy');const artDeck=meta.cards?.find(c=>deckArt(c.deck))?.deck||t.slots[0]||'theme';styleDeck(art,artDeck);art.append(cardIllustration(),el('span',t.icon,'oracle-library-emblem'));copy.append(el('small',t.label+' · '+(stateLabels[meta.state]||'Preparado')),el('strong',e.name),el('p',e.descriptionMarkdown||'Sin historia escrita'),el('small',(meta.cards||[]).length+' cartas'));b.append(art,copy);host.append(b);}
+ for(const e of rows){const meta=e.oracleEncounter,t=TYPES[meta.type],b=btn('',()=>openEntry(e));b.className='oracle-library-card';const art=el('span',undefined,'oracle-library-art'),copy=el('div',undefined,'oracle-library-card-copy');const artCard=meta.cards?.find(c=>cardArt(c.deck,c.cardId))||meta.cards?.find(c=>deckArt(c.deck));const artDeck=artCard?.deck||t.slots[0]||'theme';styleDeck(art,artDeck,artCard?.cardId);art.append(cardIllustration(),el('span',t.icon,'oracle-library-emblem'));copy.append(el('small',t.label+' · '+(stateLabels[meta.state]||'Preparado')),el('strong',e.name),el('p',e.descriptionMarkdown||'Sin historia escrita'),el('small',(meta.cards||[]).length+' cartas'));b.append(art,copy);host.append(b);}
  if(!rows.length){const empty=el('div',undefined,'oracle-empty');empty.append(el('strong','No hay encuentros en esta selección.'),btn('Crear una tirada',newDraft));host.append(empty);}
 }
 function openEntry(e){

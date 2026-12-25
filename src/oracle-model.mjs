@@ -271,6 +271,21 @@ export function deckArt(deck){
  const art=DECK_ART[deck];if(!art)return null;
  return {...art,x:(art.index%4)*100/3,y:Math.floor(art.index/4)*100/5};
 }
+// Individual artwork is keyed by the original card id, independent of edited titles and shuffle order.
+const CARD_ART_SHEETS = Object.freeze([
+ ['lineage','vocation'],
+ ['theme','answer'],
+ ['origin','personality'],
+ ['obstacle','twist'],
+ ['past','goal'],
+ ['inclination','bond'],
+]);
+export function cardArt(deck,cardId){
+ const sheet=CARD_ART_SHEETS.find(pair=>pair.includes(deck));
+ if(!sheet || !DECKS[deck]?.cards.some(card=>card.id===cardId))return null;
+ const index=sheet.indexOf(deck)*10+Number(cardId);
+ return {file:'oracle-cards-'+sheet.join('-')+'.webp',index,x:(index%4)*100/3,y:Math.floor(index/4)*100/5};
+}
 export const TYPES={
  npc:{label:'PNJ',icon:'♟',slots:['lineage','vocation','origin','personality','inclination','bond','past','goal','secret']},
  encounter:{label:'Encuentro',icon:'⚔',slots:['site','situation','disposition','action','obstacle','reward']},

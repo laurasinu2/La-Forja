@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {DECKS,DECK_ART,deckArt,TYPES,emptyDraft,nextGuidedDeck,fanCandidates,shuffledFan,pickFanCard,drawCard,addCard,fillSpread,rerollCard,rerollSpread,resetSpread,randomIndex,generateName,encounterMeta,fromEntry} from '../src/oracle-model.mjs';
+import {existsSync} from 'node:fs';
+import {DECKS,DECK_ART,deckArt,cardArt,TYPES,emptyDraft,nextGuidedDeck,fanCandidates,shuffledFan,pickFanCard,drawCard,addCard,fillSpread,rerollCard,rerollSpread,resetSpread,randomIndex,generateName,encounterMeta,fromEntry} from '../src/oracle-model.mjs';
 import {sourceNodes,flattenNodes,encodeRef} from '../src/atlas-pickers.mjs';
 test('every guided type has original prompts and a valid spread',()=>{
  for(const [type,t] of Object.entries(TYPES)){const d=fillSpread(emptyDraft(type));assert.equal(d.cards.length,t.slots.length);assert.equal(new Set(d.cards.map(x=>x.deck)).size,t.slots.length);for(const c of d.cards){assert.ok(c.title&&c.meaning);}}
@@ -39,3 +40,15 @@ test('fan is a shuffled candidate list, rejects used cards and excludes last cho
 });
 
 test('all 24 decks map to a distinct original illustration and color',()=>{assert.equal(Object.keys(DECK_ART).length,24);assert.deepEqual(Object.keys(DECK_ART),Object.keys(DECKS));assert.equal(new Set(Object.values(DECK_ART).map(x=>x.index)).size,24);assert.equal(new Set(Object.values(DECK_ART).map(x=>x.color)).size,24);assert.equal(new Set(Object.values(DECK_ART).map(x=>x.back)).size,24);for(const key of Object.keys(DECKS)){const a=deckArt(key);assert.ok(a.x>=0&&a.x<=100&&a.y>=0&&a.y<=100);assert.ok(/^#[0-9a-f]{6}$/i.test(a.color)&&/^#[0-9a-f]{6}$/i.test(a.back));}assert.equal(deckArt('unknown'),null);});
+
+test('individual artwork has stable distinct positions and unknown ids fall back',()=>{
+ const seen=new Set();
+ for(const [deck,d] of Object.entries(DECKS))for(const c of d.cards){
+  const art=cardArt(deck,c.id);if(!art)continue;
+  const key=art.file+':'+art.index;assert.ok(!seen.has(key));seen.add(key);
+  assert.ok(existsSync(new URL('../assets/'+art.file,import.meta.url)),art.file);
+  assert.ok(art.x>=0&&art.x<=100&&art.y>=0&&art.y<=100);
+  assert.deepEqual(cardArt(deck,c.id),art);
+ }
+ assert.ok(seen.size>=118);assert.equal(cardArt('lineage','bad'),null);assert.equal(cardArt('unknown','0'),null);
+});

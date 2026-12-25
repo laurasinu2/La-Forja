@@ -1,7 +1,10 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-oracle-3-23122026";
+const CACHE = "forja-narrador-candidate-oracle-4-23122026";
 const ASSETS = [
   "./assets/oracle-scenes-v1.webp",
+  "./src/oracle.css?v=4",
+  "./src/oracle-editor.mjs?v=4",
+  "./src/oracle-model.mjs?v=4",
   "./src/oracle.css?v=3",
   "./src/oracle-editor.mjs?v=3",
   "./src/oracle-model.mjs?v=3",
@@ -238,14 +241,16 @@ self.addEventListener("fetch",event=>{
  const clean=new URL(url.href);clean.search="";clean.hash="";
  const compatibilityNav=event.request.mode==="navigate"&&STATIC.has(clean.href);
  const sharedPanel=["/src/forja-theme.mjs","/src/campaign-drawer.mjs","/src/campaign-drawer.css"].some(path=>clean.pathname.endsWith(path));
- if(!exact&&!compatibilityNav&&!sharedPanel)return;
+ const oracleArt=/\/assets\/oracle-cards-[a-z]+-[a-z]+\.webp$/.test(clean.pathname);
+ if(!exact&&!compatibilityNav&&!sharedPanel&&!oracleArt)return;
  event.respondWith((async()=>{
   try{
+   if(oracleArt){const cached=await (await caches.open(CACHE)).match(event.request);if(cached)return cached;}
    const response=await fetch(event.request,sharedPanel||compatibilityNav?{cache:'no-cache'}:undefined);
-   if(response.ok&&(exact||sharedPanel)){const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}
+   if(response.ok&&(exact||sharedPanel||oracleArt)){const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}
    return response;
   }catch(error){
-   const cache=await caches.open(CACHE),saved=await cache.match(exact||sharedPanel?event.request:clean.href);
+   const cache=await caches.open(CACHE),saved=await cache.match(exact||sharedPanel||oracleArt?event.request:clean.href);
    if(saved)return saved;throw error;
   }
  })());
