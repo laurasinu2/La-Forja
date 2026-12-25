@@ -1,6 +1,6 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=1"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=2"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
 <main id="oracleMain" class="oracle-main">
-  <header class="oracle-head"><div class="oracle-head-copy"><a id="worldBack" class="oracle-crumb" href="./forja-entities.html?library=world">Mundo</a><h1>Encuentros</h1></div><div class="oracle-head-actions"><label>Campaña<select id="campaign" disabled></select></label><span id="oracleStatus" role="status">Cargando campaña…</span></div></header>
+  <header class="oracle-head"><div class="oracle-head-copy"><a id="worldBack" class="oracle-crumb" href="./forja-entities.html?library=world">Mundo</a><h1>Mesa del oráculo</h1></div><div class="oracle-head-actions"><label>Campaña<select id="campaign" disabled></select></label><span id="oracleStatus" role="status">Cargando campaña…</span><button id="resetSpread" type="button" class="oracle-reset" disabled>⟳ Reiniciar tirada</button></div></header>
   <nav class="oracle-views" aria-label="Encuentros"><button id="libraryTab" type="button" aria-pressed="false">▦ Biblioteca</button><button id="tableTab" type="button" aria-pressed="true">✦ Mesa del oráculo</button></nav>
   <section id="oracleContent" inert>
     <section id="libraryView" hidden>
@@ -11,14 +11,21 @@
       <nav id="createTabs" class="oracle-types" aria-label="Qué quieres crear"></nav>
       <div class="oracle-workspace">
         <section class="oracle-table" aria-label="Mesa de cartas">
-          <div class="oracle-table-head"><div><h2 id="spreadTitle"></h2><p id="spreadHint"></p></div><div class="oracle-actions"><button id="dealSpread" class="oracle-primary" type="button">✦ Robar tirada</button><button id="rerollSpread" type="button">⟳ Repetir libres</button><button id="resetSpread" type="button">Reiniciar</button></div></div>
+          <div class="oracle-table-head"><span class="oracle-table-moon" aria-hidden="true">☾</span><div><h2 id="spreadTitle"></h2><p id="spreadHint"></p></div><span class="oracle-table-moon" aria-hidden="true">☽</span></div>
           <label id="questionRow" hidden>Pregunta al oráculo<input id="oracleQuestion" placeholder="¿Qué quieres descubrir?"></label>
-          <div class="oracle-deckbar"><label for="deckSelect">Mazo</label><select id="deckSelect"></select><button id="drawCard" type="button">+ Robar carta</button><span id="deckCount"></span></div>
-          <div id="oracleCards" class="oracle-cards"></div>
+          <div id="oracleCards" class="oracle-cards" aria-label="Cartas de la tirada"></div>
+          <div id="oracleReading" class="oracle-reading" hidden><span id="readingContext"></span><strong id="readingTitle"></strong><p id="readingMeaning"></p></div>
+          <section class="oracle-draw-area" aria-label="Baraja actual">
+            <div class="oracle-deckbar" id="freeDeckBar" hidden><label for="deckSelect">Mazo</label><select id="deckSelect"></select></div>
+            <div class="oracle-next"><span aria-hidden="true">✦</span><div><small id="deckStep"></small><strong id="deckName"></strong></div><span aria-hidden="true">✦</span></div>
+            <div id="oracleFan" class="oracle-fan" aria-label="Elige una carta"></div>
+            <div class="oracle-progress"><span id="deckCount"></span><progress id="spreadProgress" max="1" value="0" aria-label="Progreso de la tirada"></progress></div>
+            <div class="oracle-actions"><button id="shuffleDeck" type="button">⤨ Barajar</button><button id="drawCard" class="oracle-primary" type="button">✦ Robar carta</button><button id="dealSpread" type="button">Completar tirada</button><button id="rerollSpread" type="button">⟳ Repetir libres</button></div>
+          </section>
           <p id="cardNotice" class="oracle-notice" role="status"></p>
         </section>
         <aside class="oracle-sheet" aria-label="Ficha que estás creando">
-          <div class="oracle-sheet-head"><h2>Ficha del encuentro</h2><span id="draftBadge">Borrador</span></div>
+          <div class="oracle-sheet-head"><h2>♧ Cuaderno</h2><span id="draftBadge">Borrador</span></div>
           <label>Nombre<input id="encounterName" placeholder="Nombre del encuentro" maxlength="120"></label>
           <div class="oracle-name-tools"><select id="nameStyle" aria-label="Estilo del nombre"></select><button id="randomName" type="button">⟳ Nombre aleatorio</button></div>
           <label>Historia final<textarea id="encounterStory" placeholder="Escribe aquí la historia que has construido…" rows="9"></textarea></label>
@@ -29,4 +36,4 @@
       </div>
     </section>
   </section>
-</main><script type="module" src="./src/oracle-editor.mjs?v=1"></script></body></html>
+</main><script type="module" src="./src/oracle-editor.mjs?v=2"></script></body></html>
