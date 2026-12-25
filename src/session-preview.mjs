@@ -1,6 +1,6 @@
 import {markerPortraitId,createPortraitCache} from './atlas-portraits.mjs?v=portrait-1';
-import {bindTreePicker,flattenNodes,sceneNodes,sourceNodes,notebookNodes,historyNodes,worldNodes,group,leaf,encodeRef,noRef} from './atlas-pickers.mjs?v=tree-marker-1';
-import {syncCampaignNavigation} from './forja-theme.mjs';
+import {bindTreePicker,flattenNodes,sceneNodes,sourceNodes,notebookNodes,historyNodes,worldNodes,group,leaf,encodeRef,noRef} from './atlas-pickers.mjs?v=oracle-1';
+import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,readCandidateMedia,undoAtlas} from './forja-db.mjs';
 import {clockForCampaign,clockDate,daySeconds} from './campaign-clock.mjs';
 import {markerRequirements,markerCards,positionedMarkers,chooseScene} from './session-model.mjs';
@@ -604,7 +604,7 @@ function markerSource(){
 }
 function sourceCategory(src){
  if(src.kind==='creature')return 'creature';if(src.kind==='character')return 'npc';if(src.kind==='organisation')return 'place';
- const e=src.row;if(e?.subtype&&Object.hasOwn(MARKER_TYPES,e.subtype))return e.subtype;
+ const e=src.row;if(e?.oracleEncounter?.version===1){const category={npc:'npc',mission:'mission',location:'place',organisation:'place',relic:'treasure'}[e.oracleEncounter.type]||'poi';if(Object.hasOwn(MARKER_TYPES,category))return category;}if(e?.subtype&&Object.hasOwn(MARKER_TYPES,e.subtype))return e.subtype;
  return e?.type==='creatures'?'creature':e?.type==='locations'?'place':e?.type==='missions'?'mission':'poi';
 }
 function syncMarkerDraft(resetCategory=false){
@@ -926,7 +926,12 @@ $('wallNew').onclick=()=>{if(!scene||busy)return;lightDialog('Nuevo obstáculo',
 $('darkvisionNew').onclick=()=>{if(!scene||busy)return;const tokenId=$('observer').value;if(!tokenId){status('Selecciona una ficha móvil como observador.');return;}lightDialog('Visión en oscuridad',[{key:'radius',label:'Radio (% del lado menor)',type:'number',min:.5,max:200,step:.5,value:(lighting?.darkvision.find(v=>v.tokenId===tokenId)?.radius??.15)*100}],({radius})=>changeLighting(d=>{d.darkvision=d.darkvision.filter(v=>v.tokenId!==tokenId);d.enabled=true;d.darkvision.push({id:crypto.randomUUID(),tokenId,radius:radius/100});}));};
 $('visionPreview').onchange=()=>{stage.dataset.visionPreview=String($('visionPreview').checked);if(lighting)refreshAmbientLabels(lightDraft||lighting);drawLightingHandles();paintLight();};
 $('observer').onchange=paintLight;
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintLight();scheduleAnimationFrame();}});
+let oracleRefreshPending=0,oracleRefreshCampaign=null;
+window.addEventListener('storage',e=>{if(e.key!=='forja-oracle-saved'||!campaign)return;try{const info=JSON.parse(e.newValue);if(info.campaignId===campaign.id){oracleRefreshCampaign=campaign.id;oracleRefreshPending=Math.max(oracleRefreshPending,info.revision||0);if(!document.hidden)refreshOracleLibrary();}}catch{}});
+async function refreshOracleLibrary(){if(oracleRefreshCampaign&&campaign?.id!==oracleRefreshCampaign){oracleRefreshPending=0;oracleRefreshCampaign=null;}if(!oracleRefreshPending||!campaign||!scene||document.hidden||busy||placing||pan||draggingMapPoint||lightDraft||activeTool==='linkedSheetPanel')return;if(snapshot?.revision>=oracleRefreshPending){oracleRefreshPending=0;return;}const expected=oracleRefreshPending;rememberView();if(await locked(()=>load(campaign.id,scene.id,selected))&&oracleRefreshPending===expected)oracleRefreshPending=0;}
+window.addEventListener('focus',refreshOracleLibrary);
+setInterval(()=>{if(oracleRefreshPending)refreshOracleLibrary();},1200);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintLight();scheduleAnimationFrame();refreshOracleLibrary();}});
 
 // A regular clock tick must not re-open the map or close the selected tool.
 function clockMapSignature(c){
