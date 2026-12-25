@@ -16,8 +16,8 @@ export function hierarchy(rows,parentKey,value=r=>r.id){
 }
 export function sceneNodes(c){return hierarchy(c.atlas?.scenes||[],'parentSceneId');}
 export function notebookNodes(c,value=r=>r.id){
- const groups=new Map();for(const e of c.entries||[]){const type=e.type||'misc';if(!groups.has(type))groups.set(type,[]);groups.get(type).push(e);}
- return [...groups].map(([type,rows])=>group(names[type]||type,hierarchy(rows,'parentId',value))).sort(cmp);
+ const groups=new Map();for(const e of c.entries||[]){const type=e.oracleEncounter?.version===1?'encounters':e.type||'misc';if(!groups.has(type))groups.set(type,[]);groups.get(type).push(e);}
+ return [...groups].map(([type,rows])=>group((type==='encounters'?'Encuentros':names[type]||type),hierarchy(rows,'parentId',value))).sort(cmp);
 }
 export function historyNodes(c){
  const events=c.history?.events||[],chapters=c.history?.chapters||[],known=new Set(chapters.map(a=>a.id));
@@ -30,7 +30,7 @@ export function worldNodes(c){
  const other=beasts.filter(e=>!ids.has(e.categoryId)).map(e=>leaf(encodeRef('creature',e.id),label(e))).sort(cmp);if(other.length)creatures.push(group('Sin categoría',other));
  return [group('Bestiario',creatures),group('Personajes (PNJ)',(w.characters||[]).map(e=>leaf(encodeRef('character',e.id),label(e))).sort(cmp)),group('Organizaciones',(w.organisations||[]).map(e=>leaf(encodeRef('organisation',e.id),label(e))).sort(cmp))].filter(x=>x.children.length);
 }
-export function sourceNodes(c){return [...worldNodes(c),group('Cuaderno',notebookNodes(c,e=>encodeRef('entry',e.id)))].filter(n=>n.children.length);}
+export function sourceNodes(c){const notes=notebookNodes(c,e=>encodeRef('entry',e.id)),encounters=notes.filter(n=>n.label==='Encuentros');return [...worldNodes(c),...encounters,group('Cuaderno',notes.filter(n=>n.label!=='Encuentros'))].filter(n=>n.children.length);}
 export function flattenNodes(nodes,path=[]){return nodes.flatMap(n=>[...(n.value!==undefined?[{value:n.value,label:n.label,path:path.join(' › ')}]:[]),...flattenNodes(n.children||[],[...path,n.label])]);}
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
 export function searchNodes(nodes,query){const words=normalize(query).trim().split(/\s+/).filter(Boolean);return flattenNodes(nodes).filter(n=>words.every(w=>normalize(n.path+' '+n.label).includes(w)));}
