@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DECKS,TYPES,emptyDraft,drawCard,addCard,fillSpread,rerollCard,rerollSpread,resetSpread,randomIndex,generateName,encounterMeta,fromEntry} from '../src/oracle-model.mjs';
+import {sourceNodes,flattenNodes,encodeRef} from '../src/atlas-pickers.mjs';
+test('every guided type has original prompts and a valid spread',()=>{
+ for(const [type,t] of Object.entries(TYPES)){const d=fillSpread(emptyDraft(type));assert.equal(d.cards.length,t.slots.length);assert.equal(new Set(d.cards.map(x=>x.deck)).size,t.slots.length);for(const c of d.cards){assert.ok(c.title&&c.meaning);}}
+ for(const d of Object.values(DECKS))assert.ok(d.cards.length>=8);
+});
+test('unbiased index rejects out-of-range values before modulus',()=>{let calls=0;assert.equal(randomIndex(3,{getRandomValues(a){a[0]=calls++===0?0xffffffff:5;}}),2);assert.equal(calls,2);});
+test('draws without replacement; exhausted decks refuse extra cards',()=>{let d=emptyDraft('free');for(let i=0;i<DECKS.answer.cards.length;i++)d=addCard(d,'answer',()=>0);assert.equal(new Set(d.cards.map(c=>c.cardId)).size,DECKS.answer.cards.length);assert.throws(()=>addCard(d,'answer'));});
+test('locked cards persist and reroll excludes immediate previous card',()=>{let d=fillSpread(emptyDraft('npc'),()=>0);d.cards[0].locked=true;const next=rerollSpread(d,()=>0);assert.deepEqual(next.cards[0],d.cards[0]);assert.notEqual(next.cards[1].cardId,d.cards[1].cardId);assert.equal(rerollCard(d,d.cards[0].id),d);});
+test('reset does not repeat the preceding spread with deterministic mock RNG',()=>{const d=fillSpread(emptyDraft('npc'),()=>0);const next=fillSpread(resetSpread(d),()=>0);assert.ok(next.cards.every((x,i)=>x.cardId!==d.cards[i].cardId));});
+test('name generation avoids immediately previous name',()=>{const first=generateName('infernal','',()=>0);assert.notEqual(generateName('infernal',first,()=>0),first);});
+test('canonical entry round trip and Atlas encounter group',()=>{const draft=fillSpread({...emptyDraft('npc'),name:'Vael',story:'Historia'});draft.cards[0].interpretation='Interpretación';const entry={id:'e',name:draft.name,type:'things',descriptionMarkdown:draft.story,oracleEncounter:encounterMeta(draft)};assert.equal(fromEntry(entry).cards[0].interpretation,'Interpretación');assert.equal(fromEntry(entry).story,'Historia');const nodes=sourceNodes({entries:[entry]});const leaf=flattenNodes(nodes).find(x=>x.value===encodeRef('entry','e'));assert.equal(leaf.path,'Encuentros');assert.equal(leaf.label,'Vael');});
+test('canonical encounter passes the existing database append validator and record roundtrip',async()=>{
+ const {blankCampaign,newCampaignProfile}=await import('../src/campaign-management.mjs');
+ const {splitProfile,joinProfile,validateGeneratedAppend}=await import('../src/forja-db.mjs');
+ const {planManualFicha}=await import('../src/ficha-authoring.mjs');
+ const {buildRegistry,entityKey}=await import('../src/entities.mjs');
+ const profile=newCampaignProfile(blankCampaign('c','s','Test','2026-12-25T00:00:00Z'));
+ const before=splitProfile(profile),planned=planManualFicha(profile,'c',{kind:'entries',id:'e',name:'Encuentro',type:'things',subtype:'story'},'2026-12-25T00:00:00Z');
+ const e=planned.profile.campaigns[0].entries.find(e=>e.id==='e');e.descriptionMarkdown='Historia';e.descriptionHtml='<p>Historia</p>';e.oracleEncounter=encounterMeta(fillSpread(emptyDraft('encounter')));
+ const after=splitProfile(planned.profile);const added=validateGeneratedAppend(before.campaigns[0],before.records,after.campaigns[0],after.records,[planned.ref],'manualFicha');assert.equal(added.length,1);assert.equal(added[0].value.oracleEncounter.cards.length,6);assert.deepEqual(joinProfile(after),planned.profile);assert.equal(buildRegistry(planned.profile).get(entityKey(planned.ref)).data.oracleEncounter.type,'encounter');
+});
