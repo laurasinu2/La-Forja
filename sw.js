@@ -1,6 +1,10 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-cloud-1-23122026";
+const CACHE = "forja-narrador-candidate-marker-panel-1-23122026";
 const ASSETS = [
+  "./src/session-preview.mjs?v=marker-panel-1",
+  "./src/atlas-candidate.css?v=marker-panel-1",
+  "./src/atlas-authoring.mjs?v=marker-panel-1",
+  "./src/atlas-service.mjs?v=marker-panel-1",
   "./src/cloud-sync-model.mjs",
   "./src/cloud-sync.mjs?v=1",
   "./src/cloud-sync-ui.mjs?v=1",

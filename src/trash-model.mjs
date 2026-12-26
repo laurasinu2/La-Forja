@@ -151,3 +151,45 @@ export function planTrash(campaign,op,now){
  list.splice(Math.min(t.position,list.length),0,structuredClone(t.record));c.trash.splice(index,1);
  return {campaign:c,ref:{campaignId:c.id,kind:t.entityKind,owner:t.owner||'',id:t.record.id},trashId:entry.id};
 }
+
+// Remove a map instance, not the source ficha. Keep unknown data untouched;
+// references in live rules/boards must be resolved rather than cascaded.
+export function planAtlasMarkerRemoval(campaign,{sceneId,markerId},now){
+ const c=structuredClone(campaign),scene=c.atlas?.scenes?.find(s=>s.id===sceneId);
+ const marker=scene?.markers?.find(m=>m.id===markerId);
+ check(marker&&typeof now==='string','Marcador no disponible en esta escena.');
+ const same=r=>r?.campaignId===c.id&&r.kind==='markers'&&r.owner===sceneId&&r.id===markerId;
+ const containsRef=value=>value!==null&&typeof value==='object'&&(same(value)||Object.values(value).some(containsRef));
+ check(!c.forjaCombat?.active||!c.forjaCombat.participants?.some(p=>p.markerId===markerId),'Retira al participante del combate antes de eliminar el marcador.');
+ check(!containsRef(c.forjaNarrative?.rules)&&!containsRef(c.forjaNarrative?.pending),'Este marcador interviene en una regla narrativa. Desvincúlalo de la regla antes de eliminarlo.');
+ check(!containsRef(c.forjaBoards),'Este marcador está vinculado a un tablero de tramas. Desvincúlalo antes de eliminarlo.');
+ const doc=c.forjaEntities;
+ if(doc){
+  check(!(doc.details||[]).some(d=>!same(d.entity)&&containsRef(d)),'Otra ficha contiene una referencia a este marcador. Desvincúlala antes de eliminarlo.');
+  doc.relations=doc.relations.filter(r=>!same(r.from)&&!same(r.to));
+  doc.appearances=doc.appearances.filter(a=>!same(a.legacyMarker)&&!same(a.entity));
+  doc.details=doc.details.filter(d=>!same(d.entity));
+ }
+ if(c.forjaNarrative)c.forjaNarrative.unlocks=c.forjaNarrative.unlocks.filter(u=>!same(u.ref));
+ if(Array.isArray(scene.forjaAnimations)){
+  scene.forjaAnimations=scene.forjaAnimations.map(a=>({...a,targets:a.targets.filter(t=>!(t.kind==='marker'&&t.id===markerId))})).filter(a=>a.targets.length);
+ }
+ scene.markers=scene.markers.filter(m=>m.id!==markerId);
+ const remaining=(c.atlas.scenes||[]).flatMap(s=>s.markers||[]);
+ for(const sheet of c.atlas.markerSheets||[]){
+  if(sheet.markerId!==markerId&&sheet.id!==marker.internalSheetId)continue;
+  const linked=remaining.filter(m=>m.internalSheetId===sheet.id);
+  if(sheet.markerId===markerId)sheet.markerId=linked[0]?.id||'';
+  if(!linked.length){sheet.orphanedAt=now;sheet.updatedAt=now;}
+ }
+ // Mission links point to the map instance; the mission, milestones and sheets survive.
+ // If an old campaign reused the same marker ID, leave unscoped links intact.
+ if(!remaining.some(m=>m.id===markerId)){
+  for(const mission of c.diary?.missions||[]){
+   if(Array.isArray(mission.atlasMarkerIds))mission.atlasMarkerIds=mission.atlasMarkerIds.filter(id=>id!==markerId);
+   for(const milestone of mission.milestones||[])if(milestone.atlasMarkerId===markerId)milestone.atlasMarkerId='';
+  }
+  if(c.forjaCombatProfiles)delete c.forjaCombatProfiles['marker:'+markerId];
+ }
+ return c;
+}

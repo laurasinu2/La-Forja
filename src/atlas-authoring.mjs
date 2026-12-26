@@ -106,7 +106,9 @@ export function hasLocalCreatureData(marker){
 export function editMarker(campaign,op){
  const c=structuredClone(campaign),s=find(c.atlas?.scenes,op.sceneId),m=find(s?.markers,op.markerId);check(m,'Unknown marker');
  const p=op.patch||{};
- check(Object.keys(p).every(k=>['category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds','worldLink'].includes(k)),'Unsupported marker field');
+ check(Object.keys(p).every(k=>['name','alias','category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds','worldLink'].includes(k)),'Unsupported marker field');
+ if(Object.hasOwn(p,'name'))m.name=name(p.name);
+ if(Object.hasOwn(p,'alias')){check(typeof p.alias==='string'&&p.alias.length<=60,'Alias inválido');m.alias=p.alias;}
  if(Object.hasOwn(p,'category')){check(Object.hasOwn(MARKER_TYPES,p.category),'Invalid category');if(p.category!==m.category){m.category=p.category;m.icon=MARKER_TYPES[p.category];}}
  if(Object.hasOwn(p,'visibility')){check(['dm','visible','discovered','lit'].includes(p.visibility),'Invalid visibility');m.visibility=p.visibility;}
  if(Object.hasOwn(p,'disposition')){check(['neutral','ally','enemy'].includes(p.disposition),'Invalid disposition');m.disposition=p.disposition;}

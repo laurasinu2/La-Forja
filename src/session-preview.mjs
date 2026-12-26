@@ -9,8 +9,8 @@ import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs?v=light-visibility-1';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment,isPlayerToken,isFollowingPlayer,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
 import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
-import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData,canReparentScene} from './atlas-authoring.mjs?v=light-visibility-1';
-import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs?v=light-visibility-1';
+import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData,canReparentScene} from './atlas-authoring.mjs?v=marker-panel-1';
+import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs?v=marker-panel-1';
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=live-drag-1';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
@@ -88,7 +88,7 @@ function renderTokenList(){
 }
 function rail(id,body,flag,foldText,expandText){const b=$(id);b.onclick=()=>{const hidden=$(body).hidden=!$(body).hidden;$('workspace').classList.toggle(flag,hidden);b.textContent=hidden?expandText:foldText;b.setAttribute('aria-expanded',String(!hidden));b.setAttribute('aria-label',(hidden?'Expandir ':'Plegar ')+(flag==='scenes-folded'?'escenas':'capas'));};b.setAttribute('aria-expanded','true');}
 rail('sceneRailToggle','sceneRailBody','scenes-folded','‹','›');rail('layerRailToggle','atlasRightBody','layers-folded','›','‹');
-const toolTitles={linkedSheetPanel:'Ficha',sheet:'Marcador / ficha',mapLists:'Puntos del mapa',authorPanel:'Editar Atlas',objectsPanel:'Dibujos',fogPanel:'Niebla',lightingPanel:'Iluminación',animationPanel:'Animaciones',playPanel:'Mesa de partida',projectPanel:'Proyección',battlePanel:'Combate'};
+const toolTitles={linkedSheetPanel:'Ficha',sheet:'Marcador',mapLists:'Puntos del mapa',authorPanel:'Editar Atlas',objectsPanel:'Dibujos',fogPanel:'Niebla',lightingPanel:'Iluminación',animationPanel:'Animaciones',playPanel:'Mesa de partida',projectPanel:'Proyección',battlePanel:'Combate'};
 const toolButtons={authorPanel:'authorToggle',objectsPanel:'objectsToggle',fogPanel:'fogToggle',mapLists:'pointsToggle',animationPanel:'animationToggle',playPanel:'playSidebar',projectPanel:'projectOpen',battlePanel:'playCombatOpen'};
 let activeTool='',lightTab='lights',authorTab='scene';
 let animationSelecting=false,animationSelection=new Map(),animationDrafts=new Map(),animationGroup=false,animationDraftKey='',animationSceneKey='',animationRaf=0,animationPaintAt=0,animationPositions=new Map(),animationPositionTime=null;
@@ -222,39 +222,46 @@ function select(m){
  if(activeTool==='linkedSheetPanel'){closeLinkedSheet(()=>select(m));return;}
  
  cancelPlace();selected=m.id;setTool('sheet');$('sheet').hidden=false;$('workspace').dataset.sheet='open';$('sheet-title').textContent=m.name||m.alias||'Marcador';
- $('sheet-meta').textContent=[m.category,m.visibility,m.appearanceState].filter(Boolean).join(' · ');
+ const kind=m.token?(isPlayerToken(m.token)?'Jugador':'Ficha móvil'):m.appearanceId?'Aparición programada':markerLabels[m.category]||m.category||'Punto del mapa';
+ $('sheet-meta').textContent=[kind,markerVisibilityLabel(m)].filter(Boolean).join(' · ');
+ $('sheet').dataset.markerKind=m.token?'token':m.appearanceId?'appearance':'static';
+ const portrait=$('sheetPortrait');portrait.style.removeProperty('background-image');portrait.dataset.portrait='false';portrait.textContent=m.icon||MARKER_TYPES[m.category]||'●';
+ const imageId=markerPortraitId(campaign,m);
+ if(imageId){const paint=p=>{if(p&&selected===m.id){portrait.style.backgroundImage='url("'+p.src+'")';portrait.dataset.portrait='true';portrait.textContent='';}};const cached=portraitCache.peek(imageId);if(cached)paint(cached);else portraitCache.get(imageId).then(paint);}
  const req=$('requirements'),actions=$('markerActions');req.replaceChildren();actions.replaceChildren();
- for(const r of markerRequirements(campaign,m,scene.id))text(req,'Bloqueado: '+r.title+' ('+r.status+')');const route=animationFor(scene,markerAnimationRef(m));if(route){text(actions,animationDescription(route));button(actions,route.paused?'Reanudar recorrido':'Pausar recorrido',()=>toggleAnimatedRoute(route));button(actions,'Editar recorrido',()=>editAnimationRoute(route));}
- if(m.targetSceneId){
-  const target=campaign.atlas.scenes.find(s=>s.id===m.targetSceneId);
-  if(target)button(actions,'Abrir '+(target.name||'escena')+' (DM)',()=>navigate(target.id));
- }
- if(m.appearanceId)button(actions,'Colocar aparición',()=>beginPlace({type:'place',appearanceId:m.appearanceId},m.name));
- else if(m.token){if(isPlayerToken(m.token)){const player=(campaign.players||[]).find(p=>p.id===m.token.playerId);text(actions,isFollowingPlayer(m.token)?'Jugador · acompaña al grupo':'Jugador · permanece en esta escena');if(player)sheetLink(actions,'Abrir ficha de '+(player.characterName||player.name),'players',player.id);}button(actions,'Editar ficha móvil',()=>editMobileToken(m.token));button(actions,'Mover ficha',()=>beginPlace({type:'token',token:m.token},m.name));button(actions,'Iluminación de la ficha',()=>tokenLightMenu(m.token));button(actions,'Retirar ficha móvil',()=>{if(confirm('Retirar únicamente esta ficha móvil?'))operate({type:'removeToken',id:m.token.id});});}
- else{
-  button(actions,'Renombrar marcador',()=>{const name=prompt('Nombre',m.name||'');if(!name?.trim())return;const alias=prompt('Alias',m.alias||'');if(alias===null)return;operate({type:'renameMarker',markerId:m.id,name,alias});});
-  button(actions,'Visibilidad: '+markerVisibilityLabel(m)+' ↻',()=>changeMarkerVisibility(m));
+ for(const r of markerRequirements(campaign,m,scene.id))text(req,'Bloqueado: '+r.title+' ('+r.status+')');
+ const quick=document.createElement('div');quick.className='atlas-inspector-quick';actions.append(quick);
+ const route=animationFor(scene,markerAnimationRef(m));
+ if(m.targetSceneId){const target=markerDestination(m);if(target)button(quick,'↗ Ir a '+(target.name||'escena'),()=>navigate(target.id));}
+ if(m.appearanceId)button(quick,'⌖ Colocar aparición',()=>beginPlace({type:'place',appearanceId:m.appearanceId},m.name));
+ else if(m.token){
+  if(isPlayerToken(m.token)){const player=(campaign.players||[]).find(p=>p.id===m.token.playerId);text(actions,isFollowingPlayer(m.token)?'Jugador · acompaña al grupo':'Jugador · permanece en esta escena');if(player)sheetLink(actions,'Abrir ficha de '+(player.characterName||player.name),'players',player.id);}
+  button(quick,'✎ Editar ficha móvil',()=>editMobileToken(m.token));button(quick,'⌖ Mover ficha',()=>beginPlace({type:'token',token:m.token},m.name));button(quick,'☀ Iluminación',()=>tokenLightMenu(m.token));button(actions,'Retirar ficha móvil',()=>{if(confirm('¿Retirar únicamente esta ficha móvil?'))operate({type:'removeToken',id:m.token.id});}).className='atlas-inspector-remove';
+ }else{
+  button(quick,'⌖ Mover',()=>beginPlace({type:'place',markerId:m.id},m.name||'Marcador'));
+  button(quick,'▣ Duplicar',()=>{const name=prompt('Nombre de la copia',(m.name||'Marcador')+' (copia)');if(!name?.trim())return;beginPlace({type:'duplicateMarker',id:crypto.randomUUID(),sourceId:m.id,sceneId:scene.id,name},'colocar copia privada');});
   markerEditForm(actions,m);
-  sheetLink(actions,'Gestionar ficha del marcador y papelera','markers',m.id,scene.id);
-  if(canCreateMarkerSheet(m))button(actions,'Crear ficha interna',()=>{
-   const name=prompt('Nombre de la nueva ficha interna',m.name||'Ficha');if(!name?.trim())return;
-   createRecord({type:'createMarkerSheet',id:crypto.randomUUID(),sceneId:scene.id,markerId:m.id,name});
-  });
-  if(m.internalSheetId&&(campaign.atlas?.markerSheets||[]).some(s=>s.id===m.internalSheetId)){
-   sheetLink(actions,'Editar ficha interna','markerSheets',m.internalSheetId);
-  }
-  button(actions,'Duplicar marcador',()=>{const name=prompt('Nombre de la copia',(m.name||'Marcador')+' (copia)');if(!name?.trim())return;beginPlace({type:'duplicateMarker',id:crypto.randomUUID(),sourceId:m.id,sceneId:scene.id,name},'colocar copia privada');});
-  button(actions,'Mover marcador',()=>beginPlace({type:'place',markerId:m.id},m.name||'Marcador'));
-  button(actions,'Desbloquear marcador',()=>{if(confirm('Ignorar el requisito propio del marcador? Los requisitos de su escena destino permanecen.'))operate({type:'unlock',markerId:m.id,value:true});});
-  button(actions,'Restaurar requisito',()=>operate({type:'unlock',markerId:m.id,value:null}));
+  const related=document.createElement('details');related.className='atlas-inspector-extra';const summary=document.createElement('summary');summary.textContent='Más acciones';related.append(summary);const inner=document.createElement('div');inner.className='atlas-inspector-extra-actions';related.append(inner);actions.append(related);
+  sheetLink(inner,'Gestionar ficha del marcador','markers',m.id,scene.id);
+  if(canCreateMarkerSheet(m))button(inner,'Crear ficha interna',()=>{const name=prompt('Nombre de la nueva ficha interna',m.name||'Ficha');if(name?.trim())createRecord({type:'createMarkerSheet',id:crypto.randomUUID(),sceneId:scene.id,markerId:m.id,name});});
+  if(m.internalSheetId&&(campaign.atlas?.markerSheets||[]).some(s=>s.id===m.internalSheetId))sheetLink(inner,'Editar ficha interna','markerSheets',m.internalSheetId);
+  if(m.unlockEventId||campaign.forjaNarrative?.unlocks?.some(u=>u.ref?.kind==='markers'&&u.ref.owner===scene.id&&u.ref.id===m.id)){button(inner,'Desbloquear marcador',()=>{if(confirm('¿Ignorar el requisito propio del marcador?'))operate({type:'unlock',markerId:m.id,value:true});});button(inner,'Restaurar requisito',()=>operate({type:'unlock',markerId:m.id,value:null}));}
+  const remove=button(actions,'Eliminar del Atlas',()=>removeMapMarker(m));remove.className='atlas-inspector-remove';remove.title='Solo elimina este marcador, no la ficha original';quick.after(remove);
  }
+ if(route){const group=document.createElement('section');group.className='atlas-inspector-route';text(group,animationDescription(route));button(group,route.paused?'Reanudar recorrido':'Pausar recorrido',()=>toggleAnimatedRoute(route));button(group,'Editar recorrido',()=>editAnimationRoute(route));actions.append(group);}
  const cards=markerCards(campaign,m);
  if(m.appearanceRef){const item=agendaState?.registry.get(entityKey(m.appearanceRef));if(item)cards.push({kind:'Ficha vinculada',id:item.ref.id,data:item.data,ref:item.ref});}
+ $('open-card').textContent=cards.length?'▤ Abrir ficha vinculada':m.token?'▤ Ver datos de la ficha':'▤ Abrir ficha del marcador';
  $('cards').replaceChildren();$('cards').hidden=true;
  $('cards').append(section(m.token?'Ficha móvil':'Datos del marcador',m.token||m));
  for(const c of cards){const kind=({'Ficha interna':'markerSheets','Personaje':'characters','Criatura':'creatures','Organización':'organisations','Cuaderno':'entries','Misión':'missions'})[c.kind]||(m.appearanceRef?.id===c.id?m.appearanceRef.kind:'');$('cards').append(section(c.kind+' · '+(c.data.name||c.data.title||c.id),c.data,kind,c.id,c.ref?.owner||''));}
  for(const b of $('markers').children)b.setAttribute('aria-pressed',String(b.dataset.markerId===selected));
  requestAnimationFrame(()=>resizeMap(true));
+}
+async function removeMapMarker(m){
+ if(!scene||busy||m.token||m.appearanceId||!scene.markers?.some(x=>x.id===m.id))return;
+ if(!confirm('¿Eliminar «'+(m.name||'Marcador')+'» de esta escena? La ficha original, sus imágenes y las demás apariciones se conservarán. Puedes deshacer esta acción desde el Atlas.'))return;
+ const ok=await operate({type:'removeMarker',markerId:m.id});if(ok){closeMarkerMenu();setTool('mapLists');status('Marcador eliminado del Atlas · ficha original conservada.');}
 }
 function applyMarkerPortrait(b,m,locked){
  const imageId=markerPortraitId(campaign,m);if(!imageId)return;
@@ -493,7 +500,7 @@ $('discover').onclick=()=>{if(scene&&confirm(scene.discovered?'Marcar esta escen
 $('unlockScene').onclick=()=>{if(scene&&confirm('Ignorar el requisito propio de esta escena? Los ancestros mantienen sus requisitos.'))operate({type:'unlock',value:true});};
 $('restoreScene').onclick=()=>operate({type:'unlock',value:null});
 $('undoAtlas').onclick=()=>{playDesk?.pause();if(campaign&&confirm('Deshacer último guardado de Atlas de esta campaña?')){rememberView();locked(async()=>{await undoAtlas(db,campaign.id,snapshot.revision);await load(campaign.id,scene?.id);});}};
-$('close').onclick=close;$('open-card').onclick=()=>{const links=$('cards').querySelectorAll('a');if(links.length===1){links[0].click();return;}if(!links.length&&selected&&!selected.startsWith('token:')){const marker=scene?.markers?.find(m=>m.id===selected);if(marker){openLinkedSheet(fichaUrl('markers',marker.id,scene.id),marker.name||'Marcador');return;}}$('cards').hidden=!$('cards').hidden;};
+$('close').onclick=close;$('open-card').onclick=()=>{const m=[...visible,...tokens].find(x=>x.id===selected)||scene?.markers?.find(x=>x.id===selected);if(m&&(!m.token||m.token.playerId)){openMarkerCard(m);return;}const links=$('cards').querySelectorAll('a');if(links.length===1){links[0].click();return;}$('cards').hidden=!$('cards').hidden;};
 $('refresh').onclick=()=>{playDesk?.pause();rememberView();locked(()=>load(campaign?.id,scene?.id,selected));};
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(e){status('Pantalla completa no disponible: '+e.message);}};
 function changeZoom(next){if(busy||stage.hidden)return;const center=centerRatio();zoom=Math.max(.5,Math.min(4,next));resizeMap(false,center);}
@@ -553,18 +560,34 @@ new ResizeObserver(()=>{if(viewport.clientWidth===lastWidth&&viewport.clientHeig
 window.addEventListener('pagehide',()=>{rememberView();release();portraitCache.clear();});
 window.addEventListener('pageshow',e=>{if(e.persisted)locked(()=>load(campaign?.id,scene?.id));});
 
+let inspectorLastTab='General',inspectorMarkerKey='';
 function markerEditForm(host,m){
- const details=document.createElement('details'),summary=document.createElement('summary'),form=document.createElement('form');summary.textContent='Propiedades del marcador';details.append(summary,form);host.append(details);
+ const key=JSON.stringify([campaign.id,scene.id,m.id]);if(key!==inspectorMarkerKey){inspectorMarkerKey=key;inspectorLastTab='General';}
+ const form=document.createElement('form');form.className='atlas-inspector-form';host.append(form);
+ const tabs=document.createElement('div');tabs.className='atlas-inspector-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Propiedades del marcador');form.append(tabs);
+ const general=document.createElement('section'),links=document.createElement('section');general.className=links.className='atlas-inspector-fields';form.append(general,links);
+ const tabButtons=[['General',general],['Vínculos',links]].map(([label,pane])=>{const b=button(tabs,label,()=>showPane(pane));return [b,pane];});
+ function showPane(pane){for(const [b,p] of tabButtons){p.hidden=p!==pane;b.setAttribute('aria-pressed',String(p===pane));if(p===pane)inspectorLastTab=b.textContent;}}showPane(inspectorLastTab==='Vínculos'?links:general);
+ let pane=general;
  const fields=[];
  function selectField(key,label,rows,fallback=''){
   const wrap=document.createElement('label'),input=document.createElement('select'),initial=String(m[key]??fallback);
   wrap.textContent=label;
   if(!rows.some(r=>r[0]===initial))rows.unshift([initial,'Actual: '+(initial||'sin valor')]);
-  for(const [v,t] of rows)input.add(new Option(t,v));input.value=initial;wrap.append(input);form.append(wrap);fields.push({key,input,initial});return input;
+  for(const [v,t] of rows)input.add(new Option(t,v));input.value=initial;wrap.append(input);pane.append(wrap);fields.push({key,input,initial});return input;
  }
+ function textField(key,label,max,required=false){const wrap=document.createElement('label'),input=document.createElement('input'),initial=String(m[key]??'');wrap.textContent=label;input.type='text';input.value=initial;input.maxLength=max;input.required=required;wrap.append(input);pane.append(wrap);fields.push({key,input,initial});}
+ textField('name','Nombre',100,true);textField('alias','Alias (opcional)',60);
  selectField('category','Categoría',Object.entries(MARKER_TYPES).map(([v,i])=>[v,i+' '+(markerLabels[v]||v)]),'poi');
- selectField('visibility','Visibilidad',[['dm','Solo DM'],['visible','Visible'],['lit','Visible con luz']],'dm');
+ const visibility=selectField('visibility','Visibilidad en proyección',[['dm','Solo DM'],['visible','Visible'],['lit','Visible con luz']],'dm');
+ const visibilityWrap=visibility.parentElement;visibilityWrap.className='atlas-inspector-visibility';visibility.hidden=true;
+ const modes=document.createElement('div');modes.className='atlas-inspector-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Visibilidad en proyección');visibilityWrap.after(modes);
+ const hint=document.createElement('small');hint.className='atlas-inspector-hint';modes.after(hint);
+ const modeButtons=markerVisibilityOptions.map(([value,label,symbol])=>{const b=button(modes,symbol+' '+label,()=>{visibility.value=value;visibility.dispatchEvent(new Event('change',{bubbles:true}));paintModes();});b.dataset.mode=value;return b;});
+ function paintModes(){const value=visibility.value==='discovered'?'visible':visibility.value;for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===value));hint.textContent=value==='dm'?'Solo visible para el DM.':value==='lit'?'Con más del 40 % de oscuridad, necesita iluminación.':'Visible para jugadores en zonas reveladas.';}paintModes();
  selectField('disposition','Actitud',[['neutral','Neutral'],['ally','Aliado'],['enemy','Enemigo']],'neutral');
+ const wrap=document.createElement('label'),size=document.createElement('input');wrap.textContent='Tamaño del símbolo';size.type='range';size.min='.25';size.max='8';size.step='.25';size.value=String(m.mapSize??1);const sizeDisplay=document.createElement('output');sizeDisplay.textContent=size.value+'×';let sizeChanged=false;size.oninput=()=>{sizeChanged=true;sizeDisplay.textContent=size.value+'×';};wrap.append(size,sizeDisplay);pane.append(wrap);
+ pane=links;
  const targetField=selectField('targetSceneId','Escena destino',[['','Sin destino'],...(campaign.atlas?.scenes||[]).map(s=>[s.id,s.name||s.id])]);bindTreePicker(targetField,sceneNodes(campaign),{title:'Elegir escena de destino'});
  const requirementField=selectField('unlockEventId','Requisito de historia',[['','Sin requisito'],...(campaign.history?.events||[]).map(e=>[e.id,e.title||e.id])]);bindTreePicker(requirementField,historyNodes(campaign),{title:'Elegir suceso de Historia'});
  const sheetWrap=document.createElement('label'),sheet=document.createElement('select');sheetWrap.textContent='Ficha principal';
@@ -572,7 +595,7 @@ function markerEditForm(host,m){
  const sheetInitial=encode(m.sheetMode|| (m.internalSheetId?'internal':m.primaryEntryId?'notebook':''),m.sheetMode==='internal'||!m.sheetMode&&m.internalSheetId?m.internalSheetId||'':m.primaryEntryId||'');
  const sheetRows=[[encode('',''),'Sin ficha principal'],...(campaign.entries||[]).map(e=>[encode('notebook',e.id),'Cuaderno · '+(e.name||e.id)]),...(campaign.atlas?.markerSheets||[]).map(e=>[encode('internal',e.id),'Ficha interna · '+(e.name||e.id)])];
  if(!sheetRows.some(r=>r[0]===sheetInitial))sheetRows.unshift([sheetInitial,'Referencia anterior (conservar)']);
- for(const [v,t] of sheetRows)sheet.add(new Option(t,v));sheet.value=sheetInitial;sheetWrap.append(sheet);form.append(sheetWrap);bindTreePicker(sheet,[group('Cuaderno',notebookNodes(campaign,e=>encode('notebook',e.id))),group('Fichas internas',(campaign.atlas?.markerSheets||[]).map(e=>leaf(encode('internal',e.id),e.name||e.id)))],{title:'Elegir ficha principal'});
+ for(const [v,t] of sheetRows)sheet.add(new Option(t,v));sheet.value=sheetInitial;sheetWrap.append(sheet);pane.append(sheetWrap);bindTreePicker(sheet,[group('Cuaderno',notebookNodes(campaign,e=>encode('notebook',e.id))),group('Fichas internas',(campaign.atlas?.markerSheets||[]).map(e=>leaf(encode('internal',e.id),e.name||e.id)))],{title:'Elegir ficha principal'});
  const worldWrap=document.createElement('label'),world=document.createElement('select');worldWrap.textContent='Referencia de Mundo';world.setAttribute('aria-label','Referencia de Mundo');
  const worldInitial=encode(m.worldRefType||'',m.worldRefId||''),worldRows=[[encode('',''),'Sin referencia de Mundo']];
  for(const [type,kind] of Object.entries(WORLD_LINK_KINDS)){
@@ -580,20 +603,20 @@ function markerEditForm(host,m){
   for(const e of campaign.world?.[kind]||[])worldRows.push([encode(type,e.id),label+' · '+(e.name||e.id)]);
  }
  if(!worldRows.some(r=>r[0]===worldInitial))worldRows.unshift([worldInitial,'Referencia anterior (conservar)']);
- for(const [v,t] of worldRows)world.add(new Option(t,v));world.value=worldInitial;worldWrap.append(world);form.append(worldWrap);bindTreePicker(world,worldNodes(campaign),{title:'Elegir referencia de Mundo'});
- text(form,'La referencia de Mundo es independiente de las fichas del Cuaderno y las internas. Cambiarla no modifica la ficha original.');
+ for(const [v,t] of worldRows)world.add(new Option(t,v));world.value=worldInitial;worldWrap.append(world);pane.append(worldWrap);bindTreePicker(world,worldNodes(campaign),{title:'Elegir referencia de Mundo'});
+
  const relatedWrap=document.createElement('label'),related=document.createElement('select');relatedWrap.textContent='Fichas relacionadas (selección múltiple)';related.multiple=true;related.size=5;
  const priorRelated=Array.isArray(m.relatedEntryIds)?m.relatedEntryIds:[],relatedRows=(campaign.entries||[]).map(e=>[e.id,e.name||e.id]);
  for(const id of priorRelated)if(typeof id==='string'&&id&&!relatedRows.some(r=>r[0]===id))relatedRows.push([id,'Referencia anterior · '+id]);
  for(const [v,t] of relatedRows){const option=new Option(t,v);option.selected=priorRelated.includes(v);related.add(option);}
- relatedWrap.append(related);form.append(relatedWrap);
+ relatedWrap.append(related);pane.append(relatedWrap);
  const relatedSelection=()=>[...related.selectedOptions].map(o=>o.value),relatedInitial=JSON.stringify(relatedSelection());
  if(m.relatedEntryIds!=null&&(!Array.isArray(m.relatedEntryIds)||priorRelated.some(id=>typeof id!=='string'||!id)))related.disabled=true;
  bindTreePicker(related,notebookNodes(campaign),{title:'Elegir fichas relacionadas',placeholder:'Ninguna ficha relacionada'});
- text(form,'Cambiar la ficha principal no elimina las relacionadas. Puedes desmarcarlas explícitamente; la nueva ficha principal del Cuaderno se añade a la selección. Los registros de origen no se borran.');
- const wrap=document.createElement('label'),size=document.createElement('input');wrap.textContent='Tamaño del símbolo';size.type='number';size.min='.25';size.max='8';size.step='.25';size.value=String(m.mapSize??1);wrap.append(size);form.append(wrap);
- const save=document.createElement('button');save.textContent='Guardar propiedades';form.append(save);
- form.onsubmit=e=>{e.preventDefault();const patch={};for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(size.value!==String(m.mapSize??1))patch.mapSize=size.valueAsNumber;if(sheet.value!==sheetInitial){const [mode,id]=JSON.parse(sheet.value);patch.sheetLink={mode,id};}if(!related.disabled&&JSON.stringify(relatedSelection())!==relatedInitial)patch.relatedEntryIds=relatedSelection();if(world.value!==worldInitial){const [type,id]=JSON.parse(world.value);const resetOverrides=hasLocalCreatureData(m);if(resetOverrides&&!confirm('¿Cambiar referencia de Mundo y reiniciar los datos locales de la criatura? Puedes deshacer este guardado.'))return;patch.worldLink={type,id,resetOverrides};}if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
+ text(pane,'Los vínculos no modifican ni eliminan las fichas originales.');
+
+ const save=document.createElement('button');save.className='f-primary atlas-inspector-save';save.textContent='Guardar cambios';save.type='submit';form.append(save);
+ form.noValidate=true;form.onsubmit=e=>{e.preventDefault();if(!fields.find(f=>f.key==='name').input.value.trim()){showPane(general);fields.find(f=>f.key==='name').input.focus();status('Introduce un nombre para el marcador.');return;}const patch={};for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(sizeChanged)patch.mapSize=size.valueAsNumber;if(sheet.value!==sheetInitial){const [mode,id]=JSON.parse(sheet.value);patch.sheetLink={mode,id};}if(!related.disabled&&JSON.stringify(relatedSelection())!==relatedInitial)patch.relatedEntryIds=relatedSelection();if(world.value!==worldInitial){const [type,id]=JSON.parse(world.value);const resetOverrides=hasLocalCreatureData(m);if(resetOverrides&&!confirm('¿Cambiar referencia de Mundo y reiniciar los datos locales de la criatura? Puedes deshacer este guardado.'))return;patch.worldLink={type,id,resetOverrides};}if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
 }
 const markerLabels={world:'Mundo',city:'Ciudad',shop:'Tienda',tavern:'Taberna',castle:'Castillo',tower:'Torre',ruins:'Ruinas',dungeon:'Mazmorra',road:'Camino',port:'Puerto',temple:'Templo',camp:'Campamento',treasure:'Tesoro',danger:'Peligro',combat:'Combate',creature:'Criatura',npc:'PNJ',merchant:'Comerciante',secret:'Secreto',mission:'Misión',chest:'Cofre',portal:'Acceso a escena',poi:'Punto de interés',place:'Lugar'};
 let markerCreateMode='source',markerDraftCampaign='';
@@ -902,6 +925,7 @@ function openMarkerMenu(m,x=null,y=null){
  if(m.token){const lightSection=el('section',null,'marker-menu-lights'),head=el('div',null,'marker-menu-light-head');head.append(el('strong','Iluminación'));const add=action(head,'+','Añadir',current=>editLight(null,current.token));add.classList.add('marker-menu-light-add');lightSection.append(head);
  for(const l of lighting?.lights.filter(l=>l.tokenId===m.token.id)||[]){const row=el('div',null,'marker-menu-light-row'),swatch=el('span',null,'marker-menu-light-swatch');swatch.style.background=l.color;const label=el('span',l.name);const power=el('button',l.enabled?'Encendida':'Apagada','marker-menu-light-power');power.type='button';power.setAttribute('aria-pressed',String(l.enabled));power.onclick=async()=>{if(busy)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>changeLighting(doc=>{const target=doc.lights.find(x=>x.id===l.id);if(target)target.enabled=!target.enabled;}));return;}power.disabled=true;await changeLighting(doc=>{const target=doc.lights.find(x=>x.id===l.id);if(target)target.enabled=!target.enabled;});if(markerMenu===menu){const live=lighting?.lights.find(x=>x.id===l.id);power.textContent=live?.enabled?'Encendida':'Apagada';power.setAttribute('aria-pressed',String(!!live?.enabled));power.disabled=false;}};const edit=action(row,'✎','Editar',current=>{const live=lighting?.lights.find(x=>x.id===l.id);if(live)editLight(live,current.token);});edit.classList.add('marker-menu-light-edit');row.prepend(swatch,label,power);lightSection.append(row);}
  if(!lighting?.lights.some(l=>l.tokenId===m.token.id))lightSection.append(el('small','Sin luces vinculadas','marker-menu-muted'));menu.append(lightSection);}
+ if(!m.token&&!m.appearanceId){const danger=el('section',null,'marker-menu-danger');action(danger,'×','Eliminar del Atlas',removeMapMarker,'marker-menu-remove');menu.append(danger);}
  document.body.append(menu);const rect=menu.getBoundingClientRect(),pad=10;menu.style.left=Math.max(pad,Math.min(x+8,window.innerWidth-rect.width-pad))+'px';menu.style.top=Math.max(pad,Math.min(y+6,window.innerHeight-rect.height-pad))+'px';menu.focus({preventScroll:true});
 }
 function tokenLightMenu(token){openMarkerMenu(tokens.find(m=>m.token.id===token.id)||{id:'token:'+token.id,name:token.name,token,icon:token.name.slice(0,2).toUpperCase()});}

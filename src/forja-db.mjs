@@ -1,5 +1,5 @@
 import {validateLore} from './lore-model.mjs?v=notes-4';
-import {planTrash} from './trash-model.mjs';
+import {planTrash,planAtlasMarkerRemoval} from './trash-model.mjs';
 import {editGeneratorTable} from './generator-templates.mjs';
 import {blankCampaign,campaignName,newCampaignProfile} from './campaign-management.mjs';
 /* ForjaDB candidate v1. Never opens or writes legacy storage. */
@@ -380,6 +380,25 @@ export async function writeNarrativeCampaign(db,campaignId,expectedRevision,camp
   }
   const revision=head.revision+1;
   campaigns.put(next);history.add({revision,kind,campaignId,before,beforeRecords,at:Date.now()});meta.put({...head,revision});return revision;
+ });
+}
+// Atomic, narrowly scoped map-instance removal with the standard Atlas undo.
+export async function removeAtlasMarker(db,campaignId,revision,op){
+ return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),history=tx.objectStore('revisions');
+  const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
+  const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
+  const old=await req(records.index('byCampaign').getAll(campaignId));
+  const profile=joinProfile({root:{activeCampaignId:campaignId},campaignIds:[campaignId],campaigns:[before],records:old});
+  profile.campaigns[0]=planAtlasMarkerRemoval(profile.campaigns[0],op,new Date().toISOString());
+  const parts=splitProfile(profile);insist(equal(joinProfile(parts),profile),'Atlas removal roundtrip failed');
+  const next=parts.campaigns[0],nextMap=new Map(parts.records.map(r=>[JSON.stringify(r.key),r])),oldMap=new Map(old.map(r=>[JSON.stringify(r.key),r]));
+  const removed=old.filter(r=>!nextMap.has(JSON.stringify(r.key)));
+  insist(removed.length===1&&equal(removed[0].key,[campaignId,'markers',op.sceneId,op.markerId])&&parts.records.every(r=>oldMap.has(JSON.stringify(r.key))),'Unexpected Atlas removal');
+  const changed=old.filter(r=>nextMap.has(JSON.stringify(r.key))&&!equal(r,nextMap.get(JSON.stringify(r.key))));
+  for(const r of changed)records.put(nextMap.get(JSON.stringify(r.key)));
+  records.delete(removed[0].key);campaigns.put(next);
+  const nextRevision=revision+1;history.add({revision:nextRevision,kind:'atlas',campaignId,before,beforeRecords:[...changed,...removed],at:Date.now()});meta.put({...head,revision:nextRevision});return nextRevision;
  });
 }
 export async function undoNarrative(db,campaignId,expectedRevision){

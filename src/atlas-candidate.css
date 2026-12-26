@@ -505,3 +505,44 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 #projectPanel .atlas-project-token[data-visibility-mode=dm] .atlas-project-token-icon{border-style:dashed}
 #projectPanel .atlas-project-token[data-visibility-mode=lit] .atlas-project-token-icon{border-style:dotted}
 #atlasRightBody #projectPanel .atlas-project-token select{width:auto;max-width:112px;min-width:0;padding:6px;font-size:.75rem}
+
+/* Marker inspector – compact, theme-aware, with separate editing and links. */
+#atlasRightBody #sheet{border:0;border-radius:0;background:transparent;padding:12px 10px 16px;margin:0!important;box-shadow:none}
+#sheet .atlas-marker-inspector-head{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(125deg,color-mix(in srgb,var(--gold) 9%,var(--surface)),var(--surface));margin-bottom:10px}
+#sheet .atlas-inspector-portrait{display:grid;place-items:center;flex:0 0 52px;width:52px;height:52px;color:var(--gold);font-size:1.55rem;background-color:var(--raised);background-position:center;background-size:cover;border:1px solid var(--gold);border-radius:12px;box-shadow:0 3px 12px #0002}
+#sheet .atlas-inspector-identity{min-width:0;flex:1}
+#atlasRightBody #sheet #sheet-title{font-size:1.25rem;line-height:1.2;margin:0;overflow-wrap:anywhere;color:var(--text);font-family:Georgia,serif}
+#atlasRightBody #sheet #sheet-meta{font-size:.76rem;margin:5px 0 0;color:var(--muted)}
+#atlasRightBody #sheet #close{width:30px;height:30px;min-height:30px;flex:none;border-radius:8px;margin:0;font-size:1.15rem;line-height:1;padding:0}
+#sheet #requirements:empty{display:none}
+#sheet #requirements:not(:empty){border:1px solid var(--gold);border-radius:8px;padding:6px 9px;margin-bottom:9px;color:var(--gold)}
+#atlasRightBody #sheet .atlas-inspector-open{display:block;width:100%;margin:0 0 8px;padding:9px 10px;min-height:37px;font-size:.86rem;font-weight:650;border-radius:9px}
+#atlasRightBody #sheet #markerActions{display:grid;gap:10px;margin:0}
+#sheet .atlas-inspector-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#sheet .atlas-inspector-quick:empty{display:none}
+#atlasRightBody #sheet .atlas-inspector-quick button{margin:0;min-height:34px;border-radius:8px;font-size:.8rem;background:var(--raised);white-space:normal}
+#atlasRightBody #sheet .atlas-inspector-form{margin:0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:grid;gap:11px}
+#sheet .atlas-inspector-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+#atlasRightBody #sheet .atlas-inspector-tabs button{margin:0;border:1px solid transparent;border-radius:6px;padding:6px 4px;min-height:31px;background:transparent;font-size:.82rem}
+#atlasRightBody #sheet .atlas-inspector-tabs button[aria-pressed=true]{color:var(--gold);background:var(--raised);border-color:var(--gold);font-weight:650}
+#sheet .atlas-inspector-fields{display:grid;gap:9px;min-width:0}
+#sheet [hidden]{display:none!important}
+#atlasRightBody #sheet .atlas-inspector-fields label{display:grid;gap:5px;min-width:0;margin:0;position:relative;font-size:.77rem;font-weight:600;color:var(--muted)}
+#atlasRightBody #sheet .atlas-inspector-fields input:not([type=range]),#atlasRightBody #sheet .atlas-inspector-fields select,#atlasRightBody #sheet .atlas-inspector-fields .atlas-picker-trigger{width:100%;min-height:35px;font-size:.82rem;padding:7px 8px;border-radius:8px;margin:0;color:var(--text);box-sizing:border-box;font-weight:400}
+#atlasRightBody #sheet .atlas-inspector-fields .atlas-picker-trigger{min-height:40px}
+#sheet .atlas-inspector-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#atlasRightBody #sheet .atlas-inspector-modes button{min-width:0;min-height:32px;margin:0;padding:5px 2px;font-size:clamp(.65rem,.7vw,.76rem);border-radius:7px;line-height:1.2}
+#atlasRightBody #sheet .atlas-inspector-modes button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:color-mix(in srgb,var(--gold) 13%,var(--surface))}
+#atlasRightBody #sheet .atlas-inspector-modes button[data-mode=visible][aria-pressed=true]{color:#87be9d;border-color:#629d7b;background:color-mix(in srgb,#629d7b 13%,var(--surface))}
+#atlasRightBody #sheet .atlas-inspector-hint,#atlasRightBody #sheet .atlas-inspector-fields p{font-size:.72rem;line-height:1.4;margin:-3px 0 0;color:var(--muted);font-weight:400}
+#sheet .atlas-inspector-fields input[type=range]{width:100%;height:20px;accent-color:var(--gold);padding:0!important;margin:0}
+#sheet .atlas-inspector-fields output{position:absolute;right:2px;top:0;color:var(--gold);font-variant-numeric:tabular-nums}
+#atlasRightBody #sheet .atlas-inspector-save{width:100%;min-height:36px;margin:0;font-size:.84rem;border-radius:8px}
+#sheet .atlas-inspector-extra,#sheet .atlas-inspector-route{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px}
+#atlasRightBody #sheet .atlas-inspector-extra summary{font-size:.82rem;font-weight:600;cursor:pointer;color:var(--text)}
+#sheet .atlas-inspector-extra-actions{display:grid;gap:5px;margin-top:8px}
+#sheet .atlas-inspector-extra-actions a,#sheet .atlas-inspector-extra-actions button{display:block;text-align:left;padding:7px 8px!important;border-radius:7px;background:var(--raised);font-size:.8rem;text-decoration:none}
+#atlasRightBody #sheet .atlas-inspector-remove{width:100%;min-height:35px;margin:0;border:1px solid color-mix(in srgb,#ce7777 65%,var(--line));border-radius:8px;background:color-mix(in srgb,#b95050 10%,var(--surface));color:color-mix(in srgb,#ca5353 70%,var(--text));font-weight:600}
+#atlasRightBody #sheet .atlas-inspector-remove:hover,.atlas-marker-menu .marker-menu-remove:hover{background:color-mix(in srgb,#c75454 20%,var(--surface));border-color:#ce7777}
+.atlas-marker-menu .marker-menu-danger{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+.atlas-marker-menu .marker-menu-remove{color:color-mix(in srgb,#ce5353 70%,var(--text))}

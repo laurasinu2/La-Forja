@@ -1,9 +1,10 @@
-import {readCandidateProfile,writeNarrativeCampaign,appendAtlasRecord,hashBlob,writeAtlasImage} from './forja-db.mjs';
+import {readCandidateProfile,writeNarrativeCampaign,appendAtlasRecord,hashBlob,writeAtlasImage,removeAtlasMarker} from './forja-db.mjs';
 import {campaignDocument,validateCampaignDocument} from './entity-service.mjs';
 import {planAtlasCreate,renameAtlas,editMarker,editScene,replaceSceneImage} from './atlas-authoring.mjs?v=light-visibility-1';
 import {planObjects} from './atlas-objects.mjs';
 import {planAtlas} from './atlas-model.mjs?v=light-visibility-1';
 export async function saveAtlas(db,campaignId,revision,operation){
+ if(operation.type==='removeMarker')return removeAtlasMarker(db,campaignId,revision,operation);
  const snapshot=await readCandidateProfile(db);if(snapshot.revision!==revision)throw Error('Revision conflict');
  const campaign=snapshot.profile.campaigns.find(c=>c.id===campaignId);if(!campaign)throw Error('Unknown campaign');
  const {registry,document}=campaignDocument(snapshot.profile,campaignId);
