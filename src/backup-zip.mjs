@@ -58,7 +58,7 @@ export async function verifyCandidate(db){
 }
 export async function importBackup(db,zip){const {profile,media}=await parseBackup(zip);const result=await migrateCandidate(db,profile,media,zip);await verifyCandidate(db);return result;}
 export async function exportBackup(db){return exportSnapshot(await readCandidate(db));}
-async function exportSnapshot({profile,media}){
+export async function exportSnapshot({profile,media}){
  const files=new Map(),sorted=media.slice().sort((a,b)=>a.order-b.order);
  const index=sorted.map(m=>m.index??{id:m.id,name:m.name||m.id,type:m.type||m.blob.type,path:'media/'+m.id});
  files.set('profile.json',new Blob([JSON.stringify(profile,null,2)]));files.set('media-index.json',new Blob([JSON.stringify(index,null,2)]));
@@ -69,7 +69,7 @@ async function exportSnapshot({profile,media}){
 export async function verifyCurrent(db){
  const snapshot=await readCandidate(db),ids=new Set(snapshot.media.map(m=>m.id));
  const source=await readOriginal(db);
- if(source.originalZip){const archived=await parseBackup(source.originalZip),current=new Map(snapshot.media.map(m=>[m.id,m]));for(const original of archived.media){const m=current.get(original.id);check(m&&m.blob.size===original.blob.size&&m.sha256===original.sha256,'Original media differs: '+original.id+'; use recovery if empty');}}
+ if(source.originalZip&&!source.detached){const archived=await parseBackup(source.originalZip),current=new Map(snapshot.media.map(m=>[m.id,m]));for(const original of archived.media){const m=current.get(original.id);check(m&&m.blob.size===original.blob.size&&m.sha256===original.sha256,'Original media differs: '+original.id+'; use recovery if empty');}}
  check(ids.size===snapshot.media.length,'Duplicate media ID');
  for(const id of imageRefs(snapshot.profile))check(ids.has(id),'Missing referenced image: '+id);
  for(const m of snapshot.media)check(m.sha256===await hashBlob(m.blob),'Stored media digest mismatch: '+m.id);
@@ -88,7 +88,7 @@ export async function verifiedExport(db){
 /* Explicit recovery for earlier imports with zero-length media. No profile writes. */
 export async function recoverEmptyMedia(db){
  const snapshot=await readCandidate(db),source=await readOriginal(db);
- check(source.originalZip,'No archived original ZIP; retain your external backup');
+ check(source.originalZip&&!source.detached,'La copia original pertenece a otro estado del proyecto; descarga su ZIP para recuperarlo.');
  const archived=await parseBackup(source.originalZip),current=new Map(snapshot.media.map(m=>[m.id,m])),repairs=[];
  for(const original of archived.media){
   const m=current.get(original.id);check(m&&equal(m.index,original.index),'Original media metadata differs: '+original.id);

@@ -35,7 +35,7 @@ export function mountRoleGate(){
   sessionStorage.setItem(SESSION,r.token);if(remember)localStorage.setItem(REMEMBER,r.token);else localStorage.removeItem(REMEMBER);
   $('dmPassword').value='';$('dmPasswordConfirm').value='';gate.remove();document.documentElement.removeAttribute('data-forja-locked');
   const u=new URL(location.href);if(u.searchParams.has('roles')){u.searchParams.delete('roles');history.replaceState(null,'',u);}
-  document.querySelector('main')?.focus({preventScroll:true});window.dispatchEvent(new Event('resize'));
+  document.querySelector('main')?.focus({preventScroll:true});window.dispatchEvent(new Event('resize'));window.dispatchEvent(new Event('forja-dm-ready'));
  }
  $('choosePlayerRole').onclick=()=>location.assign('./forja-player-preview.html');
  $('chooseDmRole').onclick=async()=>{

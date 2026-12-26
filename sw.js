@@ -1,6 +1,10 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-oracle-6-23122026";
+const CACHE = "forja-narrador-candidate-cloud-1-23122026";
 const ASSETS = [
+  "./src/cloud-sync-model.mjs",
+  "./src/cloud-sync.mjs?v=1",
+  "./src/cloud-sync-ui.mjs?v=1",
+  "./src/cloud-sync.css?v=1",
   "./assets/oracle-scenes-v1.webp",
   "./assets/oracle-table-v1.webp",
   "./src/oracle-character.mjs?v=6",

@@ -70,3 +70,6 @@ mountRoleGate();
 
 // Resume pending folder backups after navigating between private candidate tools.
 if(!new URLSearchParams(location.search).has('sheet'))import('./board-backup.mjs').then(m=>m.startBoardsBackup()).catch(()=>{});
+
+// The cloud working copy starts only after the local DM gate is unlocked.
+if(!new URLSearchParams(location.search).has('sheet'))import('./cloud-sync-ui.mjs?v=1').then(m=>m.startCloudUI()).catch(()=>{});

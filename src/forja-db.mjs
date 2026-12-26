@@ -220,8 +220,8 @@ export async function readCandidate(db){
 export async function readOriginal(db){
  return run(db,['originals','media'],'readonly',async tx=>{
   const source=await req(tx.objectStore('originals').get('source'));insist(source,'No original');
-  const media=await Promise.all(source.mediaIds.map(id=>req(tx.objectStore('media').get(id))));
-  insist(media.every(Boolean),'Original media missing');return {profile:source.profile,media,originalZip:source.originalZip??null};
+  const media=source.media??await Promise.all(source.mediaIds.map(id=>req(tx.objectStore('media').get(id))));
+  insist(media.every(Boolean),'Original media missing');return {profile:source.profile,media,originalZip:source.originalZip??null,detached:source.detached===true};
  });
 }
 export async function listRecords(db,campaignId,kind){
@@ -760,5 +760,53 @@ export async function readLoreCampaigns(db,requestedId){
   const chosen=campaigns.find(c=>c.id===requestedId)||campaigns.find(c=>c.id===p.root.activeCampaignId)||campaigns[0];
   insist(chosen,'No hay campaña activa');
   return {revision:head.revision,campaigns:campaigns.map(c=>({id:c.id,campaignName:c.value.campaignName||c.id})),campaign:{id:chosen.id,campaignName:chosen.value.campaignName||chosen.id,forjaLore:validateLore(chosen.value.forjaLore)}};
+ });
+}
+
+/* Explicit cloud workspace transfer. The browser DB remains the working copy.
+ * Revision is local, never compared to another device's local revision. */
+const CLOUD_CONFIG='cloudSyncConfig';
+export async function readCloudSyncState(db){
+ return run(db,['meta'],'readonly',async tx=>{const s=tx.objectStore('meta'),[head,config]=await Promise.all([req(s.get('head')),req(s.get(CLOUD_CONFIG))]);return {revision:head?.revision??null,config:config??null};});
+}
+export async function writeCloudSyncConfig(db,config){
+ return run(db,['meta'],'readwrite',async tx=>{const s=tx.objectStore('meta');if(config)s.put({...config,key:CLOUD_CONFIG});else s.delete(CLOUD_CONFIG);});
+}
+export async function readCloudCheckpoint(db,first=false){
+ return run(db,['originals'],'readonly',tx=>req(tx.objectStore('originals').get(first?'cloud-before-first-join':'cloud-checkpoint')));
+}
+export async function applyCloudSnapshot(db,expectedRevision,snapshot,media,config,previousLocalState={},firstJoin=false){
+ const profile=copy(snapshot.profile),parts=splitProfile(profile);
+ insist(equal(profile,joinProfile(parts)),'El perfil no se puede reconstruir');
+ const binaries=await prepareMedia(profile,media);
+ return run(db,STORES,'readwrite',async tx=>{
+  const s=n=>tx.objectStore(n),meta=s('meta'),head=await req(meta.get('head')),existing=await req(s('profiles').get('main'));
+  insist((head?.revision??null)===expectedRevision,'La campaña cambió durante la descarga. No se ha reemplazado.');
+  const oldMedia=await req(s('media').getAll());
+  if(existing){
+   const oldProfile=joinProfile({...existing,campaigns:await req(s('campaigns').getAll()),records:await req(s('records').getAll())});
+   const checkpoint={id:'cloud-checkpoint',profile:oldProfile,media:oldMedia,localState:copy(previousLocalState),createdAt:Date.now()};
+   s('originals').put(checkpoint);
+   if(firstJoin&&!await req(s('originals').get('cloud-before-first-join')))s('originals').put({...checkpoint,id:'cloud-before-first-join'});
+   const original=await req(s('originals').get('source'));
+   if(original){
+    const oldById=new Map(oldMedia.map(m=>[m.id,m])),newById=new Map(binaries.map(m=>[m.id,m]));
+    const retained=original.media??original.mediaIds.map(id=>oldById.get(id));
+    insist(retained.every(Boolean),'No se pudo conservar la copia original');
+    if(original.detached||retained.some(m=>newById.get(m.id)?.sha256!==m.sha256))s('originals').put({...original,media:retained,detached:true});
+   }
+  }else{
+   s('originals').put({id:'source',profile,mediaIds:binaries.map(m=>m.id),media:binaries,originalZip:null,createdAt:Date.now(),detached:true});
+  }
+  s('profiles').put({key:'main',root:parts.root,campaignIds:parts.campaignIds});
+  for(const name of ['campaigns','records','media'])s(name).clear();
+  for(const c of parts.campaigns)s('campaigns').put(c);
+  for(const r of parts.records)s('records').put(r);
+  for(const m of binaries)s('media').put(m);
+  const revision=(head?.revision??0)+1;
+  s('revisions').put({revision,kind:'cloudImport',snapshotId:snapshot.id,at:Date.now()});
+  meta.put({...head,key:'head',revision,schema:DB_VERSION,activated:head?.activated??false});
+  meta.put({...config,key:CLOUD_CONFIG,baseRevision:revision});
+  return revision;
  });
 }
