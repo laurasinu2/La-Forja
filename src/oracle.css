@@ -258,3 +258,11 @@
 @media(max-width:1050px){.oracle-cards,.oracle-workspace[data-notebook=true] .oracle-cards{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}.oracle-workspace[data-notebook=true]{grid-template-columns:1fr}.oracle-sheet{position:static;max-height:none}.oracle-table{background-size:cover}.oracle-card-face .oracle-card-meaning{font-size:.78rem}}
 @media(max-width:580px){.oracle-head-actions{flex-wrap:wrap}.oracle-table{padding:15px 10px 20px;min-height:0;border-bottom-width:5px}.oracle-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.oracle-fan{width:95%;height:150px}.oracle-fan-card{width:50px}.oracle-character-layout{grid-template-columns:1fr}.oracle-final-card{max-width:350px;margin:auto}.oracle-character-dialog{padding:12px}.oracle-table-head p{font-size:.7rem}}
 @media(prefers-reduced-motion:reduce){.oracle-card.new-card{animation:none}.oracle-card,.oracle-fan-card{transition:none}}
+
+/* Expanded spreads keep the table consistent instead of leaving a lone card. */
+@media(min-width:1051px) and (max-width:1539px){
+ .oracle-workspace:not([data-notebook=true]) .oracle-cards[data-long=true][data-free=false]{grid-template-columns:repeat(var(--balanced-columns,5),minmax(0,1fr))}
+}
+.oracle-cards[data-long=true] .oracle-slot-label{min-height:2em}
+.oracle-fan-card{width:clamp(50px,11.3%,113px)}
+@media(max-width:440px){.oracle-fan-card{width:44px}}

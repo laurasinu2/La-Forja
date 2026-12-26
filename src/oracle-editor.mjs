@@ -1,7 +1,7 @@
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
-import {DECKS,deckArt,cardArt,TYPES,NAME_STYLES,emptyDraft,nextGuidedDeck,fanCandidates,shuffledFan,pickFanCard,randomIndex,fillSpread,rerollCard,rerollSpread,resetSpread,generateName,encounterMeta,fromEntry,isEncounter} from './oracle-model.mjs?v=6';
+import {DECKS,deckArt,cardArt,TYPES,NAME_STYLES,emptyDraft,nextGuidedDeck,fanCandidates,tableFan,pickFanCard,randomIndex,fillSpread,rerollCard,rerollSpread,resetSpread,generateName,encounterMeta,fromEntry,isEncounter} from './oracle-model.mjs?v=expansion-1';
 import {createOracleCharacter,validateOracleCharacter,characterFields,oracleReference,oracleBudget,randomPortrait,DIFFICULTIES} from './oracle-character.mjs?v=6';
 import {CR_VALUES,crXP,crLabel,playerLevel} from './dnd-encounter.mjs';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
@@ -43,9 +43,9 @@ function currentDeck(){return draft.type==='free'?activeDeck:nextGuidedDeck(draf
 function styleDeck(node,deck,cardId){
  const art=deckArt(deck);if(!art)return node;
  node.dataset.deck=deck;node.style.setProperty('--suit',art.color);node.style.setProperty('--deck-tone',art.back);
- const specific=cardArt(deck,cardId);
- if(specific)node.style.setProperty('--art-image','url("'+new URL('../assets/'+specific.file,import.meta.url).href+'")');else node.style.removeProperty('--art-image');
- node.style.setProperty('--art-x',(specific||art).x+'%');node.style.setProperty('--art-y',(specific||art).y+'%');return node;
+ const specific=cardArt(deck,cardId),visual=specific||art;
+ if(visual.file)node.style.setProperty('--art-image','url("'+new URL('../assets/'+visual.file,import.meta.url).href+'")');else node.style.removeProperty('--art-image');
+ node.style.setProperty('--art-x',visual.x+'%');node.style.setProperty('--art-y',visual.y+'%');return node;
 }
 function cardIllustration(){const art=el('span',undefined,'oracle-card-picture');art.setAttribute('aria-hidden','true');art.append(el('span',undefined,'oracle-card-illustration'));return art;}
 function cardBack(){
@@ -78,7 +78,9 @@ function renderDeck(){
  $('deckStep').textContent=guided?(deck?'Siguiente carta · '+(done+1)+' de '+slots.length:'Tirada completa'):'Tirada libre';
  $('deckName').textContent=deck?DECKS[deck].label:'Todas las cartas reveladas';if(deck)styleDeck($('deckName').parentElement.parentElement,deck);
  const host=$('oracleFan'),candidates=deck?fanCandidates(draft,deck):[],key=deck+'|'+candidates.join(',');
- const changedDeck=fanKey!==key;if(changedDeck){fan=deck?shuffledFan(draft,deck):[];fanKey=key;}
+ const changedDeck=fanKey!==key;if(changedDeck){fan=deck?tableFan(draft,deck):[];fanKey=key;}
+ host.setAttribute('aria-label',deck?fan.length+' cartas de '+candidates.length+' disponibles':'Tirada completa');
+ if(deck)$('deckStep').textContent+=' · '+candidates.length+' disponibles';
  host.replaceChildren();host.classList.toggle('new-deck',changedDeck&&!!deck);host.dataset.complete=String(!deck);
  if(!deck){const msg=el('div',undefined,'oracle-complete');msg.append(el('span','✧'),el('strong','Tu tirada está completa'),el('small','Escribe tu historia en el Cuaderno o repite las cartas que quieras cambiar.'));host.append(msg);}
  else if(!fan.length){host.append(el('p','No quedan cartas disponibles en este mazo.','oracle-complete'));}
@@ -99,7 +101,7 @@ function renderCards(){
  const host=$('oracleCards');host.replaceChildren();
  const slots=TYPES[draft.type].slots,next=currentDeck(),newIds=new Set();
  const rows=draft.type==='free'?draft.cards.map(c=>({deck:c.deck,card:c})):[...slots.map(deck=>({deck,card:draft.cards.find(c=>c.deck===deck)})),...draft.cards.filter(c=>!slots.includes(c.deck)||draft.cards.find(x=>x.deck===c.deck)!==c).map(c=>({deck:c.deck,card:c}))];
- host.dataset.free=String(draft.type==='free');host.style.setProperty('--slot-count',Math.max(1,Math.min(rows.length,9)));let dealOrder=0;
+ host.dataset.free=String(draft.type==='free');host.dataset.long=String(rows.length>9);host.style.setProperty('--slot-count',Math.max(1,Math.min(rows.length,10)));host.style.setProperty('--balanced-columns',String(Math.ceil(rows.length/2)));let dealOrder=0;
  if(!rows.length){host.append(el('p','Elige la primera carta para comenzar tu tirada libre.','oracle-free-empty'));}
  for(const {deck,card:c} of rows){
   const d=DECKS[deck],slot=el('div',undefined,'oracle-slot');styleDeck(slot,deck,c?.cardId);slot.dataset.active=String(!c&&deck===next);slot.append(el('span',c?.context||d.label,'oracle-slot-label'));

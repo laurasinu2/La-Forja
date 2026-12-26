@@ -1,4 +1,5 @@
 /* Original storytelling prompts for La Forja. No fixed seed or external service. */
+import {MORE_CARDS,NEW_DECKS,EXPANSION_SHEETS} from "./oracle-expansion.mjs?v=1";
 const deck=(label,icon,color,rows)=>({label,icon,color,cards:rows.split('\n').map((line,i)=>{const [title,meaning]=line.split('|');return {id:String(i),title,meaning};})});
 export const DECKS={
  lineage:deck('Linaje','✧','#9fb3d5',`Humano|Una vida breve que exige decisiones rápidas.
@@ -240,6 +241,17 @@ No, pero…|Una alternativa emerge pese al resultado negativo.
 Aún no|El desenlace depende de lo que ocurra después.
 Indeterminado|Hace falta una pista adicional antes de decidir.`)
 };
+// Keep original card IDs. Existing saved cards keep titles, meaning and art.
+const originalCounts=Object.fromEntries(Object.entries(DECKS).map(([id,d])=>[id,d.cards.length]));
+for(const [id,rows] of Object.entries(MORE_CARDS)){
+ const d=DECKS[id],offset=d.cards.length;
+ d.cards.push(...rows.split('\n').map((line,i)=>{const [title,meaning]=line.split('|');return {id:String(offset+i),title,meaning};}));
+}
+for(const [id,d] of Object.entries(NEW_DECKS))DECKS[id]=deck(d.label,d.icon,d.color,d.rows);
+const expandedArt=new Map();
+for(const [sheet,cells] of EXPANSION_SHEETS.entries())for(const [index,[id,cardId]] of cells.entries()){
+ expandedArt.set(id+':'+cardId,{file:'oracle-cards-expansion-'+String(sheet+1).padStart(2,'0')+'.webp',index,x:(index%4)*100/3,y:Math.floor(index/4)*100/5});
+}
 // Row-major positions in the original 4 × 6 illustration sheet. Stable deck keys, not draw order.
 export const DECK_ART=Object.freeze({
  lineage:Object.freeze({index:0,color:'#8fb7ff',back:'#234a8a'}),
@@ -265,11 +277,13 @@ export const DECK_ART=Object.freeze({
  action:Object.freeze({index:20,color:'#a5afff',back:'#3c458e'}),
  disposition:Object.freeze({index:21,color:'#7bc9d9',back:'#166078'}),
  theme:Object.freeze({index:22,color:'#c6a9f3',back:'#665394'}),
- answer:Object.freeze({index:23,color:'#c0c6ff',back:'#2a3269'})
+ answer:Object.freeze({index:23,color:'#c0c6ff',back:'#2a3269'}),
+ ...Object.fromEntries(Object.entries(NEW_DECKS).map(([id,d],i)=>[id,Object.freeze({index:24+i,color:d.color,back:d.back})]))
 });
 export function deckArt(deck){
  const art=DECK_ART[deck];if(!art)return null;
- return {...art,x:(art.index%4)*100/3,y:Math.floor(art.index/4)*100/5};
+ const special=NEW_DECKS[deck]&&expandedArt.get(deck+":0");
+ return special?{...art,file:special.file,x:special.x,y:special.y}:{...art,x:(art.index%4)*100/3,y:Math.floor(art.index/4)*100/5};
 }
 // Individual artwork is keyed by the original card id, independent of edited titles and shuffle order.
 const CARD_ART_SHEETS = Object.freeze([
@@ -284,6 +298,9 @@ const CARD_ART_SHEETS = Object.freeze([
  ['reward','object'],
 ]);
 export function cardArt(deck,cardId){
+ if(!DECKS[deck]?.cards.some(c=>c.id===cardId))return null;
+ const expanded=expandedArt.get(deck+':'+cardId);if(expanded)return {...expanded};
+ if(Number(cardId)>=originalCounts[deck])return null;
  const sheet=CARD_ART_SHEETS.find(pair=>pair.includes(deck));
  if(!sheet || !DECKS[deck]?.cards.some(card=>card.id===cardId))return null;
  const index=sheet.indexOf(deck)*10+Number(cardId);
@@ -291,9 +308,9 @@ export function cardArt(deck,cardId){
 }
 export const TYPES={
  npc:{label:'PNJ',icon:'♟',slots:['lineage','vocation','origin','personality','inclination','bond','past','goal','secret']},
- encounter:{label:'Encuentro',icon:'⚔',slots:['site','situation','disposition','action','obstacle','reward']},
- mission:{label:'Misión',icon:'⚑',slots:['situation','goal','faction','obstacle','twist','reward']},
- story:{label:'Historia',icon:'☾',slots:['origin','past','bond','situation','goal','twist','theme']},
+ encounter:{label:'Encuentro',icon:'⚔',slots:['site','situation','actor','disposition','action','stakes','obstacle','twist','reward','consequence']},
+ mission:{label:'Misión',icon:'⚑',slots:['situation','goal','faction','stakes','obstacle','twist','reward','consequence']},
+ story:{label:'Historia',icon:'☾',slots:['origin','past','bond','situation','goal','stakes','twist','consequence','theme']},
  location:{label:'Lugar',icon:'⌖',slots:['environment','site','culture','past','secret','situation']},
  organisation:{label:'Facción',icon:'⚜',slots:['faction','culture','goal','bond','obstacle','secret']},
  relic:{label:'Reliquia',icon:'◆',slots:['object','past','power','cost','secret']},
@@ -342,6 +359,9 @@ export function shuffledFan(draft,deck,rng=randomIndex){
  for(let i=cards.length-1;i>0;i--){const j=rng(i+1);[cards[i],cards[j]]=[cards[j],cards[i]];}
  return cards;
 }
+// Limit the visual fan, not the pool of possible cards. A fresh shuffle gives
+// every available card an equal chance to appear on the table.
+export function tableFan(draft,deck,rng=randomIndex,limit=12){return shuffledFan(draft,deck,rng).slice(0,limit);}
 export function pickFanCard(draft,deck,cardId){
  if(draft.cards.length>=60)throw Error('Máximo de 60 cartas por tirada');
  if(draft.type!=='free'&&nextGuidedDeck(draft)!==deck)throw Error('Esta baraja ya no corresponde al paso actual');

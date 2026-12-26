@@ -1,6 +1,10 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-campaign-manage-1-23122026";
+const CACHE = "forja-narrador-candidate-oracle-expansion-1-23122026";
 const ASSETS = [
+  "./src/oracle-expansion.mjs?v=1",
+  "./src/oracle-model.mjs?v=expansion-1",
+  "./src/oracle-editor.mjs?v=expansion-1",
+  "./src/oracle.css?v=expansion-1",
   "./src/cloud-sync.mjs?v=campaign-manage-1",
   "./src/cloud-sync-ui.mjs?v=campaign-manage-1",
   "./src/cloud-sync.css?v=campaign-manage-1",
@@ -259,7 +263,7 @@ self.addEventListener("fetch",event=>{
  const clean=new URL(url.href);clean.search="";clean.hash="";
  const compatibilityNav=event.request.mode==="navigate"&&STATIC.has(clean.href);
  const sharedPanel=["/src/forja-theme.mjs","/src/campaign-drawer.mjs","/src/campaign-drawer.css"].some(path=>clean.pathname.endsWith(path));
- const oracleArt=/\/assets\/oracle-cards-[a-z]+-[a-z]+\.webp$/.test(clean.pathname);
+ const oracleArt=/\/assets\/oracle-cards-(?:[a-z]+-[a-z]+|expansion-\d+)\.webp$/.test(clean.pathname);
  if(!exact&&!compatibilityNav&&!sharedPanel&&!oracleArt)return;
  event.respondWith((async()=>{
   try{
