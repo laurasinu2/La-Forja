@@ -4,35 +4,42 @@
 <section id="cloudSyncPanel" class="cloud-panel" aria-label="Sincronización entre equipos">
  <div class="cloud-panel-head"><div class="cloud-panel-title"><span class="cloud-panel-icon" aria-hidden="true">☁</span><div><h2>OneDrive · Continuar trabajo</h2><p>Vincula la misma carpeta en ambos ordenadores.</p></div></div><span id="cloudBadge" class="cloud-badge">Sin vincular</span></div>
  <div class="cloud-details"><div class="cloud-detail"><small>Carpeta compartida</small><strong id="cloudFolder">Sin carpeta seleccionada</strong></div><div class="cloud-detail"><small>Último guardado en carpeta</small><strong id="cloudLastSave">Aún no se ha guardado</strong></div></div>
- <div class="cloud-actions"><button id="cloudConnect" class="f-primary" type="button" disabled>Seleccionar carpeta de OneDrive</button><button id="cloudSyncNow" type="button" disabled>⟳ Sincronizar ahora</button><button id="cloudHistory" type="button" disabled>Versiones anteriores</button><button id="cloudUseRemote" type="button" hidden disabled>Abrir versión de OneDrive</button><button id="cloudDisconnect" type="button" disabled>Desvincular</button></div>
+ <div class="cloud-actions"><button id="cloudConnect" class="f-primary" type="button" disabled>Seleccionar carpeta de OneDrive</button><button id="cloudSyncNow" type="button" disabled>⟳ Sincronizar ahora</button><button id="cloudHistory" type="button" disabled>Versiones anteriores</button><button id="cloudUseRemote" type="button" disabled>Comparar campañas</button><button id="cloudDisconnect" type="button" disabled>Desvincular</button></div>
  <p id="cloudStatus" class="cloud-status" role="status" aria-live="polite">Comprobando carpeta…</p>
  <p class="muted">Antes de apagar o cambiar de ordenador, pulsa Sincronizar ahora y espera a que OneDrive termine de sincronizar. La Forja solo puede confirmar el guardado local en la carpeta.</p>
  <p id="cloudUnsupported" class="muted" hidden>Este navegador no permite acceso a carpetas. Usa Chrome o Edge en ordenador, o utiliza la copia ZIP manual.</p>
  <section id="cloudHistoryPanel" class="cloud-history" hidden><h3>Versiones anteriores</h3><label>Selecciona una versión<select id="cloudVersions"></select></label><p id="cloudHistoryEmpty"></p><button id="cloudVersionDownload" type="button" disabled>Descargar ZIP de la versión</button></section>
  <details class="cloud-recovery"><summary>Recuperación local antes de una descarga de OneDrive</summary><p class="muted">Se conserva una copia del perfil y de las imágenes antes de importar una versión remota.</p><div class="cloud-actions"><button id="cloudCheckpoint" type="button">Descargar copia anterior</button><button id="cloudFirstCheckpoint" type="button">Descargar copia antes de vincular</button></div></details>
 </section>
+<section class="cloud-panel cloud-local-panel" aria-label="Gestionar campañas">
+ <div class="cloud-panel-head"><div class="cloud-panel-title"><span class="cloud-panel-icon cloud-local-icon" aria-hidden="true">▤</span><div><h2>Campañas de este navegador</h2><p>Activa, renombra o elimina una campaña.</p></div></div><button id="localCreate" type="button" class="f-primary">+ Crear campaña</button></div>
+ <div id="cloudCampaignList" class="cloud-campaign-list"></div>
+ <div class="cloud-actions"><button id="localCheckpoint" type="button">Descargar copia antes de gestionar</button></div>
+</section>
 <div class="backup-primary-grid">
 <section class="f-panel backup-card"><span class="backup-icon" aria-hidden="true">↓</span><h2>Guardar una copia</h2><p>Descarga tus campañas e imágenes en un ZIP comprobado.</p><button id="export" class="f-primary" disabled>Descargar copia ZIP</button><button id="integrity" disabled>Comprobar integridad</button></section>
-<section class="f-panel backup-card"><span class="backup-icon" aria-hidden="true">↑</span><h2>Importar copia</h2><p id="importHint">Solo para una instalación sin campañas. No sobrescribe datos existentes.</p><label class="backup-file">Archivo ZIP<input id="file" type="file" accept=".zip" disabled></label><button id="import" disabled>Importar ZIP</button></section>
+<section class="f-panel backup-card"><span class="backup-icon" aria-hidden="true">↑</span><h2>Importar copia</h2><p id="importHint">Importa campañas nuevas o elige las que quieras sobrescribir.</p><label class="backup-file">Archivo ZIP<input id="file" type="file" accept=".zip" disabled></label><button id="import" disabled>Importar ZIP</button></section>
 </div><div class="backup-result"><p id="status" role="status" aria-live="polite">Preparado.</p><details id="backupReport" hidden><summary>Detalles de la comprobación</summary><pre id="report"></pre></details></div>
 <div class="backup-secondary-grid"><details class="f-panel"><summary>↺ Recuperación y copia original</summary><p class="muted">Estas herramientas usan la copia original archivada al importar. Comparar solo debe coincidir antes de editar. Después, utiliza Comprobar integridad.</p><div class="backup-action-grid"><button id="original" disabled>Descargar ZIP original</button><button id="verify" disabled>Comparar con original</button><button id="repair" disabled>Recuperar imágenes vacías</button></div><p class="muted">No se modifica la aplicación original. Conserva tu ZIP fuera del navegador; no importes el ZIP nuevo en la aplicación antigua.</p><a href="./legacy.html">Abrir aplicación original</a></details>
 <details class="f-panel"><summary>▦ Biblioteca de objetos de mazmorra</summary><p class="muted">Las imágenes recientes de objetos se guardan por separado. Importar o copiar no reemplaza registros existentes.</p><div class="backup-action-grid"><button id="libraryMigrate">Copiar biblioteca antigua</button><button id="libraryExport">Descargar JSON</button></div><label class="backup-file">Copia JSON<input id="libraryFile" type="file" accept=".json,application/json"></label><button id="libraryImport">Importar biblioteca</button><p id="libraryStatus" role="status">Sin cambios.</p></details></div>
 <p class="backup-footnote muted">Tus datos se procesan en este navegador. La copia ZIP y la biblioteca JSON son independientes.</p></main><script type="module">
+import {importCampaignZip} from './src/cloud-sync.mjs?v=campaign-manage-1';
+import {chooseCampaigns} from './src/cloud-sync-ui.mjs?v=campaign-manage-1';
 import {openForjaDB,candidateRevision,readOriginal} from './src/forja-db.mjs';
-import {importBackup,verifyCandidate,verifyCurrent,verifiedExport,recoverEmptyMedia} from './src/backup-zip.mjs';
+import {verifyCandidate,verifyCurrent,verifiedExport,recoverEmptyMedia} from './src/backup-zip.mjs';
 import {migrateObjectLibrary,exportObjectLibrary,importObjectLibrary} from './src/dungeon-library.mjs';
 const $=id=>document.getElementById(id);let db,busy=false,revision=null,ready=false;
 const campaignButtons=['export','integrity','original','verify','repair'];
 function controls(){
  for(const id of campaignButtons)$(id).disabled=busy||!ready||revision===null;
- $('file').disabled=busy||!ready||revision!==null;$('import').disabled=$('file').disabled||!$('file').files.length;
+ $('file').disabled=busy||!ready;$('import').disabled=$('file').disabled||!$('file').files.length;
  for(const id of ['libraryMigrate','libraryExport','libraryFile'])$(id).disabled=busy;
  $('libraryImport').disabled=busy||!$('libraryFile').files.length;
 }
 async function inspect(){
  db??=await openForjaDB();revision=await candidateRevision(db);ready=true;
  $('backupState').textContent=revision===null?'Instalación sin campañas':'Campañas guardadas en este navegador · revisión '+revision;
- $('importHint').textContent=revision===null?'Importa el ZIP nativo de La Forja. Solo se puede importar al iniciar una instalación.':'Ya hay campañas guardadas. La importación inicial está bloqueada para evitar sobrescribirlas.';
+ $('importHint').textContent=revision===null?'Importa el ZIP nativo de La Forja.':'Puedes combinar campañas o sustituir las que elijas. Se guarda una copia anterior.';
  controls();
 }
 function report(message,data=null,error=false){
@@ -47,7 +54,7 @@ async function perform(fn){
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 $('file').onchange=controls;$('libraryFile').onchange=controls;
-$('import').onclick=()=>perform(async()=>{const f=$('file').files[0];if(!f)throw Error('Selecciona un ZIP');const r=await importBackup(db,f);return {message:'Migración confirmada y verificada. '+summary(r),data:r};});
+$('import').onclick=()=>perform(async()=>{const f=$('file').files[0];if(!f)throw Error('Selecciona un ZIP');const r=await importCampaignZip(f,chooseCampaigns);if(!r)return {message:'Importación cancelada. No se modificaron las campañas.'};location.reload();return {message:'Campañas importadas correctamente.'};});
 $('verify').onclick=()=>perform(async()=>{const r=await verifyCandidate(db);return {message:'Coincide con la copia original. '+summary(r),data:r};});
 $('repair').onclick=()=>{if(confirm('¿Recuperar únicamente imágenes vacías desde el ZIP original archivado? No cambia las fichas ni el ZIP.'))perform(async()=>{const r=await recoverEmptyMedia(db);return {message:r.recovered?'Imágenes recuperadas: '+r.recovered:'No hay imágenes vacías que recuperar.',data:r};});};
 $('integrity').onclick=()=>perform(async()=>{const r=await verifyCurrent(db);return {message:'Integridad comprobada. '+summary(r),data:r};});

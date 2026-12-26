@@ -1,5 +1,5 @@
-import {openForjaDB,readCandidate,readCandidateProfile,readCloudSyncState,writeCloudSyncConfig,applyCloudSnapshot,readCloudCheckpoint,hashBlob,imageRefs} from './forja-db.mjs';
-import {CLOUD_VERSION,CLOUD_FOLDER,CLOUD_POINTER,CLOUD_SNAPSHOTS,CLOUD_MEDIA,check,sameRef,validatePointer,validateSnapshot,localStateFor,chooseSyncAction,snapshotMedia} from './cloud-sync-model.mjs';
+import {openForjaDB,readCandidate,readCandidateProfile,readCloudSyncState,writeCloudSyncConfig,applyCloudSnapshot,readCloudCheckpoint,hashBlob,imageRefs,manageCampaign,clearLastLocalCampaign,readManagementCheckpoint,readCampaignManagementState,splitProfile} from './forja-db.mjs';
+import {CLOUD_VERSION,CLOUD_FOLDER,CLOUD_POINTER,CLOUD_SNAPSHOTS,CLOUD_MEDIA,check,sameRef,validatePointer,validateSnapshot,localStateFor,chooseSyncAction,snapshotMedia,campaignChoices,combineCampaignSnapshots} from './cloud-sync-model.mjs';
 const AUTOSAVE_MS=30000,POLL_MS=10000;
 let dbPromise,queue=Promise.resolve(),started=false,autoRunning=false,lastStatus=null,interval;
 const database=()=>dbPromise??=openForjaDB();
@@ -134,7 +134,7 @@ async function runSync({manual=false,startup=false}={}){
  const ctx=await localContext(db,config,revision);let remote=await pointer(config.handle),action=chooseSyncAction({revision,localHash:ctx.hash,config,remote});
  if(action==='finish-pending'){config=await finishPending(db,config,remote);action=chooseSyncAction({revision,localHash:ctx.hash,config,remote});}
  if(action==='wrong-workspace'||action==='missing-remote')return notify('conflict','La carpeta no coincide o OneDrive todavía no ha entregado el índice. No se sobrescribirá nada.',{folder:config.folderLabel});
- if(action==='conflict')return notify('conflict','Hay cambios locales y una versión distinta en OneDrive. No se ha sobrescrito nada. Conserva una copia local y revisa la carpeta.',{folder:config.folderLabel});
+ if(action==='conflict')return notify('conflict','Hay cambios locales y otra versión en OneDrive. Pulsa Comparar campañas para elegir qué conservar.',{folder:config.folderLabel});
  if(action==='pull'){
   if(!startup&&!manual)return notify('remote','Hay una versión nueva en OneDrive. Pulsa Sincronizar ahora para abrirla.',{lastAt:config.lastAt,folder:config.folderLabel});
   return downloadRemote(db,config,remote,revision,ctx.hash);
@@ -152,7 +152,7 @@ export async function syncNow(){
  const {config}=await inspectCloudSync();if(config)try{await assertPermission(config.handle,true);}catch(e){return notify('permission',e.message);}
  return serialized(()=>safely({manual:true}));
 }
-export async function chooseCloudFolder(){
+export async function chooseCloudFolder(choose){
  check(typeof window.showDirectoryPicker==='function','Usa Chrome o Edge en ordenador, o descarga una copia ZIP.');
  const root=await window.showDirectoryPicker({mode:'readwrite',id:'forja-sync-folder'});
  await assertPermission(root,true);
@@ -160,11 +160,16 @@ export async function chooseCloudFolder(){
  return serialized(async()=>{
   const db=await database(),{revision,config:old}=await readCloudSyncState(db),remote=await pointer(dir);
   const label=root.name===CLOUD_FOLDER?root.name:root.name+'/'+CLOUD_FOLDER;
-  if(old&&old.handle?.isSameEntry&&await old.handle.isSameEntry(dir)){await writeCloudSyncConfig(db,{...old,handle:dir,folderLabel:label});return safely({manual:true});}
+  if(old&&old.handle?.isSameEntry&&await old.handle.isSameEntry(dir)){
+   const current={...old,handle:dir,folderLabel:label};await writeCloudSyncConfig(db,current);
+   const result=await safely({manual:true});
+   if(result?.code==='conflict'&&remote&&remote.workspaceId===current.workspaceId&&choose)return resolveFolder(db,current,remote,revision,choose);
+   return result;
+  }
   const ctx=await localContext(db,null,revision);
   if(remote){
-   if(revision!==null&&!confirm('Esta carpeta contiene otro estado guardado. ¿Abrirlo en este navegador? La instalación local anterior quedará archivada; la campaña de OneDrive no se sobrescribirá.'))return notify('disconnected','No se cambió la carpeta.');
    const config={handle:dir,folderLabel:label,workspaceId:remote.workspaceId,baseHead:null,baseRevision:revision,baseLocalHash:ctx.hash,lastAt:null,pending:null};
+   if(revision!==null){check(typeof choose==='function','Elige la versión de cada campaña desde Datos y copias.');return resolveFolder(db,config,remote,revision,choose);}
    return downloadRemote(db,config,remote,revision,ctx.hash,{firstJoin:true});
   }
   check(!await hasVersions(dir),'Hay versiones en esta carpeta pero falta el índice. Espera a OneDrive o elige una carpeta nueva.');
@@ -174,15 +179,72 @@ export async function chooseCloudFolder(){
   await writeCloudSyncConfig(db,config);return safely({manual:true});
  });
 }
-export async function useCloudVersion(){
- const {config}=await inspectCloudSync();check(config,'No hay carpeta vinculada.');await assertPermission(config.handle,true);
- if(!confirm('¿Abrir la versión actual de OneDrive y sustituir el trabajo de este navegador? Se conservará una copia local anterior. No se modificarán los archivos de OneDrive.'))return;
+async function readLocal(db,revision){
+ if(revision===null)return null;
+ const local=await readCandidate(db);check(local.revision===revision,'Las campañas cambiaron. Vuelve a intentarlo.');
+ local.localState=localStateFor(localStorage,local.profile.campaigns.map(c=>c.id));return local;
+}
+async function resolveFolder(db,config,remote,revision,choose){
+ check(remote&&remote.workspaceId===config.workspaceId,'Selecciona la carpeta correcta de OneDrive.');
+ if(config.baseHead&&!sameRef(config.baseHead,remote.head)&&!await descends(config.handle,remote,config.baseHead)){
+  // An old index received out of order must never be treated as a new version.
+  check(!await descends(config.handle,{...remote,head:config.baseHead},remote.head),'OneDrive todavía muestra una versión anterior. Espera a que termine de sincronizar.');
+ }
+ const incoming=await readSnapshot(config.handle,remote),local=await readLocal(db,revision);
+ const choices=await choose(campaignChoices(local,incoming),'OneDrive');
+ if(!choices)return notify('cancelled','No se modificaron las campañas ni los archivos de OneDrive.');
+ check((await readCloudSyncState(db)).revision===revision,'Las campañas cambiaron mientras elegías. Vuelve a intentarlo.');
+ const former=await localContext(db,null,revision);check(former.hash===await hashState(local?.localState||{}),'Los borradores cambiaron. Vuelve a intentarlo.');
+ check(sameRef((await pointer(config.handle))?.head,remote.head),'OneDrive cambió mientras elegías. Vuelve a intentarlo.');
+ const nextConfig={...config,baseHead:remote.head,baseRevision:revision,baseLocalHash:await hashState(incoming.localState),campaignIds:incoming.profile.campaigns.map(c=>c.id),pending:null};
+ const allRemote=incoming.profile.campaigns.every(c=>choices.get(c.id)==='incoming')&&![...choices.values()].includes('local');
+ if(allRemote)return downloadRemote(db,nextConfig,remote,revision,former.hash,{firstJoin:true});
+ const allLocal=local&&local.profile.campaigns.every(c=>choices.get(c.id)==='local')&&![...choices.values()].includes('incoming');
+ if(allLocal){check(await hashState(local.localState)===former.hash,'Los borradores cambiaron.');await writeCloudSyncConfig(db,{...nextConfig,baseRevision:null});return publish(db,{...nextConfig,baseRevision:null},remote);}
+ notify('loading','Preparando las campañas elegidas y sus imágenes…',{blocking:true});
+ if([...choices.values()].includes('incoming'))incoming.media=await collectMedia(db,config.handle,incoming,revision);
+ const merged=combineCampaignSnapshots(local,incoming,choices),state=await readCloudSyncState(db);
+ check(state.revision===revision&&(await localContext(db,null,revision)).hash===former.hash,'Las campañas cambiaron durante la preparación.');
+ check(sameRef((await pointer(config.handle))?.head,remote.head),'OneDrive cambió durante la preparación.');
+ const rollback=replaceLocalState(merged);
+ try{await applyCloudSnapshot(db,revision,merged,merged.media,nextConfig,former.state,true,{markDirty:true,kind:'cloudMerge'});}catch(e){try{rollback();}catch{}throw e;}
+ try{await publish(db,{...nextConfig,baseRevision:null},remote);}catch(e){notify('error','Campañas combinadas localmente; no se publicó en OneDrive: '+e.message);return location.reload();}
+ location.reload();
+}
+export async function resolveCloudConflict(choose){
+ const current=await inspectCloudSync();check(current.config,'No hay carpeta vinculada.');await assertPermission(current.config.handle,true);
  return serialized(async()=>{
-  const db=await database(),{revision,config:current}=await readCloudSyncState(db),remote=await pointer(current.handle);
-  check(remote&&remote.workspaceId===current.workspaceId,'No hay una versión válida en esta carpeta.');
-  const ctx=await localContext(db,null,revision);
-  return downloadRemote(db,{...current,baseHead:null},remote,revision,ctx.hash,{firstJoin:true});
+  const db=await database(),{revision,config}=await readCloudSyncState(db);check(config,'No hay carpeta vinculada.');
+  const remote=await pointer(config.handle);check(remote&&remote.workspaceId===config.workspaceId,'La carpeta no contiene la versión esperada. Espera a OneDrive o vuelve a seleccionarla.');
+  return resolveFolder(db,config,remote,revision,choose);
  });
+}
+export async function inspectLocalCampaigns(){return readCampaignManagementState(await database());}
+export async function editLocalCampaign(op,expectedRevision){
+ return serialized(async()=>{
+  const db=await database(),{revision,config}=await readCloudSyncState(db);check(revision===expectedRevision,'Las campañas cambiaron. Vuelve a intentarlo.');
+  if(op.type!=='delete')return manageCampaign(db,revision,op);
+  const local=await readLocal(db,revision);check(local?.profile.campaigns.some(c=>c.id===op.campaignId),'Campaña no disponible.');
+  if(local.profile.campaigns.length===1){await clearLastLocalCampaign(db,revision,op.campaignId,local.localState);return;}
+  const choices=new Map(local.profile.campaigns.map(c=>[c.id,c.id===op.campaignId?'omit':'local']));
+  const next=combineCampaignSnapshots(local,null,choices);
+  return applyCloudSnapshot(db,revision,next,next.media,config,local.localState,false,{markDirty:true,kind:'campaignDelete',checkpointId:'local-management-checkpoint'});
+ });
+}
+export async function importCampaignZip(zip,choose){
+ return serialized(async()=>{
+  const db=await database(),{revision,config}=await readCloudSyncState(db),{parseBackup,importBackup}=await import('./backup-zip.mjs');
+  if(revision===null){return importBackup(db,zip);}
+  const local=await readLocal(db,revision),incoming={...await parseBackup(zip),localState:{}};splitProfile(incoming.profile);
+  const choices=await choose(campaignChoices(local,incoming),'ZIP');if(!choices)return false;
+  const merged=combineCampaignSnapshots(local,incoming,choices);
+  check((await readCloudSyncState(db)).revision===revision&&(await localContext(db,null,revision)).hash===await hashState(local.localState),'Las campañas cambiaron durante la importación.');
+  const rollback=replaceLocalState(merged);try{await applyCloudSnapshot(db,revision,merged,merged.media,config,local.localState,false,{markDirty:true,kind:'zipMerge',checkpointId:'local-management-checkpoint'});}catch(e){try{rollback();}catch{}throw e;}
+  return true;
+ });
+}
+export async function downloadManagementCheckpoint(){
+ const saved=await readManagementCheckpoint(await database());check(saved,'No hay una copia de gestión de campañas todavía.');const {exportSnapshot}=await import('./backup-zip.mjs');return exportSnapshot(saved);
 }
 export async function disconnectCloud(){return serialized(async()=>{await writeCloudSyncConfig(await database(),null);return notify('disconnected','Carpeta desvinculada. No se ha borrado ningún archivo.');});}
 export async function cloudHistory(limit=15){

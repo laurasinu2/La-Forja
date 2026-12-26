@@ -794,7 +794,7 @@ export async function writeCloudSyncConfig(db,config){
 export async function readCloudCheckpoint(db,first=false){
  return run(db,['originals'],'readonly',tx=>req(tx.objectStore('originals').get(first?'cloud-before-first-join':'cloud-checkpoint')));
 }
-export async function applyCloudSnapshot(db,expectedRevision,snapshot,media,config,previousLocalState={},firstJoin=false){
+export async function applyCloudSnapshot(db,expectedRevision,snapshot,media,config,previousLocalState={},firstJoin=false,{markDirty=false,kind='cloudImport',checkpointId='cloud-checkpoint'}={}){
  const profile=copy(snapshot.profile),parts=splitProfile(profile);
  insist(equal(profile,joinProfile(parts)),'El perfil no se puede reconstruir');
  const binaries=await prepareMedia(profile,media);
@@ -804,7 +804,7 @@ export async function applyCloudSnapshot(db,expectedRevision,snapshot,media,conf
   const oldMedia=await req(s('media').getAll());
   if(existing){
    const oldProfile=joinProfile({...existing,campaigns:await req(s('campaigns').getAll()),records:await req(s('records').getAll())});
-   const checkpoint={id:'cloud-checkpoint',profile:oldProfile,media:oldMedia,localState:copy(previousLocalState),createdAt:Date.now()};
+   const checkpoint={id:checkpointId,profile:oldProfile,media:oldMedia,localState:copy(previousLocalState),createdAt:Date.now()};
    s('originals').put(checkpoint);
    if(firstJoin&&!await req(s('originals').get('cloud-before-first-join')))s('originals').put({...checkpoint,id:'cloud-before-first-join'});
    const original=await req(s('originals').get('source'));
@@ -823,9 +823,33 @@ export async function applyCloudSnapshot(db,expectedRevision,snapshot,media,conf
   for(const r of parts.records)s('records').put(r);
   for(const m of binaries)s('media').put(m);
   const revision=(head?.revision??0)+1;
-  s('revisions').put({revision,kind:'cloudImport',snapshotId:snapshot.id,at:Date.now()});
+  s('revisions').put({revision,kind,snapshotId:snapshot.id||null,at:Date.now()});
   meta.put({...head,key:'head',revision,schema:DB_VERSION,activated:head?.activated??false});
-  meta.put({...config,key:CLOUD_CONFIG,baseRevision:revision});
+  if(config)meta.put({...config,key:CLOUD_CONFIG,baseRevision:markDirty?null:revision});else meta.delete(CLOUD_CONFIG);
   return revision;
+ });
+}
+
+export async function clearLastLocalCampaign(db,expectedRevision,campaignId,localState={}){
+ return run(db,STORES,'readwrite',async tx=>{
+  const s=n=>tx.objectStore(n),head=await req(s('meta').get('head')),p=await req(s('profiles').get('main'));
+  insist(head&&head.revision===expectedRevision&&p?.campaignIds.length===1&&p.campaignIds[0]===campaignId,'La campaña cambió. Vuelve a intentarlo.');
+  const media=await req(s('media').getAll()),profile=joinProfile({...p,campaigns:await req(s('campaigns').getAll()),records:await req(s('records').getAll())});
+  s('originals').put({id:'local-management-checkpoint',profile,media,localState:copy(localState),createdAt:Date.now()});
+  const original=await req(s('originals').get('source'));
+  if(original){const byId=new Map(media.map(m=>[m.id,m])),retained=original.media??original.mediaIds.map(id=>byId.get(id));insist(retained.every(Boolean),'No se pudo conservar la copia original');s('originals').put({...original,id:'local-deletion-original',media:retained,detached:true});s('originals').delete('source');}
+  // Leave the folder on OneDrive untouched and disconnect this now-empty browser.
+  for(const n of ['meta','profiles','campaigns','records','media','revisions'])s(n).clear();
+ });
+}
+export async function readManagementCheckpoint(db){
+ return run(db,['originals'],'readonly',tx=>req(tx.objectStore('originals').get('local-management-checkpoint')));
+}
+
+export async function readCampaignManagementState(db){
+ return run(db,['meta','profiles','campaigns'],'readonly',async tx=>{
+  const meta=tx.objectStore('meta'),[head,config,profile,campaigns]=await Promise.all([req(meta.get('head')),req(meta.get(CLOUD_CONFIG)),req(tx.objectStore('profiles').get('main')),req(tx.objectStore('campaigns').getAll())]);
+  const byId=new Map(campaigns.map(c=>[c.id,c]));
+  return {revision:head?.revision??null,connected:!!config,active:profile?.root.activeCampaignId,campaigns:(profile?.campaignIds||[]).map(id=>({id,name:byId.get(id)?.value.campaignName||id}))};
  });
 }

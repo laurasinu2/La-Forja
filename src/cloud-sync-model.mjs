@@ -53,3 +53,36 @@ export function chooseSyncAction({revision,localHash,config,remote}){
 export function snapshotMedia(media){
  return [...media].sort((a,b)=>(a.order??0)-(b.order??0)).map((m,i)=>({id:m.id,sha256:m.sha256,size:m.blob.size,type:m.blob.type||m.index?.type||'',order:Number.isFinite(m.order)?m.order:i,index:m.index??{id:m.id,name:m.name||m.id,type:m.blob.type||m.type||'',path:'media/'+m.id}}));
 }
+
+// Merge complete campaigns by stable IDs, never blend individual records from
+// competing versions of the same campaign. Keep media belonging to each choice.
+export function campaignChoices(local,incoming){
+ const a=new Map((local?.profile.campaigns||[]).map(c=>[c.id,c])),b=new Map((incoming?.profile.campaigns||[]).map(c=>[c.id,c]));
+ return [...new Set([...a.keys(),...b.keys()])].map(id=>({id,local:a.get(id)||null,incoming:b.get(id)||null}));
+}
+function referencedImages(campaigns){
+ const result=new Set(),stack=[...campaigns];while(stack.length){const v=stack.pop();if(v&&typeof v==='object')for(const [k,item] of Object.entries(v)){if(k==='imageId'&&typeof item==='string'&&item)result.add(item);else if(item&&typeof item==='object')stack.push(item);}}return result;
+}
+export function combineCampaignSnapshots(local,incoming,choices){
+ const rows=campaignChoices(local,incoming),chosen={local:[],incoming:[]};check(choices instanceof Map,'Selección no válida');
+ for(const r of rows){const source=choices.get(r.id);check(['local','incoming','omit'].includes(source)&& (source==='omit'||r[source]),'Elige qué hacer con cada campaña.');if(source!=='omit')chosen[source].push(r[source]);}
+ const campaigns=[...chosen.local,...chosen.incoming];check(campaigns.length,'Conserva al menos una campaña.');
+ const root=(chosen.local.length?local:incoming).profile,active=[root.activeCampaignId,local?.profile.activeCampaignId,incoming?.profile.activeCampaignId].find(id=>campaigns.some(c=>c.id===id))||campaigns[0].id;
+ const profile={...structuredClone(root),activeCampaignId:active,campaigns:structuredClone(campaigns)};
+ const localState={};for(const source of ['local','incoming']){const snap=source==='local'?local:incoming,ids=chosen[source].map(c=>c.id);if(!ids.length)continue;for(const [k,v] of Object.entries(snap.localState||{}))if(localKey(k,ids))localState[k]=v;}
+ // Images may be shared by campaigns. Unique media are retained, including
+ // unassigned library files. Refuse ambiguous binary IDs instead of corrupting maps.
+ const used={local:referencedImages(chosen.local),incoming:referencedImages(chosen.incoming)},media=new Map();
+ for(const source of ['local','incoming']){
+  const snap=source==='local'?local:incoming;if(!chosen[source].length)continue;
+  for(const item of snap.media){const prior=media.get(item.id);
+   if(prior&&prior.item.sha256!==item.sha256){
+    check(!(used[prior.source].has(item.id)&&used[source].has(item.id)),'Dos campañas usan imágenes distintas con el mismo identificador. Selecciona una sola versión de las campañas afectadas.');
+    if(!used[source].has(item.id))continue;
+   }
+   if(!prior||prior.item.sha256!==item.sha256)media.set(item.id,{item,source});
+  }
+ }
+ for(const id of referencedImages(campaigns))check(media.has(id),'Falta una imagen de las campañas seleccionadas: '+id);
+ return {profile,media:[...media.values()].map(({item},order)=>({...item,order})),localState:validateLocalState(localState,campaigns.map(c=>c.id))};
+}

@@ -67,3 +67,42 @@ test('missing or altered cloud versions cannot be loaded as valid snapshots',asy
  await cloudFolderIO.writeFile(versions,first.id+'.json',new Blob(['{}']));
  await assert.rejects(cloudFolderIO.readSnapshot(dir,p),/incompleta o dañada/);
 });
+
+import {campaignChoices,combineCampaignSnapshots} from '../src/cloud-sync-model.mjs';
+function work(ids,tag){
+ const campaigns=ids.map(id=>({...blankCampaign(id,'scene-'+id,id+' '+tag,'2026-12-26T00:00:00Z'),entries:[{id:'entry-'+id,name:tag}]}));
+ return {profile:{version:5,activeCampaignId:ids[0],campaigns},media:[],localState:Object.fromEntries(ids.map(id=>['forja.atlas.developerScene:'+id,tag]))};
+}
+test('chooses by campaign ID and keeps other campaigns, including distinct IDs with equal names',()=>{
+ const local=work(['same','local'],'local'),remote=work(['same','remote'],'remote');
+ remote.profile.campaigns[1].campaignName=local.profile.campaigns[1].campaignName;
+ assert.deepEqual(campaignChoices(local,remote).map(r=>[r.id,!!r.local,!!r.incoming]),[['same',true,true],['local',true,false],['remote',false,true]]);
+ const choices=new Map([['same','incoming'],['local','local'],['remote','incoming']]);
+ const merged=combineCampaignSnapshots(local,remote,choices);
+ assert.equal(merged.profile.campaigns.length,3);assert.equal(merged.profile.campaigns.find(c=>c.id==='same').entries[0].name,'remote');
+ assert.equal(merged.profile.campaigns.find(c=>c.id==='local').entries[0].name,'local');assert.equal(merged.localState['forja.atlas.developerScene:same'],'remote');
+ assert.deepEqual(joinProfile(splitProfile(merged.profile)),merged.profile);assert.equal(local.profile.campaigns[0].entries[0].name,'local');
+});
+test('explicit local overwrite and omission leave other snapshots unchanged',()=>{
+ const local=work(['same','local'],'local'),remote=work(['same','remote'],'remote');
+ const merged=combineCampaignSnapshots(local,remote,new Map([['same','local'],['local','omit'],['remote','omit']]));
+ assert.deepEqual(merged.profile.campaigns.map(c=>c.id),['same']);assert.equal(merged.profile.campaigns[0].entries[0].name,'local');assert.equal(remote.profile.campaigns.length,2);
+ assert.throws(()=>combineCampaignSnapshots(local,remote,new Map([['same','omit'],['local','omit'],['remote','omit']])),/al menos una/);
+ assert.throws(()=>combineCampaignSnapshots(local,remote,new Map([['same',''],['local','local'],['remote','incoming']])),/cada campaña/);
+});
+test('merge retains selected images and rejects conflicting image IDs instead of corrupting campaigns',async()=>{
+ const a=work(['a'],'local'),b=work(['b'],'remote');
+ const media=async(str,id)=>{const blob=new Blob([str],{type:'image/png'});return {id,index:{id,name:id,type:'image/png',path:'media/'+id},blob,sha256:await hashBlob(blob)};};
+ a.media=[await media('A','img')];b.media=[await media('B','img')];
+ a.profile.campaigns[0].entries[0].imageId='img';b.profile.campaigns[0].entries[0].imageId='img';
+ const choices=new Map([['a','local'],['b','incoming']]);
+ assert.throws(()=>combineCampaignSnapshots(a,b,choices),/imágenes distintas/);
+ b.media=[await media('B','img2')];b.profile.campaigns[0].entries[0].imageId='img2';
+ const result=combineCampaignSnapshots(a,b,choices);assert.deepEqual(result.media.map(x=>x.id),['img','img2']);assert.deepEqual(result.media.map(x=>x.order),[0,1]);
+ assert.equal(result.profile.campaigns[1].entries[0].imageId,'img2');
+});
+test('local campaign removal preserves other campaign data and shared images',()=>{
+ const local=work(['remove','stay'],'local');
+ const result=combineCampaignSnapshots(local,null,new Map([['remove','omit'],['stay','local']]));
+ assert.equal(result.profile.activeCampaignId,'stay');assert.deepEqual(result.profile.campaigns,[local.profile.campaigns[1]]);assert.deepEqual(result.localState,{'forja.atlas.developerScene:stay':'local'});
+});
