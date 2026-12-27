@@ -32,3 +32,22 @@ test('Guarda categoría y retrato juntos sin duplicar la categoría ni tocar enc
  assert.equal(profile.campaigns[0].world.creatures.at(-1).imageId,'portrait');
  }
 });
+import {additions,species} from '../src/creature-model.mjs';
+test('Cada linaje nuevo respeta hábitat, estilo, ataques, habilidades, reacción y botín',()=>{
+ assert.equal(new Set(species).size,32);
+ for(const [name,type,zones,moves,gift,sense,response] of additions){
+  for(const [h,habitat] of habitats.entries())for(const style of ['Natural','Fantástico','Quimérico']){
+   const cfg={habitat,style};
+   const available=candidates(cfg,[type]).includes(name);
+   assert.equal(available,(h===15||zones.includes(h))&&(style!=='Natural'||type==='Bestia'),name+' '+habitat+' '+style);
+   if(!available)continue;
+   const locked=new Set([1,8,10,11,14]);
+   const old=[];old[1]=name;old[8]=sense;old[10]=moves[0];old[11]=response;old[14]=gift;
+   const a=complete(cfg,old,locked);
+   assert.ok(a,name);for(const j of locked)assert.equal(a[j],old[j]);
+   assert.deepEqual(candidates(cfg,a.slice(0,10)),moves);
+   const patch=creature({},cfg,a);assert.ok(patch.abilities.includes(sense));assert.equal(patch.loot[0].patch.name,gift);
+   locked.delete(10);assert.equal(complete(cfg,a,locked,10)[10],moves[1]);
+  }
+ }
+});

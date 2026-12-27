@@ -179,7 +179,7 @@ async function openWorldCreate(kind,manual=false){
   if(!canOrganize())return;
   const c=campaignNow(),base=snapshot;
   try{
-   const {forge}=await import('./src/creature-forge.mjs?v=2');
+   const {forge}=await import('./src/creature-forge.mjs?v=3');
    if(base!==snapshot||campaignNow()?.id!==c.id)return;
    forge(c,worldCategory,()=>openWorldCreate(kind,true),renderExpanded,async(category,name,patch,blob)=>{
     const {storeCreature}=await import('./src/creature-save.mjs');

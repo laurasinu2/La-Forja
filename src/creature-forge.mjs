@@ -1,7 +1,7 @@
-import {habitats,species,decks,candidates,shuffled,complete,creature} from './creature-model.mjs';
+import {habitats,species,decks,candidates,shuffled,complete,creature} from './creature-model.mjs?v=3';
 import {DIFFICULTIES,oracleReference} from './oracle-character.mjs';
 import {patchFicha} from './ficha-model.mjs';
-const art=new URL('../assets/creature-beasts.webp',import.meta.url).href;
+const art=index=>new URL(index<16?'../assets/creature-beasts.webp':'../assets/creature-wilds.webp',import.meta.url).href;
 function node(tag,txt='',cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;
 }
@@ -14,7 +14,7 @@ function select(label,entries,parent){
  l.append(s);parent.append(l);return s;
 }
 async function portrait(index){
- const im=new Image();im.src=art;await im.decode();
+ const im=new Image();im.src=art(index);index%=16;await im.decode();
  const canvas=node('canvas');canvas.width=canvas.height=320;
  const w=im.naturalWidth/4,h=im.naturalHeight/4;
  canvas.getContext('2d').drawImage(im,index%4*w+4,Math.floor(index/4)*h+4,w-8,h-8,0,0,320,320);
@@ -47,8 +47,8 @@ export function forge(campaign,category,manual,renderExpanded,save){
  }
  function face(i){
   const b=button('',()=>review(i),'cfface'),pic=node('span','','cfpic'),k=i===1?species.indexOf(a[1]):i;
-  if(i===1)pic.style.backgroundImage='url("'+art+'")';
-  pic.style.backgroundPosition=(k%4*100/3)+'% '+(Math.floor(k/4)*100/3)+'%';
+  if(i===1)pic.style.backgroundImage='url("'+art(k)+'")';
+  pic.style.backgroundPosition=(k%4*100/3)+'% '+(Math.floor((k%16)/4)*100/3)+'%';
   b.style.setProperty('--tone',['#e8bb77','#a6dbc0','#df98a3','#96b6dc','#c6a2df'][i%5]);
   b.append(pic,node('strong',a[i]));b.title=decks[i]+' · '+a[i];return b;
  }
@@ -64,7 +64,7 @@ export function forge(campaign,category,manual,renderExpanded,save){
   const done=a.length===decks.length;
   const progress=node('progress');progress.max=decks.length;progress.value=a.length;
   progress.setAttribute('aria-label','Progreso de la tirada');
-  const pool=shuffled(candidates(config,a));
+  const pool=shuffled(candidates(config,a)).slice(0,9);
   const shuffle=button('⤨ Barajar',()=>table());shuffle.disabled=pool.length<2;
   const reset=button('⟳ Reiniciar',()=>{if(!a.length||confirm('¿Reiniciar la tirada?')){a=[];patch=null;locks.clear();poses=[];setup()}});
   strip.append(node('span',a.length+' de '+decks.length+' cartas'),progress,shuffle,reset);
