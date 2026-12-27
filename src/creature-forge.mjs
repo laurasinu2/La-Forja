@@ -1,7 +1,6 @@
 import {habitats,species,decks,candidates,shuffled,complete,creature} from './creature-model.mjs';
 import {DIFFICULTIES,oracleReference} from './oracle-character.mjs';
 import {patchFicha} from './ficha-model.mjs';
-import {crLabel} from './dnd-encounter.mjs';
 const art=new URL('../assets/creature-beasts.webp',import.meta.url).href;
 function node(tag,txt='',cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;
@@ -24,15 +23,16 @@ async function portrait(index){
 export function forge(campaign,category,manual,renderExpanded,save){
  const d=node('dialog','','cf');document.body.append(d);d.onclose=()=>d.remove();
  const cats=campaign.world?.creatureCategories||[];
- let a=[],locks=new Set(),config,catName,editing=false,saving=false,patch;
+ let observer,poses=[],a=[],locks=new Set(),config,catName,editing=false,saving=false,patch;
  function quit(){if(!saving&&(!a.length||confirm('¿Descartar esta tirada?')))d.close()}
  d.oncancel=e=>{e.preventDefault();quit()};
  function page(title,mode){
+  observer?.disconnect();
   d.dataset.mode=mode;const head=node('header');head.append(node('h2',title),button('Cerrar ×',quit));d.replaceChildren(head);
  }
  page('Nueva criatura','choice');
  const choices=node('div','','cfchoices');
- choices.append(button('✎  Crear manualmente',()=>{d.close();manual()}),button('✦  Forja de criaturas',setup,'cforange'));d.append(choices);d.showModal();
+ choices.append(button('✎  Crear manualmente',()=>{d.close();manual()}),button('✦  Forja de criaturas',setup,'cforange'));choices.firstChild.append(node('small','Escribe la ficha desde cero'));choices.lastChild.append(node('small','Revela las cartas del bestiario'));d.append(choices);d.showModal();
  function setup(){
   page('Forja de criaturas','setup');const panel=node('section','','cfsetup');d.append(panel);
   const names=[...new Set([...cats.map(c=>c.name),...habitats])];
@@ -52,35 +52,56 @@ export function forge(campaign,category,manual,renderExpanded,save){
   b.style.setProperty('--tone',['#e8bb77','#a6dbc0','#df98a3','#96b6dc','#c6a2df'][i%5]);
   b.append(pic,node('strong',a[i]));b.title=decks[i]+' · '+a[i];return b;
  }
+ function back(){
+  const shell=node('span','','cfbackart');
+  shell.append(node('i','☾'),node('b','✦'),node('i','☽'));shell.setAttribute('aria-hidden','true');return shell;
+ }
+
+ d.addEventListener('close',()=>observer?.disconnect());
  function table(from,first=a.length){
-  patch=null;page(catName+' · '+config.style,'table');
+  page('Forja de criaturas','table');d.querySelector('header h2').append(node('small',catName+' · '+config.style+' · '+DIFFICULTIES[config.difficulty]));
   const board=node('section','','cfboard'),strip=node('div','','cfstrip'),field=node('div','','cffield'),fan=node('div','','cffan'),foot=node('footer');
   const done=a.length===decks.length;
-  strip.append(node('span',a.length+' / '+decks.length+'  ·  '+DIFFICULTIES[config.difficulty]),button('Reiniciar',()=>{if(!a.length||confirm('¿Reiniciar la tirada?')){a=[];locks.clear();setup()}}));
-  board.append(strip,field,node('h3',done?'Tirada completa':decks[a.length]),fan,foot);d.append(board);
-  const cols=matchMedia('(max-width:620px)').matches?4:8;
-  a.forEach((v,i)=>{
-   const b=face(i);field.append(b);
-   const j=(i*7)%15;
-   b.style.left=((j%cols+.5)*100/cols)+'%';b.style.top=((Math.floor(j/cols)+.5)*100/Math.ceil(15/cols))+'%';
-   b.style.setProperty('--angle',((v.charCodeAt(0)+i*17)%25-12)+'deg');
-   if(i>=first&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const r=b.getBoundingClientRect(),x=(from?.x??innerWidth/2)-r.x-r.width/2,y=(from?.y??innerHeight*.8)-r.y-r.height/2;
-    b.animate([{translate:x+'px '+y+'px',transform:'rotateY(180deg)',background:'#152a2c'},{translate:x*.48+'px '+y*.25+'px',transform:'perspective(700px) rotateY(90deg) scale(1.35)'},{translate:'0px 0px',transform:'rotateY(0deg)'}],{duration:540,delay:(i-first)*55,fill:'backwards',easing:'ease-out'});
-   }
-  });
+  const progress=node('progress');progress.max=decks.length;progress.value=a.length;
+  progress.setAttribute('aria-label','Progreso de la tirada');
   const pool=shuffled(candidates(config,a));
-  function pick(v,b){const r=b.getBoundingClientRect();a.push(v);table({x:r.x+r.width/2,y:r.y+r.height/2},a.length-1)}
-  pool.forEach((v,i)=>{const b=button('✦',()=>pick(v,b),'cfback');b.setAttribute('aria-label','Elegir carta '+(i+1)+' de '+decks[a.length]);const t=pool.length===1?0:2*i/(pool.length-1)-1;b.style.transform='translateY('+t*t*10+'%) rotate('+t*13+'deg)';fan.append(b)});
-  if(done)fan.hidden=true;
+  const shuffle=button('⤨ Barajar',()=>table());shuffle.disabled=pool.length<2;
+  const reset=button('⟳ Reiniciar',()=>{if(!a.length||confirm('¿Reiniciar la tirada?')){a=[];patch=null;locks.clear();poses=[];setup()}});
+  strip.append(node('span',a.length+' de '+decks.length+' cartas'),progress,shuffle,reset);
+  board.append(strip,field,node('h3',done?'Tirada completa':decks[a.length]),fan,foot);d.append(board);
+  function layout(){
+   const compact=field.clientWidth<620,cols=compact?4:8,rows=compact?4:2;
+   [...field.children].forEach((b,i)=>{
+    const j=(compact?[5,10,2,12,7,8,1,14,4,11,0,13,6,9,3]:[3,12,2,13,5,10,1,14,6,9,4,11,0,8,7])[i];
+    const pose=poses[i]??={x:Math.random()*.32-.16,y:Math.random()*.25-.125,angle:Math.random()*34-17};
+    b.style.left=((j%cols+.5+pose.x*.62)*100/cols)+'%';
+    b.style.top=((Math.floor(j/cols)+.5+pose.y)*100/rows)+'%';
+    b.style.setProperty('--angle',pose.angle+'deg');
+   });
+  }
+  a.forEach((v,i)=>field.append(face(i)));
+  function pick(v,b){const r=b.getBoundingClientRect();patch=null;a.push(v);table({x:r.x+r.width/2,y:r.y+r.height/2},a.length-1)}
+  pool.forEach((v,i)=>{const b=button('',()=>pick(v,b),'cfback');b.append(back());b.setAttribute('aria-label','Elegir carta '+(i+1)+' de '+decks[a.length]);const t=pool.length===1?0:2*i/(pool.length-1)-1;b.style.setProperty('--tilt',t*17+'deg');b.style.setProperty('--arc',t*t*16+'%');fan.append(b)});
+  if(done){fan.classList.add('spent');fan.append(back())}
   if(a.length)foot.append(button('Ver cartas',()=>review(0)));
-  if(!done)foot.append(button('Robar carta',()=>fan.firstChild.click(),'cforange'),button('Completar tirada',()=>{const n=a.length;while(a.length<decks.length)a.push(shuffled(candidates(config,a))[0]);table(null,n)}));
+  if(!done)foot.append(button('Robar carta',()=>fan.firstChild.click(),'cforange'),button('Completar tirada',()=>{patch=null;const n=a.length;while(a.length<decks.length)a.push(shuffled(candidates(config,a))[0]);table(null,n)}));
   else foot.append(button('Repetir libres',()=>replace(-1)),button('Crear ficha',editor,'cforange'));
+  layout();observer=new ResizeObserver(layout);observer.observe(field);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const start=from||{x:innerWidth/2,y:innerHeight*.8};
+   [...field.children].slice(first).forEach((b,n)=>{
+    const r=b.getBoundingClientRect(),x=start.x-r.x-r.width/2,y=start.y-r.y-r.height/2;
+    const cover=back();b.append(cover);
+    const timing={duration:550,delay:n*55,fill:'backwards',easing:'ease-out'};
+    cover.animate([{opacity:1},{opacity:1,offset:.46},{opacity:0,offset:.47},{opacity:0}],timing).onfinish=()=>cover.remove();
+    b.animate([{translate:'calc(-50% + '+x+'px) calc(-50% + '+y+'px)',transform:'rotate(-10deg) scale(.8)'},{offset:.46,translate:'calc(-50% + '+x*.5+'px) calc(-50% + '+y*.35+'px)',transform:'perspective(700px) rotateY(90deg) scale(1.3)'},{translate:'-50% -50%',transform:'rotate(var(--angle))'}],timing);
+   });
+  }
  }
  function replace(i){
   const next=complete(config,a,locks,i);
   if(!next){alert('No hay otra combinación compatible. Puedes desbloquear cartas o cambiar el tipo.');return}
-  a=next.slice(0,a.length);table();
+  patch=null;a=next.slice(0,a.length);table();
  }
  function list(parent,controls){
   const grid=node('div','','cfgrid');parent.append(grid);
@@ -90,7 +111,28 @@ export function forge(campaign,category,manual,renderExpanded,save){
   return grid;
  }
  function review(index){
-  page('Cartas de la tirada','review');const grid=list(d,true);d.append(button('Volver a la mesa',()=>table(),'cforange'));grid.children[index]?.scrollIntoView({block:'nearest'});
+  const overlay=node('dialog','','cf cfhand'),row=node('div','','cfrow'),detail=node('section','','cfdetail'),tools=node('footer');
+  const prev=button('‹ Anterior',()=>show(index-1)),next=button('Siguiente ›',()=>show(index+1)),count=node('span');
+  const bar=node('header');bar.append(prev,count,next,button('Volver a la mesa',()=>overlay.close()));
+  overlay.append(bar,row,detail,tools);d.append(overlay);
+  function show(n){
+   index=n;prev.disabled=n===0;next.disabled=n===a.length-1;count.textContent=(n+1)+' / '+a.length;
+   const size=Math.max(2,Math.min(8,Math.floor(innerWidth/145))),start=Math.floor(n/size)*size,end=Math.min(a.length,start+size);
+   row.replaceChildren();
+   for(let j=start;j<end;j++){
+    const b=face(j),t=(2*(j-start)-(end-start-1))/Math.max(1,end-start-1);
+    b.style.setProperty('--tilt',t*10+'deg');b.style.setProperty('--rise',t*t*18+'%');
+    b.prepend(node('small',decks[j]));b.setAttribute('aria-pressed',String(n===j));b.onclick=()=>show(j);row.append(b);
+   }
+   detail.replaceChildren(node('small',decks[n]),node('h3',a[n]));
+   const roll=button('⟳ Repetir',()=>{overlay.close();replace(n)});
+   const lock=button(locks.has(n)?'◇ Liberar':'◆ Fijar',()=>{locks.has(n)?locks.delete(n):locks.add(n);show(n)},'cforange');
+   roll.disabled=locks.has(n);tools.replaceChildren(roll,lock);
+  }
+  const resize=()=>show(index);
+  window.addEventListener('resize',resize);
+  overlay.onclose=()=>{window.removeEventListener('resize',resize);overlay.remove()};
+  show(index);overlay.showModal();
  }
  function editor(){
   page('Ficha de criatura','editor');patch??=creature(campaign,config,a);
@@ -100,10 +142,13 @@ export function forge(campaign,category,manual,renderExpanded,save){
   const index=species.indexOf(a[1]);let blob;
   const ready=portrait(index).then(b=>{if(!b)throw Error();blob=b;image.src=URL.createObjectURL(b)}).catch(()=>status.textContent='Retrato no disponible. Puedes subir uno.');
   image.alt=a[1];upload.type='file';upload.accept='image/png,image/webp,image/jpeg,image/avif';
-  upload.onchange=async()=>{await ready;const file=upload.files[0];if(file){URL.revokeObjectURL(image.src);image.src=URL.createObjectURL(file)}};
+  upload.onchange=async()=>{editing=true;await ready;const file=upload.files[0];if(file){URL.revokeObjectURL(image.src);image.src=URL.createObjectURL(file)}};
   const label=node('label','Cambiar retrato');label.append(upload);
-  const summary=node('p',catName+' · VD '+crLabel(initial.stats.cr)+' · '+initial.stats.xp+' XP · '+initial.actions);
-  form.append(image,summary,label,host);const read=renderExpanded(host,'creatures',initial,()=>editing=true);
+  const summary=node('p',catName+' · '+a[0]+' · '+a[2]);
+  const hero=node('div','','cfhero'),copy=node('div'),title=node('h3',initial.name);
+  copy.append(title,summary,label);hero.append(image,copy);
+  form.append(hero,host);const read=renderExpanded(host,'creatures',initial,()=>editing=true);
+  host.querySelector('.entry-title').addEventListener('input',e=>title.textContent=e.target.value);
   const saveBtn=button('Guardar en Bestiario',null,'cforange');saveBtn.type='submit';
   const bar=node('footer');bar.append(button('Volver',()=>{if(!saving&&(!editing||confirm('¿Descartar cambios de edición?'))){URL.revokeObjectURL(image.src);editing=false;table()}}),saveBtn);form.append(status,bar);
   form.onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;saveBtn.disabled=true;
