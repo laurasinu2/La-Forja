@@ -835,3 +835,8 @@ dialog.review-hand[open]{gap:10px;padding:2vh 3vw;overflow:auto;justify-content:
 }
 @media(max-width:440px){#characterDialog .oracle-reference-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#characterDialog .oracle-reference-tile{transition:none}}
+/* Keep a complete guided spread in two rows on typical desktop screens. */
+@media(min-width:1280px){
+ #characterDialog .oracle-reference-cards[data-dense=true]{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+ #characterDialog .oracle-reference-cards[data-dense=true] .oracle-reference-tile-art{aspect-ratio:1}
+}

@@ -1,5 +1,5 @@
 import {DECKS,TYPES,deckArt,cardArt,emptyDraft,nextGuidedDeck,tableFan,pickFanCard,fillSpread} from '../src/oracle-model.mjs?v=expansion-1';
-import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs?v=9';
+import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs?v=9b';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 let draft=emptyDraft('encounter');

@@ -60,3 +60,13 @@ test('final editor card excerpts preserve the selected full reading and ordered 
  assert.equal(second.attributes['aria-pressed'],'true');
  assert.equal(first.attributes['aria-pressed'],'false');
 }));
+
+test('only spreads above eight cards enable the dense editor layout',()=>withDocument(()=>{
+ const host=new Element('div'),detail=new Element('div'),count=new Element('span');
+ const cards=Array.from({length:10},(_,i)=>({id:String(i),deck:'actor',title:'Viajero '+i,meaning:'Un testigo'}));
+ const options={styleDeck,cardIllustration:makeArt,deckLabel:x=>x,showMeaning:true};
+ renderFinalReference(host,detail,count,cards,options);
+ assert.equal(host.dataset.dense,'true');assert.equal(host.children.length,10);
+ renderFinalReference(host,detail,count,cards.slice(0,8),options);
+ assert.equal(host.dataset.dense,'false');assert.equal(host.children.length,8);
+}));

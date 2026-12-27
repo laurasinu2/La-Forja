@@ -24,6 +24,7 @@ export function orderedReferenceCards(cards,slots=[]){
 
 export function renderFinalReference(host,detail,count,ordered,{styleDeck,cardIllustration,deckLabel,showMeaning=false}){
  host.replaceChildren();detail.replaceChildren();count.textContent=ordered.length+' '+(ordered.length===1?'carta':'cartas');
+ host.dataset.dense=String(ordered.length>8);
  if(!ordered.length){host.append(make('p','Todavía no has robado cartas.','oracle-reference-empty'));detail.hidden=true;return;}
  detail.hidden=false;
  const buttons=[];
