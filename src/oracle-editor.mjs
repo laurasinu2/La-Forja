@@ -1,9 +1,10 @@
+import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,makePortraitSprite,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=10';
 import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=9b';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
-import {DECKS,deckArt,cardArt,TYPES,NAME_STYLES,emptyDraft,nextGuidedDeck,fanCandidates,tableFan,pickFanCard,randomIndex,fillSpread,rerollCard,rerollSpread,resetSpread,generateName,encounterMeta,fromEntry,isEncounter} from './oracle-model.mjs?v=expansion-1';
-import {createOracleCharacter,validateOracleCharacter,characterFields,oracleReference,oracleBudget,randomPortrait,DIFFICULTIES} from './oracle-character.mjs?v=6';
+import {DECKS,deckArt,cardArt,TYPES,NAME_STYLES,emptyDraft,nextGuidedDeck,fanCandidates,tableFan,pickFanCard,randomIndex,fillSpread,rerollCard,rerollSpread,resetSpread,generateName,encounterMeta,fromEntry,isEncounter} from './oracle-model.mjs?v=portrait-10';
+import {createOracleCharacter,validateOracleCharacter,characterFields,oracleReference,oracleBudget,DIFFICULTIES} from './oracle-character.mjs?v=6';
 import {CR_VALUES,crXP,crLabel,playerLevel} from './dnd-encounter.mjs';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -18,7 +19,7 @@ const key=cid=>'forja-oracle-drafts-v1:'+cid;
 const legacySignature=e=>e?JSON.stringify([e.name,e.descriptionMarkdown||'',e.descriptionHtml||'',e.oracleEncounter]):null;
 const signature=e=>e?JSON.stringify([e.name,e.descriptionMarkdown||'',e.descriptionHtml||'',e.oracleEncounter,e.imageId,e.stats,e.attack]):null;
 const signatureMatches=(e,value)=>value===signature(e)||!e?.oracleEncounter?.character&&value===legacySignature(e);
-function restorePortrait(){const saved=currentEntry();if(!draft.portrait&&saved?.imageId)draft.portrait={kind:'existing',imageId:saved.imageId};}
+function restorePortrait(){const saved=currentEntry();if(!draft.portrait&&saved?.imageId)draft.portrait={kind:'existing',imageId:saved.imageId,...(saved.oracleEncounter?.portrait||{})};}
 const currentEntry=()=>campaign?.entries?.find(e=>e.id===draft.id&&isEncounter(e));
 function readDrafts(cid){try{const d=JSON.parse(localStorage.getItem(key(cid))||'{}');return d&&typeof d==='object'&&!Array.isArray(d)?d:{};}catch{return {};}}
 function validDraft(value,type){
@@ -209,7 +210,7 @@ async function save(){
    const target=plan.profile.campaigns.find(x=>x.id===c.id),i=target.entries.findIndex(e=>e.id===id);
    target.entries[i]=applyDraft(target.entries[i],media);await appendGenerated(db,c.id,fresh.revision,target,plan.ref,'manualFicha',media);
   }
-  draft.id=id;draft.name=draft.name.trim();if(media)draft.portrait={kind:'existing',imageId:media.id};snapshot=await readCandidateProfile(db);campaign=snapshot.profile.campaigns.find(x=>x.id===c.id);
+  draft.id=id;draft.name=draft.name.trim();if(media){const p=draft.portrait;draft.portrait={kind:'existing',imageId:media.id,...(p?.catalogId?{catalogId:p.catalogId,lineageId:p.lineageId,vocationId:p.vocationId}:{})};}snapshot=await readCandidateProfile(db);campaign=snapshot.profile.campaigns.find(x=>x.id===c.id);
   base=signature(currentEntry());persist();try{localStorage.setItem('forja-oracle-saved',JSON.stringify({campaignId:c.id,revision:snapshot.revision,at:Date.now()}));}catch{}status('Ficha guardada en Cuaderno y Encuentros');notice('Ya puedes seleccionarla desde Atlas.');
   import('./board-backup.mjs').then(m=>m.boardBackupChanged()).catch(()=>{});finalStatus('Carta guardada en Encuentros');return true;
  }catch(e){persist();status('No se pudo guardar: '+e.message,true);notice('Tu borrador sigue disponible en esta mesa.');finalStatus(e.message,true);return false;}
@@ -239,21 +240,18 @@ function randomPortraitStyle(host,index){
  const deck=index<10?'lineage':'vocation',cardId=String(index%10);styleDeck(host,deck,cardId);host.append(cardIllustration());
 }
 function previewFinal(){
- const host=$('finalPreview');host.replaceChildren();
- const p=draft.character,inside=el('div',undefined,'oracle-final-inside'),head=el('div',undefined,'oracle-final-heading');
- head.append(el('strong',draft.name||'Sin nombre'),el('small',p?'PG '+p.hp:TYPES[draft.type].label));inside.append(head);
- const art=el('div',undefined,'oracle-final-art'),portrait=draft.portrait;
- if(portrait?.kind==='random')randomPortraitStyle(art,portrait.index);
- else if(portrait?.kind==='upload'){const img=el('img');img.src=portrait.data;img.alt=draft.name||'Retrato';art.append(img);}
- else if(portrait?.kind==='existing')attachPortrait(art,portrait.imageId,draft.name);
- else {const source=draft.cards[0];styleDeck(art,source?.deck||'lineage',source?.cardId);art.append(cardIllustration());}
- inside.append(art);
- inside.append(el('div',p?'Nivel '+p.level+' · '+p.className+(p.vocation&&p.vocation!==p.className?' · '+p.vocation:''):TYPES[draft.type].label,'oracle-final-identity'));
- if(p){const stats=el('div',undefined,'oracle-final-stats');for(const [label,value] of [['CA',p.ac],['VD',crLabel(p.cr)],['XP',p.xp],['Nivel',p.level]]){const cell=el('span',label);cell.append(el('b',String(value)));stats.append(cell);}inside.append(stats);}
- inside.append(el('div',draft.story||'Escribe aquí la historia del encuentro.','oracle-final-body'));
- if(p){const attack=el('div',undefined,'oracle-final-attack');attack.append(el('b',p.attackName||'Ataque'),el('span','Acierto '+signed(p.hitBonus)+' · Daño '+p.damageDice+' '+signed(p.damageBonus)));inside.append(attack);}
- host.append(inside);
+ const portrait=draft.portrait,entry=portraitById(portrait?.catalogId);
+ renderFinalCard($('finalPreview'),draft,{crLabel,paintArt:art=>{
+  if(portrait?.kind==='catalog'&&entry)makePortraitSprite(art,entry);
+  else if(portrait?.kind==='random')randomPortraitStyle(art,portrait.index);
+  else if(portrait?.kind==='upload'){const img=el('img');img.src=portrait.data;img.alt=draft.name||'Retrato';art.append(img);}
+  else if(portrait?.kind==='existing')attachPortrait(art,portrait.imageId,draft.name);
+  else {const source=portrait?.kind==='oracleArt'?portrait:draft.cards[0];styleDeck(art,source?.deck||'lineage',source?.cardId);art.append(cardIllustration());}
+ }});
+ $('portraitTags').textContent=entry?entry.lineage+' · '+entry.vocation+(portraitMatch(entry,portraitHints(draft))==='Sin coincidencia'?'':' · '+portraitMatch(entry,portraitHints(draft))):portrait?.kind==='upload'?'Retrato propio':portrait?.kind==='oracleArt'?'Ilustración de la tirada':portrait?.kind==='existing'?'Retrato guardado':'';
 }
+const openPortraitGallery=attachPortraitGallery($('portraitDialog'),{getDraft:()=>draft,onSelect:p=>{draft.portrait=p;edited();previewFinal();}});
+$('browsePortraits').onclick=openPortraitGallery;
 function optionsFromForm(){
  const v=$('characterReference').value;
  return {difficulty:$('characterDifficulty').value,playerId:$('characterPlayer').value,levelOverride:v===''?null:Math.max(1,Math.min(20,Math.round(Number(v)||1)))};
@@ -282,7 +280,7 @@ function renderFinalSpread(){
 function openCharacter(){
  if(busy||!campaign)return;
  if(!draft.name.trim())draft.name=generateName(draft.style,draft.name);
- restorePortrait();if(!draft.portrait)draft.portrait={kind:'random',index:randomPortrait()};
+ restorePortrait();if(!draft.portrait||draft.portrait.kind==='random'||draft.portrait.auto&&draft.portrait.context!==portraitContext(draft))draft.portrait=choosePortrait(draft);
  $('finalName').value=draft.name;$('finalStory').value=draft.story;
  const select=$('characterPlayer');select.replaceChildren();addOption(select,'','Jugadores activos');
  for(const p of campaign.players||[])addOption(select,p.id,(p.characterName||p.name||'Jugador')+' · nivel '+playerLevel(p));
@@ -305,6 +303,16 @@ async function preparePortrait(p){
  if(!p||p.kind==='existing')return null;
  let blob,name;
  if(p.kind==='upload'){if(!/^data:image\/(?:webp|png|jpeg);base64,/.test(p.data))throw Error('Retrato no válido');blob=await (await fetch(p.data)).blob();name=p.name||'Retrato del encuentro';}
+ else if(p.kind==='catalog'){
+  const entry=portraitById(p.catalogId);if(!entry)throw Error('Retrato no válido');
+  const img=await loadImage(new URL('../assets/'+entry.file,import.meta.url).href),canvas=document.createElement('canvas'),w=img.naturalWidth/4,h=img.naturalHeight/2;
+  canvas.width=Math.floor(w);canvas.height=Math.floor(h);canvas.getContext('2d').drawImage(img,entry.index%4*w,Math.floor(entry.index/4)*h,w,h,0,0,canvas.width,canvas.height);blob=await canvasBlob(canvas,'image/webp',.9);name='Retrato · '+entry.lineage+' · '+entry.vocation+'.webp';
+ }
+ else if(p.kind==='oracleArt'){
+  const art=cardArt(p.deck,p.cardId);if(!art)throw Error('Ilustración no válida');
+  const img=await loadImage(new URL('../assets/'+art.file,import.meta.url).href),canvas=document.createElement('canvas'),w=img.naturalWidth/4,h=img.naturalHeight/6;
+  canvas.width=Math.floor(w);canvas.height=Math.floor(h);canvas.getContext('2d').drawImage(img,art.index%4*w,Math.floor(art.index/4)*h,w,h,0,0,canvas.width,canvas.height);blob=await canvasBlob(canvas);name='Ilustración del oráculo.webp';
+ }
  else if(p.kind==='random'){
   const index=Number(p.index);if(!Number.isInteger(index)||index<0||index>=20)throw Error('Retrato no válido');
   const art=cardArt(index<10?'lineage':'vocation',String(index%10)),img=await loadImage(new URL('../assets/'+art.file,import.meta.url).href),canvas=document.createElement('canvas');canvas.width=canvas.height=256;
@@ -317,7 +325,7 @@ $('finishSpread').onclick=openCharacter;$('finalCard').onclick=openCharacter;
 $('closeCharacter').onclick=()=>{if(!busy)$('characterDialog').close();};$('characterDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 $('finalName').oninput=()=>{draft.name=$('finalName').value;$('encounterName').value=draft.name;edited();previewFinal();};
 $('finalStory').oninput=()=>{draft.story=$('finalStory').value;$('encounterStory').value=draft.story;edited();previewFinal();};
-$('randomPortrait').onclick=()=>{draft.portrait={kind:'random',index:randomPortrait(draft.portrait?.index)};edited();previewFinal();};
+$('randomPortrait').onclick=()=>{draft.portrait=choosePortrait(draft,draft.portrait);edited();previewFinal();};
 $('portraitUpload').onchange=async()=>{const file=$('portraitUpload').files[0];if(!file)return;const originalDraft=draft;$('saveFinalCard').disabled=true;try{const p=await makeUpload(file);if(draft!==originalDraft||!$('characterDialog').open)return;draft.portrait=p;edited();previewFinal();finalStatus('Retrato preparado');}catch(e){finalStatus(e.message,true);}finally{$('saveFinalCard').disabled=false;}};
 $('includeCombat').onchange=()=>{if($('includeCombat').checked){regenerateCharacter();}else{if(currentEntry()?.oracleEncounter?.character&&!confirm('¿Quitar el perfil de combate de esta carta?')){$('includeCombat').checked=true;return;}draft.character=null;$('characterCombat').hidden=true;edited();previewFinal();}};
 for(const id of ['characterDifficulty','characterPlayer','characterReference'])$(id).onchange=regenerateCharacter;

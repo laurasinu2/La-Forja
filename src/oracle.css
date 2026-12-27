@@ -840,3 +840,46 @@ dialog.review-hand[open]{gap:10px;padding:2vh 3vw;overflow:auto;justify-content:
  #characterDialog .oracle-reference-cards[data-dense=true]{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
  #characterDialog .oracle-reference-cards[data-dense=true] .oracle-reference-tile-art{aspect-ratio:1}
 }
+
+/* Portrait cards: the art reads as one image, with the caption in its shadow. */
+#characterDialog .oracle-final-preview-panel .oracle-final-card{
+ container-type:inline-size;position:relative;background:linear-gradient(145deg,#91754d,#463627 28%,#bd9b68 60%,#302a24 94%);border:1px solid #c8a776;border-radius:12px;padding:3px;box-shadow:0 12px 25px #0009,0 0 0 1px #000;max-width:330px;color:#f4e8d1
+}
+.oracle-final-card .oracle-final-inside{position:relative;display:block;isolation:isolate;border:1px solid #bca27b;border-radius:9px;overflow:hidden;background:radial-gradient(ellipse at 50% 25%,#21313a,#111b22 58%,#0a1116);color:#f4e8d1}
+#characterDialog .oracle-final-preview-panel .oracle-final-art,.oracle-final-card .oracle-final-art{height:auto;aspect-ratio:2/3;padding-bottom:0;border:0;isolation:isolate;background:#151e22}
+.oracle-portrait-sprite{display:block;position:absolute;inset:0;background-size:400% 200%;background-repeat:no-repeat}
+.oracle-final-art .oracle-card-picture{position:absolute;inset:0;width:100%;height:100%;display:block}
+.oracle-final-art .oracle-card-picture .oracle-card-illustration{top:0;left:50%;width:150%;height:auto;aspect-ratio:1;transform:translateX(-50%)}
+.oracle-final-art::after{content:"";position:absolute;z-index:2;inset:0;background:linear-gradient(180deg,transparent 37%,#10192122 49%,#101921b5 76%,#101921f5 93%,#101921);pointer-events:none}
+.oracle-final-copy{position:relative;z-index:3;display:grid;gap:8px;margin-top:-30%;padding:0 11px 15px;text-align:center;background:linear-gradient(180deg,transparent,#101921 44%,#10192100 91%);min-height:120px}
+.oracle-final-name{font:italic 600 clamp(1.35rem,12cqw,2.7rem)/1.07 Georgia,'Times New Roman',serif;color:#f6e1ba;margin:0;text-shadow:0 3px 6px #000,0 1px #927248;overflow-wrap:anywhere}
+.oracle-final-label{display:flex;align-items:center;justify-content:center;gap:5px;color:#ead8b5;font:600 clamp(.72rem,5.3cqw,1.05rem)/1.25 Georgia,serif}
+.oracle-final-label::before,.oracle-final-label::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#c7a671)}
+.oracle-final-label::after{transform:rotate(180deg)}
+.oracle-final-label span{padding:3px 12px;background:#282722b0;border:1px solid #c9ab7d;border-radius:2rem}
+.oracle-final-subtitle{font:.77rem/1.35 Georgia,serif;color:#d4bd9b}
+#characterDialog .oracle-final-preview-panel .oracle-final-stats,.oracle-final-card .oracle-final-stats{grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #b49a5e55;background:#0a10174d;padding:5px 2px;border-radius:5px;gap:1px}
+.oracle-final-card .oracle-final-stats span{font-size:.64rem;color:#c7ba9c}.oracle-final-card .oracle-final-stats b{font:600 clamp(.65rem,5cqw,.95rem) Georgia,serif;color:#f9e4b7;overflow-wrap:anywhere}
+#characterDialog .oracle-final-preview-panel .oracle-final-body,.oracle-final-card .oracle-final-body{border:0;background:none;color:#f3e7d0;padding:2px 3px;min-height:0;max-height:none;overflow:visible;font:400 clamp(.76rem,5cqw,1rem)/1.45 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.oracle-final-card .oracle-final-attack{padding:5px 0 0;background:none;border-top:1px solid #b39a6955;color:#e3d3b6;font:.72rem/1.45 Georgia,serif;gap:1px}
+.oracle-final-seal{color:#cdb78d;display:flex;gap:5px;align-items:center;justify-content:center;font-size:.7rem;line-height:1}
+.oracle-final-seal::before,.oracle-final-seal::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#c0a36f80)}
+.oracle-final-seal::after{transform:rotate(180deg)}
+.oracle-final-corner{position:absolute;z-index:5;pointer-events:none;width:24px;height:24px;border:1px solid #e6c997;border-right:0;border-bottom:0;border-radius:9px 0;opacity:.9}
+.oracle-final-corner::before,.oracle-final-corner::after{content:"";position:absolute;border:1px solid #e6c997;width:13px;height:7px;top:3px;left:2px;border-radius:90% 0;transform:rotate(-30deg)}
+.oracle-final-corner::after{transform:rotate(115deg);top:9px;left:0}
+.oracle-final-corner.tl{top:4px;left:4px}.oracle-final-corner.tr{top:4px;right:4px;transform:rotate(90deg)}.oracle-final-corner.br{bottom:4px;right:4px;transform:rotate(180deg)}.oracle-final-corner.bl{bottom:4px;left:4px;transform:rotate(270deg)}
+.oracle-portrait-tags{font-size:.75rem;color:#d1bb94;margin:0;overflow-wrap:anywhere}.oracle-portrait-tags:empty{display:none}
+.oracle-portrait-dialog{width:min(980px,94vw);max-height:88dvh;overflow:auto;background:var(--surface,#181c1d);color:var(--text,#eee);border:1px solid #9a805878;border-radius:13px;padding:14px;box-shadow:0 18px 70px #000b}
+.oracle-portrait-dialog::backdrop{background:#050a0cd9;backdrop-filter:blur(4px)}
+.oracle-portrait-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0 14px}
+.oracle-portrait-filters label{display:grid;flex:1;min-width:140px;gap:5px;color:var(--muted,#b6b5b0);font-size:.83rem}
+.oracle-portrait-filters select{width:100%;min-width:0}.oracle-portrait-filters>span{font-size:.8rem;color:var(--muted,#b6b5b0);padding:8px 0}
+.oracle-portrait-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+.oracle-portrait-option{min-width:0;position:relative;text-align:left!important;display:flex;flex-direction:column;align-items:start;gap:4px;padding:5px 5px 8px!important;background:#151e20!important;color:#f2e7d3!important;border:1px solid #a68e6155!important;border-radius:7px!important;overflow:hidden;white-space:normal!important}
+.oracle-portrait-option:hover,.oracle-portrait-option:focus-visible,.oracle-portrait-option[aria-pressed=true]{border-color:#e6c38a!important;box-shadow:0 0 0 1px #d6ba7d}
+.oracle-portrait-thumbnail{position:relative;display:block;width:100%;aspect-ratio:2/3;overflow:hidden;border-radius:4px}
+.oracle-portrait-option strong,.oracle-portrait-option small{padding:0 4px;line-height:1.2}.oracle-portrait-option strong{font:600 .93rem Georgia,serif}.oracle-portrait-option small{font-size:.74rem;color:#c8bda8}
+.oracle-portrait-option .oracle-portrait-match{color:#e5c27c;font-size:.67rem}
+.oracle-portrait-empty{grid-column:1/-1;color:var(--muted,#b6b5b0);text-align:center;padding:24px}
+@media(max-width:600px){.oracle-portrait-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
