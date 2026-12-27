@@ -1,4 +1,4 @@
-import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,makePortraitSprite,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=10';
+import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,makePortraitSprite,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=10b';
 import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=9b';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';

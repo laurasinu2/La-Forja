@@ -52,7 +52,7 @@ export function attachPortraitGallery(dialog,{getDraft,onSelect}){
  for(const [select,deck] of [[lineage,'lineage'],[vocation,'vocation']])for(const c of DECKS[deck].cards)select.add(new Option(c.title,c.id));
  const render=()=>{
   const draft=getDraft(),h=portraitHints(draft),filtered=PORTRAITS.filter(p=>(lineage.value===''||p.lineageId===lineage.value)&&(vocation.value===''||p.vocationId===vocation.value)).sort((a,b)=>portraitScore(b,h)-portraitScore(a,h));
-  grid.replaceChildren();count.textContent=filtered.length+' retratos';
+  grid.replaceChildren();count.textContent=filtered.length+(filtered.length===1?' retrato':' retratos');
   for(const p of filtered){const b=document.createElement('button');b.type='button';b.className='oracle-portrait-option';b.setAttribute('aria-pressed',String(draft.portrait?.catalogId===p.id));const art=document.createElement('span');art.className='oracle-portrait-thumbnail';makePortraitSprite(art,p);const name=document.createElement('strong');name.textContent=p.lineage;const tag=document.createElement('small');tag.textContent=p.vocation;const match=document.createElement('small');match.className='oracle-portrait-match';match.textContent=portraitMatch(p,h);match.hidden=!portraitScore(p,h);b.append(art,name,tag,match);b.onclick=()=>{onSelect(portraitChoice(p,false));dialog.close();};grid.append(b);}
   if(!filtered.length){const empty=document.createElement('p');empty.className='oracle-portrait-empty';empty.textContent='No hay retratos con esta combinación. Cambia uno de los filtros.';grid.append(empty);}
  };

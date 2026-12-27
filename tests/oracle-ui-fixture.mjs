@@ -1,4 +1,4 @@
-import {choosePortrait,portraitById,makePortraitSprite,renderFinalCard,attachPortraitGallery} from '../src/oracle-portraits.mjs?v=10';
+import {choosePortrait,portraitById,makePortraitSprite,renderFinalCard,attachPortraitGallery} from '../src/oracle-portraits.mjs?v=10b';
 import {DECKS,TYPES,deckArt,cardArt,emptyDraft,nextGuidedDeck,tableFan,pickFanCard,fillSpread} from '../src/oracle-model.mjs?v=portrait-10';
 import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs?v=9b';
 const $=id=>document.getElementById(id);
