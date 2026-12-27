@@ -1,4 +1,4 @@
-import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=8';
+import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=9';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
@@ -277,7 +277,7 @@ function regenerateCharacter(){
  const o=optionsFromForm();draft.character=createOracleCharacter(campaign,draft.cards,{...o,className:draft.character?.className,attackName:draft.character?.attackName});$('includeCombat').checked=true;$('characterCombat').hidden=false;drawCharacterFields();budgetLabel();edited();previewFinal();
 }
 function renderFinalSpread(){
- renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES[draft.type]?.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck]?.label||deck});
+ renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES[draft.type]?.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck]?.label||deck,showMeaning:true});
 }
 function openCharacter(){
  if(busy||!campaign)return;

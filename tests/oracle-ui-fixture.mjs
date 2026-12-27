@@ -1,5 +1,5 @@
 import {DECKS,TYPES,deckArt,cardArt,emptyDraft,nextGuidedDeck,tableFan,pickFanCard,fillSpread} from '../src/oracle-model.mjs?v=expansion-1';
-import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs?v=8';
+import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs?v=9';
 const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 let draft=emptyDraft('encounter');
@@ -20,7 +20,8 @@ function draw(){
 }
 $('fillTest').onclick=()=>{draft=fillSpread(draft);draw()};
 $('resetTest').onclick=()=>{draft=emptyDraft('encounter');draw()};
-$('showTest').onclick=()=>{renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES.encounter.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck].label});$('characterDialog').showModal();};
+$('showTest').onclick=()=>{renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES.encounter.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck].label,showMeaning:true});const source=draft.cards[0];const art=$('testPreviewArt');art.replaceChildren();if(source){styleDeck(art,source.deck,source.cardId);art.append(cardIllustration());}$('characterDialog').showModal();};
 $('closeTest').onclick=()=>$('characterDialog').close();
-$('finalStory').oninput=e=>$('testStory').textContent=e.target.value;
+$('finalStory').oninput=e=>$('testStory').textContent=e.target.value||'Escribe aquí la historia del encuentro.';
+$('testName').oninput=e=>$('testPreviewName').textContent=e.target.value||'Sin nombre';
 draw();

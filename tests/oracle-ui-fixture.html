@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Prueba aislada del oráculo</title><link rel="stylesheet" href="../src/forja-ui.css"><link rel="stylesheet" href="../src/oracle.css?v=gilt-8">
+<title>Prueba aislada del oráculo</title><link rel="stylesheet" href="../src/forja-ui.css"><link rel="stylesheet" href="../src/oracle.css?v=final-9">
 <body><main class="oracle-main">
 <header class="oracle-head"><h1>Prueba aislada del oráculo</h1><p>Datos ficticios; no accede a campañas ni guarda nada.</p></header>
 <div class="oracle-workspace"><section class="oracle-table" aria-label="Mesa de prueba">
@@ -12,8 +12,10 @@
 <div class="oracle-dialog-head"><h2>Carta del encuentro de prueba</h2><button type="button" id="closeTest">Cerrar</button></div>
 <div class="oracle-character-layout">
 <aside class="oracle-final-spread"><div class="oracle-reference-head"><h3>Cartas de la tirada</h3><span id="finalSpreadCount"></span></div><div class="oracle-reference-cards" id="finalSpreadCards"></div><div class="oracle-reference-detail" id="finalSpreadDetail"></div></aside>
-<section class="oracle-character-form"><label>Nombre<input value="Encuentro de prueba"></label><label>Historia<textarea id="finalStory" rows="8"></textarea></label></section>
-<aside class="oracle-final-preview-panel"><h3>Carta final</h3><article class="oracle-final-card"><div class="oracle-final-inside"><div class="oracle-final-heading">Encuentro de prueba</div><div class="oracle-final-body" id="testStory"></div></div></article></aside>
+<div class="oracle-final-editor" aria-label="Edición y vista previa">
+      <section class="oracle-character-form"><label>Nombre<input id="testName" value="Encuentro de prueba"></label><label>Historia<textarea id="finalStory" rows="8"></textarea></label></section>
+<aside class="oracle-final-preview-panel"><h3>Carta final</h3><article class="oracle-final-card"><div class="oracle-final-inside"><div class="oracle-final-heading"><strong id="testPreviewName">Encuentro de prueba</strong><small>Encuentro</small></div><div class="oracle-final-art" id="testPreviewArt"></div><div class="oracle-final-identity">Encuentro</div><div class="oracle-final-body" id="testStory">Escribe aquí la historia del encuentro.</div></div></article></aside>
+</div>
 </div></dialog>
-</main><script type="module" src="./oracle-ui-fixture.mjs?v=8"></script>
+</main><script type="module" src="./oracle-ui-fixture.mjs?v=9"></script>
 </body></html>

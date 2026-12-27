@@ -22,7 +22,7 @@ export function orderedReferenceCards(cards,slots=[]){
  return slots.length?[...slots.flatMap(deck=>cards.filter(c=>c.deck===deck)),...cards.filter(c=>!slots.includes(c.deck))]:[...cards];
 }
 
-export function renderFinalReference(host,detail,count,ordered,{styleDeck,cardIllustration,deckLabel}){
+export function renderFinalReference(host,detail,count,ordered,{styleDeck,cardIllustration,deckLabel,showMeaning=false}){
  host.replaceChildren();detail.replaceChildren();count.textContent=ordered.length+' '+(ordered.length===1?'carta':'cartas');
  if(!ordered.length){host.append(make('p','Todavía no has robado cartas.','oracle-reference-empty'));detail.hidden=true;return;}
  detail.hidden=false;
@@ -42,6 +42,7 @@ export function renderFinalReference(host,detail,count,ordered,{styleDeck,cardIl
   b.setAttribute('aria-pressed','false');styleDeck(b,c.deck,c.cardId);
   const art=make('span',undefined,'oracle-reference-tile-art');art.append(cardIllustration());
   b.append(make('small',c.context||deckLabel(c.deck),'oracle-reference-context'),art,make('strong',c.title,'oracle-reference-title'));
+  if(showMeaning)b.append(make('span',c.meaning||'','oracle-reference-excerpt'));
   b.addEventListener('click',()=>inspect(c,b));buttons.push(b);host.append(b);
  }
  inspect(ordered[0],buttons[0]);
@@ -49,10 +50,8 @@ export function renderFinalReference(host,detail,count,ordered,{styleDeck,cardIl
 
 // Keep placements between redraws. The review hand never moves the dealt cards.
 export function inscribe(face,title){
- for(const edge of ['north','south']){
-  const band=make('span',title,'gilt-name '+edge);
-  band.setAttribute('aria-hidden','true');face.append(band);
- }
+ const band=make('span',title,'gilt-name south');
+ band.setAttribute('aria-hidden','true');face.append(band);
 }
 const positions=new WeakMap();
 export function scatter(host,draft,slots,options){

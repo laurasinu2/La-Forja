@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs';
+import {inscribe,renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs';
 
 class Element {
  constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.listeners={};this.style={setProperty:(name,value)=>{this.style[name]=value;}};}
@@ -33,4 +33,30 @@ test('reference strip retains every drawn card and updates full meaning when sel
  host.children[1].click();assert.equal(host.children[1].attributes['aria-pressed'],'true');assert.equal(host.children[0].attributes['aria-pressed'],'false');
  assert.equal(detail.children[1].textContent,'Una deuda que reclamar');assert.equal(detail.children[2].textContent,'El mercader volverá');
  assert.equal(cards[0].id,'b');
+}));
+
+test('dealt and flying faces get a single matching bottom title',()=>withDocument(()=>{
+ const face=new Element('button');
+ inscribe(face,'Camino de ceniza');
+ assert.equal(face.children.length,1);
+ assert.equal(face.children[0].textContent,'Camino de ceniza');
+ assert.equal(face.children[0].className,'gilt-name south');
+ assert.equal(face.children[0].attributes['aria-hidden'],'true');
+}));
+
+test('final editor card excerpts preserve the selected full reading and ordered contexts',()=>withDocument(()=>{
+ const cards=[
+  {id:'c',deck:'consequence',title:'Una deuda',meaning:'El pacto exige que regrese al amanecer.',interpretation:'La promesa fue hecha en la torre.'},
+  {id:'a',deck:'actor',context:'Quién interviene',title:'Viajero',meaning:'Un testigo conoce la salida.'}
+ ];
+ const host=new Element('div'),detail=new Element('div'),count=new Element('span');
+ renderFinalReference(host,detail,count,orderedReferenceCards(cards,['actor','consequence']),{styleDeck,cardIllustration:makeArt,deckLabel:x=>x,showMeaning:true});
+ const [first,second]=host.children;
+ assert.equal(first.children.at(-1).className,'oracle-reference-excerpt');
+ assert.equal(first.children.at(-1).textContent,cards[1].meaning);
+ second.click();
+ assert.equal(detail.children[1].textContent,cards[0].meaning);
+ assert.equal(detail.children[2].textContent,cards[0].interpretation);
+ assert.equal(second.attributes['aria-pressed'],'true');
+ assert.equal(first.attributes['aria-pressed'],'false');
 }));

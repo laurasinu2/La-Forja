@@ -654,7 +654,7 @@ dialog.review-hand[open]{display:flex;flex-direction:column;justify-content:cent
  font:600 clamp(10px,.83vw,15px)/1.07 Georgia,serif;font-variant:small-caps;letter-spacing:.025em;
  background:linear-gradient(100deg,#0b090f,#231a18 46%,#0b090f);border:1px solid #deb879;
  border-radius:0 0 13px 13px;box-shadow:0 2px 4px #000b;text-shadow:0 1px 2px #000}
-.gilt-name.north{top:-1px}.gilt-name.south{bottom:-1px;transform:rotate(180deg)}
+.gilt-name.south{bottom:2px;transform:none;border-radius:13px 13px 3px 3px}
 .oracle-flight-front{grid-template-rows:1fr}
 .review-hand::backdrop{background:radial-gradient(ellipse at center,#04080bb3,#0009 65%,#000c)}
 dialog.review-hand[open]{gap:10px;padding:2vh 3vw;overflow:auto;justify-content:safe center}
@@ -680,3 +680,158 @@ dialog.review-hand[open]{gap:10px;padding:2vh 3vw;overflow:auto;justify-content:
 .review-hand :is(.review-bar,.review-actions) button:hover{border-color:#ffe8a4;background:#34291a}
 .review-hand .review-actions button:last-child{color:#f5b5a2}
 @media(max-width:600px){.review-hand .review-row .oracle-reference-tile{width:42vw}.review-hand .review-bar{gap:4px}.review-hand .review-bar button{font-size:13px}.review-hand .review-row{padding-bottom:36px}.gilt-name{font-size:8px;padding:2px}}
+
+/* Rev. 9 — one upright cartouche, fully inside the artwork. */
+.oracle-card-face .gilt-name,.oracle-flight-front .gilt-name{
+ top:auto;bottom:2px;left:5%;width:90%;transform:none;
+ border-radius:12px 12px 3px 3px;box-shadow:0 -1px 5px #0009;
+}
+
+/* The final editor: two balanced, independently usable halves. */
+#characterDialog.oracle-character-dialog{
+ box-sizing:border-box;width:min(1800px,calc(100vw - 24px));height:min(94dvh,1000px);
+ padding:clamp(12px,1.3vw,24px);background:var(--surface,#181c1d);
+ border:1px solid #a68a567a;border-radius:14px;
+}
+#characterDialog .oracle-dialog-head{
+ padding:0 0 12px;margin:0 0 14px;border-bottom:1px solid color-mix(in srgb,#bba06c 28%,var(--line));
+}
+#characterDialog .oracle-dialog-head h2{color:var(--text);font:600 clamp(1.25rem,1.65vw,1.85rem)/1.2 Georgia,serif}
+#characterDialog .oracle-character-layout{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
+ grid-template-areas:'spread editor';gap:0;align-items:stretch;overflow:hidden;
+}
+#characterDialog .oracle-final-spread{
+ grid-area:spread;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;
+ width:auto;padding:0 clamp(12px,1.25vw,24px) 0 0;margin:0;overflow:hidden;
+ border:0;border-right:1px solid color-mix(in srgb,#bba06c 30%,var(--line));position:relative;
+ background:transparent;
+}
+#characterDialog .oracle-reference-head{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ flex:none;padding:0 0 7px;margin:0;border-bottom:1px solid color-mix(in srgb,#bba06c 20%,var(--line));
+}
+#characterDialog .oracle-reference-head h3,#characterDialog .oracle-final-preview-panel>h3{
+ font:600 1.07rem/1.2 Georgia,serif;color:var(--oracle-gold,#d9b677);
+}
+#characterDialog .oracle-reference-head span{font-size:.77rem;color:var(--muted)}
+#characterDialog .oracle-reference-cards{
+ flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ grid-auto-rows:max-content;align-content:start;align-items:stretch;gap:12px;
+ overflow-y:auto;overflow-x:hidden;padding:5px 5px 10px;max-height:none;scrollbar-width:thin;
+}
+#characterDialog .oracle-reference-tile{
+ box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;
+ min-width:0;min-height:0;height:auto;margin:0;gap:0;padding:4px;
+ border:1px solid #e8c68a;border-radius:8px;
+ background:linear-gradient(140deg,#f8dfa7 0%,#9f7135 27%,#c69752 63%,#e5c88c 100%);
+ color:#f8eaca;box-shadow:inset 0 0 0 1px #684a27,0 4px 8px #0005;
+ text-align:center;transition:box-shadow .16s ease,border-color .16s ease;
+}
+#characterDialog .oracle-reference-tile:hover{border-color:#ffe8b1;filter:none;box-shadow:inset 0 0 0 1px #684a27,0 5px 12px #0008}
+#characterDialog .oracle-reference-tile[aria-pressed=true],#characterDialog .oracle-reference-tile:focus-visible{
+ border-color:#ffe8b7;outline:2px solid #efd097;outline-offset:2px;box-shadow:0 0 16px #e4b85c50,0 4px 10px #0008;
+}
+#characterDialog .oracle-reference-context{
+ min-height:2em;padding:3px 5px;box-sizing:border-box;
+ display:grid;place-items:center;line-height:1.12;text-wrap:balance;overflow-wrap:anywhere;
+ border-radius:4px 4px 0 0;border:1px solid #9a7646;
+ font:600 clamp(.72rem,.88vw,.87rem)/1.13 Georgia,serif;
+ color:#f9e9c2;background:linear-gradient(120deg,var(--deck-tone),#100f11);
+}
+#characterDialog .oracle-reference-tile-art{
+ flex:none;height:auto;aspect-ratio:1.10;border:1px solid #b18b54;border-block:0;border-radius:0;
+}
+#characterDialog .oracle-reference-tile-art .oracle-card-picture::after{
+ background:linear-gradient(180deg,transparent 58%,#090b0d45);box-shadow:inset 0 0 8px #0006;
+}
+#characterDialog .oracle-reference-title{
+ display:grid;place-items:center;min-height:2.55em;padding:5px 4px;
+ box-sizing:border-box;color:#fff4d8;background:linear-gradient(130deg,var(--deck-tone),#151312);
+ border:1px solid #b18b54;
+ font:700 clamp(.77rem,.95vw,.98rem)/1.13 Georgia,serif;text-shadow:0 1px 2px #000;
+ overflow-wrap:anywhere;text-wrap:balance;
+}
+#characterDialog .oracle-reference-excerpt{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+ flex:1;box-sizing:content-box;overflow:hidden;overflow-wrap:anywhere;white-space:normal;
+ text-align:left;padding:0 6px;min-height:3.75em;max-height:3.75em;
+ border:1px solid #b18b54;border-block:6px solid transparent;border-radius:0 0 4px 4px;
+ background:linear-gradient(135deg,#f4e7c7,#dbbd85);color:#322617;
+ font:500 clamp(.74rem,.87vw,.9rem)/1.25 Georgia,serif;text-shadow:none;
+}
+/* Full, unabridged meaning and interpretation remain readable while writing. */
+#characterDialog .oracle-reference-detail{
+ flex:0 0 auto;min-height:0;max-height: min(18dvh,155px);overflow-y:auto;overflow-x:hidden;
+ display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:12px 14px;
+ margin:0;border:1px solid color-mix(in srgb,#c3a36b 38%,var(--line));
+ border-left:3px solid var(--suit,#d6ad66);border-radius:8px;
+ background:color-mix(in srgb,var(--raised) 90%,var(--deck-tone,#18322d));scrollbar-width:thin;
+}
+#characterDialog .oracle-reference-detail[hidden]{display:none}
+#characterDialog .oracle-reference-detail strong{font:700 .95rem/1.25 Georgia,serif}
+#characterDialog .oracle-reference-detail p{font:normal .9rem/1.45 Georgia,serif}
+#characterDialog .oracle-reference-empty{grid-column:1/-1;color:var(--muted);font-size:.9rem}
+#characterDialog .oracle-final-editor{
+ grid-area:editor;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
+ grid-template-rows:minmax(min-content,auto);align-items:start;gap:clamp(12px,1vw,20px);
+ padding:0 3px 6px clamp(12px,1.25vw,24px);min-height:0;min-width:0;
+ overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+}
+#characterDialog .oracle-character-form{
+ grid-area:auto;display:grid;min-height:0;max-height:none;min-width:0;
+ gap:13px;overflow:visible;padding:0;align-content:start;
+}
+#characterDialog .oracle-character-form label{gap:6px;color:var(--text);font-size:.87rem;font-weight:600}
+#characterDialog .oracle-character-form input:not([type=checkbox],[type=file]),
+#characterDialog .oracle-character-form select,#characterDialog .oracle-character-form textarea{
+ min-height:42px;padding:10px 12px;border-radius:7px;line-height:1.4;font-weight:400;
+ border:1px solid var(--line);box-sizing:border-box;width:100%;min-width:0;
+}
+#characterDialog .oracle-character-form :is(input,textarea,select):focus-visible{outline:2px solid #d6b578;outline-offset:1px}
+#characterDialog .oracle-character-form textarea#finalStory{
+ min-height:clamp(200px,32dvh,370px);resize:vertical;font:400 1rem/1.55 Georgia,serif;
+}
+#characterDialog .oracle-portrait-tools{gap:6px}
+#characterDialog .oracle-portrait-tools button,#characterDialog .oracle-portrait-tools .oracle-upload{
+ font-size:.82rem;padding:8px 10px;min-height:38px;box-sizing:border-box;align-items:center;justify-content:center;
+}
+#characterDialog .oracle-combat-toggle{display:flex;align-items:center;gap:9px;padding:10px 0;border-block:1px solid var(--line);font-size:.88rem}
+#characterDialog #characterCombat:not([hidden]){padding:9px 0 4px}
+#characterDialog .oracle-character-actions{position:static;padding:7px 0;background:transparent}
+#characterDialog .oracle-character-actions button{width:100%;min-height:45px;padding:10px;font-weight:700}
+#characterDialog .oracle-final-preview-panel{
+ grid-area:auto;align-self:start;position:sticky;top:0;min-width:0;min-height:0;width:auto;
+ overflow:visible;max-height:none;padding:0 2px 6px;background:transparent;
+}
+#characterDialog .oracle-final-preview-panel>h3{margin:0 0 10px;padding:0 0 7px;border-bottom:1px solid var(--line)}
+#characterDialog .oracle-final-preview-panel .oracle-final-card{width:100%;max-width:330px;margin:0 auto;padding:5px;border-width:2px}
+#characterDialog .oracle-final-preview-panel .oracle-final-heading{flex-wrap:wrap;gap:3px}
+#characterDialog .oracle-final-preview-panel .oracle-final-heading strong{font-size:clamp(1rem,1.1vw,1.25rem)}
+#characterDialog .oracle-final-preview-panel .oracle-final-body{max-height:24dvh;overflow-y:auto;scrollbar-width:thin}
+#characterDialog .oracle-final-preview-panel .oracle-final-art{padding-bottom:100%}
+#characterDialog .oracle-final-preview-panel .oracle-final-stats{grid-template-columns:repeat(2,1fr)}
+@media(min-width:1650px){
+ #characterDialog .oracle-reference-cards{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #characterDialog .oracle-final-preview-panel .oracle-final-stats{grid-template-columns:repeat(4,1fr)}
+}
+@media(min-width:761px) and (max-width:1180px){
+ #characterDialog .oracle-reference-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+ #characterDialog .oracle-final-editor{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+ #characterDialog .oracle-final-preview-panel{position:static}
+}
+@media(min-width:761px) and (max-width:900px){
+ #characterDialog .oracle-reference-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ #characterDialog.oracle-character-dialog{padding:11px;width:calc(100vw - 12px);max-width:calc(100vw - 12px)}
+ #characterDialog .oracle-character-layout{display:flex;flex-direction:column;overflow-y:auto;gap:16px;align-items:stretch}
+ #characterDialog .oracle-final-spread{flex:0 0 auto;width:100%;border:0;padding:0;gap:8px;max-height:none}
+ #characterDialog .oracle-reference-cards{flex:0 0 auto;grid-template-columns:repeat(3,minmax(0,1fr));max-height:38dvh;overflow-y:auto;gap:8px}
+ #characterDialog .oracle-reference-detail{max-height:16dvh}
+ #characterDialog .oracle-final-editor{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;flex:0 0 auto;overflow:visible;padding:0;border-top:1px solid var(--line);padding-top:14px}
+ #characterDialog .oracle-character-form{min-height:0;overflow:visible;width:auto}
+ #characterDialog .oracle-final-preview-panel{width:100%;position:static}
+}
+@media(max-width:440px){#characterDialog .oracle-reference-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){#characterDialog .oracle-reference-tile{transition:none}}
