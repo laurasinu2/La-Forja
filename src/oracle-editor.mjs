@@ -12,9 +12,9 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefine
 const btn=(text,action,title)=>{const b=el('button',text);b.type='button';b.onclick=action;if(title){b.title=title;b.setAttribute('aria-label',title);}return b;};
 const addOption=(select,value,label)=>select.add(new Option(label,value));
 const clone=structuredClone;
-let notebookOpen=false;const portraitURLs=createMediaURLCache(id=>readCandidateMedia(db,id));let db,campaign,snapshot,draft=emptyDraft(),base=null,view=params.get('view')==='library'?'library':'table',busy=false,activeDeck='lineage',rendered=new Set(),drafts={},fan=[],fanKey='',readingId=null;
+let notebookOpen=false,resultsDirty=true;const portraitURLs=createMediaURLCache(id=>readCandidateMedia(db,id));let db,campaign,snapshot,draft=emptyDraft(),base=null,view=params.get('view')==='library'?'library':'table',busy=false,activeDeck='lineage',rendered=new Set(),drafts={},fan=[],fanKey='',readingId=null;
 const stateLabels={prepared:'Preparado',used:'Utilizado',archived:'Archivado'};
-const status=(text,error=false)=>{$('oracleStatus').textContent=text;$('oracleStatus').dataset.error=String(error);};
+const status=(text,error=false)=>{$('oracleStatus').textContent=text;$('oracleStatus').title=text;$('oracleStatus').dataset.error=String(error);};
 const notice=text=>$('cardNotice').textContent=text||'';
 const key=cid=>'forja-oracle-drafts-v1:'+cid;
 const legacySignature=e=>e?JSON.stringify([e.name,e.descriptionMarkdown||'',e.descriptionHtml||'',e.oracleEncounter]):null;
@@ -34,7 +34,7 @@ function persist(){
 }
 function edited(){const ok=persist();status(ok?'Borrador guardado en este dispositivo':'No se pudo guardar el borrador local',!ok);}
 function saveAction(fn){if(busy)return false;try{const next=fn();if(next)draft=next;edited();notice('');render();return true;}catch(e){notice(e.message);return false;}}
-function setNotebook(open){notebookOpen=open;$('oracleNotebook').hidden=!open;$('oracleWorkspace').dataset.notebook=String(open);$('toggleNotebook').setAttribute('aria-expanded',String(open));}
+function setNotebook(open){notebookOpen=open;$('oracleNotebook').hidden=!open;$('oracleWorkspace').dataset.notebook=String(open);$('toggleNotebook').setAttribute('aria-expanded',String(open));if(open&&resultsDirty)renderResults();}
 function setView(next){view=next;$('toggleNotebook').hidden=next!=='table';$('resetSpread').hidden=next!=='table';$('tableView').hidden=next!=='table';$('libraryView').hidden=next!=='library';$('tableTab').setAttribute('aria-pressed',String(next==='table'));$('libraryTab').setAttribute('aria-pressed',String(next==='library'));if(next==='library')renderLibrary();else render();}
 function selectType(type){
  if(!TYPES[type]||type===draft.type||busy)return;persist();({draft,base}=stored(type));restorePortrait();activeDeck=TYPES[type].slots[0]||Object.keys(DECKS)[0];rendered=new Set(draft.cards.map(c=>c.id));fanKey='';readingId=null;notice('');render();status('Borrador de '+TYPES[type].label.toLowerCase());
@@ -119,7 +119,7 @@ function renderDeck(){
  else if(!fan.length){host.append(el('p','No quedan cartas disponibles en este mazo.','oracle-complete'));}
  else renderFanButtons(host,fan,deck,{label:DECKS[deck].label,styleDeck,cardBack,onChoose:chooseFromFan,disabled:busy||draft.cards.length>=60});
  $('drawCard').disabled=busy||!fan.length||draft.cards.length>=60;$('shuffleDeck').disabled=busy||fan.length<2;
- $('dealSpread').hidden=!guided;$('dealSpread').disabled=busy||!deck;
+ $('drawCard').hidden=!deck;$('dealSpread').hidden=!guided||!deck;$('dealSpread').disabled=busy||!deck;
 }
 function showReading(id,open=false){
  const c=draft.cards.find(x=>x.id===id);readingId=c?.id||null;$('oracleReading').hidden=true;if(!c)return;
@@ -130,7 +130,7 @@ function renderCards(){
  const host=$('oracleCards');host.replaceChildren();
  const slots=TYPES[draft.type].slots,next=currentDeck(),newIds=new Set();
  const rows=draft.type==='free'?draft.cards.map(c=>({deck:c.deck,card:c})):[...slots.map(deck=>({deck,card:draft.cards.find(c=>c.deck===deck)})),...draft.cards.filter(c=>!slots.includes(c.deck)||draft.cards.find(x=>x.deck===c.deck)!==c).map(c=>({deck:c.deck,card:c}))];
- host.dataset.free=String(draft.type==='free');host.dataset.long=String(rows.length>9);host.style.setProperty('--slot-count',Math.max(1,Math.min(rows.length,10)));host.style.setProperty('--balanced-columns',String(Math.ceil(rows.length/2)));let dealOrder=0;
+ host.dataset.free=String(draft.type==='free');host.dataset.long=String(rows.length>9);host.dataset.dense=String(draft.cards.length>14);host.style.setProperty('--slot-count',Math.max(1,Math.min(rows.length,10)));host.style.setProperty('--balanced-columns',String(Math.ceil(rows.length/2)));let dealOrder=0;
  if(!rows.length){host.append(el('p','Elige la primera carta para comenzar tu tirada libre.','oracle-free-empty'));}
  for(const {deck,card:c} of rows){
   const d=DECKS[deck],slot=el('div',undefined,'oracle-slot');styleDeck(slot,deck,c?.cardId);slot.dataset.active=String(!c&&deck===next);slot.append(el('span',c?.context||d.label,'oracle-slot-label'));
@@ -147,7 +147,7 @@ function renderCards(){
  showReading(draft.cards.some(c=>c.id===readingId)?readingId:draft.cards.at(-1)?.id);
 }
 function renderResults(){
- const host=$('oracleResults'),opened=new Set([...host.querySelectorAll('details[open]')].map(e=>e.dataset.card));host.replaceChildren();$('resultCount').textContent=draft.cards.length+' cartas';
+ resultsDirty=false;const host=$('oracleResults'),opened=new Set([...host.querySelectorAll('details[open]')].map(e=>e.dataset.card));host.replaceChildren();$('resultCount').textContent=draft.cards.length+' cartas';
  if(!draft.cards.length){host.append(el('p','Las cartas robadas aparecerán aquí.','muted'));return;}
  for(const c of draft.cards){
   const d=el('details',undefined,'oracle-result');d.dataset.card=c.id;styleDeck(d,c.deck);d.open=opened.has(c.id);const s=el('summary',c.context+' · '+c.title);d.append(s);
@@ -163,7 +163,7 @@ function render(){
  $('dealSpread').disabled=busy||!t.slots.some(d=>!draft.cards.some(c=>c.deck===d));$('rerollSpread').disabled=busy||!draft.cards.some(c=>!c.locked);$('resetSpread').disabled=busy||!draft.cards.length;
  $('encounterName').value=draft.name;$('encounterStory').value=draft.story;$('nameStyle').value=draft.style;$('encounterState').value=draft.state;
  $('draftBadge').textContent=currentEntry()?'Ficha existente':'Borrador';$('openFicha').hidden=!currentEntry();$('saveEncounter').disabled=busy;
- renderDeck();renderCards();renderResults();$('finishSpread').hidden=!(draft.cards.length&&(draft.type==='free'||!nextGuidedDeck(draft)));
+ resultsDirty=true;renderDeck();renderCards();if(notebookOpen)renderResults();$('finishSpread').hidden=!(draft.cards.length&&(draft.type==='free'||!nextGuidedDeck(draft)));
 }
 function renderLibrary(){
  const host=$('encounterList');host.replaceChildren();const q=$('encounterSearch').value.trim().toLocaleLowerCase('es'),kind=$('libraryFilter').value,state=$('stateFilter').value;

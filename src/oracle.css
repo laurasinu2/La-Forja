@@ -894,3 +894,123 @@ dialog.review-hand[open]{gap:10px;padding:2vh 3vw;overflow:auto;justify-content:
 .oracle-portrait-loading{position:absolute;inset:0;display:grid;place-items:center;z-index:3;color:#d7c6a9;font:italic .86rem Georgia,serif;text-align:center;padding:12px;background:radial-gradient(ellipse at center,#28363755,#10192100 65%)}
 .oracle-portrait-recovery p{margin:0 0 6px;font-size:.78rem;color:#e3c18b;line-height:1.45}
 .oracle-portrait-recovery:has(p[hidden]):has(button[hidden]+button[hidden]){display:none}
+
+/* Rev. 12 — viewport-bound oracle. The shell, toolbar and tabs consume only
+   their real height; the remaining space belongs to the table. Both the
+   dealt-card plane and the physical deck size against their allocated height. */
+html:has(body[data-page="oracle"]){height:100%;overflow:hidden}
+body[data-page="oracle"]{height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+body[data-page="oracle"]>.f-shell{position:relative;flex:0 0 auto;min-height:0}
+#oracleMain{
+ flex:1 1 0;display:flex;flex-direction:column;width:100%;max-width:none;min-height:0;min-width:0;
+ margin:0;padding:4px clamp(6px,1vw,18px) 5px;overflow:hidden;gap:4px;
+}
+#oracleMain>.oracle-head{
+ flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px 14px;min-width:0;
+ margin:0;padding:3px 0 5px;border-bottom:1px solid var(--line);flex-wrap:wrap;
+}
+#oracleMain .oracle-head-copy{display:flex;align-items:baseline;gap:8px;min-width:0;flex:0 0 auto}
+#oracleMain .oracle-head h1{font-size:clamp(1.05rem,1.65vw,1.85rem);line-height:1.15;margin:0}
+#oracleMain .oracle-head .oracle-crumb{white-space:nowrap;font-size:.73rem}
+#oracleMain .oracle-head .oracle-views{flex:1 1 auto;min-width:0;justify-content:start;align-items:center;gap:4px;border:0;margin:0;padding:0}
+#oracleMain .oracle-views button{padding:5px 9px;min-height:30px;font-size:.85rem}
+#oracleMain .oracle-head-actions{flex:0 1 auto;min-width:0;gap:6px;margin-inline-start:auto;flex-wrap:wrap;justify-content:flex-end}
+#oracleMain .oracle-head-actions button{min-height:30px;padding:5px 8px}
+#oracleMain #oracleStatus{font-size:.72rem;max-width:min(36vw,300px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#oracleMain #oracleStatus[data-error=true]{white-space:normal;overflow-wrap:anywhere}
+#oracleContent,#tableView{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+#libraryView{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:8px 0}
+#oracleMain #createTabs{flex:0 0 auto;min-width:0;gap:4px;margin:0;padding:0 0 4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;align-items:center}
+#oracleMain #createTabs::-webkit-scrollbar{display:none}
+#oracleMain #createTabs button{flex:0 0 auto;padding:5px 11px;min-height:32px;font-size:clamp(.76rem,.87vw,.94rem)}
+#oracleWorkspace{position:relative;flex:1 1 0;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:10px;overflow:hidden}
+#oracleWorkspace[data-notebook=true]{grid-template-columns:minmax(0,1fr) minmax(255px,clamp(255px,24vw,355px))}
+#oracleWorkspace .oracle-table{
+ min-height:0;height:100%;max-height:100%;min-width:0;container-type:size;display:flex;flex-direction:column;
+ padding:clamp(5px,1vh,12px) clamp(10px,4.7%,80px) clamp(9px,1.5vh,16px);
+ gap:0;margin:0;overflow:hidden;border:0;box-shadow:none;
+}
+#oracleWorkspace .oracle-table:before{inset:0;clip-path:polygon(5% 0,95% 0,100% 97%,99% 100%,1% 100%,0 97%);border-radius:3%;background-size:108% 110%}
+#oracleWorkspace .oracle-table .oracle-table-head{
+ flex:0 0 auto;min-width:0;margin:0 2%;padding:0;gap:6px;align-items:center;flex-wrap:nowrap;
+}
+#oracleWorkspace .oracle-table .oracle-table-heading{min-width:0;flex:1 1 auto;gap:4px}
+#oracleWorkspace .oracle-table .oracle-progress{font-size:clamp(.7rem,1cqw,.9rem);margin:0;gap:6px;white-space:nowrap}
+#oracleWorkspace .oracle-table .oracle-progress progress{width:clamp(35px,8cqw,150px)}
+#oracleWorkspace .oracle-table-tools{flex:0 0 auto;gap:5px}
+#oracleWorkspace .oracle-table .oracle-table-tools button{min-height:28px;padding:5px 10px;font-size:clamp(.73rem,.93cqw,.94rem);white-space:nowrap}
+#oracleWorkspace #questionRow{flex:0 0 auto;display:flex;align-items:center;gap:8px;width:min(100%,520px);margin:4px auto;font-size:.78rem}
+#oracleWorkspace #questionRow input{width:auto;min-width:0;flex:1 1 0;min-height:28px;padding:4px 8px}
+#oracleWorkspace .oracle-table .oracle-cards{
+ flex:1 1 0;height:auto;min-height:0;min-width:0;max-height:none;container-type:size;
+ margin:0;padding:0;width:100%;overflow:visible;
+ transform:perspective(max(940px,115cqw)) rotateX(29deg);
+}
+#oracleWorkspace .oracle-table .oracle-cards .oracle-slot:has(.oracle-card){
+ width:min(11.7cqw,36cqh,172px);max-width:none;
+}
+#oracleWorkspace .oracle-table .oracle-cards[data-dense=true] .oracle-slot:has(.oracle-card){width:min(9.5cqw,31cqh,145px)}
+#oracleWorkspace .oracle-table .oracle-cards .gilt-name{font-size:clamp(7px,min(1.03cqw,3.2cqh),15px);padding:2px 3px 3px}
+#oracleWorkspace .oracle-cards:after{font-size:min(5rem,24cqh)}
+#oracleWorkspace .oracle-table .oracle-draw-area{flex:0 0 auto;min-height:0;min-width:0;width:100%;padding:0;gap:0;align-items:center;justify-content:end}
+#oracleWorkspace #freeDeckBar{flex:0 0 auto;padding:0 0 3px;gap:5px}
+#oracleWorkspace #freeDeckBar select{padding:4px 7px;min-height:26px}
+#oracleWorkspace #oracleFan:not([data-complete=true]){
+ flex:0 0 auto;width:min(94%,1220px);height:clamp(55px,31cqh,239px);margin:0;container-type:size;
+ --fan-card-width:min(12.5cqw,49cqh,145px);
+}
+#oracleWorkspace #oracleFan .oracle-fan-card .oracle-back{top:min(var(--arc),13cqh)}
+#oracleWorkspace #oracleFan[data-complete=true]+.spent-deck{flex:0 0 auto;width:min(9.5cqw,14cqh,132px);margin:0 0 6px}
+#oracleWorkspace .oracle-table .oracle-actions{
+ flex:0 0 auto;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
+ gap:5px clamp(5px,1cqw,16px);min-width:0;max-width:100%;margin:2px 0 2px;padding:3px;
+}
+#oracleWorkspace .oracle-table .oracle-actions button{
+ min-height:31px;padding:6px clamp(7px,1cqw,17px);font-size:clamp(.73rem,1cqw,1rem);white-space:nowrap;
+ margin:0;line-height:1.15;
+}
+#oracleWorkspace .oracle-table .oracle-actions .oracle-primary{font-size:clamp(.8rem,1.26cqw,1.15rem);padding:7px clamp(10px,1.6cqw,22px)}
+#oracleWorkspace #cardNotice{flex:0 0 auto;margin:3px auto 0;text-align:center;max-width:100%;font-size:.74rem;overflow-wrap:anywhere}
+#oracleWorkspace #oracleNotebook{
+ position:relative;top:0;min-height:0;height:100%;max-height:none;min-width:0;
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;align-content:start;gap:9px;
+}
+#oracleWorkspace #oracleNotebook .oracle-results{max-height:none;overflow:visible}
+#oracleWorkspace #oracleNotebook .oracle-sheet-head{position:sticky;top:0;z-index:2;background:var(--surface,#181c1d)}
+#oracleWorkspace #oracleNotebook .oracle-sheet-save{position:sticky;bottom:0;z-index:2;padding:8px 0;background:var(--surface,#181c1d)}
+/* Smaller windows get the same bounded playing surface. The notebook becomes a
+   drawer instead of forcing the table into another row. */
+@media(max-width:950px){
+ #oracleWorkspace[data-notebook=true]{grid-template-columns:minmax(0,1fr)}
+ #oracleWorkspace #oracleNotebook{position:absolute;inset:0 0 0 auto;width:min(350px,100%);z-index:8;box-shadow:-12px 0 28px #000b}
+ #oracleMain #oracleStatus{max-width:34vw}
+ #oracleWorkspace .oracle-table .oracle-cards .oracle-slot:has(.oracle-card){width:min(14cqw,36cqh,145px)}
+ #oracleWorkspace .oracle-table .oracle-cards[data-dense=true] .oracle-slot:has(.oracle-card){width:min(11cqw,30cqh,116px)}
+}
+@media(max-width:620px){
+ #oracleMain{padding-inline:5px;gap:2px}
+ #oracleMain .oracle-head-copy{gap:4px;flex-wrap:wrap}
+ #oracleMain .oracle-head-copy h1{font-size:1.1rem}
+ #oracleMain .oracle-head .oracle-views{order:3;flex:1 1 100%;min-height:0}
+ #oracleMain .oracle-head-actions{gap:4px;flex:1 1 auto}
+ #oracleMain #oracleStatus{max-width:32vw;font-size:.65rem}
+ #oracleMain .oracle-revision{display:none}
+ #oracleMain .oracle-views button,#oracleMain #createTabs button{min-height:28px;padding:4px 7px}
+ #oracleWorkspace .oracle-table{padding-inline:5px}
+ #oracleWorkspace .oracle-table .oracle-table-head{margin-inline:2%}
+ #oracleWorkspace .oracle-table .oracle-cards .oracle-slot:has(.oracle-card){width:min(19cqw,34cqh,104px)}
+ #oracleWorkspace .oracle-table .oracle-cards[data-dense=true] .oracle-slot:has(.oracle-card){width:min(15cqw,29cqh,85px)}
+ #oracleWorkspace #oracleFan:not([data-complete=true]){width:100%;height:clamp(56px,27cqh,155px);padding-inline:2%;--fan-card-width:min(17cqw,49cqh,86px)}
+ #oracleWorkspace #oracleFan[data-complete=true]+.spent-deck{width:min(17cqw,14cqh,94px)}
+ #oracleWorkspace .oracle-table .oracle-actions button{min-height:28px;padding:5px 8px}
+ #oracleWorkspace .oracle-table .oracle-actions .oracle-primary{padding:5px 9px}
+}
+@media(max-height:520px) and (min-width:621px){
+ #oracleMain{padding-block:2px;gap:2px}
+ #oracleMain .oracle-head h1{font-size:1.1rem}
+ #oracleMain .oracle-views button,#oracleMain #createTabs button{min-height:26px;padding:3px 7px}
+ #oracleWorkspace .oracle-table{padding-block:3px 5px}
+ #oracleWorkspace .oracle-table .oracle-table-tools button{min-height:24px;padding:3px 8px}
+ #oracleWorkspace #oracleFan:not([data-complete=true]){height:clamp(40px,27cqh,135px)}
+ #oracleWorkspace .oracle-table .oracle-actions button{min-height:24px;padding:4px 8px}
+}
