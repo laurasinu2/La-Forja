@@ -14,7 +14,7 @@ function draw(){
  const deck=nextGuidedDeck(draft),host=$('oracleFan');host.replaceChildren();host.dataset.complete=String(!deck);
  $('testProgress').textContent=draft.cards.length+' de 10 cartas';
  const target=$('testCards');target.replaceChildren();
- for(const d of TYPES.encounter.slots){const c=draft.cards.find(x=>x.deck===d),slot=el('div','oracle-slot');styleDeck(slot,d,c?.cardId);slot.dataset.active=String(d===deck);slot.append(el('span','oracle-slot-label',DECKS[d].label));if(c){const face=el('div','oracle-card-face');face.append(cardIllustration(),el('strong','oracle-card-title',c.title),el('span','oracle-card-meaning',c.meaning));slot.append(face);}else{const b=el('button','oracle-slot-back');b.disabled=true;b.append(el('span','oracle-slot-mark','✧'));slot.append(b);}target.append(slot);}
+ for(const d of TYPES.encounter.slots){const c=draft.cards.find(x=>x.deck===d),slot=el('div','oracle-slot');styleDeck(slot,d,c?.cardId);slot.dataset.active=String(d===deck);slot.append(el('span','oracle-slot-label',DECKS[d].label));if(c){const face=el('div','oracle-card-face');face.append(cardIllustration(),el('strong','oracle-card-title',c.title),el('span','oracle-card-meaning',c.meaning));const card=el('article','oracle-card');card.append(face);slot.append(card);}else{const b=el('button','oracle-slot-back');b.disabled=true;b.append(el('span','oracle-slot-mark','✧'));slot.append(b);}target.append(slot);}
  if(deck)renderFanButtons(host,tableFan(draft,deck),deck,{label:DECKS[deck].label,styleDeck,cardBack,onChoose:(id,b,expected)=>{if(expected!==nextGuidedDeck(draft))return;draft=pickFanCard(draft,deck,id);draw();}});
 }
 $('fillTest').onclick=()=>{draft=fillSpread(draft);draw()};

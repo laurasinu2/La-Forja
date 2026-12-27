@@ -545,3 +545,66 @@
 @keyframes oracle-back-opacity{from{opacity:.55}to{opacity:1}}
 @container(max-width:680px){#oracleFan:not([data-complete=true]){--fan-card-width:clamp(43px,15cqw,77px);padding-inline:3%}}
 @media(prefers-reduced-motion:reduce){#oracleFan.new-deck .oracle-fan-card .oracle-back,#oracleFan.shuffled .oracle-fan-card .oracle-back{animation:none}}
+
+/* Seated view. Only the spread shares this projection. Keep the fan targets flat. */
+.oracle-table .oracle-cards{
+ --pitch:32deg;
+ transform-origin:50% 93%;
+ transform:perspective(max(940px,112cqw)) rotateX(var(--pitch));
+ margin-top:clamp(-53px,-3.6cqw,-20px);
+ padding-inline:1.6%;box-sizing:border-box;
+}
+.oracle-table .oracle-cards[data-free=true]{--pitch:12deg;margin-top:0;transform:perspective(3800px) rotateX(var(--pitch))}
+.oracle-slot{--lay:-2deg}
+.oracle-slot:nth-child(5n+2){--lay:2.5deg}
+.oracle-slot:nth-child(5n+3){--lay:-1deg}
+.oracle-slot:nth-child(5n+4){--lay:1.4deg}
+.oracle-slot:nth-child(5n){--lay:-2.7deg}
+.oracle-table .oracle-slot .oracle-card{
+ transform:rotate(var(--lay));background:#100f14;padding:3px;border:1px solid #d5ad69;border-radius:7px;
+ box-shadow:inset 0 0 0 1px #362a21,0 1px #eed49d,0 3px #59412c,1px 5px 3px #000b,4px 10px 12px #0008;
+}
+.oracle-table .oracle-slot .oracle-card-face{
+ display:flex;flex-direction:column;position:relative;aspect-ratio: .59;height:auto;
+ border:1px solid #c69e61!important;background:#100e16!important;
+}
+.oracle-table .oracle-card-face .oracle-card-picture{position:absolute;inset:0!important;aspect-ratio:auto;border:none}
+.oracle-table .oracle-card-face .oracle-card-illustration{height:100%;width:auto;top:0;left:50%;transform:translateX(-50%)}
+.oracle-table .oracle-card-face .oracle-card-picture:after{
+ background:linear-gradient(160deg,#ffe4b329,transparent 37%),linear-gradient(transparent 46%,#0d0911ed 83%,#0d0911);
+ box-shadow:inset 0 0 13px #07040ab3
+}
+.oracle-table .oracle-card-face .oracle-card-title{
+ position:relative;z-index:1;margin:2px auto auto;width:90%;box-sizing:border-box;
+ border:1px solid #e3c083;border-radius:2px 2px 12px 12px;
+ background:linear-gradient(105deg,#100d14,var(--deck-tone),#100d14);
+ color:#fff0c8;font:600 clamp(.74rem,.94cqw,1.02rem)/1.12 Georgia,serif;
+ font-variant:small-caps;letter-spacing:.035em;padding:4px;
+}
+.oracle-table .oracle-card-face .oracle-card-meaning{
+ position:relative;z-index:1;margin-top:38%;padding:10px 5px 6px;text-align:center;
+ background:linear-gradient(transparent,#100d16df 22%,#100d16);
+ color:#fff1d8;font:normal clamp(.74rem,.86cqw,.95rem)/1.23 Georgia,serif;text-shadow:0 1px 3px #000;
+}
+.oracle-table .oracle-card-face .oracle-card-meaning:before{content:'✦';display:block;color:var(--suit);line-height:1;margin-bottom:3px;background:linear-gradient(90deg,transparent,#ddbb79 38%,transparent 39% 61%,#ddbb79 62%,transparent) center/100% 1px no-repeat}
+.oracle-table .oracle-card-buttons{margin:0;position:absolute;top:calc(100% + 6px);left:0;right:0;justify-content:center}
+.oracle-table .oracle-card-buttons button{flex:0 1 32px;background:#100e16ed!important;color:#efd399;border-color:#96754b!important;min-height:27px}
+.oracle-table .oracle-slot:has(.oracle-card){padding-bottom:38px}
+.oracle-table .oracle-slot .oracle-slot-back{aspect-ratio:.59}
+.oracle-table .oracle-slot-label{font-size:clamp(.85rem,1.12cqw,1.22rem)}
+#oracleFan .oracle-fan-card .oracle-back{
+ transform:perspective(880px) rotateX(34deg) rotate(var(--turn));
+ transform-origin:50% 65%;border:2px solid #d5b37b;
+ background:radial-gradient(ellipse,var(--deck-tone) 0%,#16121f 68%,#090811);
+ box-shadow:inset 0 0 0 2px #241725,0 2px #87633f,0 3px #33271f;
+}
+#oracleFan .oracle-fan-card:is(:hover,:focus-visible,:active) .oracle-back{transform:perspective(880px) translateY(-7px) rotateX(30deg) rotate(var(--turn))}
+#oracleFan .oracle-back-star{background:repeating-conic-gradient(#dbb87966 0deg 1deg,transparent 1deg 9deg);box-shadow:0 0 0 3px #15111e,0 0 0 4px #daba8077}
+@container(max-width:1150px){
+ .oracle-table .oracle-cards{--pitch:19deg;transform:perspective(2300px) rotateX(var(--pitch));margin-top:-12px}
+}
+@container(max-width:680px){
+ .oracle-table .oracle-cards{--pitch:12deg;margin-top:0;transform:perspective(4000px) rotateX(var(--pitch))}
+ .oracle-table .oracle-slot .oracle-card{transform:rotate(calc(var(--lay) * .5))}
+}
+.oracle-table .oracle-card-face>*{flex-shrink:0}.oracle-table .oracle-slot .oracle-card-face{min-height:min-content!important;width:100%;box-sizing:border-box}

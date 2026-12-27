@@ -92,7 +92,8 @@ function flyCard(from,back,id){
  try{document.body.append(shadow,flight);target.style.visibility='hidden';
  const times=[0,.18,.38,.58,.78,1];
  const motion=times.map(t=>{const p=point(t);return {offset:t,transform:'translate('+p.x+'px,'+p.y+'px)'};});
- const spin=times.map(t=>{const s=1+(landingScale-1)*t+Math.sin(Math.PI*t)*.045;return {offset:t,transform:'rotateZ('+(-9*(1-t)+Math.sin(Math.PI*t)*12*dir)+'deg) rotateX('+(22*(1-t)+Math.sin(Math.PI*t)*29)+'deg) rotateY('+(180*(t*t*(3-2*t)))+'deg) scale('+s+')'};});
+ const pitch=parseFloat(getComputedStyle(target).getPropertyValue('--pitch'))||0; const lay=parseFloat(getComputedStyle(target).getPropertyValue('--lay'))||0;
+ const spin=times.map(t=>{const s=1+(landingScale-1)*t+Math.sin(Math.PI*t)*.045;return {offset:t,transform:'rotateZ('+(lay*t-9*(1-t)+Math.sin(Math.PI*t)*12*dir)+'deg) rotateX('+(34*(1-t)+pitch*t+Math.sin(Math.PI*t)*22)+'deg) rotateY('+(180*(t*t*(3-2*t)))+'deg) scale('+s+')'};});
  const shadows=times.map(t=>{const p=point(t),height=Math.sin(Math.PI*t);return {offset:t,transform:'translate('+p.x+'px,'+(p.y+height*22+5)+'px) scale('+(1-height*.20)+')',opacity:.36-height*.19};});
  for(let i=1;i<=7;i++){const t=i/8,p=point(t),star=el('i',undefined,'oracle-flight-spark');star.setAttribute('aria-hidden','true');Object.assign(star.style,{left:from.x+p.x+'px',top:from.y+p.y+'px',width:'2px',height:'2px'});document.body.append(star);particles.push(star);const a=star.animate([{opacity:0},{opacity:.72,offset:.24},{opacity:0,transform:'translateY(7px)'}],{duration:260,delay:t*duration,fill:'both'});a.finished.then(()=>star.remove(),()=>star.remove());}
  const timing={duration,easing:'cubic-bezier(.25,.55,.35,1)',fill:'forwards'};
