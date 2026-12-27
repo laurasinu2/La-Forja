@@ -2,6 +2,7 @@
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 
 export function renderFanButtons(host,ids,deck,options){
+ host.style.setProperty('--fan-count',String(ids.length));
  const {label,styleDeck,cardBack,onChoose,disabled=false}=options;
  for(const [i,id] of ids.entries()){
   const b=make('button',undefined,'oracle-fan-card');b.type='button';

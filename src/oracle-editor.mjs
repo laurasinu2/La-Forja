@@ -1,4 +1,4 @@
-import {renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=1';
+import {renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=2';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
@@ -57,7 +57,7 @@ function chooseFromFan(cardId,source,expectedDeck=currentDeck()){
  const deck=currentDeck();if(!deck||deck!==expectedDeck||busy||!fan.includes(cardId))return false;
  // Capture optional visuals first, but the pick must not depend on them.
  let from=null,back=null;
- try{const rect=source?.getBoundingClientRect();if(rect){from={x:rect.left+rect.width/2,y:rect.top+rect.height/2,w:source.offsetWidth,h:source.offsetHeight};back=source.cloneNode(true);}}catch{}
+ try{const visual=source?.querySelector('.oracle-back')||source,rect=visual?.getBoundingClientRect();if(rect){from={x:rect.left+rect.width/2,y:rect.top+rect.height/2,w:visual.offsetWidth,h:visual.offsetHeight};back=source.cloneNode(true);}}catch{}
  const ok=saveAction(()=>{const next=pickFanCard(draft,deck,cardId);readingId=next.cards.at(-1).id;fanKey='';return next;});
  if(ok&&from&&back&&readingId)try{flyCard(from,back,readingId);}catch(err){console.warn('No se pudo animar la carta',err);}
  return ok;

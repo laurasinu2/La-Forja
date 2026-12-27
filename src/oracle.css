@@ -516,3 +516,32 @@
 @media(prefers-reduced-motion:reduce){#oracleFan .oracle-fan-card .oracle-back{animation:none;transition:none}}
 
 @container(min-width:681px){#oracleFan:not([data-complete=true]){height:clamp(150px,18cqw,248px)}}
+
+/* Rev. 5 — no perspective or transforms on the clickable elements.
+   Each button owns a rectangular, non-overlapping strip. The decorative
+   backs can overlap freely but never take the pointer target. */
+#oracleFan:not([data-complete=true]){
+ display:flex;align-items:stretch;justify-content:center;box-sizing:border-box;
+ padding-inline:4%;container-type:inline-size;perspective:none;transform-style:flat;
+ --fan-card-width:clamp(54px,11.8cqw,136px)
+}
+#oracleFan .oracle-fan-card,#oracleFan .oracle-fan-card:is(:hover,:focus-visible,:active){
+ position:relative;flex:1 1 0;left:auto;top:auto;width:auto;height:100%;aspect-ratio:auto;min-width:0!important;
+ transform:none!important;transform-style:flat;perspective:none;filter:none;animation:none;transition:none;z-index:auto;
+ cursor:pointer;isolation:auto;overflow:visible;
+}
+#oracleFan .oracle-fan-card:last-child{flex:0 0 var(--fan-card-width)}
+#oracleFan .oracle-fan-card .oracle-back{
+ position:absolute;display:block;left:0;top:var(--arc);width:var(--fan-card-width);height:auto;aspect-ratio:3/4.65;
+ transform:perspective(850px) rotate(var(--turn)) rotateX(19deg);transform-origin:50% 87%;
+ filter:drop-shadow(2px 6px 2px #0009);pointer-events:none;z-index:auto;
+}
+#oracleFan .oracle-fan-card:is(:hover,:focus-visible) .oracle-back{
+ transform:perspective(850px) translateY(-3px) rotate(var(--turn)) rotateX(19deg);
+ filter:brightness(1.16) drop-shadow(2px 6px 2px #0009);
+}
+#oracleFan .oracle-fan-card:active .oracle-back{transform:perspective(850px) translateY(1px) rotate(var(--turn)) rotateX(19deg)}
+#oracleFan.new-deck .oracle-fan-card .oracle-back,#oracleFan.shuffled .oracle-fan-card .oracle-back{animation:oracle-back-opacity .2s ease-out}
+@keyframes oracle-back-opacity{from{opacity:.55}to{opacity:1}}
+@container(max-width:680px){#oracleFan:not([data-complete=true]){--fan-card-width:clamp(43px,15cqw,77px);padding-inline:3%}}
+@media(prefers-reduced-motion:reduce){#oracleFan.new-deck .oracle-fan-card .oracle-back,#oracleFan.shuffled .oracle-fan-card .oracle-back{animation:none}}
