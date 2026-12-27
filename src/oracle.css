@@ -647,3 +647,36 @@ dialog.review-hand[open]{display:flex;flex-direction:column;justify-content:cent
 @media(max-width:600px){.review-bar{flex-wrap:wrap}.review-hand .oracle-reference-tile{width:29vw}.review-hand button{padding:6px}.oracle-table .oracle-cards .oracle-slot:has(.oracle-card){width:18cqw}}
 @media(prefers-reduced-motion:no-preference){.review-hand[open] .review-row{animation:raise-hand .38s ease-out}}
 @keyframes raise-hand{from{opacity:0;transform:translateY(25vh) scale(.8)}}
+
+/* Reversible title cartouches. Keep the centre of the illustration clear. */
+.gilt-name{position:absolute;z-index:2;left:5%;width:90%;box-sizing:border-box;pointer-events:none;
+ padding:3px 5px 4px;color:#ffe1a0;text-align:center;text-wrap:balance;overflow-wrap:anywhere;
+ font:600 clamp(10px,.83vw,15px)/1.07 Georgia,serif;font-variant:small-caps;letter-spacing:.025em;
+ background:linear-gradient(100deg,#0b090f,#231a18 46%,#0b090f);border:1px solid #deb879;
+ border-radius:0 0 13px 13px;box-shadow:0 2px 4px #000b;text-shadow:0 1px 2px #000}
+.gilt-name.north{top:-1px}.gilt-name.south{bottom:-1px;transform:rotate(180deg)}
+.oracle-flight-front{grid-template-rows:1fr}
+.review-hand::backdrop{background:radial-gradient(ellipse at center,#04080bb3,#0009 65%,#000c)}
+dialog.review-hand[open]{gap:10px;padding:2vh 3vw;overflow:auto;justify-content:safe center}
+.review-hand .review-bar{color:#ecd39d;font:italic 16px Georgia;gap:14px}
+.review-hand .review-bar span:before,.review-hand .review-bar span:after{content:' ✧ ';color:#d8aa61}
+.review-hand .review-row{align-items:flex-start;gap:clamp(7px,1vw,20px);padding:clamp(55px,8vh,80px) 0 min(6vw,100px)}
+.review-hand .review-row .oracle-reference-tile{
+ box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;
+ width:min(204px,26vh);padding:4px;overflow:visible;border:1px solid #ffdc93;border-radius:8px;
+ background:linear-gradient(122deg,#ffdfa0,#966028 23%,#ebbf6b 57%,#93622d 80%,#ffe8a6);
+ box-shadow:inset 0 0 0 1px #513015,0 3px #71461e,0 6px 12px #000b;color:#ffe8b7;
+ font:clamp(12px,.94vw,16px)/1.2 Georgia,serif;white-space:normal;
+}
+.review-hand .review-row .oracle-reference-context{position:absolute;bottom:calc(100% + 10px);left:-2%;width:104%;color:#fff1cd;font:600 1.03em/1.1 Georgia;text-shadow:0 2px 4px #000;display:flex;align-items:end;justify-content:center;text-wrap:balance}
+.review-hand .oracle-reference-context:after{content:'◆';position:absolute;bottom:-9px;color:#e3ba71;font-size:8px;left:10%;width:80%;background:linear-gradient(90deg,transparent,#dfb872 40%,transparent 42% 58%,#dfb872 60%,transparent) center/100% 1px no-repeat}
+.review-hand .review-row .oracle-reference-tile-art{height:auto;aspect-ratio:1.04;border:1px solid #563418;border-radius:4px 4px 0 0}
+.review-hand .review-row .oracle-reference-title{display:grid;place-items:center;min-height:2.4em;background:linear-gradient(120deg,var(--deck-tone),#100e0b);color:#fff0c7;font:bold 1.09em/1.1 Georgia;padding:4px;text-wrap:balance;text-shadow:0 1px 3px #000;border-block:1px solid #dfb566}
+.review-hand .gilt-meaning{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;text-align:left;background:linear-gradient(115deg,#f8ebcc,#e3c797);color:#332216;min-height:4.8em;padding:0 6px;border-block:7px solid transparent;background-clip:border-box;border-radius:0 0 4px 4px;text-shadow:none}
+.review-hand .review-row .oracle-reference-tile[aria-pressed=true]{outline:2px solid #ffe3a2;outline-offset:3px;box-shadow:0 0 23px #ffbd5066,0 9px 16px #000}
+.review-hand .review-detail{padding:9px 14px;color:#f7d598;width:fit-content;max-width:min(660px,86vw);font:16px/1.3 Georgia}
+.review-detail:not(.has-long-text) .oracle-reference-meaning{display:none}
+.review-hand :is(.review-bar,.review-actions) button{font:15px Georgia;background:linear-gradient(#1b241f,#090f0e);color:#ffe8bd}
+.review-hand :is(.review-bar,.review-actions) button:hover{border-color:#ffe8a4;background:#34291a}
+.review-hand .review-actions button:last-child{color:#f5b5a2}
+@media(max-width:600px){.review-hand .review-row .oracle-reference-tile{width:42vw}.review-hand .review-bar{gap:4px}.review-hand .review-bar button{font-size:13px}.review-hand .review-row{padding-bottom:36px}.gilt-name{font-size:8px;padding:2px}}

@@ -1,4 +1,4 @@
-import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=7';
+import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=8';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
@@ -75,7 +75,7 @@ function flyCard(from,back,id){
  const flight=el('div',undefined,'oracle-flight');flight.setAttribute('aria-hidden','true');styleDeck(flight,card.deck,card.cardId);
  const solid=el('div',undefined,'oracle-flight-solid'),rear=el('div',undefined,'oracle-flight-back'),front=el('div',undefined,'oracle-flight-front');
  rear.append(back.firstElementChild);
- front.append(cardIllustration());
+ front.append(cardIllustration());inscribe(front,card.title);
  solid.append(rear,front);
  for(const side of ['left','right','top','bottom'])solid.append(el('span',undefined,'oracle-flight-edge oracle-flight-edge-'+side));
  flight.append(solid);
