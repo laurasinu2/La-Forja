@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba aislada del oráculo</title><link rel="stylesheet" href="../src/forja-ui.css"><link rel="stylesheet" href="../src/oracle.css?v=fan-fix-1">
+<body><main class="oracle-main">
+<header class="oracle-head"><h1>Prueba aislada del oráculo</h1><p>Datos ficticios; no accede a campañas ni guarda nada.</p></header>
+<div class="oracle-workspace"><section class="oracle-table" aria-label="Mesa de prueba">
+<div class="oracle-table-head"><div class="oracle-table-heading"><h2>Encuentro</h2><span id="testProgress" role="status"></span></div></div>
+<div class="oracle-cards" id="testCards" data-free="false" style="--slot-count:10"></div>
+<section class="oracle-draw-area"><div id="oracleFan" class="oracle-fan" aria-label="Elige una carta"></div>
+<div class="oracle-actions"><button type="button" id="fillTest" class="oracle-primary">Completar tirada</button><button type="button" id="showTest">Crear ficha final</button><button type="button" id="resetTest">Nueva tirada</button></div>
+</section></section></div>
+<dialog id="characterDialog" class="oracle-character-dialog">
+<div class="oracle-dialog-head"><h2>Carta del encuentro de prueba</h2><button type="button" id="closeTest">Cerrar</button></div>
+<div class="oracle-character-layout">
+<aside class="oracle-final-spread"><div class="oracle-reference-head"><h3>Cartas de la tirada</h3><span id="finalSpreadCount"></span></div><div class="oracle-reference-cards" id="finalSpreadCards"></div><div class="oracle-reference-detail" id="finalSpreadDetail"></div></aside>
+<section class="oracle-character-form"><label>Nombre<input value="Encuentro de prueba"></label><label>Historia<textarea id="finalStory" rows="8"></textarea></label></section>
+<aside class="oracle-final-preview-panel"><h3>Carta final</h3><article class="oracle-final-card"><div class="oracle-final-inside"><div class="oracle-final-heading">Encuentro de prueba</div><div class="oracle-final-body" id="testStory"></div></div></article></aside>
+</div></dialog>
+</main><script type="module" src="./oracle-ui-fixture.mjs"></script>
+</body></html>

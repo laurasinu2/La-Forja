@@ -450,3 +450,69 @@
 .oracle-card.new-card{animation-fill-mode:backwards}
 @keyframes oracle-shuffle{0%{transform:translateX(-50%) translateY(6px) rotate(0) rotateX(27deg) scale(.93);opacity:.7}100%{transform:translateX(-50%) translateY(var(--arc)) rotate(var(--turn)) rotateX(24deg);opacity:1}}
 .oracle-flight .oracle-back-star{font-size:clamp(1.3rem,2.1vw,2.2rem)}
+
+/* Rev. 4: a stable hit target and a separate visual layer. */
+.oracle-revision{font-size:.68rem;color:var(--muted);white-space:nowrap}
+#oracleFan .oracle-fan-card{
+ transform:translateX(-50%) translateY(var(--arc)) rotate(var(--turn)) rotateX(19deg);
+ z-index:calc(var(--i) + 1);margin:0;pointer-events:auto;touch-action:manipulation;transition:none;animation:none;
+}
+#oracleFan .oracle-fan-card:is(:hover,:focus-visible,:active){
+ transform:translateX(-50%) translateY(var(--arc)) rotate(var(--turn)) rotateX(19deg);
+ z-index:calc(var(--i) + 1);filter:drop-shadow(2px 6px 2px #0009)
+}
+#oracleFan .oracle-fan-card .oracle-back,#oracleFan .oracle-fan-card .oracle-back *{pointer-events:none}
+#oracleFan .oracle-fan-card .oracle-back{transition:filter .14s,transform .14s;transform-origin:center}
+#oracleFan .oracle-fan-card:is(:hover,:focus-visible) .oracle-back{filter:brightness(1.19);transform:translateY(-3px);outline:1px solid #f4d293;outline-offset:-3px}
+#oracleFan .oracle-fan-card:active .oracle-back{transform:translateY(1px)}
+#oracleFan .oracle-fan-card:focus-visible{outline:2px solid #fff0b5;outline-offset:3px}
+#oracleFan.new-deck .oracle-fan-card .oracle-back,#oracleFan.shuffled .oracle-fan-card .oracle-back{animation:oracle-back-arrive .22s ease-out}
+@keyframes oracle-back-arrive{0%{opacity:.5;transform:translateY(5px)}100%{opacity:1;transform:none}}
+.oracle-flight,.oracle-flight *,.oracle-flight-shadow,.oracle-flight-spark{pointer-events:none!important}
+
+/* The final desk fills the screen. The actual drawn cards form a fixed
+   reference strip above both editor and live preview. */
+#characterDialog.oracle-character-dialog{
+ width:min(1800px,calc(100vw - 24px));height:min(94dvh,1000px);max-width:calc(100vw - 24px);max-height:94dvh;padding:14px 18px;overflow:hidden;
+}
+#characterDialog[open]{display:flex;flex-direction:column}
+#characterDialog .oracle-dialog-head{flex:0 0 auto;margin:0 0 9px;padding-bottom:7px}
+#characterDialog .oracle-character-layout{flex:1;min-height:0;max-height:none;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,.72fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:'spread spread' 'form preview';gap:13px;overflow:hidden;align-items:stretch}
+#characterDialog .oracle-final-spread{grid-area:spread;position:relative;top:auto;min-width:0;max-height:none;overflow:visible;padding:0 0 8px;border-bottom:1px solid var(--line);background:transparent}
+#characterDialog .oracle-reference-head{position:static;background:transparent;margin:0 0 6px;padding:0;border:0}
+#characterDialog .oracle-reference-cards{display:grid;grid-template-columns:repeat(var(--reference-count,10),minmax(75px,1fr));gap:7px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:3px 3px 7px;max-height:none;align-items:stretch}
+#characterDialog .oracle-reference-tile{min-width:0;min-height:0;height:100%;margin:0;padding:3px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:3px;align-items:stretch;border:1px solid color-mix(in srgb,var(--suit) 65%,var(--line));border-radius:7px;background:var(--raised);color:var(--text);text-align:left;cursor:pointer;box-shadow:0 2px 3px #0004}
+#characterDialog .oracle-reference-tile[aria-pressed=true]{border-color:var(--suit);box-shadow:0 0 0 2px var(--suit)}
+#characterDialog .oracle-reference-tile:hover{border-color:var(--suit);filter:brightness(1.1)}
+.oracle-reference-context{font:600 clamp(.64rem,.81vw,.81rem)/1.14 Georgia,serif;color:var(--suit);text-align:center;min-height:2em;display:grid;place-items:center}
+.oracle-reference-tile-art{display:block;position:relative;isolation:isolate;overflow:hidden;border-radius:4px;border:1px solid var(--suit);height:clamp(55px,10.5dvh,105px);background:var(--deck-tone)}
+.oracle-reference-tile-art .oracle-card-picture{position:absolute;inset:0;z-index:0}
+.oracle-reference-tile-art .oracle-card-illustration{width:100%;height:auto;aspect-ratio:1;top:50%;left:0;transform:translateY(-50%)}
+.oracle-reference-tile-art .oracle-card-picture::after{background:linear-gradient(180deg,transparent 65%,#0a0a0940)}
+.oracle-reference-title{font:700 clamp(.69rem,.88vw,.91rem)/1.14 Georgia,serif;color:var(--text);text-align:center;overflow-wrap:anywhere;min-height:2.2em}
+#characterDialog .oracle-reference-detail{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;border-left:3px solid var(--suit);border-radius:4px;background:var(--raised);padding:7px 10px;max-height:100px;overflow:auto;min-height:36px}
+.oracle-reference-detail strong{font:700 .88rem Georgia,serif;color:var(--suit)}
+.oracle-reference-detail p{font:.86rem/1.35 Georgia,serif;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
+.oracle-reference-detail .oracle-reference-interpretation{width:100%;color:var(--muted);font-style:italic}
+.oracle-reference-detail .oracle-reference-interpretation::before{content:'Interpretación: ';font-weight:bold;font-style:normal}
+#characterDialog .oracle-character-form{grid-area:form;min-width:0;max-height:none;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:0 10px 0 0;align-content:start}
+#characterDialog .oracle-character-form label{margin:0}
+#characterDialog .oracle-character-form textarea#finalStory{min-height:160px}
+#characterDialog .oracle-character-actions{position:sticky;bottom:0;padding:7px 0;background:var(--surface,#181c1d)}
+#characterDialog .oracle-final-preview-panel{grid-area:preview;min-height:0;min-width:0;max-height:none;overflow-y:auto;scrollbar-width:thin;padding:0 4px;max-width:none}
+#characterDialog .oracle-final-preview-panel .oracle-final-card{width:min(100%,360px);margin:0 auto}
+#characterDialog .oracle-final-preview-panel>h3{position:static;background:transparent}
+@media(max-width:1050px){
+ #characterDialog .oracle-reference-cards{grid-template-columns:repeat(var(--reference-count,10),minmax(95px,1fr))}
+ #characterDialog .oracle-character-layout{grid-template-columns:minmax(0,1.4fr) minmax(200px,.8fr);gap:10px}
+}
+@media(max-width:700px){
+ #characterDialog.oracle-character-dialog{padding:10px;width:calc(100vw - 12px);max-width:calc(100vw - 12px)}
+ #characterDialog .oracle-reference-cards{grid-template-columns:repeat(var(--reference-count,10),100px)}
+ #characterDialog .oracle-character-layout{display:grid;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);grid-template-areas:'spread' 'form';overflow-y:auto}
+ #characterDialog .oracle-character-form{overflow:auto;padding-right:3px;min-height:240px}
+ #characterDialog .oracle-final-preview-panel{grid-area:auto;max-height:none;overflow:visible}
+}
+@media(prefers-reduced-motion:reduce){#oracleFan .oracle-fan-card .oracle-back{animation:none;transition:none}}
+
+@container(min-width:681px){#oracleFan:not([data-complete=true]){height:clamp(150px,18cqw,248px)}}

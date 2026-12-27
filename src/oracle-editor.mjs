@@ -1,3 +1,4 @@
+import {renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=1';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
@@ -30,7 +31,7 @@ function persist(){
  try{localStorage.setItem(key(campaign.id),JSON.stringify(drafts));return true;}catch{return false;}
 }
 function edited(){const ok=persist();status(ok?'Borrador guardado en este dispositivo':'No se pudo guardar el borrador local',!ok);}
-function saveAction(fn){if(busy)return;try{const next=fn();if(next)draft=next;edited();notice('');render();}catch(e){notice(e.message);}}
+function saveAction(fn){if(busy)return false;try{const next=fn();if(next)draft=next;edited();notice('');render();return true;}catch(e){notice(e.message);return false;}}
 function setNotebook(open){notebookOpen=open;$('oracleNotebook').hidden=!open;$('oracleWorkspace').dataset.notebook=String(open);$('toggleNotebook').setAttribute('aria-expanded',String(open));}
 function setView(next){view=next;$('toggleNotebook').hidden=next!=='table';$('resetSpread').hidden=next!=='table';$('tableView').hidden=next!=='table';$('libraryView').hidden=next!=='library';$('tableTab').setAttribute('aria-pressed',String(next==='table'));$('libraryTab').setAttribute('aria-pressed',String(next==='library'));if(next==='library')renderLibrary();else render();}
 function selectType(type){
@@ -52,12 +53,14 @@ function cardBack(){
  const back=el('span',undefined,'oracle-back');back.setAttribute('aria-hidden','true');
  const frame=el('span',undefined,'oracle-back-frame'),top=el('span','☾','oracle-back-moon'),middle=el('span','✦','oracle-back-star'),bottom=el('span','☽','oracle-back-moon');frame.append(top,middle,bottom);back.append(frame);return back;
 }
-function chooseFromFan(cardId,source){
- const deck=currentDeck();if(!deck||busy)return;
- const rect=source?.getBoundingClientRect(),back=source?.cloneNode(true),previous=readingId;
- const from=rect?{x:rect.left+rect.width/2,y:rect.top+rect.height/2,w:source.offsetWidth,h:source.offsetHeight}:null;
- saveAction(()=>{const next=pickFanCard(draft,deck,cardId);readingId=next.cards.at(-1).id;fanKey='';return next;});
- if(from&&back&&readingId&&readingId!==previous)flyCard(from,back,readingId);
+function chooseFromFan(cardId,source,expectedDeck=currentDeck()){
+ const deck=currentDeck();if(!deck||deck!==expectedDeck||busy||!fan.includes(cardId))return false;
+ // Capture optional visuals first, but the pick must not depend on them.
+ let from=null,back=null;
+ try{const rect=source?.getBoundingClientRect();if(rect){from={x:rect.left+rect.width/2,y:rect.top+rect.height/2,w:source.offsetWidth,h:source.offsetHeight};back=source.cloneNode(true);}}catch{}
+ const ok=saveAction(()=>{const next=pickFanCard(draft,deck,cardId);readingId=next.cards.at(-1).id;fanKey='';return next;});
+ if(ok&&from&&back&&readingId)try{flyCard(from,back,readingId);}catch(err){console.warn('No se pudo animar la carta',err);}
+ return ok;
 }
 function flyCard(from,back,id){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return;
@@ -82,17 +85,20 @@ function flyCard(from,back,id){
  const point=t=>({x:dx*t+Math.sin(Math.PI*t)*curve*dir,y:dy*t-Math.sin(Math.PI*t)*lift});
  const shadow=el('div',undefined,'oracle-flight-shadow');shadow.setAttribute('aria-hidden','true');
  Object.assign(shadow.style,{left:from.x-from.w*.45+'px',top:from.y-from.h*.30+'px',width:from.w*.90+'px',height:from.h*.60+'px'});
- document.body.append(shadow,flight);target.style.visibility='hidden';
+ const particles=[];let cleaned=false,timer;
+ const reveal=()=>{if(cleaned)return;cleaned=true;clearTimeout(timer);flight.remove();shadow.remove();particles.forEach(x=>x.remove());target.style.visibility='';if(target.isConnected)try{face.animate([{transform:'translateY(-2px) rotateX(5deg)',opacity:.85},{transform:'none',opacity:1}],{duration:150,easing:'ease-out'});}catch{}};
+ // A failed or interrupted animation must never leave a card invisible.
+ timer=setTimeout(reveal,duration+400);
+ try{document.body.append(shadow,flight);target.style.visibility='hidden';
  const times=[0,.18,.38,.58,.78,1];
  const motion=times.map(t=>{const p=point(t);return {offset:t,transform:'translate('+p.x+'px,'+p.y+'px)'};});
  const spin=times.map(t=>{const s=1+(landingScale-1)*t+Math.sin(Math.PI*t)*.045;return {offset:t,transform:'rotateZ('+(-9*(1-t)+Math.sin(Math.PI*t)*12*dir)+'deg) rotateX('+(22*(1-t)+Math.sin(Math.PI*t)*29)+'deg) rotateY('+(180*(t*t*(3-2*t)))+'deg) scale('+s+')'};});
  const shadows=times.map(t=>{const p=point(t),height=Math.sin(Math.PI*t);return {offset:t,transform:'translate('+p.x+'px,'+(p.y+height*22+5)+'px) scale('+(1-height*.20)+')',opacity:.36-height*.19};});
- const particles=[];
  for(let i=1;i<=7;i++){const t=i/8,p=point(t),star=el('i',undefined,'oracle-flight-spark');star.setAttribute('aria-hidden','true');Object.assign(star.style,{left:from.x+p.x+'px',top:from.y+p.y+'px',width:'2px',height:'2px'});document.body.append(star);particles.push(star);const a=star.animate([{opacity:0},{opacity:.72,offset:.24},{opacity:0,transform:'translateY(7px)'}],{duration:260,delay:t*duration,fill:'both'});a.finished.then(()=>star.remove(),()=>star.remove());}
  const timing={duration,easing:'cubic-bezier(.25,.55,.35,1)',fill:'forwards'};
  shadow.animate(shadows,timing);solid.animate(spin,timing);const animation=flight.animate(motion,timing);
- const reveal=()=>{flight.remove();shadow.remove();particles.forEach(x=>x.remove());target.style.visibility='';if(target.isConnected)face.animate([{transform:'translateY(-3px) rotateX(7deg)',opacity:.80},{transform:'translateY(1px) rotateX(0)',opacity:1,offset:.65},{transform:'none',opacity:1}],{duration:175,easing:'ease-out'});};
  animation.finished.then(reveal,reveal);
+ }catch(err){reveal();console.warn('Animación omitida',err);}
 }
 function renderDeck(){
  const deck=currentDeck(),guided=draft.type!=='free',slots=TYPES[draft.type].slots,done=slots.filter(d=>draft.cards.some(c=>c.deck===d)).length;
@@ -108,11 +114,7 @@ function renderDeck(){
  host.replaceChildren();host.classList.toggle('new-deck',changedDeck&&!!deck);host.dataset.complete=String(!deck);
  if(!deck){const msg=el('div',undefined,'oracle-complete');msg.append(el('span','✧'),el('strong','Tu tirada está completa'),el('small','Escribe tu historia en el Cuaderno o repite las cartas que quieras cambiar.'));host.append(msg);}
  else if(!fan.length){host.append(el('p','No quedan cartas disponibles en este mazo.','oracle-complete'));}
- else for(const [i,id] of fan.entries()){
-  const b=btn('',()=>chooseFromFan(id,b),'Elegir carta '+(i+1)+' de '+DECKS[deck].label);
-  b.className='oracle-fan-card';styleDeck(b,deck);b.style.setProperty('--x',fan.length===1?'50%':(9+82*i/(fan.length-1))+'%');
-  const offset=fan.length===1?0:(i-(fan.length-1)/2)/((fan.length-1)/2);b.style.setProperty('--turn',(offset*18)+'deg');b.style.setProperty('--arc',(Math.abs(offset)**1.9*26)+'px');b.style.setProperty('--i',String(i));b.append(cardBack());b.disabled=busy||draft.cards.length>=60;host.append(b);
- }
+ else renderFanButtons(host,fan,deck,{label:DECKS[deck].label,styleDeck,cardBack,onChoose:chooseFromFan,disabled:busy||draft.cards.length>=60});
  $('drawCard').disabled=busy||!fan.length||draft.cards.length>=60;$('shuffleDeck').disabled=busy||fan.length<2;
  $('dealSpread').hidden=!guided;$('dealSpread').disabled=busy||!deck;
 }
@@ -274,19 +276,7 @@ function regenerateCharacter(){
  const o=optionsFromForm();draft.character=createOracleCharacter(campaign,draft.cards,{...o,className:draft.character?.className,attackName:draft.character?.attackName});$('includeCombat').checked=true;$('characterCombat').hidden=false;drawCharacterFields();budgetLabel();edited();previewFinal();
 }
 function renderFinalSpread(){
- const host=$('finalSpreadCards');host.replaceChildren();
- const slots=TYPES[draft.type]?.slots||[];
- const ordered=slots.length?[...slots.flatMap(deck=>draft.cards.filter(c=>c.deck===deck)),...draft.cards.filter(c=>!slots.includes(c.deck))]:draft.cards;
- $('finalSpreadCount').textContent=ordered.length+' '+(ordered.length===1?'carta':'cartas');
- if(!ordered.length){host.append(el('p','Todavía no has robado cartas.','oracle-reference-empty'));return;}
- for(const c of ordered){
-  const item=el('article',undefined,'oracle-reference-card');styleDeck(item,c.deck,c.cardId);
-  const picture=el('div',undefined,'oracle-reference-art');picture.append(cardIllustration());
-  const copy=el('div',undefined,'oracle-reference-copy');
-  copy.append(el('small',c.context||DECKS[c.deck].label),el('strong',c.title),el('p',c.meaning||''));
-  if(typeof c.interpretation==='string'&&c.interpretation.trim()){const note=el('p',c.interpretation,'oracle-reference-interpretation');copy.append(note);}
-  item.append(picture,copy);host.append(item);
- }
+ renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES[draft.type]?.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck]?.label||deck});
 }
 function openCharacter(){
  if(busy||!campaign)return;

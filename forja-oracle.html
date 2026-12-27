@@ -1,6 +1,6 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=depth-1"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=fan-fix-1"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
 <main id="oracleMain" class="oracle-main">
-  <header class="oracle-head"><div class="oracle-head-copy"><a id="worldBack" class="oracle-crumb" href="./forja-entities.html?library=world">Mundo</a><h1>Mesa del oráculo</h1></div><div class="oracle-head-actions"><label>Campaña<select id="campaign" disabled></select></label><span id="oracleStatus" role="status">Cargando campaña…</span><button id="toggleNotebook" type="button" aria-expanded="false" aria-controls="oracleNotebook">▤ Cuaderno</button></div></header>
+  <header class="oracle-head"><div class="oracle-head-copy"><a id="worldBack" class="oracle-crumb" href="./forja-entities.html?library=world">Mundo</a><h1>Mesa del oráculo</h1></div><div class="oracle-head-actions"><label>Campaña<select id="campaign" disabled></select></label><span id="oracleStatus" role="status">Cargando campaña…</span><small class="oracle-revision" title="Revisión de la mesa">Rev. 4</small><button id="toggleNotebook" type="button" aria-expanded="false" aria-controls="oracleNotebook">▤ Cuaderno</button></div></header>
   <nav class="oracle-views" aria-label="Encuentros"><button id="libraryTab" type="button" aria-pressed="false">▦ Biblioteca</button><button id="tableTab" type="button" aria-pressed="true">✦ Mesa del oráculo</button></nav>
   <section id="oracleContent" inert>
     <section id="libraryView" hidden>
@@ -43,7 +43,7 @@
     <div class="oracle-character-layout">
       <aside class="oracle-final-spread" aria-labelledby="finalSpreadTitle">
         <div class="oracle-reference-head"><h3 id="finalSpreadTitle">Cartas de la tirada</h3><span id="finalSpreadCount"></span></div>
-        <div id="finalSpreadCards" class="oracle-reference-cards"></div>
+        <div id="finalSpreadCards" class="oracle-reference-cards"></div><div id="finalSpreadDetail" class="oracle-reference-detail" aria-live="polite"></div>
       </aside>
       <section class="oracle-character-form" aria-label="Editar ficha final">
         <label>Nombre<input id="finalName" maxlength="120"></label>
@@ -66,4 +66,4 @@
       <aside class="oracle-final-preview-panel" aria-label="Vista previa"><h3>Carta final</h3><article id="finalPreview" class="oracle-final-card" aria-label="Vista previa de la carta"></article></aside>
     </div>
   </dialog>
-</main><script type="module" src="./src/oracle-editor.mjs?v=depth-1"></script></body></html>
+</main><script type="module" src="./src/oracle-editor.mjs?v=fan-fix-1"></script></body></html>
