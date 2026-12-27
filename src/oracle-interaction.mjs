@@ -46,3 +46,64 @@ export function renderFinalReference(host,detail,count,ordered,{styleDeck,cardIl
  }
  inspect(ordered[0],buttons[0]);
 }
+
+// Keep placements between redraws. The review hand never moves the dealt cards.
+const positions=new WeakMap();
+export function scatter(host,draft,slots,options){
+ const table=host.closest('.oracle-table');
+ let state=positions.get(host);
+ if(!state){
+  const view=make('button','Ver cartas','review-trigger'),dialog=make('dialog',undefined,'review-hand');
+  view.type='button';table.querySelector('.oracle-actions').prepend(view);
+  const close=make('button','Volver a la mesa'),prev=make('button','‹ Anterior'),next=make('button','Siguiente ›'),count=make('span'),row=make('div',undefined,'review-row'),detail=make('div',undefined,'review-detail'),bar=make('div',undefined,'review-bar'),actions=make('div',undefined,'review-actions');
+  dialog.setAttribute('aria-label','Cartas por categoría');bar.append(prev,count,next,close);dialog.append(bar,row,detail,actions);document.body.append(dialog);
+  state={poses:new Map(),dialog,view,page:0};positions.set(host,state);
+  close.onclick=()=>dialog.close();dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+  state.draw=()=>{
+   const all=state.ordered,size=innerWidth<600?3:innerWidth<960?6:10;
+   state.page=Math.max(0,Math.min(state.page,Math.ceil(all.length/size)-1));
+   const start=state.page*size,set=all.slice(start,start+size);
+   renderFinalReference(row,detail,count,set,options);
+   count.textContent=(start+1)+'–'+(start+set.length)+' de '+all.length;
+   prev.hidden=next.hidden=all.length<=size;prev.disabled=!start;next.disabled=start+size>=all.length;
+   const controls=c=>{
+    actions.replaceChildren();
+    const card=[...host.querySelectorAll('.oracle-card')].find(x=>x.dataset.cardId===String(c.id));
+    for(const [i,source] of [...(card?.querySelectorAll('.oracle-card-buttons button')||[])].entries()){
+     const b=make('button',['Repetir',c.locked?'Desbloquear':'Fijar','Retirar'][i]);b.disabled=source.disabled;
+     b.onclick=()=>{dialog.close();source.click()};actions.append(b);
+    }
+   };
+   [...row.children].forEach((b,i)=>{
+    const t=(i-(set.length-1)/2)/Math.max(1,(set.length-1)/2);
+    b.style.setProperty('--tilt',t*12+'deg');b.style.setProperty('--rise',t*t*6+'vw');
+    b.addEventListener('click',()=>controls(set[i]));
+   });
+   if(set.length)controls(set[0]);
+  };
+  prev.onclick=()=>{state.page--;state.draw()};next.onclick=()=>{state.page++;state.draw()};
+  view.onclick=()=>{state.page=0;state.draw();dialog.showModal()};
+  window.addEventListener('resize',()=>{if(dialog.open)state.draw()});
+  const stack=make('div',undefined,'spent-deck');stack.append(options.cardBack());table.querySelector('#oracleFan').after(stack);
+ }
+ state.ordered=orderedReferenceCards(draft.cards,slots.length?slots:[...new Set(draft.cards.map(c=>c.deck))]);state.view.disabled=!draft.cards.length;
+ const live=new Set(draft.cards.map(c=>c.id));
+ for(const id of state.poses.keys())if(!live.has(id))state.poses.delete(id);
+ const dealt=[...host.children].filter(n=>n.querySelector('.oracle-card'));
+ for(const [i,node] of dealt.entries()){
+  const card=node.querySelector('.oracle-card'),id=card.dataset.cardId||state.ordered[i]?.id;
+  let pose=state.poses.get(id);
+  if(!pose){
+   let best=-1;
+   for(let j=0;j<90;j++){
+    const x=12+76*Math.random(),y=35+30*Math.random();
+    const score=Math.min(...[...state.poses.values()].map(p=>Math.hypot((x-p.x)/12,(y-p.y)/45)));
+    if(score>best){best=score;pose={x,y,angle:Math.random()*54-27}}
+    if(score>1.04)break;
+   }
+   state.poses.set(id,pose);
+  }
+  node.style.left=pose.x+'%';node.style.top=pose.y+'%';node.style.setProperty('--lay',pose.angle+'deg');
+  node.style.zIndex=String(1+draft.cards.findIndex(c=>c.id===id));
+ }
+}

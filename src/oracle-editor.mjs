@@ -1,4 +1,4 @@
-import {renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=2';
+import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=7';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
 import {planManualFicha} from './ficha-authoring.mjs';
@@ -75,7 +75,7 @@ function flyCard(from,back,id){
  const flight=el('div',undefined,'oracle-flight');flight.setAttribute('aria-hidden','true');styleDeck(flight,card.deck,card.cardId);
  const solid=el('div',undefined,'oracle-flight-solid'),rear=el('div',undefined,'oracle-flight-back'),front=el('div',undefined,'oracle-flight-front');
  rear.append(back.firstElementChild);
- front.append(cardIllustration(),el('strong',card.title,'oracle-flight-title'));
+ front.append(cardIllustration());
  solid.append(rear,front);
  for(const side of ['left','right','top','bottom'])solid.append(el('span',undefined,'oracle-flight-edge oracle-flight-edge-'+side));
  flight.append(solid);
@@ -141,7 +141,7 @@ function renderCards(){
   const reroll=btn('⟳',()=>saveAction(()=>{const n=rerollCard(draft,c.id);if(n===draft)throw Error('No quedan alternativas libres en este mazo.');readingId=n.cards.find(x=>x.id!==c.id&&!draft.cards.some(y=>y.id===x.id))?.id||null;return n;}),'Repetir '+c.title),remove=btn('×',()=>saveAction(()=>({...draft,cards:draft.cards.filter(x=>x.id!==c.id)})),'Retirar '+c.title);
   reroll.disabled=remove.disabled=!!c.locked||busy;actions.append(reroll,lock,remove);card.append(actions);slot.append(card);host.append(slot);
  }
- rendered=newIds;
+ scatter(host,draft,slots,{styleDeck,cardIllustration,cardBack,deckLabel:d=>DECKS[d].label});rendered=newIds;
  showReading(draft.cards.some(c=>c.id===readingId)?readingId:draft.cards.at(-1)?.id);
 }
 function renderResults(){
