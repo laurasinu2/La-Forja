@@ -54,20 +54,31 @@ function cardBack(){
 }
 function chooseFromFan(cardId,source){
  const deck=currentDeck();if(!deck||busy)return;
- const rect=source?.getBoundingClientRect();const back=source?.cloneNode(true);
+ const rect=source?.getBoundingClientRect(),back=source?.cloneNode(true),previous=readingId;
  saveAction(()=>{const next=pickFanCard(draft,deck,cardId);readingId=next.cards.at(-1).id;fanKey='';return next;});
- if(rect&&back&&readingId)flyCard(rect,back,readingId);
+ if(rect&&back&&readingId&&readingId!==previous)flyCard(rect,back,readingId);
 }
 function flyCard(from,back,id){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return;
  const target=[...$('oracleCards').querySelectorAll('[data-card-id]')].find(e=>e.dataset.cardId===id);if(!target)return;
- const to=target.getBoundingClientRect();if(!to.width||!from.width)return;
- target.classList.remove('new-card');const face=target.querySelector('.oracle-card-face');target.style.visibility='hidden';
+ const face=target.querySelector('.oracle-card-face');target.classList.remove('new-card');
+ const to=face.getBoundingClientRect();if(!to.width||!from.width)return;
+ target.style.visibility='hidden';
  const flight=el('div',undefined,'oracle-flight');styleDeck(flight,target.closest('.oracle-slot').dataset.deck);flight.append(back.firstElementChild);
  Object.assign(flight.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px'});document.body.append(flight);
  const dx=to.left+to.width/2-from.left-from.width/2,dy=to.top+to.height/2-from.top-from.height/2;
- const a=flight.animate([{transform:'translate(0,0) rotateZ(-8deg) rotateY(0)'},{transform:'translate('+dx*.58+'px,'+(dy*.58-28)+'px) rotateZ(9deg) scale(1.13)',offset:.60},{transform:'translate('+dx+'px,'+dy+'px) scale('+to.width/from.width+','+to.height/from.height+') rotateY(90deg)'}],{duration:420,easing:'cubic-bezier(.15,.7,.25,1)',fill:'forwards'});
- const reveal=()=>{flight.remove();target.style.visibility='';if(target.isConnected)face.animate([{transform:'perspective(900px) rotateY(-88deg)',opacity:.5},{transform:'perspective(900px) rotateY(0)',opacity:1}],{duration:240,easing:'ease-out'});};
+ const curve=Math.min(100,Math.max(32,Math.abs(dx)*.16+35)),dir=dx<0?-1:1;
+ const point=t=>({x:dx*t+Math.sin(Math.PI*t)*curve*dir,y:dy*t-Math.sin(Math.PI*t)*65});
+ const particles=[];
+ for(let i=1;i<=12;i++){
+  const t=i/13,p=point(t),star=el('i',undefined,'oracle-flight-spark');
+  Object.assign(star.style,{left:from.left+from.width/2+p.x+'px',top:from.top+from.height/2+p.y+'px',width:(i%3===0?4:2)+'px',height:(i%3===0?4:2)+'px'});
+  document.body.append(star);particles.push(star);
+  const a=star.animate([{opacity:0,transform:'scale(.4)'},{opacity:.9,transform:'scale(1.5)',offset:.18},{opacity:0,transform:'translateY(12px) scale(.3)'}],{duration:420,delay:t*490,fill:'both'});a.finished.then(()=>star.remove(),()=>star.remove());
+ }
+ const frames=[0,.18,.38,.58,.78,1].map(t=>{const p=point(t),s=1+Math.sin(Math.PI*t)*.28;return {offset:t,transform:'translate('+p.x+'px,'+p.y+'px) rotateZ('+(-13+Math.sin(Math.PI*t)*25+13*t)+'deg) rotateX('+(22*Math.sin(Math.PI*t))+'deg) rotateY('+(t*t*t*88)+'deg) scale('+(s+(to.width/from.width-1)*t)+','+(s+(to.height/from.height-1)*t)+')'};});
+ const a=flight.animate(frames,{duration:580,easing:'cubic-bezier(.22,.6,.32,1)',fill:'forwards'});
+ const reveal=()=>{flight.remove();particles.forEach(x=>x.remove());target.style.visibility='';if(target.isConnected)face.animate([{transform:'perspective(900px) rotateY(-88deg)',opacity:.65},{transform:'perspective(900px) rotateY(0)',opacity:1}],{duration:260,easing:'ease-out'});};
  a.finished.then(reveal,reveal);
 }
 function renderDeck(){
@@ -87,7 +98,7 @@ function renderDeck(){
  else for(const [i,id] of fan.entries()){
   const b=btn('',()=>chooseFromFan(id,b),'Elegir carta '+(i+1)+' de '+DECKS[deck].label);
   b.className='oracle-fan-card';styleDeck(b,deck);b.style.setProperty('--x',fan.length===1?'50%':(9+82*i/(fan.length-1))+'%');
-  const offset=fan.length===1?0:(i-(fan.length-1)/2)/((fan.length-1)/2);b.style.setProperty('--turn',(offset*22)+'deg');b.style.setProperty('--arc',(Math.abs(offset)**1.8*44)+'px');b.style.setProperty('--i',String(i));b.append(cardBack());b.disabled=busy||draft.cards.length>=60;host.append(b);
+  const offset=fan.length===1?0:(i-(fan.length-1)/2)/((fan.length-1)/2);b.style.setProperty('--turn',(offset*23)+'deg');b.style.setProperty('--arc',(Math.abs(offset)**1.9*42)+'px');b.style.setProperty('--i',String(i));b.append(cardBack());b.disabled=busy||draft.cards.length>=60;host.append(b);
  }
  $('drawCard').disabled=busy||!fan.length||draft.cards.length>=60;$('shuffleDeck').disabled=busy||fan.length<2;
  $('dealSpread').hidden=!guided;$('dealSpread').disabled=busy||!deck;
@@ -106,7 +117,7 @@ function renderCards(){
  for(const {deck,card:c} of rows){
   const d=DECKS[deck],slot=el('div',undefined,'oracle-slot');styleDeck(slot,deck,c?.cardId);slot.dataset.active=String(!c&&deck===next);slot.append(el('span',c?.context||d.label,'oracle-slot-label'));
   if(!c){
-   const b=btn('',()=>{const fanCard=$('oracleFan').querySelector('button');fanCard?.focus();},'Baraja de '+d.label);b.className='oracle-slot-back';b.disabled=deck!==next||busy;b.append(cardBack());slot.append(b);host.append(slot);continue;
+   const b=btn('',()=>{const fanCard=$('oracleFan').querySelector('button');fanCard?.focus();},'Baraja de '+d.label);b.className='oracle-slot-back';b.disabled=deck!==next||busy;const mark=el('span','✧','oracle-slot-mark');mark.setAttribute('aria-hidden','true');b.append(mark);slot.append(b);host.append(slot);continue;
   }
   const card=el('article',undefined,'oracle-card');card.dataset.locked=String(!!c.locked);card.dataset.cardId=c.id;if(!rendered.has(c.id)){card.classList.add('new-card');card.style.setProperty('--deal-order',String(dealOrder++));}newIds.add(c.id);
   const face=btn('',()=>showReading(c.id,true),'Leer '+c.title);face.className='oracle-card-face';const emblem=el('span',d.icon,'oracle-card-emblem');emblem.setAttribute('aria-hidden','true');face.append(cardIllustration(),el('strong',c.title,'oracle-card-title'),el('span',c.meaning,'oracle-card-meaning'));card.append(face);
