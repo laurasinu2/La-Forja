@@ -1,6 +1,13 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-oracle-viewport-12b-23122026";
+const CACHE = "forja-narrador-candidate-creature-forge-1-23122026";
 const ASSETS = [
+  "./src/creature.css",
+  "./src/creature-forge.mjs",
+  "./src/creature-save.mjs",
+  "./src/creature-model.mjs",
+  "./assets/creature-beasts.webp",
+  "./assets/creature-signs.webp",
+  "./src/oracle-character.mjs",
   "./src/oracle-editor.mjs?v=viewport-12b",
   "./src/oracle.css?v=viewport-12b",
   "./src/oracle-portrait-render.mjs?v=11",

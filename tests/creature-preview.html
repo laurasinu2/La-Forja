@@ -1,0 +1,16 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba de criaturas</title>
+<link rel="stylesheet" href="../src/forja-ui.css"><link rel="stylesheet" href="../src/creature.css">
+<body><button id="start">Probar forja sin guardar</button><p id="result"></p>
+<script type="module">
+import {forge} from '../src/creature-forge.mjs';
+import {renderExpanded} from '../src/ficha-editor.mjs';
+import {planCreature} from '../src/creature-save.mjs';
+import {blankCampaign,newCampaignProfile} from '../src/campaign-management.mjs';
+const campaign=blankCampaign('test','scene','Prueba',new Date().toISOString());
+document.querySelector('#start').onclick=()=>forge(campaign,'',()=>{},renderExpanded,async(cat,name,patch,blob)=>{
+ if(!blob)throw Error('Falta imagen');
+ const plan=planCreature(newCampaignProfile(campaign),'test',cat,name,patch,'image');
+ const c=plan.campaign.world.creatures.at(-1);
+ document.querySelector('#result').textContent='Validado sin guardar · '+c.name+' · '+c.actions+' · '+c.stats.hp+' PG · '+blob.size+' bytes';
+});
+</script></body></html>
