@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Prueba aislada del oráculo</title><link rel="stylesheet" href="../src/forja-ui.css"><link rel="stylesheet" href="../src/oracle.css?v=portrait-10b">
+<title>Prueba aislada del oráculo</title><link rel="stylesheet" href="../src/forja-ui.css"><link rel="stylesheet" href="../src/oracle.css?v=portrait-11">
 <body><main class="oracle-main">
-<header class="oracle-head"><h1>Prueba aislada del oráculo</h1><p>Datos ficticios; no accede a campañas ni guarda nada.</p></header>
+<header class="oracle-head"><h1>Prueba aislada del oráculo</h1><p>Datos ficticios; utiliza un almacén independiente de pruebas y no accede a tus campañas.</p></header>
 <div class="oracle-workspace"><section class="oracle-table" aria-label="Mesa de prueba">
 <div class="oracle-table-head"><div class="oracle-table-heading"><h2>Encuentro</h2><span id="testProgress" role="status"></span></div></div>
 <div class="oracle-cards" id="testCards" data-free="false" style="--slot-count:10"></div>
@@ -13,7 +13,7 @@
 <div class="oracle-character-layout">
 <aside class="oracle-final-spread"><div class="oracle-reference-head"><h3>Cartas de la tirada</h3><span id="finalSpreadCount"></span></div><div class="oracle-reference-cards" id="finalSpreadCards"></div><div class="oracle-reference-detail" id="finalSpreadDetail"></div></aside>
 <div class="oracle-final-editor" aria-label="Edición y vista previa">
-      <section class="oracle-character-form"><label>Nombre<input id="testName" value="Lorik"></label><label>Historia<textarea id="finalStory" rows="8">La guardiana de los senderos perdidos conserva un juramento que nadie recuerda.</textarea></label><div class="oracle-portrait-tools"><button id="testAnother">Otro retrato</button><button id="testGallery">Galería de retratos</button></div><p id="testTags"></p></section>
+      <section class="oracle-character-form"><label>Nombre<input id="testName" value="Lorik"></label><label>Historia<textarea id="finalStory" rows="8">La guardiana de los senderos perdidos conserva un juramento que nadie recuerda.</textarea></label><div class="oracle-portrait-tools"><button id="testAnother">Otro retrato</button><button id="testGallery">Galería de retratos</button></div><p id="testTags"></p><label>Fuente de prueba<select id="testPortraitSource"><option value="catalog">Galería</option><option value="saved">Imagen guardada (válida)</option><option value="missing">Imagen guardada (ausente)</option><option value="corrupt">Imagen guardada (dañada)</option><option value="upload">Imagen subida</option><option value="offline">Imagen de galería no disponible</option></select></label><p id="testPortraitStatus" role="status"></p><button id="testRepair" hidden>Usar este retrato</button></section>
 <aside class="oracle-final-preview-panel"><h3>Carta final</h3><article id="testFinalCard" class="oracle-final-card"></article></aside>
 </div>
 </div></dialog>
@@ -21,5 +21,5 @@
     <div class="oracle-dialog-head"><h2 id="portraitGalleryTitle">Galería de retratos</h2><button id="closePortraitGallery" type="button" aria-label="Cerrar galería">×</button></div>
     <div class="oracle-portrait-filters"><label>Linaje<select id="portraitLineage"><option value="">Todos los linajes</option></select></label><label>Clase u oficio<select id="portraitVocation"><option value="">Todos los oficios</option></select></label><span id="portraitGalleryCount" role="status"></span></div>
     <div id="portraitGalleryGrid" class="oracle-portrait-grid"></div>
-  </dialog></main><script type="module" src="./oracle-ui-fixture.mjs?v=10b"></script>
+  </dialog></main><script type="module" src="./oracle-ui-fixture.mjs?v=11"></script>
 </body></html>

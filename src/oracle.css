@@ -885,3 +885,12 @@ dialog.review-hand[open]{gap:10px;padding:2vh 3vw;overflow:auto;justify-content:
 @media(max-width:600px){.oracle-portrait-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
 
 @media(min-width:1181px){#characterDialog .oracle-final-editor{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+
+/* Checked portrait images: one clipped tile, not a silently failing CSS
+   background. The same full-art framing applies to uploads and saved blobs. */
+.oracle-final-art .oracle-final-tile{position:absolute;inset:0;display:block;overflow:hidden}
+.oracle-final-art .oracle-final-tile-square{inset:0 auto 0 50%;height:100%;width:auto;aspect-ratio:1;transform:translateX(-50%)}
+.oracle-final-art .oracle-final-tile img{position:absolute;max-width:none;max-height:none;object-fit:fill;right:auto;bottom:auto}
+.oracle-portrait-loading{position:absolute;inset:0;display:grid;place-items:center;z-index:3;color:#d7c6a9;font:italic .86rem Georgia,serif;text-align:center;padding:12px;background:radial-gradient(ellipse at center,#28363755,#10192100 65%)}
+.oracle-portrait-recovery p{margin:0 0 6px;font-size:.78rem;color:#e3c18b;line-height:1.45}
+.oracle-portrait-recovery:has(p[hidden]):has(button[hidden]+button[hidden]){display:none}

@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=portrait-10b"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=portrait-11"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
 <main id="oracleMain" class="oracle-main">
   <header class="oracle-head"><div class="oracle-head-copy"><a id="worldBack" class="oracle-crumb" href="./forja-entities.html?library=world">Mundo</a><h1>Mesa del oráculo</h1></div><div class="oracle-head-actions"><label>Campaña<select id="campaign" disabled></select></label><span id="oracleStatus" role="status">Cargando campaña…</span><small class="oracle-revision" title="Revisión de la mesa">Rev. 9</small><button id="toggleNotebook" type="button" aria-expanded="false" aria-controls="oracleNotebook">▤ Cuaderno</button></div></header>
   <nav class="oracle-views" aria-label="Encuentros"><button id="libraryTab" type="button" aria-pressed="false">▦ Biblioteca</button><button id="tableTab" type="button" aria-pressed="true">✦ Mesa del oráculo</button></nav>
@@ -51,6 +51,7 @@
         <label>Historia<textarea id="finalStory" rows="5" placeholder="Escribe la historia definitiva…"></textarea></label>
         <div class="oracle-portrait-tools"><button id="randomPortrait" type="button">⟳ Otro retrato</button><button id="browsePortraits" type="button">Galería de retratos</button><label class="oracle-upload">Subir retrato<input id="portraitUpload" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label></div>
         <p id="portraitTags" class="oracle-portrait-tags" aria-live="polite"></p>
+        <div class="oracle-portrait-recovery"><p id="portraitStatus" role="status" hidden></p><div class="oracle-portrait-tools"><button id="retryPortrait" type="button" hidden>↻ Reintentar imagen</button><button id="portraitRepair" type="button" hidden>Usar este retrato</button></div></div>
         <label class="oracle-combat-toggle"><input id="includeCombat" type="checkbox"> Añadir perfil de combate</label>
         <section id="characterCombat" hidden>
           <div class="oracle-character-grid">
@@ -74,4 +75,4 @@
     <div class="oracle-portrait-filters"><label>Linaje<select id="portraitLineage"><option value="">Todos los linajes</option></select></label><label>Clase u oficio<select id="portraitVocation"><option value="">Todos los oficios</option></select></label><span id="portraitGalleryCount" role="status"></span></div>
     <div id="portraitGalleryGrid" class="oracle-portrait-grid"></div>
   </dialog>
-</main><script type="module" src="./src/oracle-editor.mjs?v=portrait-10b"></script></body></html>
+</main><script type="module" src="./src/oracle-editor.mjs?v=portrait-11"></script></body></html>

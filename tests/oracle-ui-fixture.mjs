@@ -1,4 +1,6 @@
-import {choosePortrait,portraitById,makePortraitSprite,renderFinalCard,attachPortraitGallery} from '../src/oracle-portraits.mjs?v=10b';
+import {createMediaURLCache,loadPortraitImage,paintFinalPortrait,portraitRenderKey} from '../src/oracle-portrait-render.mjs?v=11';
+import {openForjaDB,readCandidateMedia} from '../src/forja-db.mjs';
+import {choosePortrait,portraitById,makePortraitSprite,renderFinalCard,attachPortraitGallery} from '../src/oracle-portraits.mjs?v=11';
 import {DECKS,TYPES,deckArt,cardArt,emptyDraft,nextGuidedDeck,tableFan,pickFanCard,fillSpread} from '../src/oracle-model.mjs?v=portrait-10';
 import {scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from '../src/oracle-interaction.mjs?v=9b';
 const $=id=>document.getElementById(id);
@@ -21,12 +23,37 @@ function draw(){
 }
 $('fillTest').onclick=()=>{draft=fillSpread(draft);draw()};
 $('resetTest').onclick=()=>{draft=emptyDraft('encounter');draw()};
-let previewDraft;
-function preview(){const p=portraitById(previewDraft.portrait?.catalogId);renderFinalCard($('testFinalCard'),previewDraft,{crLabel:String,paintArt:art=>{if(p)makePortraitSprite(art,p);}});$('testTags').textContent=p?p.lineage+' · '+p.vocation:'';}
-$('showTest').onclick=()=>{renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES.encounter.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck].label,showMeaning:true});previewDraft={type:'npc',cards:[{deck:'lineage',cardId:'1'},{deck:'vocation',cardId:'2'}],name:$('testName').value,story:$('finalStory').value};previewDraft.portrait=choosePortrait(previewDraft);preview();$('characterDialog').showModal();};
+let previewDraft,missingAsset='';
+const testDB=await openForjaDB('forja-oracle-portrait-fixture-only-v1');
+const cache=createMediaURLCache(id=>readCandidateMedia(testDB,id));
+const demoPortrait=()=>choosePortrait({type:'npc',cards:[{deck:'lineage',cardId:'1'},{deck:'vocation',cardId:'2'}]});
+let demoData;
+async function setupMedia(){
+ const p=portraitById(demoPortrait().catalogId),img=await loadPortraitImage(new URL('../assets/'+p.file,import.meta.url).href),canvas=document.createElement('canvas'),w=img.naturalWidth/4,h=img.naturalHeight/2;
+ canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,p.index%4*w,Math.floor(p.index/4)*h,w,h,0,0,w,h);
+ demoData=canvas.toDataURL('image/webp');
+ const blob=await (await fetch(demoData)).blob();
+ await new Promise((resolve,reject)=>{const tx=testDB.transaction('media','readwrite');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.objectStore('media').put({id:'valid-test-portrait',blob});tx.objectStore('media').put({id:'broken-test-portrait',blob:new Blob(['not an image'],{type:'image/webp'})});});
+}
+await setupMedia();
+function preview(force=false){
+ const p=portraitById(previewDraft.portrait?.catalogId),host=$('testFinalCard');if(force)delete host._portraitKey;
+ renderFinalCard(host,previewDraft,{crLabel:String,artKey:portraitRenderKey(previewDraft)+'|'+missingAsset,paintArt:art=>paintFinalPortrait(art,previewDraft,{getMediaURL:id=>cache.get(id),forgetMedia:id=>cache.forget(id),resolveAsset:file=>file===missingAsset?'data:image/webp;base64,invalid':new URL('../assets/'+file,import.meta.url).href,onState:state=>{$('testPortraitStatus').textContent=state.kind+' · '+state.text;$('testRepair').hidden=!state.choice;$('testRepair').onclick=state.choice?()=>{missingAsset='';previewDraft.portrait=state.choice;preview(true);}:null;}})});
+ $('testTags').textContent=p?p.lineage+' · '+p.vocation:previewDraft.portrait?.kind||'';
+}
+$('showTest').onclick=()=>{renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES.encounter.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck].label,showMeaning:true});previewDraft={type:'npc',cards:[{deck:'lineage',cardId:'1'},{deck:'vocation',cardId:'2'}],name:$('testName').value,story:$('finalStory').value,character:{level:2,className:'Pícaro',hp:24,ac:12,cr:'1/2',xp:100,attackName:'Estocada precisa',hitBonus:4,damageDice:'1d4',damageBonus:3}};previewDraft.portrait=demoPortrait();missingAsset='';$('testPortraitSource').value='catalog';preview(true);$('characterDialog').showModal();};
 $('closeTest').onclick=()=>$('characterDialog').close();
 $('finalStory').oninput=e=>{previewDraft.story=e.target.value;preview();};
 $('testName').oninput=e=>{previewDraft.name=e.target.value;preview();};
-$('testAnother').onclick=()=>{previewDraft.portrait=choosePortrait(previewDraft,previewDraft.portrait);preview();};
-$('testGallery').onclick=attachPortraitGallery($('portraitDialog'),{getDraft:()=>previewDraft,onSelect:p=>{previewDraft.portrait=p;preview();}});
+$('testAnother').onclick=()=>{missingAsset='';previewDraft.portrait=choosePortrait(previewDraft,previewDraft.portrait);preview(true);};
+$('testGallery').onclick=attachPortraitGallery($('portraitDialog'),{getDraft:()=>previewDraft,onSelect:p=>{missingAsset='';previewDraft.portrait=p;preview(true);}});
+$('testPortraitSource').onchange=e=>{
+ const mode=e.target.value,p=demoPortrait();missingAsset='';
+ if(mode==='saved')previewDraft.portrait={kind:'existing',imageId:'valid-test-portrait',catalogId:p.catalogId};
+ else if(mode==='missing')previewDraft.portrait={kind:'existing',imageId:'absent-test-portrait',catalogId:p.catalogId};
+ else if(mode==='corrupt')previewDraft.portrait={kind:'existing',imageId:'broken-test-portrait'};
+ else if(mode==='upload')previewDraft.portrait={kind:'upload',data:demoData};
+ else {previewDraft.portrait=p;if(mode==='offline')missingAsset=portraitById(p.catalogId).file;}
+ preview(true);
+};
 draw();

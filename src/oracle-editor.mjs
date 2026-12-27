@@ -1,4 +1,5 @@
-import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,makePortraitSprite,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=10b';
+import {createMediaURLCache,paintFinalPortrait,portraitRenderKey} from './oracle-portrait-render.mjs?v=11';
+import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=11';
 import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=9b';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
 import {openForjaDB,readCandidateProfile,appendGenerated,splitProfile,updateRecord,readCandidateMedia,hashBlob} from './forja-db.mjs';
@@ -11,7 +12,7 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefine
 const btn=(text,action,title)=>{const b=el('button',text);b.type='button';b.onclick=action;if(title){b.title=title;b.setAttribute('aria-label',title);}return b;};
 const addOption=(select,value,label)=>select.add(new Option(label,value));
 const clone=structuredClone;
-let notebookOpen=false;const portraitURLs=new Map();let db,campaign,snapshot,draft=emptyDraft(),base=null,view=params.get('view')==='library'?'library':'table',busy=false,activeDeck='lineage',rendered=new Set(),drafts={},fan=[],fanKey='',readingId=null;
+let notebookOpen=false;const portraitURLs=createMediaURLCache(id=>readCandidateMedia(db,id));let db,campaign,snapshot,draft=emptyDraft(),base=null,view=params.get('view')==='library'?'library':'table',busy=false,activeDeck='lineage',rendered=new Set(),drafts={},fan=[],fanKey='',readingId=null;
 const stateLabels={prepared:'Preparado',used:'Utilizado',archived:'Archivado'};
 const status=(text,error=false)=>{$('oracleStatus').textContent=text;$('oracleStatus').dataset.error=String(error);};
 const notice=text=>$('cardNotice').textContent=text||'';
@@ -233,23 +234,26 @@ function finalStatus(message='',error=false){$('finalStatus').textContent=messag
 const signed=n=>Number(n)>=0?'+'+n:String(n);
 function attachPortrait(host,id,alt){
  if(!id)return;
- let promise=portraitURLs.get(id);if(!promise){promise=readCandidateMedia(db,id).then(m=>m?.blob?URL.createObjectURL(m.blob):null).catch(()=>null);portraitURLs.set(id,promise);}
- promise.then(src=>{if(!src||!host.isConnected)return;const img=el('img');img.alt=alt||'Retrato';img.src=src;host.append(img);});
+ portraitURLs.get(id).then(src=>{
+  if(!src||!host.isConnected)return;
+  const img=el('img');img.alt=alt||'Retrato';img.onerror=()=>{img.remove();portraitURLs.forget(id);};img.src=src;host.append(img);
+ });
 }
-function randomPortraitStyle(host,index){
- const deck=index<10?'lineage':'vocation',cardId=String(index%10);styleDeck(host,deck,cardId);host.append(cardIllustration());
-}
-function previewFinal(){
- const portrait=draft.portrait,entry=portraitById(portrait?.catalogId);
- renderFinalCard($('finalPreview'),draft,{crLabel,paintArt:art=>{
-  if(portrait?.kind==='catalog'&&entry)makePortraitSprite(art,entry);
-  else if(portrait?.kind==='random')randomPortraitStyle(art,portrait.index);
-  else if(portrait?.kind==='upload'){const img=el('img');img.src=portrait.data;img.alt=draft.name||'Retrato';art.append(img);}
-  else if(portrait?.kind==='existing')attachPortrait(art,portrait.imageId,draft.name);
-  else {const source=portrait?.kind==='oracleArt'?portrait:draft.cards[0];styleDeck(art,source?.deck||'lineage',source?.cardId);art.append(cardIllustration());}
+function previewFinal(force=false){
+ const portrait=draft.portrait,entry=portraitById(portrait?.catalogId),host=$('finalPreview');
+ if(force)delete host._portraitKey;
+ renderFinalCard(host,draft,{crLabel,artKey:portraitRenderKey(draft),paintArt:art=>{
+  paintFinalPortrait(art,draft,{getMediaURL:id=>portraitURLs.get(id),forgetMedia:id=>portraitURLs.forget(id),onState:result=>{
+   $('portraitStatus').textContent=result.text;
+   $('portraitStatus').hidden=!result.text;
+   $('retryPortrait').hidden=!['fallback','unavailable'].includes(result.kind);
+   $('portraitRepair').hidden=!result.choice;
+   $('portraitRepair').onclick=result.choice?()=>{draft.portrait=result.choice;edited();previewFinal(true);}:null;
+  }});
  }});
  $('portraitTags').textContent=entry?entry.lineage+' · '+entry.vocation+(portraitMatch(entry,portraitHints(draft))==='Sin coincidencia'?'':' · '+portraitMatch(entry,portraitHints(draft))):portrait?.kind==='upload'?'Retrato propio':portrait?.kind==='oracleArt'?'Ilustración de la tirada':portrait?.kind==='existing'?'Retrato guardado':'';
 }
+$('retryPortrait').onclick=()=>previewFinal(true);
 const openPortraitGallery=attachPortraitGallery($('portraitDialog'),{getDraft:()=>draft,onSelect:p=>{draft.portrait=p;edited();previewFinal();}});
 $('browsePortraits').onclick=openPortraitGallery;
 function optionsFromForm(){
@@ -281,6 +285,7 @@ function openCharacter(){
  if(busy||!campaign)return;
  if(!draft.name.trim())draft.name=generateName(draft.style,draft.name);
  restorePortrait();if(!draft.portrait||draft.portrait.kind==='random'||draft.portrait.auto&&draft.portrait.context!==portraitContext(draft))draft.portrait=choosePortrait(draft);
+ if(['fallback','unavailable'].includes($('finalPreview').querySelector('.oracle-final-art')?.dataset.portraitState))delete $('finalPreview')._portraitKey;
  $('finalName').value=draft.name;$('finalStory').value=draft.story;
  const select=$('characterPlayer');select.replaceChildren();addOption(select,'','Jugadores activos');
  for(const p of campaign.players||[])addOption(select,p.id,(p.characterName||p.name||'Jugador')+' · nivel '+playerLevel(p));
@@ -331,7 +336,7 @@ $('includeCombat').onchange=()=>{if($('includeCombat').checked){regenerateCharac
 for(const id of ['characterDifficulty','characterPlayer','characterReference'])$(id).onchange=regenerateCharacter;
 $('generateCharacter').onclick=regenerateCharacter;
 $('saveFinalCard').onclick=async()=>{if(busy)return;$('saveFinalCard').disabled=true;const form=$('characterDialog').querySelector('.oracle-character-form');form.inert=true;try{if(await save()){$('characterDialog').close();setNotebook(false);setView('library');}}finally{form.inert=false;$('saveFinalCard').disabled=false;}};
-window.addEventListener('pagehide',()=>{for(const p of portraitURLs.values())p.then(src=>{if(src)URL.revokeObjectURL(src);});portraitURLs.clear();});
+window.addEventListener('pagehide',event=>{if(!event.persisted)portraitURLs.dispose();});
 
 for(const [k,d] of Object.entries(DECKS))addOption($('deckSelect'),k,d.icon+' '+d.label);
 for(const [k,t] of Object.entries(TYPES))addOption($('libraryFilter'),k,t.label);

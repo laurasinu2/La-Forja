@@ -59,15 +59,15 @@ export function attachPortraitGallery(dialog,{getDraft,onSelect}){
  lineage.onchange=vocation.onchange=render;$('closePortraitGallery').onclick=()=>dialog.close();
  return ()=>{lineage.value=vocation.value='';render();dialog.showModal();};
 }
-export function renderFinalCard(host,draft,{paintArt,crLabel}){
+export function renderFinalCard(host,draft,{paintArt,crLabel,artKey}){
  const node=(tag,cls,content)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(content!=null)e.textContent=content;return e;};
- const p=draft.character,inside=node('div','oracle-final-inside'),art=node('div','oracle-final-art'),copy=node('div','oracle-final-copy');
- paintArt(art);inside.append(art);copy.append(node('h3','oracle-final-name',draft.name||'Sin nombre'));
+ const p=draft.character,inside=node('div','oracle-final-inside'),retained=artKey!==undefined&&host._portraitKey===artKey&&host.querySelector('.oracle-final-art'),art=retained||node('div','oracle-final-art'),copy=node('div','oracle-final-copy');
+ inside.append(art);copy.append(node('h3','oracle-final-name',draft.name||'Sin nombre'));
  const ribbon=node('div','oracle-final-label');ribbon.append(node('span',null,TYPES[draft.type]?.label||'Encuentro'));copy.append(ribbon);
  if(p){copy.append(node('div','oracle-final-subtitle','Nivel '+p.level+' · '+p.className));const stats=node('div','oracle-final-stats');for(const [label,value] of [['PG',p.hp],['CA',p.ac],['VD',crLabel(p.cr)],['XP',p.xp]]){const cell=node('span',null,label);cell.append(node('b',null,String(value)));stats.append(cell);}copy.append(stats);}
  copy.append(node('div','oracle-final-body',draft.story||'Escribe aquí la historia del encuentro.'));
  if(p){const signed=n=>Number(n)>=0?'+'+n:String(n);const attack=node('div','oracle-final-attack');attack.append(node('b',null,p.attackName||'Ataque'),node('span',null,'Acierto '+signed(p.hitBonus)+' · Daño '+p.damageDice+' '+signed(p.damageBonus)));copy.append(attack);}
  copy.append(node('span','oracle-final-seal','✦'));inside.append(copy);
  for(const side of ['tl','tr','bl','br']){const corner=node('i','oracle-final-corner '+side);corner.setAttribute('aria-hidden','true');inside.append(corner);}
- host.replaceChildren(inside);
+ host.replaceChildren(inside);host._portraitKey=artKey;if(!retained)paintArt(art);
 }

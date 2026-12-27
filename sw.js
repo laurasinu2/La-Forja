@@ -1,6 +1,10 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-oracle-portrait-10b-23122026";
+const CACHE = "forja-narrador-candidate-oracle-portrait-11-23122026";
 const ASSETS = [
+  "./src/oracle-portrait-render.mjs?v=11",
+  "./src/oracle-portraits.mjs?v=11",
+  "./src/oracle-editor.mjs?v=portrait-11",
+  "./src/oracle.css?v=portrait-11",
   "./src/oracle-portraits.mjs?v=10b",
   "./src/oracle-model.mjs?v=portrait-10",
   "./src/oracle-editor.mjs?v=portrait-10b",
@@ -264,7 +268,12 @@ const ASSETS = [
 ];
 const STATIC = new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener("install",event=>{
- event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(p=>new Request(new URL(p,self.registration.scope),{cache:"reload"})))));
+ event.waitUntil(caches.open(CACHE).then(async cache=>{
+  await cache.addAll(ASSETS.map(p=>new Request(new URL(p,self.registration.scope),{cache:"reload"})));
+  // Optional images are cached in the background on installation; a failed
+  // image download must not prevent the entire application from being updated.
+  await Promise.allSettled(Array.from({length:9},(_,i)=>cache.add(new URL('./assets/oracle-portraits-'+String(i+1).padStart(2,'0')+'.webp',self.registration.scope))));
+ }));
 });
 self.addEventListener("activate",event=>{
  event.waitUntil(self.clients.claim());
@@ -282,13 +291,13 @@ self.addEventListener("fetch",event=>{
  if(!exact&&!compatibilityNav&&!sharedPanel&&!oracleArt)return;
  event.respondWith((async()=>{
   try{
-   if(oracleArt){const cached=await (await caches.open(CACHE)).match(event.request);if(cached)return cached;}
+   if(oracleArt){const cached=await (await caches.open(CACHE)).match(event.request);if(cached)return cached;const older=await caches.match(event.request);if(older?.ok)return older;}
    const response=await fetch(event.request,sharedPanel||compatibilityNav?{cache:'no-cache'}:undefined);
    if(response.ok&&(exact||sharedPanel||oracleArt)){const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}
    return response;
   }catch(error){
    const cache=await caches.open(CACHE),saved=await cache.match(exact||sharedPanel||oracleArt?event.request:clean.href);
-   if(saved)return saved;throw error;
+   if(saved)return saved;if(oracleArt){const older=await caches.match(event.request);if(older?.ok)return older;}throw error;
   }
  })());
 });
