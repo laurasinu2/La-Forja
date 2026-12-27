@@ -608,3 +608,7 @@
  .oracle-table .oracle-slot .oracle-card{transform:rotate(calc(var(--lay) * .5))}
 }
 .oracle-table .oracle-card-face>*{flex-shrink:0}.oracle-table .oracle-slot .oracle-card-face{min-height:min-content!important;width:100%;box-sizing:border-box}
+/* Reserve an illustrated centre and allow long readings to extend the face. */
+.oracle-table .oracle-slot .oracle-card{display:block}
+.oracle-table .oracle-slot .oracle-card-face{aspect-ratio:auto;min-height:0!important;height:auto!important}
+.oracle-table .oracle-slot .oracle-card-face .oracle-card-meaning{margin-top:69%;flex-shrink:0}
