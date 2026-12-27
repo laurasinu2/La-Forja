@@ -40,7 +40,9 @@ function selectType(type){
  if(!TYPES[type]||type===draft.type||busy)return;persist();({draft,base}=stored(type));restorePortrait();activeDeck=TYPES[type].slots[0]||Object.keys(DECKS)[0];rendered=new Set(draft.cards.map(c=>c.id));fanKey='';readingId=null;notice('');render();status('Borrador de '+TYPES[type].label.toLowerCase());
 }
 function renderTabs(){
- $('createTabs').replaceChildren();for(const [id,t] of Object.entries(TYPES)){const b=btn(t.icon+' '+t.label,()=>selectType(id));b.setAttribute('aria-pressed',String(id===draft.type));$('createTabs').append(b);}
+ const host=$('createTabs');
+ if(!host.children.length)for(const [id,t] of Object.entries(TYPES)){const b=btn(t.icon+' '+t.label,()=>selectType(id));b.dataset.type=id;host.append(b);}
+ for(const b of host.children)b.setAttribute('aria-pressed',String(b.dataset.type===draft.type));
 }
 function currentDeck(){return draft.type==='free'?activeDeck:nextGuidedDeck(draft);}
 function styleDeck(node,deck,cardId){

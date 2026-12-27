@@ -998,9 +998,9 @@ body[data-page="oracle"]>.f-shell{position:relative;flex:0 0 auto;min-height:0}
  #oracleMain .oracle-views button,#oracleMain #createTabs button{min-height:28px;padding:4px 7px}
  #oracleWorkspace .oracle-table{padding-inline:5px}
  #oracleWorkspace .oracle-table .oracle-table-head{margin-inline:2%}
- #oracleWorkspace .oracle-table .oracle-cards .oracle-slot:has(.oracle-card){width:min(19cqw,34cqh,104px)}
- #oracleWorkspace .oracle-table .oracle-cards[data-dense=true] .oracle-slot:has(.oracle-card){width:min(15cqw,29cqh,85px)}
- #oracleWorkspace #oracleFan:not([data-complete=true]){width:100%;height:clamp(56px,27cqh,155px);padding-inline:2%;--fan-card-width:min(17cqw,49cqh,86px)}
+ #oracleWorkspace .oracle-table .oracle-cards .oracle-slot:has(.oracle-card){width:min(17cqw,34cqh,104px)}
+ #oracleWorkspace .oracle-table .oracle-cards[data-dense=true] .oracle-slot:has(.oracle-card){width:min(13.5cqw,29cqh,85px)}
+ #oracleWorkspace #oracleFan:not([data-complete=true]){width:90%;height:clamp(56px,27cqh,155px);padding-inline:2%;--fan-card-width:min(16cqw,49cqh,86px)}
  #oracleWorkspace #oracleFan[data-complete=true]+.spent-deck{width:min(17cqw,14cqh,94px)}
  #oracleWorkspace .oracle-table .oracle-actions button{min-height:28px;padding:5px 8px}
  #oracleWorkspace .oracle-table .oracle-actions .oracle-primary{padding:5px 9px}
