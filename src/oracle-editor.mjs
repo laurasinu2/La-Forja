@@ -55,31 +55,44 @@ function cardBack(){
 function chooseFromFan(cardId,source){
  const deck=currentDeck();if(!deck||busy)return;
  const rect=source?.getBoundingClientRect(),back=source?.cloneNode(true),previous=readingId;
+ const from=rect?{x:rect.left+rect.width/2,y:rect.top+rect.height/2,w:source.offsetWidth,h:source.offsetHeight}:null;
  saveAction(()=>{const next=pickFanCard(draft,deck,cardId);readingId=next.cards.at(-1).id;fanKey='';return next;});
- if(rect&&back&&readingId&&readingId!==previous)flyCard(rect,back,readingId);
+ if(from&&back&&readingId&&readingId!==previous)flyCard(from,back,readingId);
 }
 function flyCard(from,back,id){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate)return;
  const target=[...$('oracleCards').querySelectorAll('[data-card-id]')].find(e=>e.dataset.cardId===id);if(!target)return;
- const face=target.querySelector('.oracle-card-face');target.classList.remove('new-card');
- const to=face.getBoundingClientRect();if(!to.width||!from.width)return;
- target.style.visibility='hidden';
- const flight=el('div',undefined,'oracle-flight');styleDeck(flight,target.closest('.oracle-slot').dataset.deck);flight.append(back.firstElementChild);
- Object.assign(flight.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px'});document.body.append(flight);
- const dx=to.left+to.width/2-from.left-from.width/2,dy=to.top+to.height/2-from.top-from.height/2;
- const curve=Math.min(100,Math.max(32,Math.abs(dx)*.16+35)),dir=dx<0?-1:1;
- const point=t=>({x:dx*t+Math.sin(Math.PI*t)*curve*dir,y:dy*t-Math.sin(Math.PI*t)*65});
+ const face=target.querySelector('.oracle-card-face');
+ target.classList.remove('new-card');
+ const to=face.getBoundingClientRect();
+ if(!to.width||!from.w||!from.h||to.bottom<0||to.top>innerHeight){target.classList.add('new-card');return;}
+ const card=draft.cards.find(c=>c.id===id);if(!card)return;
+ // The object has two independent faces and four thickness panels. It flips
+ // as a solid instead of stretching a flat back into a differently shaped card.
+ const flight=el('div',undefined,'oracle-flight');flight.setAttribute('aria-hidden','true');styleDeck(flight,card.deck,card.cardId);
+ const solid=el('div',undefined,'oracle-flight-solid'),rear=el('div',undefined,'oracle-flight-back'),front=el('div',undefined,'oracle-flight-front');
+ rear.append(back.firstElementChild);
+ front.append(cardIllustration(),el('strong',card.title,'oracle-flight-title'));
+ solid.append(rear,front);
+ for(const side of ['left','right','top','bottom'])solid.append(el('span',undefined,'oracle-flight-edge oracle-flight-edge-'+side));
+ flight.append(solid);
+ Object.assign(flight.style,{left:from.x-from.w/2+'px',top:from.y-from.h/2+'px',width:from.w+'px',height:from.h+'px'});
+ const landingScale=Math.min(to.width/from.w,to.height/from.h,1.18),landX=to.left+to.width/2,landY=to.top+Math.min(to.height,from.h*landingScale)/2;
+ const dx=landX-from.x,dy=landY-from.y,dir=dx<0?-1:1,curve=Math.min(32,Math.abs(dx)*.08),lift=Math.min(27,from.h*.15),duration=600;
+ const point=t=>({x:dx*t+Math.sin(Math.PI*t)*curve*dir,y:dy*t-Math.sin(Math.PI*t)*lift});
+ const shadow=el('div',undefined,'oracle-flight-shadow');shadow.setAttribute('aria-hidden','true');
+ Object.assign(shadow.style,{left:from.x-from.w*.45+'px',top:from.y-from.h*.30+'px',width:from.w*.90+'px',height:from.h*.60+'px'});
+ document.body.append(shadow,flight);target.style.visibility='hidden';
+ const times=[0,.18,.38,.58,.78,1];
+ const motion=times.map(t=>{const p=point(t);return {offset:t,transform:'translate('+p.x+'px,'+p.y+'px)'};});
+ const spin=times.map(t=>{const s=1+(landingScale-1)*t+Math.sin(Math.PI*t)*.045;return {offset:t,transform:'rotateZ('+(-9*(1-t)+Math.sin(Math.PI*t)*12*dir)+'deg) rotateX('+(22*(1-t)+Math.sin(Math.PI*t)*29)+'deg) rotateY('+(180*(t*t*(3-2*t)))+'deg) scale('+s+')'};});
+ const shadows=times.map(t=>{const p=point(t),height=Math.sin(Math.PI*t);return {offset:t,transform:'translate('+p.x+'px,'+(p.y+height*22+5)+'px) scale('+(1-height*.20)+')',opacity:.36-height*.19};});
  const particles=[];
- for(let i=1;i<=12;i++){
-  const t=i/13,p=point(t),star=el('i',undefined,'oracle-flight-spark');
-  Object.assign(star.style,{left:from.left+from.width/2+p.x+'px',top:from.top+from.height/2+p.y+'px',width:(i%3===0?4:2)+'px',height:(i%3===0?4:2)+'px'});
-  document.body.append(star);particles.push(star);
-  const a=star.animate([{opacity:0,transform:'scale(.4)'},{opacity:.9,transform:'scale(1.5)',offset:.18},{opacity:0,transform:'translateY(12px) scale(.3)'}],{duration:420,delay:t*490,fill:'both'});a.finished.then(()=>star.remove(),()=>star.remove());
- }
- const frames=[0,.18,.38,.58,.78,1].map(t=>{const p=point(t),s=1+Math.sin(Math.PI*t)*.28;return {offset:t,transform:'translate('+p.x+'px,'+p.y+'px) rotateZ('+(-13+Math.sin(Math.PI*t)*25+13*t)+'deg) rotateX('+(22*Math.sin(Math.PI*t))+'deg) rotateY('+(t*t*t*88)+'deg) scale('+(s+(to.width/from.width-1)*t)+','+(s+(to.height/from.height-1)*t)+')'};});
- const a=flight.animate(frames,{duration:580,easing:'cubic-bezier(.22,.6,.32,1)',fill:'forwards'});
- const reveal=()=>{flight.remove();particles.forEach(x=>x.remove());target.style.visibility='';if(target.isConnected)face.animate([{transform:'perspective(900px) rotateY(-88deg)',opacity:.65},{transform:'perspective(900px) rotateY(0)',opacity:1}],{duration:260,easing:'ease-out'});};
- a.finished.then(reveal,reveal);
+ for(let i=1;i<=7;i++){const t=i/8,p=point(t),star=el('i',undefined,'oracle-flight-spark');star.setAttribute('aria-hidden','true');Object.assign(star.style,{left:from.x+p.x+'px',top:from.y+p.y+'px',width:'2px',height:'2px'});document.body.append(star);particles.push(star);const a=star.animate([{opacity:0},{opacity:.72,offset:.24},{opacity:0,transform:'translateY(7px)'}],{duration:260,delay:t*duration,fill:'both'});a.finished.then(()=>star.remove(),()=>star.remove());}
+ const timing={duration,easing:'cubic-bezier(.25,.55,.35,1)',fill:'forwards'};
+ shadow.animate(shadows,timing);solid.animate(spin,timing);const animation=flight.animate(motion,timing);
+ const reveal=()=>{flight.remove();shadow.remove();particles.forEach(x=>x.remove());target.style.visibility='';if(target.isConnected)face.animate([{transform:'translateY(-3px) rotateX(7deg)',opacity:.80},{transform:'translateY(1px) rotateX(0)',opacity:1,offset:.65},{transform:'none',opacity:1}],{duration:175,easing:'ease-out'});};
+ animation.finished.then(reveal,reveal);
 }
 function renderDeck(){
  const deck=currentDeck(),guided=draft.type!=='free',slots=TYPES[draft.type].slots,done=slots.filter(d=>draft.cards.some(c=>c.deck===d)).length;
@@ -98,7 +111,7 @@ function renderDeck(){
  else for(const [i,id] of fan.entries()){
   const b=btn('',()=>chooseFromFan(id,b),'Elegir carta '+(i+1)+' de '+DECKS[deck].label);
   b.className='oracle-fan-card';styleDeck(b,deck);b.style.setProperty('--x',fan.length===1?'50%':(9+82*i/(fan.length-1))+'%');
-  const offset=fan.length===1?0:(i-(fan.length-1)/2)/((fan.length-1)/2);b.style.setProperty('--turn',(offset*23)+'deg');b.style.setProperty('--arc',(Math.abs(offset)**1.9*42)+'px');b.style.setProperty('--i',String(i));b.append(cardBack());b.disabled=busy||draft.cards.length>=60;host.append(b);
+  const offset=fan.length===1?0:(i-(fan.length-1)/2)/((fan.length-1)/2);b.style.setProperty('--turn',(offset*18)+'deg');b.style.setProperty('--arc',(Math.abs(offset)**1.9*26)+'px');b.style.setProperty('--i',String(i));b.append(cardBack());b.disabled=busy||draft.cards.length>=60;host.append(b);
  }
  $('drawCard').disabled=busy||!fan.length||draft.cards.length>=60;$('shuffleDeck').disabled=busy||fan.length<2;
  $('dealSpread').hidden=!guided;$('dealSpread').disabled=busy||!deck;
@@ -260,6 +273,21 @@ function drawCharacterFields(){
 function regenerateCharacter(){
  const o=optionsFromForm();draft.character=createOracleCharacter(campaign,draft.cards,{...o,className:draft.character?.className,attackName:draft.character?.attackName});$('includeCombat').checked=true;$('characterCombat').hidden=false;drawCharacterFields();budgetLabel();edited();previewFinal();
 }
+function renderFinalSpread(){
+ const host=$('finalSpreadCards');host.replaceChildren();
+ const slots=TYPES[draft.type]?.slots||[];
+ const ordered=slots.length?[...slots.flatMap(deck=>draft.cards.filter(c=>c.deck===deck)),...draft.cards.filter(c=>!slots.includes(c.deck))]:draft.cards;
+ $('finalSpreadCount').textContent=ordered.length+' '+(ordered.length===1?'carta':'cartas');
+ if(!ordered.length){host.append(el('p','Todavía no has robado cartas.','oracle-reference-empty'));return;}
+ for(const c of ordered){
+  const item=el('article',undefined,'oracle-reference-card');styleDeck(item,c.deck,c.cardId);
+  const picture=el('div',undefined,'oracle-reference-art');picture.append(cardIllustration());
+  const copy=el('div',undefined,'oracle-reference-copy');
+  copy.append(el('small',c.context||DECKS[c.deck].label),el('strong',c.title),el('p',c.meaning||''));
+  if(typeof c.interpretation==='string'&&c.interpretation.trim()){const note=el('p',c.interpretation,'oracle-reference-interpretation');copy.append(note);}
+  item.append(picture,copy);host.append(item);
+ }
+}
 function openCharacter(){
  if(busy||!campaign)return;
  if(!draft.name.trim())draft.name=generateName(draft.style,draft.name);
@@ -270,7 +298,7 @@ function openCharacter(){
  const character=draft.character;$('characterDifficulty').value=character?.difficulty||'moderate';select.value=character?.playerId||'';$('characterReference').value=character?.levelOverride??'';
  $('includeCombat').checked=!!character||['npc','encounter'].includes(draft.type);$('characterCombat').hidden=!$('includeCombat').checked;
  if($('includeCombat').checked&&!character)regenerateCharacter();else {drawCharacterFields();budgetLabel();previewFinal();}
- $('portraitUpload').value='';finalStatus();edited();$('encounterName').value=draft.name;$('characterDialog').showModal();
+ $('portraitUpload').value='';finalStatus();renderFinalSpread();edited();$('encounterName').value=draft.name;$('characterDialog').showModal();
 }
 async function loadImage(src){const img=new Image();img.src=src;await img.decode();return img;}
 async function canvasBlob(canvas,type='image/webp',quality=.84){const blob=await new Promise(resolve=>canvas.toBlob(resolve,type,quality));if(!blob)throw Error('No se pudo preparar el retrato');return blob;}
