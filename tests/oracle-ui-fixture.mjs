@@ -24,7 +24,7 @@ function draw(){
 $('fillTest').onclick=()=>{draft=fillSpread(draft);draw()};
 $('resetTest').onclick=()=>{draft=emptyDraft('encounter');draw()};
 let previewDraft,missingAsset='';
-const testDB=await openForjaDB('forja-oracle-portrait-fixture-only-v1');
+const testDB=await openForjaDB('forja-db-candidate-oracle-portrait-fixture-only-v1');
 const cache=createMediaURLCache(id=>readCandidateMedia(testDB,id));
 const demoPortrait=()=>choosePortrait({type:'npc',cards:[{deck:'lineage',cardId:'1'},{deck:'vocation',cardId:'2'}]});
 let demoData;
