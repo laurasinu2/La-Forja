@@ -7,7 +7,6 @@ dialog.cf{width:min(95vw,540px);max-width:100vw;max-height:100dvh;background:#10
 .cf button:hover:enabled,.cf button:focus-visible{border-color:#ffe0a2;filter:brightness(1.25)}
 .cf .cforange{background:linear-gradient(#f7da99,#c99250);color:#25190e;font-weight:700}
 .cfchoices,.cfsetup{display:grid;gap:14px;padding-top:18px}
-.cfchoices{grid-template-columns:1fr 1fr}.cfchoices button{min-height:94px;font:600 17px Georgia}
 .cfsetup label{margin:0;color:#d4c5ab}.cfsetup select{display:block;width:100%;margin-top:5px}
 .cf[data-mode=table],.cf[data-mode=review],.cf[data-mode=editor]{width:100vw;height:100dvh;max-height:100dvh;max-width:100vw;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:clamp(7px,1vw,16px);border:0;border-radius:0;background:#080e0e;overflow:hidden}
 .cf[data-mode=table]:not([open]),.cf:not([open]){display:none!important}
@@ -27,10 +26,35 @@ dialog.cf{background:radial-gradient(ellipse at top,#193429,#0b1312 76%);border:
 .cf button:not(.cfface,.cfback){font:600 14px Georgia;border-radius:7px;box-shadow:inset 0 0 0 2px #101e1999,0 3px 6px #0006;transition:filter .16s}
 .cf button.cforange{background:linear-gradient(#ffebbc,#e8ba74 48%,#be8745);border:1px solid #f9d99b;box-shadow:inset 0 0 0 2px #966638,0 3px #553518,0 6px 12px #0006}
 .cf button:disabled:not(.cfface){opacity:.46;cursor:default}
-.cfchoices button{padding:0 6px 18px;overflow:hidden;background:#142522}
-.cfchoices button:before{content:'';display:block;margin:0 -6px 15px;height:135px;background:linear-gradient(transparent 46%,#142522),url('../assets/creature-beasts.webp') 0 100%/400% auto}
-.cfchoices button.cforange:before{background:linear-gradient(transparent 58%,#dbae6d),url('../assets/creature-beasts.webp') 66.667% 100%/400% auto}
-.cfchoices small{display:block;font:normal 13px/1.35 system-ui;margin-top:8px;opacity:.8}
+/* Each illustration is a square on the last row of the creature portrait sheet. */
+dialog.cf[data-mode=choice]{box-sizing:border-box;width:min(560px,95vw);padding:clamp(15px,3vw,24px)}
+.cfchoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cf .cfchoices button{
+ --portrait-x:0%;--panel:#10231f;
+ display:flex;flex-direction:column;align-items:center;min-width:0;padding:0 0 17px;overflow:hidden;
+ background:var(--panel);color:#ffe7b6;border:1px solid #987849;border-radius:10px;
+ font:600 17px/1.3 Georgia,serif;text-align:center;box-shadow:0 4px 12px #0006;
+ transition:border-color .16s,box-shadow .16s;
+}
+.cf .cfchoices button.cforange{--portrait-x:66.6667%;border-color:#d6ad66}
+.cf .cfchoices button::before{
+ content:'';display:block;flex:none;width:100%;aspect-ratio:1;margin-bottom:8px;
+ background:linear-gradient(transparent 68%,var(--panel) 100%),
+ url('../assets/creature-beasts.webp') var(--portrait-x) 100%/400% 400% no-repeat;
+}
+.cf .cfchoices small{display:block;color:#d4dfd9;opacity:1;font:400 13px/1.4 system-ui;margin:5px 8px 0;text-wrap:balance}
+.cf .cfchoices button:is(:hover:enabled,:focus-visible){filter:none;border-color:#ffe0a2;box-shadow:0 0 0 1px #eac17b,0 5px 18px #0008}
+@media(max-width:520px),(max-height:450px){
+ .cf[data-mode=choice] .cfchoices{grid-template-columns:1fr;gap:10px;padding-top:12px}
+ .cf .cfchoices button{
+  display:grid;grid-template-columns:clamp(68px,min(24vw,25dvh),115px) minmax(0,1fr);
+  grid-template-rows:1fr 1fr;column-gap:12px;align-items:end;text-align:left;
+  padding:0 8px 0 0;font-size:clamp(14px,3.8vw,17px);
+ }
+ .cf .cfchoices button::before{grid-row:1/3;align-self:center;margin:0;background-image:linear-gradient(90deg,transparent 82%,var(--panel)),url('../assets/creature-beasts.webp')}
+ .cf .cfchoices small{align-self:start;margin:3px 0 0;font-size:12px}
+ .cf[data-mode=choice]>header button{white-space:nowrap}
+}
 .cfsetup{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .cfsetup label:first-child,.cfsetup label:nth-child(2),.cfsetup label:nth-child(5),.cfsetup small,.cfsetup button{grid-column:1/-1}
 .cfsetup small{text-align:center;color:#bcaf92}

@@ -1,12 +1,12 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-creature-forge-7-23122026";
+const CACHE = "forja-narrador-candidate-creature-forge-8-23122026";
 const ASSETS = [
   "./src/creature-variety.mjs?v=2",
   "./src/creature-art.mjs?v=1",
   "./assets/creature-nature.webp",
   "./assets/creature-mood.webp",
   "./assets/creature-attack.webp",
-  "./src/creature.css?v=3",
+  "./src/creature.css?v=4",
   "./src/creature-forge.mjs?v=7",
   "./src/creature-save.mjs",
   "./src/creature-model.mjs?v=6",
