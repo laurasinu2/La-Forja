@@ -89,21 +89,38 @@ function expand(draw){
  if(draw.length)full[0]=family(species.indexOf(draw[0]));
  return full;
 }
-export function finish(config,draw){
+export function finish(config,draw,memory){
  const full=expand(draw);
- return complete(config,full,new Set([0,...spread.slice(0,draw.length)]));
+ if(!memory||draw.length!==spread.length)return complete(config,full,new Set([0,...spread.slice(0,draw.length)]));
+ const result=[];
+ for(let i=0;i<decks.length;i++){
+  result.push(full[i]??memory.auto(i,candidates(config,result)));
+ }
+ memory.save();
+ return result;
 }
-export function redraw(config,draw,locks,target=-1){
- const fixed=new Set([...locks].map(j=>spread[j]));
- if(target>0)for(let i=0;i<target;i++)fixed.add(spread[i]);
- const full=expand(draw);
- const options=shuffled(choices(config,[])).filter(x=>fixed.has(1)?x===draw[0]:target!==0||x!==draw[0]);
+export function redraw(config,draw,locks,target=-1,memory){
+ const fixed=j=>locks.has(j)||(target>=0&&j<target);
+ // Check the locked nature/attack before preferring unseen lineages.
+ const all=choices(config,[]);
+ const compatible=all.filter(name=>draw.every((value,j)=>
+  j===0||!fixed(j)||choices(config,[name,...draw.slice(1,j)]).includes(value)));
+ const prefer=(j,pool)=>{
+  const candidates=pool.filter(x=>x!==draw[j]);
+  if(!candidates.length)return target===j?[]:pool;
+  if(!memory)return shuffled(candidates);
+  const preferred=memory.order(spread[j],pool,draw[j]);
+  return preferred.filter(x=>x!==draw[j]);
+ };
+ const options=fixed(0)?[draw[0]]:prefer(0,compatible);
  for(const name of options){
   const next=[name];
   for(let j=1;j<draw.length;j++){
-   const pool=choices(config,next).filter(x=>fixed.has(spread[j])?x===draw[j]:j!==target||x!==full[spread[j]]);
-   if(!pool.length)break;
-   next.push(target>=0&&pool.includes(draw[j])?draw[j]:shuffled(pool)[0]);
+   const pool=choices(config,next);
+   const keep=fixed(j)||(target>=0&&j!==target&&pool.includes(draw[j]));
+   const value=keep?draw[j]:prefer(j,pool)[0];
+   if(!pool.includes(value))break;
+   next.push(value);
   }
   if(next.length===draw.length)return next;
  }

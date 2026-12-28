@@ -1,4 +1,6 @@
-import {habitats,species,decks as allDecks,choices,shuffled,redraw,finish,spread,creature} from './creature-model.mjs?v=4';
+import {memory} from './creature-variety.mjs?v=1';
+import {cardArt} from './creature-art.mjs?v=1';
+import {habitats,species,decks as allDecks,redraw,finish,spread,creature} from './creature-model.mjs?v=5';
 import {DIFFICULTIES,oracleReference} from './oracle-character.mjs';
 import {patchFicha} from './ficha-model.mjs';
 const decks=spread.map(i=>allDecks[i]);
@@ -49,8 +51,11 @@ export function forge(campaign,category,manual,renderExpanded,save){
  function face(j,full=false){
   const i=full?j:spread[j],values=full?result:a;
   const b=button('',()=>review(j),'cfface'),pic=node('span','','cfpic'),k=i===1?species.indexOf(a[0]):i;
-  if(i===1)pic.style.backgroundImage='url("'+art(k)+'")';
-  pic.style.backgroundPosition=(k%4*100/3)+'% '+(Math.floor((k%16)/4)*100/3)+'%';
+  const tile=i===1?{url:art(k),size:4,index:k%16}:cardArt(values[j]);
+  const {size,index}=tile??{size:4,index:i};
+  if(tile)pic.style.backgroundImage='url("'+tile.url+'")';
+  pic.style.backgroundSize=(size*100)+'% '+(size*100)+'%';
+  pic.style.backgroundPosition=(index%size*100/(size-1))+'% '+(Math.floor(index/size)*100/(size-1))+'%';
   b.style.setProperty('--tone',['#e8bb77','#a6dbc0','#df98a3','#96b6dc','#c6a2df'][i%5]);
   b.append(pic,node('strong',values[j]));b.title=allDecks[i]+' · '+values[j];return b;
  }
@@ -61,7 +66,7 @@ export function forge(campaign,category,manual,renderExpanded,save){
 
  d.addEventListener('close',()=>observer?.disconnect());
  function table(from,first=a.length){
-  const pool=shuffled(choices(config,a)).slice(0,9);
+  const pool=memory.offer(config,a).slice(0,9);
   page('Forja de criaturas','table');d.querySelector('header h2').append(node('small',catName+' · '+config.style+' · '+DIFFICULTIES[config.difficulty]));
   const board=node('section','','cfboard'),strip=node('div','','cfstrip'),field=node('div','','cffield'),fan=node('div','','cffan'),foot=node('footer');
   const done=a.length===decks.length;
@@ -82,11 +87,11 @@ export function forge(campaign,category,manual,renderExpanded,save){
    });
   }
   a.forEach((v,i)=>field.append(face(i)));
-  function pick(v,b){const r=b.getBoundingClientRect();result=patch=null;a.push(v);table({x:r.x+r.width/2,y:r.y+r.height/2},a.length-1)}
+  function pick(v,b){const r=b.getBoundingClientRect();result=patch=null;a.push(v);memory.record(config,a,a.length-1);table({x:r.x+r.width/2,y:r.y+r.height/2},a.length-1)}
   pool.forEach((v,i)=>{const b=button('',()=>pick(v,b),'cfback');b.append(back());b.setAttribute('aria-label','Elegir carta '+(i+1)+' de '+decks[a.length]);const t=pool.length===1?0:2*i/(pool.length-1)-1;b.style.setProperty('--tilt',t*17+'deg');b.style.setProperty('--arc',t*t*16+'%');fan.append(b)});
   if(done){fan.classList.add('spent');fan.append(back())}
   if(a.length)foot.append(button('Ver cartas',()=>review(0)));
-  if(!done)foot.append(button('Robar carta',()=>fan.firstChild.click(),'cforange'),button('Completar tirada',()=>{result=patch=null;const n=a.length;while(a.length<decks.length)a.push(shuffled(choices(config,a))[0]);table(null,n)}));
+  if(!done)foot.append(button('Robar carta',()=>fan.firstChild.click(),'cforange'),button('Completar tirada',()=>{result=patch=null;const n=a.length;while(a.length<decks.length)a.push(memory.offer(config,a)[0]);memory.record(config,a,n);table(null,n)}));
   else foot.append(button('Repetir libres',()=>replace(-1)),button('Crear ficha',editor,'cforange'));
   layout();observer=new ResizeObserver(layout);observer.observe(field);
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -101,9 +106,9 @@ export function forge(campaign,category,manual,renderExpanded,save){
   }
  }
  function replace(i){
-  const next=redraw(config,a,locks,i);
+  const next=redraw(config,a,locks,i,memory);
   if(!next){alert('No hay otra combinación compatible. Puedes desbloquear cartas o cambiar el tipo.');return}
-  result=patch=null;a=next.slice(0,a.length);table();
+  memory.record(config,next,0,a);result=patch=null;a=next;table();
  }
  function list(parent){
   const grid=node('div','','cfgrid');parent.append(grid);
@@ -145,7 +150,7 @@ export function forge(campaign,category,manual,renderExpanded,save){
   show(index);overlay.showModal();
  }
  function editor(){
-  page('Ficha de criatura','editor');result??=finish(config,a);patch??=creature(campaign,config,result);
+  page('Ficha de criatura','editor');result??=finish(config,a,memory);patch??=creature(campaign,config,result);
   const initial=patchFicha('creatures',{stats:{},loot:[],personality:{traits:[],fullEnabled:false}},patch,'now');
   const split=node('div','','cfsplit'),form=node('form'),host=node('div'),status=node('p'),image=node('img'),upload=node('input');
   list(split);split.append(form);d.append(split);
