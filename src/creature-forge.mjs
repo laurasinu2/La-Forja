@@ -32,8 +32,8 @@ export function forge(campaign,category,manual,renderExpanded,save){
   d.dataset.mode=mode;const head=node('header');head.append(node('h2',title),button('Cerrar ×',quit));d.replaceChildren(head);
  }
  page('Nueva criatura','choice');
- const choices=node('div','','cfchoices');
- choices.append(button('✎  Crear manualmente',()=>{d.close();manual()}),button('✦  Forja de criaturas',setup,'cforange'));choices.firstChild.append(node('small','Escribe la ficha desde cero'));choices.lastChild.append(node('small','Revela las cartas del bestiario'));d.append(choices);d.showModal();
+ const creationChoices=node('div','','cfchoices');
+ creationChoices.append(button('✎  Crear manualmente',()=>{d.close();manual()}),button('✦  Forja de criaturas',setup,'cforange'));creationChoices.firstChild.append(node('small','Escribe la ficha desde cero'));creationChoices.lastChild.append(node('small','Revela las cartas del bestiario'));d.append(creationChoices);d.showModal();
  function setup(){
   page('Forja de criaturas','setup');const panel=node('section','','cfsetup');d.append(panel);
   const names=[...new Set([...cats.map(c=>c.name),...habitats])];
@@ -61,12 +61,12 @@ export function forge(campaign,category,manual,renderExpanded,save){
 
  d.addEventListener('close',()=>observer?.disconnect());
  function table(from,first=a.length){
+  const pool=shuffled(choices(config,a)).slice(0,9);
   page('Forja de criaturas','table');d.querySelector('header h2').append(node('small',catName+' · '+config.style+' · '+DIFFICULTIES[config.difficulty]));
   const board=node('section','','cfboard'),strip=node('div','','cfstrip'),field=node('div','','cffield'),fan=node('div','','cffan'),foot=node('footer');
   const done=a.length===decks.length;
   const progress=node('progress');progress.max=decks.length;progress.value=a.length;
   progress.setAttribute('aria-label','Progreso de la tirada');
-  const pool=shuffled(choices(config,a)).slice(0,9);
   const shuffle=button('⤨ Barajar',()=>table());shuffle.disabled=pool.length<2;
   const reset=button('⟳ Reiniciar',()=>{if(!a.length||confirm('¿Reiniciar la tirada?')){a=[];result=patch=null;locks.clear();poses=[];setup()}});
   strip.append(node('span',a.length+' de '+decks.length+' cartas'),progress,shuffle,reset);
