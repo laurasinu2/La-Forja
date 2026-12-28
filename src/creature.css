@@ -103,3 +103,10 @@ dialog.cfhand[open]{inset:0;width:100vw;max-width:none;height:100dvh;max-height:
 }
 @media(max-height:500px){.cf header{padding:0}.cfboard{padding-block:0 5px}.cf button{padding:3px 7px;min-height:24px}.cffan{height:21cqh}.cf .cfback{flex-basis:min(10%,10cqh)}.cfhand .cfrow{margin:3vh 0 4vh}.cfhand .cfdetail{padding:3px}.cfhand .cfdetail h3{font-size:16px}.cfhand[open]{gap:6px}}
 @media(prefers-reduced-motion:reduce){.cf *{transition:none!important}}
+.cfgrid h3{grid-column:1/-1;text-align:left;font-size:17px;border-bottom:1px solid #b7975a55;padding:6px 0}
+.cfgrid article>strong{display:block;color:#f4ecd8;line-height:1.35;margin-top:6px;font-size:14px}
+.cfgrid article:has(>strong){background:#14231f;border:1px solid #ad8b543d;padding:12px 6px;border-radius:8px}
+.cffield .cfface{width:min(19cqw,50cqh,195px)}
+@media(max-width:700px){.cfsplit .cfgrid h3{display:none}.cfsplit .cfgrid article:has(>strong){min-width:145px}}
+@container (width < 620px){.cffield .cfface{width:min(34cqw,25cqh)}}
+.cfsplit footer{flex-wrap:wrap}.cfgrid article>strong{overflow-wrap:anywhere}.cfboard>h3{text-align:center}

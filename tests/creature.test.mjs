@@ -45,9 +45,54 @@ test('Cada linaje nuevo respeta hábitat, estilo, ataques, habilidades, reacció
    const old=[];old[1]=name;old[8]=sense;old[10]=moves[0];old[11]=response;old[14]=gift;
    const a=complete(cfg,old,locked);
    assert.ok(a,name);for(const j of locked)assert.equal(a[j],old[j]);
-   assert.deepEqual(candidates(cfg,a.slice(0,10)),moves);
+   assert.deepEqual(candidates(cfg,a.slice(0,10)),[...moves,signatures[name][0]]);
    const patch=creature({},cfg,a);assert.ok(patch.abilities.includes(sense));assert.equal(patch.loot[0].patch.name,gift);
-   locked.delete(10);assert.equal(complete(cfg,a,locked,10)[10],moves[1]);
+   locked.delete(10);assert.ok([moves[1],signatures[name][0]].includes(complete(cfg,a,locked,10)[10]));
   }
+ }
+});
+import {signatures,fieldcraft,natures,attitudes,tactics} from '../src/creature-cards.mjs';
+import {spread,choices,finish,redraw} from '../src/creature-model.mjs';
+test('200 cartas distintas y accesibles',()=>{
+ assert.deepEqual(Object.keys(signatures),species);
+ const cards=new Set([...Object.values(signatures).flatMap(([attack,,...rest])=>[attack,...rest]),...fieldcraft,...natures.flat(),...attitudes,...tactics]);
+ assert.equal(cards.size,200);
+ for(const habitat of habitats)for(const style of ['Natural','Fantástico','Quimérico'])for(const difficulty of ['moderate','challenge']){
+  const config={habitat,style,difficulty};
+  for(const name of choices(config,[])){
+   const a=complete(config,[null,name],new Set([1]));
+   a.forEach((v,j)=>candidates(config,a.slice(0,j)).forEach(x=>cards.delete(x)));
+  }
+ }
+ assert.deepEqual([...cards],[]);
+});
+test('4 cartas visibles, 11 automáticas, respeta bloqueos y ataques por linaje',()=>{
+ for(const habitat of habitats)for(const style of ['Natural','Fantástico','Quimérico'])for(const difficulty of ['low','moderate','high','challenge']){
+  const config={habitat,style,difficulty};
+  const draw=[];
+  while(draw.length<4)draw.push(choices(config,draw).at(-1));
+  assert.equal(choices(config,draw).length,0);
+  const a=finish(config,draw);
+  assert.equal(a.length,15);
+  assert.deepEqual(spread.map(j=>a[j]),draw);
+  const reroll=redraw(config,draw,new Set([3]));
+  assert.equal(draw[0],reroll[0]);assert.equal(draw[3],reroll[3]);
+  assert.ok(finish(config,reroll));
+  assert.notEqual(redraw(config,draw,new Set(),3)[3],draw[3]);
+ }
+});
+test('Desafío supera incluso los máximos defensivos de Alto para niveles 1 a 20',()=>{
+ for(let level=1;level<=20;level++)for(const size of [1,4,8]){
+  const campaign={players:Array.from({length:size},(_,j)=>({id:String(j),level}))};
+  const config={habitat:'Cualquier entorno',style:'Fantástico',difficulty:'challenge'};
+  const a=complete(config),p=creature(campaign,config,a);
+  const high=creature(campaign,{...config,difficulty:'high'},a);
+  const cr=Number(high['stats.cr']),base=cr<1?22:35+(cr-1)*19;
+  assert.equal(p.disposition,'enemy');
+  assert.ok(p['stats.hp']>Math.round(Math.ceil(base*1.25)*1.18*1.08));
+  assert.ok(p['stats.ac']>14+Math.floor(cr/3));
+  assert.ok(p['stats.con']>=17);
+  assert.ok(Number(p.actions.match(/\+(\d+) al ataque/)[1])>4+Math.floor(cr/2));
+  assert.ok(p.loot.length);
  }
 });
