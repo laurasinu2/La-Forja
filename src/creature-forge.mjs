@@ -1,6 +1,6 @@
-import {memory} from './creature-variety.mjs?v=1';
+import {memory} from './creature-variety.mjs?v=2';
 import {cardArt} from './creature-art.mjs?v=1';
-import {habitats,species,decks as allDecks,redraw,finish,spread,creature} from './creature-model.mjs?v=5';
+import {habitats,species,decks as allDecks,redraw,finish,spread,creature} from './creature-model.mjs?v=6';
 import {DIFFICULTIES,oracleReference} from './oracle-character.mjs';
 import {patchFicha} from './ficha-model.mjs';
 const decks=spread.map(i=>allDecks[i]);

@@ -1,4 +1,4 @@
-import {choices,spread,shuffled} from './creature-model.mjs?v=5';
+import {choices,spread,shuffled} from './creature-model.mjs?v=6';
 
 import {cardArt} from './creature-art.mjs?v=1';
 

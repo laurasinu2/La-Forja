@@ -71,7 +71,7 @@ function standard({habitat,style},a){
  case 11:return [...(extra?[extra[6]]:[]),'Se aparta al recibir daño','Retrocede al fallar el rival',...(a[7]==='Escudo'?['Interpone el escudo']:[]),...(a[5]==='Patrulla en grupo'?['Alerta al grupo']:[])];
  case 12:return [social?'Acepta compañía tranquila':'Respeta una retirada lenta','Dejar libre su paso','Evitar el contacto visual',...(hands?['Negociar una tregua']:beast?['Ofrecer alimento','Alejarse de sus crías']:['Mostrar el sello de su guardián'])];
  case 13:return ['Se distrae con destellos','Confunde ecos con amenazas','Se obsesiona con la primera amenaza','Pierde interés si no hay movimiento',...(magic?['Pierde el rastro ante símbolos sagrados']:[])];
- case 14:return hands?['Bolsa de monedas','Mapa de rutas','Insignia del clan','Llave de bronce','Diario de viaje']:['Rastro hacia un escondite',extra?.[4]??parts[i],...(magic?['Esencia de '+a[3].toLowerCase()]:[]),'Sin botín'];
+ case 14:return hands?['Bolsa de monedas','Mapa de rutas','Insignia del clan','Llave de bronce','Diario de viaje']:['Rastro hacia un escondite',extra?.[4]??parts[i],...(magic?['Esencia '+(/^del? /i.test(a[3])?'':'de ')+a[3].toLowerCase()]:[]),'Sin botín'];
  default:return [];
  }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {habitats,choices,candidates,finish,redraw,spread} from '../src/creature-model.mjs?v=5';
-import {drawMemory} from '../src/creature-variety.mjs?v=1';
+import {habitats,choices,candidates,finish,redraw,spread} from '../src/creature-model.mjs?v=6';
+import {drawMemory} from '../src/creature-variety.mjs?v=2';
 import {cardArt} from '../src/creature-art.mjs?v=1';
 
 const cfg={habitat:'Bosque sombrío',style:'Fantástico',difficulty:'moderate'};
@@ -85,4 +85,10 @@ test('illustrations follow the actual nature, attitude and attack',()=>{
   }
  }
  assert.equal(titles.size,129);assert.equal(tiles.size,86);
+});
+test('the essence of a creature keeps a single preposition',()=>{
+ for(const [nature,expected] of [['De las runas','Esencia de las runas'],['Del eclipse','Esencia del eclipse'],['Ojos de ópalo','Esencia de ojos de ópalo']]){
+  const prior=['No muerto','Banshee','Grande',nature];prior.length=14;
+  assert.ok(candidates(cfg,prior).includes(expected));
+ }
 });
