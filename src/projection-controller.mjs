@@ -1,23 +1,29 @@
 import {AUTO_PLAYER,linkedPiece} from './player-movement.mjs';
-import {startPin} from './wifi-pair.mjs?v=pin-lan-2';
+import {startPin,newInvitation} from './wifi-pair.mjs?v=drag-resume-1';
 import {trackActivity} from './projection-activity.mjs';
 import {partyChannel} from './party-channel.mjs';
-import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=move-player-1';
+import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light-visibility-1';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=move-player-1';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=drag-resume-1';
 import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=live-drag-1';
 import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
-export function createProjection({getState,move,showTool,getTool,loadPortrait}){
- let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,merchantKey=null,previewGeneration=0,previewURL=null;
+export function createProjection({getState,move,showTool,getTool,loadPortrait,paintPlayerDrag=()=>{}}){
+ let wakeChannel=null,popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,merchantKey=null,previewGeneration=0,previewURL=null;
  let wifiSession=null,wifiOpening=false,wifiAttempt=0;
  let tokenPreview=null,dragDirty=false,dragTimer=0,dragEpoch=0,lastDragFrame=-Infinity;
  let selectedPlayer='',playerCampaign='',canTravel=null;
  let interacted=true;
  trackActivity(window,()=>{interacted=true});
  const key=s=>JSON.stringify([s.campaign?.id,s.scene?.id]);
+ let remoteTimer=null;
+ function clearRemote(){
+  if(remoteTimer===null)return;
+  clearTimeout(remoteTimer);remoteTimer=null;paintPlayerDrag(null);
+ }
  function resetTokenPreview(){
+  clearRemote();
   tokenPreview=null;dragDirty=false;dragEpoch++;
   if(dragTimer){clearTimeout(dragTimer);dragTimer=0;}
  }
@@ -32,6 +38,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   },Math.max(0,90-(performance.now()-lastDragFrame)));
  }
  function previewToken(draft){
+  if(draft)clearRemote();
   const s=getState();
   if(draft&&published==='map'&&port&&!s.busy&&scope===key(s)&&validPosition(draft.position)){
    const t=(s.campaign?.forjaAtlas?.tokens||[]).find(t=>t.id===draft.id&&t.sceneId===s.scene?.id);
@@ -82,13 +89,13 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   if(data.type==='party'&&!data.error)setPlayer(data.player?.id||'');
  });
  function stop(){
-  party.reset();selectedPlayer=playerCampaign='';canTravel=null;
+  wakeChannel?.close();wakeChannel=null;party.reset();selectedPlayer=playerCampaign='';canTravel=null;
   wifiAttempt++;const session=wifiSession;wifiSession=null;wifiOpening=false;
   hide();if(port){port.close();port=null;}session?.close();if(popup&&!popup.closed)popup.close();popup=null;nonce='';
   $('projectWifiPair').hidden=true;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiStatus').textContent='Sin conexión Wi-Fi';buttons();
  }
  function buttons(){
-  $('hideProjectionDirect').disabled=!port;for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectPicturePublish').disabled=!port||!previewURL;
+  $('hideProjectionDirect').disabled=!port&&!published;for(const id of ['projectPublish','projectHide'])$(id).disabled=!port&&!(id==='projectHide'&&published);$('projectPicturePublish').disabled=!port||!previewURL;
   const local=!!popup&&!popup.closed,wifi=wifiOpening||!!wifiSession,active=local||wifi||!!port;
   $('projectStop').disabled=!active;$('projectStart').disabled=active;$('screenPin').disabled=active;$('projectWifiStart').disabled=active||$('screenPin').value.length!==6;$('projectConnectionOptions').hidden=active;$('wifiMethods').hidden=active;
   $('projectPanel').dataset.connection=port?'connected':active?'pending':'idle';
@@ -147,12 +154,16 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  }
  function incoming(data){
   if(data?.type==='party-action'&&port){
-   if(data.action==='pick'&&$('projectControl').value===AUTO_PLAYER){selectedPlayer='';playerCampaign='';controlId=null;generation++;clearRequest();}
+   if(data.action==='pick'&&$('projectControl').value===AUTO_PLAYER){clearRemote();selectedPlayer='';playerCampaign='';controlId=null;generation++;clearRequest();}
    party.exchange(data);return;
   }
-  if(data?.type!=='move')return;
+  const preview=data?.type==='move-preview';
+  if(!preview&&data?.type!=='move')return;
+  if(data.id!==frameId&&preview)return;
+  if(preview&&data.point===null){clearRemote();return}
   const s=getState(),direct=$('projectControl').value===AUTO_PLAYER;
-  const rejectMove=message=>send({type:'move-error',id:data.id,message});
+  if(preview&&!direct)return;
+  const rejectMove=message=>{clearRemote();if(!preview)send({type:'move-error',id:data.id,message})};
   if(published!=='map'||s.busy||tokenPreview||dragDirty||!controlId||!frameId||request||data.id!==frameId||revision!==s.snapshot?.revision||scope!==key(s)){
    rejectMove('El mapa ha cambiado. Vuelve a intentarlo.');return;
   }
@@ -162,27 +173,44 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
     const piece=linkedPiece(s.campaign,s.scene,selectedPlayer);
     if(playerCampaign!==s.campaign.id||piece?.id!==controlId||data.playerId!==selectedPlayer||!$('projectMarkers').checked){rejectMove('Vuelve a elegir tu personaje.');return}
     if(!canTravel?.(piece,data.point)){rejectMove('El trayecto está bloqueado. Elige otro destino.');return}
+    if(preview){
+     clearTimeout(remoteTimer);remoteTimer=setTimeout(clearRemote,5500);
+     paintPlayerDrag({id:controlId,position:{x:op.token.x,y:op.token.y}});return;
+    }
+    clearRemote();
     void Promise.resolve(move(op)).then(ok=>{if(ok===false)rejectMove('No se pudo mover la ficha. Vuelve a intentarlo.')}).catch(()=>rejectMove('No se pudo guardar el movimiento.'));
     return;
    }
    request={op,frameId,revision};const row=$('projectRequests');row.replaceChildren();
    const msg=document.createElement('p');msg.textContent='Solicitud de movimiento: '+op.token.name+' → '+Math.round(op.token.x*100)+'%, '+Math.round(op.token.y*100)+'%';row.append(msg);
    for(const accept of [true,false]){const b=document.createElement('button');b.type='button';b.textContent=accept?'Autorizar movimiento':'Rechazar';b.onclick=async()=>{const r=request;clearRequest();if(!accept||!r){if(r)rejectMove('El DM ha rechazado el movimiento.');return}const now=getState();if(r.frameId!==frameId||r.revision!==now.snapshot?.revision||scope!==key(now)||now.busy){status('Solicitud caducada.');return;}await move(r.op);};row.append(b);}
-  }catch(e){status(e.message);}
+  }catch(e){rejectMove('Destino no válido.')}
  }
  window.addEventListener('message',e=>{
-  if(e.origin!==location.origin||e.source!==popup||e.data?.type!=='forja-player-ready'||e.data.nonce!==nonce||port)return;
-  const channel=new MessageChannel();port=channel.port1;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange();}
-  popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published)publish();
+  if(e.origin!==location.origin||e.source!==popup||e.data?.type!=='forja-player-ready'||e.data.nonce!==nonce||!popup)return;
+  connectPopup();
  });
- function openScreen(){if(port||wifiSession||wifiOpening||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=wifi-1#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
+ function connectPopup(){
+  if(!popup||popup.closed)return;
+  if(port){port.close();port=null;invalidate()}
+  const pick=playerCampaign===getState().campaign?.id?selectedPlayer:'';
+  selectedPlayer=playerCampaign="";
+  const channel=new MessageChannel();port=channel.port1;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange(pick?{action:'pick',id:pick}:undefined);}
+  popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published&&(!pick||published!=='map'||$('projectControl').value!==AUTO_PLAYER))publish();
+ }
+ function openScreen(){if(port||wifiSession||wifiOpening||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=wifi-1#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}if(window.BroadcastChannel){
+   wakeChannel=new BroadcastChannel('forja-popup-'+nonce);
+   wakeChannel.onmessage=e=>{if(e.data==='ready')connectPopup()};
+  }
+  status('Conectando…');buttons();return true;}
  function showScene(){const s=getState();if(s.busy||!s.scene||!s.snapshot)return false;if(!openScreen())return false;if(published==='map'&&scope===key(s))refreshMap();else hide();published='map';scope=key(s);publish();return true;}
  function showImage(presentationKey){const s=getState(),choice=choices(s).find(x=>x.key===presentationKey);if(s.busy||!choice){status('Esta ficha no tiene una imagen autorizable.');return false;}if(!openScreen())return false;hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();return true;}
  function showMerchant(presentationKey){const s=getState();if(s.busy||!merchantPresentation(s.campaign,presentationKey))return false;if(!openScreen())return false;hide();merchantKey=presentationKey;published='merchant';scope=key(s);publish();return true;}
- async function openWifi(assisted=true){
+ async function openWifi(assisted=true,resume=null){
   if(port||popup&&!popup.closed||wifiSession||wifiOpening)return;
-  const pin=$('screenPin').value;
-  if(assisted&&!/^[0-9]{6}$/.test(pin))return;
+  let nextKey='';
+  const pin=resume?.key||$('screenPin').value;
+  if(assisted&&!resume&&!/^[0-9]{6}$/.test(pin))return;
   const field=$('projectWifiAnswer');
   field.inputMode=assisted?'numeric':'text';field.maxLength=assisted?6:100000;
   field.placeholder=assisted?'000000':'Pega la respuesta larga';
@@ -190,14 +218,22 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   const attempt=++wifiAttempt;wifiOpening=true;$('projectWifiPair').hidden=assisted;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiConnect').disabled=true;$('projectWifiCopy').disabled=true;$('projectWifiStatus').textContent=assisted?'Conectando al servicio de emparejamiento…':'Preparando invitación Wi-Fi…';status('Preparando conexión remota…');buttons();
   try{
    const callbacks={assisted,
-    onStatus(message){if(attempt===wifiAttempt){$('projectWifiStatus').textContent=message;syncWifiStatus()}}, 
+    onStatus(message){if(resume)message='Recuperando la pantalla del jugador…';if(attempt===wifiAttempt){$('projectWifiStatus').textContent=message;syncWifiStatus()}}, 
     onOpen(remote){
      if(attempt!==wifiAttempt){remote.close();return;}
-     $('screenPin').value='';port=remote;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange();}wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published)void publish();
+     const pick=resume?.campaign===getState().campaign?.id?resume?.player:'';
+     if(assisted){nextKey=newInvitation();remote.postMessage({type:'resume-key',key:nextKey})}
+     $('screenPin').value='';port=remote;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange(pick?{action:"pick",id:pick}:undefined);}wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published&&(!pick||published!=='map'||$('projectControl').value!==AUTO_PLAYER))void publish();
     },
     onClose(reason){
      if(attempt!==wifiAttempt)return;
-     selectedPlayer=playerCampaign='';party.reset();wifiSession?.cancelPair?.();wifiOpening=false;wifiSession=null;port=null;hide();$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=reason||'Conexión Wi-Fi cerrada';buttons();
+     const retry=nextKey&&port?{key:nextKey,player:selectedPlayer,campaign:playerCampaign}:null;
+     nextKey='';
+     selectedPlayer=playerCampaign='';party.reset();wifiSession?.cancelPair?.();wifiOpening=false;wifiSession=null;port=null;
+     if(retry){
+      invalidate();void openWifi(true,retry);return;
+     }
+     hide();$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=reason||'Conexión Wi-Fi cerrada';buttons();
     }
    };
    const session=assisted?await startPin(pin,createWifiOffer,callbacks):await createWifiOffer(callbacks);
@@ -212,7 +248,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
    }
    if(attempt!==wifiAttempt){session.close();return}
    wifiSession=session;wifiOpening=false;status(assisted?'Conectando con el jugador…':'Esperando confirmación del jugador');buttons();
-  }catch(e){if(attempt!==wifiAttempt)return;wifiOpening=false;wifiSession=null;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=e.message;status('No se pudo preparar la conexión Wi-Fi.');buttons();}
+  }catch(e){if(attempt!==wifiAttempt)return;wifiOpening=false;wifiSession=null;if(resume)hide();$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=e.message;status('No se pudo preparar la conexión Wi-Fi.');buttons();}
  }
  $('screenPin').oninput=e=>{
   const field=e.target;

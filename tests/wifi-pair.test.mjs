@@ -92,6 +92,17 @@ test('Solo se conecta la pantalla cuyo PIN introduce el DM, sin intercambiar enl
  assert.deepEqual(accepted,[['001245','test-offer']]);
  for(const bytes of sent)for(const text of ['001245','999888','test-offer','test-answer'])assert.ok(!bytes.includes(text));
  assert.equal(channels.size,1);
+ const secret=newInvitation();
+ let resume;
+ const resumed=new Promise(r=>resume=r);
+ const screen=await listenPin(secret,async code=>{
+  assert.equal(code,'resume-offer');return {code:'resume-answer',close(){}};
+ },{ready(){},connecting(){},onClose:assert.fail});
+ t.after(()=>screen.close());
+ const host=await connectPin(secret,{code:'resume-offer',answer:resume,close(){}},()=>{});
+ t.after(()=>host.close());
+ assert.equal(await resumed,'resume-answer');
+ for(const bytes of sent)for(const text of [secret,'resume-offer','resume-answer'])assert.ok(!bytes.includes(text));
 });
 
 import {waitIce} from '../src/projection-wifi.mjs';

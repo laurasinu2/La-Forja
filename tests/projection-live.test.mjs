@@ -21,15 +21,15 @@ test('El Atlas actualiza sin borrar el mapa y solo dibuja retratos públicos',as
  const elements={},listeners={},sent=[],loaded=[],popup={postMessage(){}};
  const ctx=new Proxy({getImageData(){return {data:new Uint8ClampedArray(16*16*4)}}},{get:(o,k)=>o[k]??(()=>{})});
  const node=()=>({dataset:{},lastChild:{},value:'',removeAttribute(){},replaceChildren(){},getContext:()=>ctx,toBlob:f=>f(new Blob(['ok'],{type:'image/png'}))});
- let nonce,channel;const moves=[];
+ let nonce,channel;const moves=[],drafts=[];
  const mocks={window:{addEventListener(k,f){listeners[k]=f},open(url){nonce=url.split('#')[1];return popup}},
   location:{origin:'https://example.org'},document:{querySelectorAll:()=>[],getElementById:id=>elements[id]??=node(),createElement:node},
-  MessageChannel:class{constructor(){channel=this.port1}port1={postMessage:data=>sent.push(data)};port2={}},setInterval:()=>0};
+  MessageChannel:class{constructor(){channel=this.port1}port1={close(){},postMessage:data=>sent.push(data)};port2={}},setInterval:()=>0};
  for(const [k,v] of Object.entries(mocks)){const old=globalThis[k];globalThis[k]=v;t.after(()=>{globalThis[k]=old})}
  const scene={id:'s',imageId:'map',markers:[{id:'m',x:.1,y:.3,visibility:'visible',imageId:'portrait'},{id:'n',x:.4,y:.3,visibility:'dm',imageId:'secret'}]};
  const campaign={id:'c',atlas:{scenes:[scene]},players:[{id:'p',imageId:'player'}],forjaAtlas:{tokens:[{id:'token',sceneId:'s',visibility:'visible',playerId:'p',x:.5,y:.5}]}};
  const state={campaign,scene,imageId:'map',image:{complete:true,naturalWidth:16,naturalHeight:16},snapshot:{revision:1,profile:{campaigns:[campaign]}}};
- const controller=createProjection({getState:()=>state,move:op=>moves.push(op),loadPortrait:id=>{loaded.push(id);return {canvas:{}}}});
+ const controller=createProjection({paintPlayerDrag:d=>drafts.push(d),getState:()=>state,move:op=>moves.push(op),loadPortrait:id=>{loaded.push(id);return {canvas:{}}}});
  for(const id of ['projectMarkers','projectPortraits'])document.getElementById(id).checked=true;
  controller.showScene();
  listeners.message({origin:location.origin,source:popup,data:{type:'forja-player-ready',nonce}});
@@ -55,8 +55,19 @@ test('El Atlas actualiza sin borrar el mapa y solo dibuja retratos públicos',as
  const action={type:'move',id:frame.id,playerId:'p',point:{x:.8,y:.7}};
  incoming({...action,playerId:'other'});incoming({...action,id:'stale'});
  assert.equal(moves.length,0);
- incoming(action);
+ const preview={...action,type:'move-preview'};
+ incoming({...preview,playerId:'other'});incoming({...preview,id:'stale'});
+ assert.equal(drafts.length,0);
+ incoming(preview);
+ assert.deepEqual(drafts.at(-1),{id:'token',position:action.point});
+ incoming({...preview,point:null});assert.equal(drafts.at(-1),null);
+ assert.equal(moves.length,0);
+ incoming(preview);incoming(action);assert.equal(drafts.at(-1),null);
  assert.equal(moves.length,1);assert.equal(moves[0].token.x,.8);assert.equal(moves[0].token.id,'token');
+ listeners.message({origin:location.origin,source:popup,data:{type:'forja-player-ready',nonce}});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(sent.at(-1).piece?.playerId,'p');
+ assert.notEqual(sent.at(-1).id,frame.id);
  incoming({type:'party-action',action:'pick',id:'other'});incoming(action);
  await new Promise(r=>setImmediate(r));
  assert.equal(moves.length,1);assert.equal(sent.at(-1).canMove,false);
@@ -104,7 +115,11 @@ test('Arrastrar y pulsar destino usan la ficha y las coordenadas del mapa',t=>{
  controller.update(frame);assert.equal(ring.hidden,false);
  ring.onpointerdown({button:0,pointerId:1,clientX:200,clientY:200,preventDefault(){}});
  const e={pointerId:1,clientX:300,clientY:100};
- ring.onpointermove(e);ring.onpointerup(e);
+ ring.onpointermove(e);
+ assert.deepEqual(sent.shift(),{type:'move-preview',playerId:'p',id:'first',point:{x:.75,y:.25}});
+ ring.onpointercancel();assert.equal(sent.shift().point,null);
+ ring.onpointerdown({button:0,pointerId:1,clientX:200,clientY:200,preventDefault(){}});
+ ring.onpointermove(e);assert.equal(sent.shift().type,'move-preview');ring.onpointerup(e);
  assert.deepEqual(sent[0],{type:'move',playerId:'p',id:'first',point:{x:.75,y:.25}});
  controller.update({...frame,id:'second'});button.click();image.onclick({clientX:120,clientY:160});
  assert.deepEqual(sent[1].point,{x:.3,y:.4});

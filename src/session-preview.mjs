@@ -22,7 +22,7 @@ import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
 import {createBattleDesk} from './session-battle.mjs?v=dnd-xp-1';
 import {createPlayDesk} from './play-desk.mjs?v=world-clock-1';
-import {createProjection} from './projection-controller.mjs?v=move-player-1';
+import {createProjection} from './projection-controller.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null;
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
@@ -119,7 +119,7 @@ $('pointsToggle').onclick=()=>toggleTool('mapLists');$('animationToggle').onclic
 $('ambientToggle').onclick=()=>toggleTool('lightingPanel','ambient');
 for(const b of document.querySelectorAll('[data-light-tab]'))b.onclick=()=>switchLightTab(b.dataset.lightTab);
 for(const b of document.querySelectorAll('[data-author-tab]'))b.onclick=()=>switchAuthorTab(b.dataset.authorTab);
-let projection,playDesk,loadedImageId=null,fogGesture=null,fogFrame=0,lightDraft=null,dragLight=null,dragToken=null,draggingMapPoint=false,lightPlacementPreview=null,lightGesture=null,lightAnimation=0,lightFrame=0;
+let projection,playDesk,loadedImageId=null,fogGesture=null,fogFrame=0,lightDraft=null,dragLight=null,dragToken=null,remoteDrag=null,draggingMapPoint=false,lightPlacementPreview=null,lightGesture=null,lightAnimation=0,lightFrame=0;
 const views=new Map(),viewKey=()=>JSON.stringify([campaign?.id,scene?.id]);
 function button(host,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{if(!busy)fn();};host.append(b);return b;}
 function text(host,value){const p=document.createElement('p');p.textContent=value;host.append(p);}
@@ -314,7 +314,8 @@ function markerButton(m,positioned){
 function paintLight(){
  if(!scene||!lighting||stage.hidden)return;
  const preview=$('visionPreview').checked,doc=lightDraft||lighting,world=developerAtlas?{campaign,scene}:animationWorld(campaign,scene,currentAnimationTime(),currentAnimationPositions());
- const renderCampaign=dragToken?{...world.campaign,forjaAtlas:{...world.campaign.forjaAtlas,tokens:(world.campaign.forjaAtlas?.tokens||[]).map(t=>t.id===dragToken.id?{...t,...dragToken.position}:t)}}:world.campaign;
+ const lightToken=dragToken||remoteDrag;
+ const renderCampaign=lightToken?{...world.campaign,forjaAtlas:{...world.campaign.forjaAtlas,tokens:(world.campaign.forjaAtlas?.tokens||[]).map(t=>t.id===lightToken.id?{...t,...lightToken.position}:t)}}:world.campaign;
  const sourceLights=lightPlacementPreview?[...doc.lights.filter(l=>l.id!==lightPlacementPreview.id),lightPlacementPreview]:doc.lights;
  const renderDoc={...doc,enabled:doc.enabled||!!lightPlacementPreview,lights:sourceLights.map(l=>({...l,...(!developerAtlas?world.positions?.get(animationKey({kind:'light',id:l.id})):null),...(dragLight?.id===l.id?dragLight.position:null)}))};
  renderLighting($('lightingCanvas'),renderCampaign,scene,{...renderDoc,applyFog:false},preview,performance.now(),$('observer').value||null,null,activeTool==='lightingPanel'&&lightTab==='walls');
@@ -405,6 +406,15 @@ viewport.addEventListener('scroll',queueLocator,{passive:true});
 locator.onclick=()=>{
  if(!busy&&!stage.hidden)resizeMap(false,null,partyPoints());
 };
+function paintPlayerDrag(draft){
+ const id=draft?.id??remoteDrag?.id;
+ remoteDrag=draft;
+ if(!id||dragToken?.id===id)return;
+ const pos=draft?.position||tokens.find(m=>m.token.id===id);
+ const el=Array.from($('markers').querySelectorAll('[data-player-token="true"]')).find(b=>b.dataset.markerId==='token:'+id);
+ if(el&&pos){el.style.left=pos.x*100+'%';el.style.top=pos.y*100+'%'}
+ queueFogPaint();queueLocator();
+}
 function drawMarkers(){
  queueLocator();
  const host=$('markers');host.replaceChildren();$('lightingHandles').replaceChildren();if(stage.hidden)return;
@@ -415,7 +425,7 @@ function drawMarkers(){
   const b=document.createElement('button');b.type='button';b.className='f-marker a-cluster';b.style.left=g.x*100+'%';b.style.top=g.y*100+'%';b.textContent=String(g.items.length);b.dataset.projectionVisible=g.items.every(markerCanProject)?'true':g.items.some(markerCanProject)?'mixed':'false';b.title=g.items.length+' marcadores cercanos · '+g.items.filter(markerCanProject).length+' visibles';b.setAttribute('aria-label',b.title);
   b.onclick=()=>{if(busy||placing)return;setTool('mapLists');const list=$('cluster-list');list.replaceChildren();text(list,'Marcadores agrupados:');for(const m of g.items)list.append(markerButton(m,false));button(list,'Cerrar grupo',()=>list.replaceChildren());list.scrollIntoView({block:'nearest'});};b.oncontextmenu=e=>{e.preventDefault();b.click();};host.append(b);
  }
- for(const m of tokens)host.append(markerButton({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));applyMarkerMovePreview();drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
+ for(const m of tokens)host.append(markerButton({...m,...(remoteDrag?.id===m.token.id?remoteDrag.position:!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));applyMarkerMovePreview();drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
 }
 function centerRatio(){return {x:stage.offsetWidth<=viewport.clientWidth ? .5 :Math.min(1,Math.max(0,(viewport.scrollLeft+viewport.clientWidth/2)/stage.offsetWidth)),y:stage.offsetHeight<=viewport.clientHeight ? .5 :Math.min(1,Math.max(0,(viewport.scrollTop+viewport.clientHeight/2)/stage.offsetHeight))};}
 function resizeMap(preserve=false,center=null,party=[]){
@@ -1168,7 +1178,15 @@ if(!developerAtlas){
  }
  window.addEventListener('forja-player-xp-changed',async e=>{if(e.detail.campaignId!==campaign?.id||!db)return;try{const next=await readCandidateProfile(db);if(next.revision>=snapshot.revision){snapshot=next;campaign=next.profile.campaigns.find(c=>c.id===campaign.id)||campaign;scene=chooseScene(campaign,scene?.id);playDesk.render();battleDesk.render();}}catch(e){status('Recarga el Atlas: '+e.message);}});
 }
-projection=createProjection({showTool:setTool,getTool:()=>activeTool,loadPortrait:id=>portraitCache.get(id),getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});
+async function applyProjectedMove(op){
+ if(op.type!=='token')return operate(op);
+ // Keep the drop visible until the committed token replaces the preview.
+ const draft={id:op.token.id,position:{x:op.token.x,y:op.token.y}};
+ paintPlayerDrag(draft);
+ try{return await operate(op,{tokenDrop:true})}
+ finally{if(remoteDrag===draft)paintPlayerDrag(null)}
+}
+projection=createProjection({paintPlayerDrag,showTool:setTool,getTool:()=>activeTool,loadPortrait:id=>portraitCache.get(id),getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:applyProjectedMove});
 const initialParams=new URLSearchParams(location.search);
 const restoringScene=performance.getEntriesByType('navigation')[0]?.type==='reload';
 setTool('');await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene'),null,restoringScene));

@@ -31,7 +31,21 @@ export function mountPiece(image,button,send){
   armed=value;image.dataset.move=String(value);ring.dataset.active=String(value);
   button.textContent=armed?'Cancelar movimiento':piece?'Mover ficha':'Solicitar movimiento';
  }
+ let pending=0,last=-Infinity;
+ function preview(point){send({type:'move-preview',id:frame,playerId:piece?.playerId,point})}
+ function flush(){
+  clearTimeout(pending);pending=0;
+  if(!drag?.moved)return;
+  last=performance.now();preview(drag.point);
+  pending=setTimeout(flush,2000);
+ }
+ function endDrag(abort){
+  clearTimeout(pending);pending=0;last=-Infinity;
+  if(abort&&drag?.moved)preview(null);
+  drag=null;
+ }
  function reset(){
+  endDrag(true);
   drag=null;piece=null;waiting=false;frame='';ring.hidden=true;notice.hidden=true;
   button.hidden=true;button.disabled=false;arm(false);
  }
@@ -46,7 +60,7 @@ export function mountPiece(image,button,send){
   if(!frame||waiting)return;
   const point=mapPoint(imageBounds(image),x,y);
   arm(false);place();
-  if(!point){message('Elige un punto dentro del mapa.');return}
+  if(!point){if(piece)preview(null);message('Elige un punto dentro del mapa.');return}
   waiting=true;button.disabled=true;button.textContent=piece?'Moviendo…':'Solicitud enviada';
   send({type:'move',id:frame,playerId:piece?.playerId,point});
  }
@@ -60,16 +74,21 @@ export function mountPiece(image,button,send){
  ring.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId)return;
   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
-  drag.moved=true;ring.dataset.active='true';
+  drag.moved=true;
+  drag.point=mapPoint(imageBounds(image),e.clientX,e.clientY);
+  clearTimeout(pending);
+  const wait=40-(performance.now()-last);
+  if(wait<=0)flush();else pending=setTimeout(flush,wait);
+  ring.dataset.active='true';
   ring.style.left=e.clientX+'px';ring.style.top=e.clientY+'px';
  };
  ring.onpointerup=e=>{
   if(!drag||drag.id!==e.pointerId)return;
-  const moved=drag.moved;drag=null;
+  const moved=drag.moved;endDrag(false);
   if(moved)submit(e.clientX,e.clientY);else button.click();
  };
  ring.onclick=e=>{if(e.detail===0)button.click()};
- function cancel(){drag=null;arm(false);notice.hidden=true;place()}
+ function cancel(){endDrag(true);arm(false);notice.hidden=true;place()}
  ring.onlostpointercapture=ring.onpointercancel=()=>{if(drag)cancel()};
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&(armed||drag))cancel()});
  image.addEventListener('load',place);

@@ -1,8 +1,8 @@
-import {mountPiece} from './player-piece.mjs';
-import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=pin-lan-2';
+import {mountPiece} from './player-piece.mjs?v=drag-resume-1';
+import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=drag-resume-1';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs';
-import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=move-player-1';
+import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
 let port=null,url=null,frameId='',pendingURL=null,decodeGeneration=0;
 const nonce=location.hash.slice(1),pairKey=nonce.startsWith('pair=')?nonce.slice(5):'',wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
@@ -47,36 +47,61 @@ function receive(data){
  clear();frameId=data.id;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';piece.update(data);
 }
 window.addEventListener('message',e=>{
- if(pairKey||wifiCode||port||e.origin!==location.origin||e.source!==window.opener||e.data?.type!=='forja-player-connect'||e.data.nonce!==nonce||!e.ports[0])return;
+ if(!nonce||pairKey||wifiCode||port||e.origin!==location.origin||(window.opener&&e.source!==window.opener)||e.data?.type!=='forja-player-connect'||e.data.nonce!==nonce||!e.ports[0])return;
  port=e.ports[0];port.onmessage=e=>receive(e.data);idle.wake();window.opener=null;clear('Conectado. Esperando mapa autorizado.');
 });
+if(nonce&&!pairKey&&!wifiCode&&!window.opener&&window.BroadcastChannel){
+ const wake=new BroadcastChannel('forja-popup-'+nonce);wake.postMessage('ready');wake.close();
+}
 if(!nonce){
  const panel=$('pinPanel'),number=$('pinNumber'),message=$('pinMessage'),renew=$('renewPin');
- let generation=0,refresh;
- async function start(){
+ const storage='forja.projection.v1';
+ let generation=0,refresh,active;
+ function remember(){
+  try{sessionStorage.setItem(storage,JSON.stringify(active))}catch{}
+ }
+ function recover(){
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(storage));
+   if(saved?.expires>Date.now()&&/^\d{6}$/.test(saved.pin))return saved;
+  }catch{}
+ }
+ async function start(saved){
+  const key=/^[a-f0-9]{32}$/.test(saved?.key)?saved.key:'';
   const current=++generation;
   clearTimeout(refresh);wifiSession?.close();wifiSession=null;
-  const pin=newPin();
+  active=saved||{pin:newPin(),expires:Date.now()+295000};
+  const {pin}=active;remember();
+  const fallback=()=>{if(current===generation)void start({pin,expires:Date.now()+295000})};
   panel.hidden=false;$('playerStatus').hidden=true;number.textContent="······";
   renew.disabled=false;message.textContent='Conectando al servicio de emparejamiento…';
   function failed(reason){
    if(current!==generation)return;
+   if(key&&!port){fallback();return}
    generation++;clearTimeout(refresh);port=null;hud.reset();local?.reset();idle.wake();
    clear();$('playerStatus').hidden=true;panel.hidden=false;renew.disabled=false;
+   if(active.key){active.expires=Date.now()+295000;void start(active);return}
    number.textContent='······';message.textContent=reason||'La conexión se ha cerrado. Genera otro código.';
   }
   try{
-   const next=await listenPin(pin,acceptWifiOffer,{
+   const next=await listenPin(key||pin,acceptWifiOffer,{
     ready(){if(current!==generation)return;
-     number.textContent=pin;message.textContent='Dile estas seis cifras al DM. Se renovarán en 5 minutos.';
-     refresh=setTimeout(start,295000);
+     if(key){message.textContent='Recuperando la proyección…';refresh=setTimeout(fallback,24000);return}
+     number.textContent=pin;message.textContent='Dile estas seis cifras al DM.';
+     refresh=setTimeout(start,Math.max(0,active.expires-Date.now()));
     },
     unavailable(){if(current===generation)message.textContent='Código confirmado. El equipo del DM no ha podido iniciar WebRTC. Puedes volver a usar estas cifras mientras sigan visibles.'},
     connecting(){if(current!==generation)return;clearTimeout(refresh);renew.disabled=true;message.textContent='DM encontrado. Conectando…'},
     onOpen(remote){
      if(current!==generation){remote.close();return}
      clearTimeout(refresh);idle.wake();hud.reset();port=remote;
-     remote.onmessage=e=>{if(port===remote)receive(e.data)};
+     remote.onmessage=e=>{
+      if(port!==remote)return;
+      if(e.data?.type==='resume-key'&&/^[a-f0-9]{32}$/.test(e.data.key)){
+       active.key=e.data.key;active.expires=Date.now()+295000;remember();return;
+      }
+      receive(e.data);
+     };
      number.textContent='';panel.hidden=true;clear('Conectado. Esperando el mapa del DM.');
     },
     onClose:failed
@@ -84,9 +109,9 @@ if(!nonce){
    if(current===generation)wifiSession=next;else next.close();
   }catch(e){failed(e.message)}
  }
- renew.onclick=start;
- window.addEventListener('pagehide',()=>{generation++;clearTimeout(refresh)});
- void start();
+ renew.onclick=()=>start();
+ window.addEventListener('pagehide',()=>{generation++;clearTimeout(refresh);if(port&&active){active.expires=Date.now()+295000;remember()}});
+ void start(recover());
 }else if(pairKey){
  const panel=$('playerWifiPair'),info=$('playerWifiStatus'),copy=$('playerWifiCopy'),answer=$('playerWifiAnswer');
  panel.hidden=false;clear('Invitación de La Forja');answer.parentElement.hidden=true;

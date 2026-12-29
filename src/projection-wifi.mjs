@@ -60,13 +60,14 @@ export function wifiPort(channel,role,onClose=()=>{}){
  function postMessage(data){
   if(closed||channel.readyState!=='open'||!data)return;
   try{
-   if(role==='player'){if(data.type==='move'||data.type==='party-action')direct(data);return;}
+   if(role==='player'){if(data.type==='move-preview'||data.type==='move'||data.type==='party-action')direct(data);return;}
    if(data.type==='party'){
     const text=JSON.stringify(data);
     for(let i=0;i<text.length;i+=1000)json({kind:'hud',start:i===0,end:i+1000>=text.length,part:text.slice(i,i+1000)});
     return;
    }
    if(data.type==='clear'){epoch++;latest=null;direct({type:'clear'});return;}
+   if(data.type==='resume-key'){direct(data);return}
    if(data.type==='move-error'){direct({type:'move-error',id:data.id,message:data.message});return}
    if(data.type==='heartbeat'){direct({type:'heartbeat',active:data.active===true});return;}
    if(data.type==='frame'&&data.image instanceof Blob&&data.image.type==='image/png'&&data.image.size<=MAX&&data.image.size>0){
@@ -108,9 +109,9 @@ export function wifiPort(channel,role,onClose=()=>{}){
      return;
     }
     if(msg.kind==='control'){
-     if(role==='dm'){if(msg.data?.type==='move'||msg.data?.type==='party-action')emit(msg.data);return;}
+     if(role==='dm'){if(msg.data?.type==='move-preview'||msg.data?.type==='move'||msg.data?.type==='party-action')emit(msg.data);return;}
      if(msg.data?.type==='clear'){receiving=null;emit({type:'clear'});}
-     else if(msg.data?.type==='move-error')emit(msg.data);
+     else if(msg.data?.type==='resume-key'||msg.data?.type==='move-error')emit(msg.data);
      else if(msg.data?.type==='heartbeat')emit({type:'heartbeat',active:msg.data.active===true});
      return;
     }

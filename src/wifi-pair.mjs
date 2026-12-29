@@ -129,13 +129,14 @@ export async function joinScreen(secret,accept,callbacks,signals=pairSignals){
 // Link-free pairing. Only temporary public keys and sealed messages go to
 // discovery topics. The PIN is never a topic, client identifier or payload.
 async function discoveryBox(pin,role){
- if(!/^\d{6}$/.test(pin))throw Error('Introduce las seis cifras del jugador.');
+ const resume=/^[a-f0-9]{32}$/.test(pin);
+ if(!resume&&!/^\d{6}$/.test(pin))throw Error('Introduce las seis cifras del jugador.');
  if(!globalThis.crypto?.subtle)throw Error('Abre La Forja mediante HTTPS para conectar las pantallas.');
  const algorithm={name:'ECDH',namedCurve:'P-256'};
  const keys=await crypto.subtle.generateKey(algorithm,false,['deriveBits']);
  const own=new Uint8Array(await crypto.subtle.exportKey('raw',keys.publicKey));
  const contexts=new Map(),other=role==='player'?'dm':'player';
- const prefix='forja/v2/discovery/';
+ const prefix=resume?'forja/v2/resume/'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(pin))))+'/':'forja/v2/discovery/';
  async function context(peer){
   const key=hex(peer);
   if(!contexts.has(key)){
