@@ -3,9 +3,9 @@ const index=rows=>new Map((rows||[]).map(x=>[x.id,x]));
 const text=(...values)=>values.filter(v=>typeof v==='string'&&v.trim()).join(' · ');
 const moods={ally:'Aliada',neutral:'Neutral',enemy:'Enemiga'};
 const landscape=[
- [/nieve|hielo|tundra|glaciar/,'snow','❄'],[/montan|sierra|cordillera/,'peak','△'],
- [/sombr|maldit|oscur/,'shade','☾'],[/bosque|selva|arbo/,'forest','♧'],
- [/desiert|arena|duna/,'sand','☼'],[/pantano|cienaga/,'marsh','≋'],
+ [/sombr|maldit|oscur/,'shade','☾'],[/nieve|hielo|tundra|glaciar/,'snow','❄'],[/montan|sierra|cordillera/,'peak','△'],
+ [/pradera|estepa|llanura|pastizal|sabana|campina/,'prairie','⚘'],[/bosque|selva|arbo/,'forest','♧'],
+ [/desiert|arena|duna/,'sand','☼'],[/pantano|cienaga|humedal|marisma/,'marsh','≋'],
  [/cueva|ruina|subterr/,'ruin','◇'],[/volcan|lava/,'ember','✧'],[/oceano|acuatic|mar|costa/,'sea','≈']
 ];
 export function habitat(name){return landscape.find(([r])=>r.test(fold(name)))?.slice(1)||['plain','✦'];}
@@ -52,7 +52,7 @@ export function volumes(c,kind,query=''){
   const name=x.name||x.title||'Sin título',[tone,sigil]=beasts?habitat(name):['chronicle','✧'];
   groups.set(x.id,{id:x.id,name,tone,sigil,entries:[]});
  }
- const loose={id:'',name:beasts?'Sin categoría':'Sin capítulo',tone:'plain',sigil:'✦',entries:[]};
+ const loose={id:'',name:beasts?'Sin categoría':'Sin capítulo',tone:beasts?'plain':'chronicle',sigil:'✦',entries:[]};
  for(const x of w[kind]||[]){
   if(!matches(x))continue;
   const key=beasts?x.categoryId:x.bookChapterId??x.chapterId;
@@ -161,7 +161,7 @@ export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,rele
   if(mobile.matches&&sheets[dest]?.end)dest+=direction;
   if(sheets[dest])paint(dest);
  }
- groups.forEach((g,i)=>{const b=button(g.sigil+'  '+g.name,()=>paint(starts[i]));b.title=g.name;tabs.append(b);});
+ groups.forEach((g,i)=>{const b=button(g.sigil+'  '+g.name,()=>paint(starts[i]));b.title=g.name;b.dataset.paper=g.tone||'plain';tabs.append(b);});
  const favKey='forja-stars:'+JSON.stringify([campaignId,title]);
  let marked=new Set();
  try{marked=new Set(JSON.parse(localStorage.getItem(favKey)||'[]'));}catch{}
@@ -233,7 +233,7 @@ export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,rele
     copy.append(node('strong','',x.name||'Sin nombre'));
     for(const [cls,val] of [['cx-meta',x.meta],['cx-body',x.body],['cx-stats',x.stats]])if(val)copy.append(node('span',cls,val));
     row.append(pic,copy);row.title=x.name||'Abrir ficha';
-    const wrap=node('div','cx-entry');wrap.append(row);
+    const wrap=node('div','cx-entry');wrap.dataset.motif=g.sigil||'✦';wrap.append(row);
     if(campaignId&&x.id&&(x.entry||x.kind!=='organisations'||x.stats)){
      const place=button('⌖ Atlas',()=>atlas(campaignId,x),'cx-atlas');
      place.title='Colocar en el Atlas · '+x.name;place.setAttribute('aria-label',place.title);wrap.append(place);

@@ -1,4 +1,4 @@
-import {showBook,closeBook,encounters} from './world-book.mjs?v=2';
+import {showBook,closeBook,encounters} from './world-book.mjs?v=3';
 import {createMediaURLCache,paintFinalPortrait,portraitRenderKey} from './oracle-portrait-render.mjs?v=11';
 import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=11';
 import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=9b';

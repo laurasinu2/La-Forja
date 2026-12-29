@@ -41,3 +41,22 @@ test('all supported oracle types retain the entry and portrait when paginated',(
  assert.deepEqual(groups.map(g=>g.pages[0].rows[0].entry),rows);
  assert.equal(groups[0].pages[0].rows[0].imageId,'portrait');
 });
+
+import {readFileSync} from 'node:fs';
+test('each habitat and faction paper has its own offline artwork, exclusive to that theme',()=>{
+ const themes=['Bosque','Nieve','Montañas','Bosque sombrío','Desierto','Cueva/ruinas','Pantano','Praderas','Volcán','Costa','Sin categoría'].map(label=>habitat(label)[0]);
+ assert.deepEqual(themes,['forest','snow','peak','shade','sand','ruin','marsh','prairie','ember','sea','plain']);
+ const css=readFileSync(new URL('../src/world-book.css',import.meta.url),'utf8');
+ const worker=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
+ const contents=new Set();
+ for(const key of [...themes,'ally','neutral','enemy','chronicle','stars']){
+  const path='assets/pages/'+key+'.webp';
+  assert.ok(css.includes('[data-paper='+key+']{--illustration:url("../'+path+'")'));
+  assert.ok(worker.includes('./'+path));
+  const img=readFileSync(new URL('../'+path,import.meta.url));
+  assert.equal(img.toString('ascii',8,12),'WEBP');
+  contents.add(img.toString('base64'));
+ }
+ assert.equal(contents.size,16);
+ assert.equal(css.split('assets/pages/ally.webp').length,2);
+});

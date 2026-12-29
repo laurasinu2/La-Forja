@@ -6,19 +6,31 @@ body[data-library=world] .cx-mode #sheetWorkspace.world-detail-host{border:0;bac
 #oracleMain .oracle-library-tools{margin:0 0 4px}
 #worldActions input[type=search]{max-width:min(38vw,230px);min-width:80px}
 .codex{
- --leaf:#f8e9be;--ink:#392516;--rust:#855719;--haze:#ffd87f99;
+ --leaf:#f8e9be;--ink:#392516;--rust:#855719;--haze:#ab795437;
  position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) clamp(38px,3.3vw,54px);grid-template-rows:minmax(0,1fr) auto;
  width:100%;height:100%;gap:0;justify-content:center;align-content:center;
  padding:clamp(20px,3.2vh,38px) max(2.4vw,calc((100% - 175vh)/2)) 4px;
  background:radial-gradient(ellipse at 42% 25%,var(--haze),transparent 69%),repeating-linear-gradient(94deg,#452f2218 0 2px,transparent 3px 8px),#130f0d;
  font:16px/1.35 Georgia,serif;color:var(--ink);border-radius:8px;overflow:hidden
 }
-.cx-paper[data-paper=enemy]{--leaf:#574338;--ink:#fff1cd;--rust:#edc991}
-.cx-paper[data-paper=neutral]{--leaf:#eadab8;--rust:#71543a}
-.cx-paper[data-paper=snow],.cx-paper[data-paper=sea]{--leaf:#f2e9cf;--rust:#5d5a48}
-.cx-paper[data-paper=sand],.cx-paper[data-paper=ember]{--leaf:#f4dfad}
-.cx-paper[data-paper=forest],.cx-paper[data-paper=marsh]{--rust:#59512d}
-.cx-paper[data-paper=stars]{--rust:#71513e}
+.codex [data-paper=forest]{--illustration:url("../assets/pages/forest.webp");--leaf:#edf0ce;--ink:#231a0c;--rust:#385017;--tab:#2e541d}
+.codex [data-paper=snow]{--illustration:url("../assets/pages/snow.webp");--leaf:#e5edf8;--ink:#121d37;--rust:#143f70;--tab:#164985}
+.codex [data-paper=peak]{--illustration:url("../assets/pages/peak.webp");--leaf:#e5dacb;--ink:#301e15;--rust:#733510;--tab:#773a13}
+.codex [data-paper=shade]{--illustration:url("../assets/pages/shade.webp");--leaf:#0d292c;--ink:#fff5da;--rust:#c0efe4;--tab:#11534e}
+.codex [data-paper=sand]{--illustration:url("../assets/pages/sand.webp");--leaf:#ffe0ae;--ink:#381803;--rust:#7a310d;--tab:#a44110}
+.codex [data-paper=ruin]{--illustration:url("../assets/pages/ruin.webp");--leaf:#1c203c;--ink:#faf5ff;--rust:#e4caff;--tab:#602776}
+.codex [data-paper=marsh]{--illustration:url("../assets/pages/marsh.webp");--leaf:#e3dbb7;--ink:#202113;--rust:#394311;--tab:#4c5420}
+.codex [data-paper=prairie]{--illustration:url("../assets/pages/prairie.webp");--leaf:#fff0cd;--ink:#361c09;--rust:#693912;--tab:#905f13}
+.codex [data-paper=enemy]{--illustration:url("../assets/pages/enemy.webp");--leaf:#3a1c17;--ink:#fff0d3;--rust:#ffd291;--tab:#781918}
+.codex [data-paper=neutral]{--illustration:url("../assets/pages/neutral.webp");--leaf:#eddbbd;--ink:#311f17;--rust:#67452c;--tab:#644837}
+.codex [data-paper=chronicle]{--illustration:url("../assets/pages/chronicle.webp");--leaf:#f0d7b8;--ink:#331812;--rust:#742d22;--tab:#77282e}
+.codex [data-paper=stars]{--illustration:url("../assets/pages/stars.webp");--leaf:#211531;--ink:#fff0d9;--rust:#ffdb93;--tab:#503169}
+.codex [data-paper=ember]{--illustration:url("../assets/pages/ember.webp");--leaf:#d2b69a;--ink:#2c170e;--rust:#661f0c;--tab:#922714}
+.codex [data-paper=sea]{--illustration:url("../assets/pages/sea.webp");--leaf:#d4e4dc;--ink:#152d32;--rust:#174b59;--tab:#186670}
+.codex [data-paper=plain]{--illustration:url("../assets/pages/plain.webp");--leaf:#f2dfbe;--ink:#3d2815;--rust:#684421;--tab:#594229}
+.codex [data-paper=ally]{--illustration:url("../assets/pages/ally.webp");--leaf:#f8e9be;--ink:#392516;--rust:#805011;--tab:#95651b}
+.codex[data-tone=ally]{--haze:#ffd87f99}
+.codex[data-tone=enemy]{--haze:#a1212255}
 .codex .cx-spread{
  position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
  z-index:1;min-height:0;perspective:max(2300px,220vw);
@@ -40,13 +52,32 @@ body[data-library=world] .cx-mode #sheetWorkspace.world-detail-host{border:0;bac
 }
 .cx-paper[data-side=right]{grid-column:2;background:linear-gradient(to left,#69381525,transparent 5%,#fff9de44 79%,#5834191f 92%,#4c2b1657 98%,#25150bd1),radial-gradient(ellipse at center,transparent 52%,#6e3d1740 100%),var(--leaf);border-radius:5% 2% 2% 2%;transform-origin:left}
 .cx-paper:before,.cx-paper:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
-.cx-paper:before{opacity:.26;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");mix-blend-mode:multiply}
-.cx-paper[data-paper=enemy]:after{inset:-12%;background:radial-gradient(ellipse at 20% 95%,#000e,transparent 40%),radial-gradient(ellipse at 90% 86%,#090410dc,transparent 43%),radial-gradient(ellipse at 40% 4%,#000a,transparent 30%);animation:cxMist 11s ease-in-out infinite alternate}
-@keyframes cxMist{to{transform:translate(6%,-5%) scale(1.1);opacity:.63}}
-.cx-paper:not([data-paper=enemy]):after{background:radial-gradient(circle,#fffbe9 1px,transparent 2.5px) 0 0/103px 139px,radial-gradient(circle,#fff8c4 1px,transparent 3px) 0 0/171px 119px;opacity:.65;animation:cxDust 13s linear infinite}
+.cx-paper:before{
+ background:linear-gradient(90deg,#2c150c33,transparent 4%,transparent 86%,#1d0d0633 96%,#190b06c9),
+ var(--illustration) center/100% 100% no-repeat,var(--leaf);
+ box-shadow:inset 0 0 0 2px #71461e55,inset 0 0 14px #301c1355
+}
+.cx-paper[data-side=right]:before{transform:scaleX(-1)}
+.cx-paper{--wash:color-mix(in srgb,var(--leaf) 84%,transparent);text-shadow:0 1px 3px var(--leaf)}
+.cx-paper:is([data-paper=shade],[data-paper=enemy],[data-paper=stars],[data-paper=ruin]){text-shadow:0 1px 4px #07040b}
+.cx-paper .cx-copy{position:relative;isolation:isolate}
+.cx-copy:before,.cx-head:before{content:'';position:absolute;inset:-9% -7%;background:radial-gradient(ellipse,var(--wash),transparent 74%);z-index:-1;pointer-events:none}
+.cx-paper .cx-head{position:relative;isolation:isolate}
+.cx-paper .cx-head:before{inset:-18% 12%;background:radial-gradient(ellipse,var(--wash) 32%,transparent 70%)}
+.codex .cx-entry+.cx-entry:before{content:attr(data-motif);position:absolute;top:0;left:50%;transform:translate(-50%,-50%);z-index:1;pointer-events:none;padding-inline:.7em;color:var(--rust);background:linear-gradient(90deg,transparent,var(--leaf) 24% 76%,transparent);font-size:clamp(14px,2.4vh,24px)}
+.codex .cx-num{justify-self:center;align-self:end;border-radius:20px;padding:2px 12px;background:var(--wash);box-shadow:0 0 9px var(--wash)}
+.codex .cx-paper .cx-entry .cx-atlas{background:var(--wash);border-radius:8px;box-shadow:0 0 6px var(--wash)}
+.codex .cx-tabs button[data-paper][aria-pressed=true]{background:linear-gradient(90deg,#0007,transparent 35%,#fff1),var(--tab);color:#fff3ca;outline-color:#ecc981}
+.codex .cx-paper .cx-edge{opacity:.82;text-shadow:0 0 5px var(--leaf),0 0 3px var(--leaf)}
+.codex .cx-paper[data-paper=snow] .cx-pin{background:linear-gradient(90deg,#112339,#1d5089,#102c4a)}
+.codex .cx-paper[data-paper=ally] .cx-pin{background:linear-gradient(90deg,#68430e,#a46c21,#663f0d)}
+.codex .cx-paper[data-paper=enemy] .cx-head strong{color:#ffce85}
+.cx-paper[data-paper=enemy]:after{inset:-12%;opacity:.55;background:radial-gradient(ellipse at 20% 95%,#000e,transparent 40%),radial-gradient(ellipse at 90% 86%,#090410dc,transparent 43%),radial-gradient(ellipse at 40% 4%,#000a,transparent 30%);animation:cxMist 11s ease-in-out infinite alternate}
+@keyframes cxMist{to{transform:translate(6%,-5%) scale(1.1);opacity:.3}}
+.cx-paper[data-paper=ally]:after{background:radial-gradient(circle,#fffbe9 1px,transparent 2.5px) 0 0/103px 139px,radial-gradient(circle,#fff8c4 1px,transparent 3px) 0 0/171px 119px;opacity:.65;animation:cxDust 13s linear infinite}
 @keyframes cxDust{to{background-position:0 139px,0 119px}}
 .codex .cx-head{display:grid;text-align:center;background:none;padding:0 0 .55em;margin:0;color:inherit;border:0;border-bottom:1px solid color-mix(in srgb,var(--rust) 48%,transparent);gap:2px}
-.cx-head small,.cx-meta,.cx-stats,.cx-num{color:var(--rust);font:600 clamp(10px,1.58vh,14px)/1.3 Georgia,serif}
+.cx-head small,.cx-meta,.cx-stats,.cx-num{color:var(--rust);font:600 clamp(11px,1.72vh,16px)/1.3 Georgia,serif}
 .cx-head small{text-transform:uppercase;letter-spacing:.16em}
 .cx-head strong,.cx-copy strong,.cx-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cx-head strong{font:small-caps bold clamp(18px,3.3vh,36px)/1.12 Georgia,serif}
@@ -55,7 +86,7 @@ body[data-library=world] .cx-mode #sheetWorkspace.world-detail-host{border:0;bac
 .codex .cx-paper .cx-entry+.cx-entry .cx-row{border-top:1px solid color-mix(in srgb,var(--rust) 26%,transparent);flex-direction:row-reverse}
 .codex .cx-paper button.cx-row:is(:hover,:focus-visible){background:radial-gradient(ellipse,#ad78321f,transparent 75%);outline-offset:-3px}
 .cx-art{position:relative;display:grid;place-items:center;flex:0 0 47%;height:100%;min-height:0;overflow:hidden;mix-blend-mode:multiply;filter:sepia(.16) saturate(.94)}
-.cx-paper[data-paper=enemy] .cx-art{mix-blend-mode:normal}
+.cx-paper:is([data-paper=enemy],[data-paper=shade],[data-paper=ruin],[data-paper=stars]) .cx-art{mix-blend-mode:normal}
 .cx-art img,.codex .cx-art .oracle-card-picture{
  position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;object-position:center;
  mask-image:linear-gradient(to right,transparent,#000 5% 95%,transparent),linear-gradient(transparent,#000 5% 94%,transparent);
@@ -110,7 +141,9 @@ body[data-library=world] .cx-mode #sheetWorkspace.world-detail-host{border:0;bac
 @media(max-height:680px){.cx-body{-webkit-line-clamp:2}.cx-entry:only-child .cx-row .cx-body{-webkit-line-clamp:5}.cx-copy{gap:2px}.cx-paper{padding-block:1%}}
 @media(max-width:760px){
  .codex{grid-template-columns:minmax(0,1fr) 34px;padding:12px 5px 5px 10px}
- .codex .cx-spread{grid-template-columns:100%;border-width:5px;transform:perspective(2200px) rotateX(3deg)}
+ .codex[data-tone=ally]{--haze:#ffd87f99}
+.codex[data-tone=enemy]{--haze:#a1212255}
+.codex .cx-spread{grid-template-columns:100%;border-width:5px;transform:perspective(2200px) rotateX(3deg)}
  .codex .cx-tabs button{font-size:12px;padding:10px 3px 10px 6px}
  .codex .cx-paper{padding-inline:7%}
  .cx-position{font-size:12px}.cx-foot{gap:6px}
