@@ -31,7 +31,7 @@ body[data-atlas-embed=true] #sheetWorkspace :is(input,textarea,select){max-width
 body[data-atlas-embed=true] #sheetWorkspace .entry-title{max-width:100%;min-width:0;overflow-wrap:anywhere}
 body[data-atlas-embed=true] #atlasSheetPresentation{display:flex;flex-wrap:wrap;gap:5px}
 body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-height:28px}
-</style><link rel="stylesheet" href="./src/creature.css?v=4"><link rel="stylesheet" href="./src/world-book.css?v=3"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
+</style><link rel="stylesheet" href="./src/creature.css?v=4"><link rel="stylesheet" href="./src/world-book.css?v=3"><link rel="stylesheet" href="./src/world-tome.css"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
 <header><h1 id="libraryHeading">Registro central de entidades</h1><p>Editor central · Solo ForjaDB candidata. <a href="./forja-db-lab.html">Migración y copias</a></p><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save" disabled>Guardar cambios</button><button id="reload">Recargar candidata</button><button id="undo">Deshacer última edición de entidades</button></header>
 <main><aside><h2 id="libraryRailHeading">Biblioteca</h2><nav id="libraryTabs" aria-label="Colecciones" hidden></nav><label>Campaña<select id="campaign"></select></label><label id="kindRow">Tipo<select id="kind"></select></label><label>Buscar<input id="search" type="search"></label><label id="listRow">Entidades<select id="list" size="15"></select></label><div id="libraryTree" hidden></div><p id="count" class="muted"></p><details id="notebookTreePanel"><summary>Árbol del Cuaderno</summary><label>Tipo de Cuaderno<select id="treeType" aria-label="Tipo de árbol"></select></label><div id="notebookTree"></div><p class="muted" id="treeHint"></p></details><details id="manualPanel"><summary>Crear ficha manual</summary><form id="manualForm"><label>Nombre<input id="manualName" required maxlength="120"></label><label>Biblioteca<select id="manualKind"></select></label><div id="manualEntryFields"><label>Tipo de Cuaderno<select id="manualType"></select></label><label>Subtipo<select id="manualSubtype"></select></label></div><label id="manualTargetRow">Ubicación o categoría<select id="manualTarget"></select></label><button>Crear ficha</button></form></details><details id="storyCreatePanel"><summary>Crear misión, capítulo o suceso</summary><div id="storyCreate"></div></details><button id="manualUndo" type="button">Deshacer última creación, movimiento, jerarquía o Diario</button><details id="trashPanel"><summary>Papelera <span id="trashCount"></span></summary><p class="muted">Recupera fichas, escenas y registros narrativos retirados de esta campaña. Las imágenes se conservan. Las entradas antiguas no compatibles se muestran sin modificarlas.</p><div id="trashList"></div></details><details><summary>Biblioteca multimedia (solo consulta)</summary><button id="mediaLoad" type="button">Consultar archivos</button><div id="media"></div></details></aside>
 <section id="sheetWorkspace"><h2 id="title">Selecciona una ficha</h2><div id="libraryEmpty" hidden><span aria-hidden="true">✦</span><h2>Selecciona o crea una ficha</h2><p>Explora las colecciones del lateral.</p></div><div id="panel" hidden>
@@ -42,6 +42,7 @@ body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-
 <h2>Detalles ampliados</h2><div id="details"></div><form id="detailForm"><label>Sección<select id="field"><option value="motivations">Motivaciones</option><option value="secrets">Secretos</option><option value="knowledge">Conocimientos</option><option value="family">Familia</option><option value="inventory">Inventario</option></select></label><label>Descripción<textarea id="detailText" required></textarea></label><label>Ficha vinculada (opcional)<select id="detailTarget"></select></label><button>Añadir detalle privado</button></form>
 </div></section></main>
 <script type="module">
+import {renderTome} from './src/world-tome.mjs';
 import {showBook,closeBook,volumes} from './src/world-book.mjs?v=3';
 import {syncCampaignNavigation} from "./src/forja-theme.mjs?v=atlas-sheet-10";
 
@@ -71,6 +72,7 @@ const atlasEmbed=document.documentElement.dataset.atlasSheet==='true';
 // the URL, so deployments that redirect or drop query parameters still load it.
 if(atlasEmbed){try{const frame=window.frameElement,requested=new URLSearchParams(frame?.dataset.sheetQuery||new URL(frame?.getAttribute('src')||location.href,location.href).search);for(const key of ['campaign','entity','mode','scene'])if(requested.has(key))params.set(key,requested.get(key));}catch{}params.set('sheet','1');params.set('embed','atlas');params.delete('library');}
 const sheetOnly=atlasEmbed||params.get('sheet')==='1';
+const tome=sheetOnly&&!atlasEmbed&&params.get('tome')==='1';
 const libraryParam=params.get('library');
 let library=!sheetOnly&&['notebook','world','missions'].includes(libraryParam)?libraryParam:'';
 const centralRegistry=!library&&!sheetOnly;
@@ -234,7 +236,12 @@ function renderWorldDetail(e){
 function openWorldSheet(ref){
  if(!canOrganize()||worldModal?.open)return;
  const dialog=document.createElement('dialog');dialog.className='world-sheet-modal';dialog.setAttribute('aria-label','Ficha de Mundo');const header=document.createElement('header'),title=document.createElement('strong'),close=document.createElement('button'),frame=document.createElement('iframe');const entity=registry.get(entityKey(ref));title.textContent=entity?.label||'Ficha de Mundo';close.type='button';close.textContent='Cerrar ficha ×';frame.title=title.textContent;
- const p=new URLSearchParams({campaign:ref.campaignId,entity:entityKey(ref),sheet:'1'}),incoming=new URLSearchParams(location.search);for(const key of ['mode','scene'])if(incoming.has(key))p.set(key,incoming.get(key));frame.src='./forja-entities.html?'+p;
+ const p=new URLSearchParams({campaign:ref.campaignId,entity:entityKey(ref),sheet:'1'}),incoming=new URLSearchParams(location.search);for(const key of ['mode','scene'])if(incoming.has(key))p.set(key,incoming.get(key));
+ if(['creatures','characters','organisations'].includes(ref.kind)){
+  dialog.classList.add('world-volume');p.set('tome','1');
+  close.textContent='‹ Volver al libro';
+ }
+ frame.src='./forja-entities.html?'+p;
  header.append(title,close);dialog.append(header,frame);document.body.append(dialog);worldModal=dialog;
  const requestClose=()=>{try{if(frame.contentWindow?.forjaCanCloseSheet?.()===false)return;}catch{}dialog.close();};close.onclick=requestClose;dialog.oncancel=e=>{e.preventDefault();requestClose();};dialog.onclose=()=>{dialog.remove();worldModal=null;const cid=$('campaign').value,key=selected;
   const query=$('search').value;
@@ -543,10 +550,15 @@ function render(){
   basicDirty=false;expandedRead=null;$('panel').hidden=true;$('title').hidden=true;$('libraryEmpty').hidden=true;
   const e=selected&&registry.get(selected);renderWorldDetail(e);return;
  }
+ if(tome&&$('panel').classList.contains('codex')){
+  const pane=document.querySelector('[data-sheet-pane="ficha"]');
+  pane.append($('fichaImagePanel'),$('orgStructure'));
+  $('fichaImagePanel').prepend($('fichaImagePreview'));
+ }
  basicDirty=false;expandedRead=null;$('expandedFields').replaceChildren();$('basicForm').inert=dirty;
- const e=selected&&registry.get(selected);if(atlasEmbed)renderAtlasPresentation(e);renderArchive(e);renderOrganization(e);if(!library)renderNotebookTree();renderNotebookProperties(e);renderNotebookLinks(e);renderOrgStructure(e);renderFichaImage(e);renderStory($('storyPanel'),campaignNow(),e,storySave,()=>{basicDirty=true;if(centralRegistry)setStatus('Cambios en la ficha sin guardar');},()=>{if(confirm('¿Descartar cambios narrativos?'))render();},ref=>{if(!canOrganize())return;selected=entityKey(ref);$('kind').value='';$('search').value='';populate();});$('panel').hidden=!e;$('sheetWorkspace').classList.toggle('has-classic-mission',!!e&&['missions','milestones'].includes(e.ref.kind));text($('title'),e?e.label:'Selecciona una ficha');$('libraryEmpty').hidden=(!library&&!centralRegistry)||!!e;if(centralRegistry)renderRegistryHeader(e);if(library||sheetOnly||centralRegistry)switchSheetTab(sheetTab);if(!e)return;
+ const e=selected&&registry.get(selected);if(atlasEmbed)renderAtlasPresentation(e);renderArchive(e);renderOrganization(e);if(!library)renderNotebookTree();renderNotebookProperties(e);renderNotebookLinks(e);renderOrgStructure(e);renderFichaImage(e);renderStory($('storyPanel'),campaignNow(),e,storySave,()=>{basicDirty=true;if(centralRegistry||tome)setStatus('Cambios en la ficha sin guardar');},()=>{if(confirm('¿Descartar cambios narrativos?'))render();},ref=>{if(!canOrganize())return;selected=entityKey(ref);$('kind').value='';$('search').value='';populate();});$('panel').hidden=!e;$('sheetWorkspace').classList.toggle('has-classic-mission',!!e&&['missions','milestones'].includes(e.ref.kind));text($('title'),e?e.label:'Selecciona una ficha');$('libraryEmpty').hidden=(!library&&!centralRegistry)||!!e;if(centralRegistry)renderRegistryHeader(e);if(library||sheetOnly||centralRegistry)switchSheetTab(sheetTab);if(!e)return;
  const f=editFields(e.data);$('basicNameRow').hidden=!f.name;$('basicDescriptionRow').hidden=!f.description;$('basicName').value=f.name?e.data[f.name]:'';$('basicDescription').value=f.description?e.data[f.description]:'';$('basicSave').disabled=!f.name&&!f.description;$('basicHint').textContent=f.description?'Se modifica únicamente el texto de la ficha.':'Descripción enriquecida o no editable: se conserva intacta.';
- expandedRead=renderExpanded($('expandedFields'),e.ref.kind,e.data,()=>{basicDirty=true;if(centralRegistry)setStatus('Cambios en la ficha sin guardar');},e.ref.kind==='entries'&&e.data.type==='locations'?{
+ expandedRead=renderExpanded($('expandedFields'),e.ref.kind,e.data,()=>{basicDirty=true;if(centralRegistry||tome)setStatus('Cambios en la ficha sin guardar');},e.ref.kind==='entries'&&e.data.type==='locations'?{
  entryLabel:id=>campaignNow()?.entries?.find(x=>x.id===id)?.name,
  linkItem:(id,targetId,name)=>openItemLink(e,id,targetId,name)
  }:{chapters:campaignNow()?.history?.chapters||[]});if(expandedRead){$('basicNameRow').hidden=true;$('basicDescriptionRow').hidden=true;$('basicSave').disabled=false;$('basicHint').textContent='Edición por secciones. Solo se modifican los campos que cambies.';}
@@ -567,6 +579,7 @@ function render(){
   const article=row($('details'),'Registro de detalles vacío. No contiene notas ni metadatos.',()=>{doc=removeEmptyDetailRecord(doc,e.ref);});
   article.querySelector('button').textContent='Quitar registro vacío';
  }
+ if(tome&&expandedRead&&['creatures','characters','organisations'].includes(e.ref.kind))renderTome(e,campaignNow());
  if(library)return; // The active tab fills its own picker on demand.
  const items=all();options($('target'),items.filter(x=>entityKey(x.ref)!==selected),'Selecciona una ficha');
  options($('scene'),items.filter(x=>x.ref.kind==='scenes'),'Selecciona escena');
@@ -587,7 +600,7 @@ function chooseCampaign(preferred,view){
  populate();renderTrash();snapshotInitialized=true;
 }
 async function load(campaignId,preferred,view){
- const fresh=library?await readLibraryCampaign(db,campaignId):await readCandidateProfile(db);
+ const fresh=library||tome?await readLibraryCampaign(db,campaignId):await readCandidateProfile(db);
  applySnapshot(fresh,campaignId,preferred,view);
 }
 function applySnapshot(fresh,campaignId,preferred,view){
@@ -612,8 +625,8 @@ $('campaign').onchange=()=>{if(busy||((dirty||basicDirty)&&!confirm('Descartar c
 $('campaign').dataset.previous=$('campaign').value;chooseCampaign();};
 $('kind').onchange=()=>{if(centralRegistry){filterRegistry();return;}if(!basicDirty||confirm('Descartar edición de ficha?'))populate();};$('search').onchange=()=>{if(library||centralRegistry)return;if(!basicDirty||confirm('Descartar edición de ficha?'))populate();};if(centralRegistry)$('search').oninput=filterRegistry;if(library)$('search').oninput=()=>{libraryLimit=150;renderLibraryTree();};$('list').onchange=()=>{if(basicDirty&&!confirm('Descartar edición de ficha?')){$('list').value=selected;return;}selected=$('list').value;render();};
 $('save').onclick=()=>{if(basicDirty){setStatus('Guarda o descarta primero la ficha.');return;}return action(async()=>{const campaignId=$('campaign').value;await saveCampaignDocument(db,campaignId,snapshot.revision,doc);await load(campaignId,selected);});};
-$('reload').onclick=()=>{if((!dirty&&!basicDirty)||confirm('Descartar cambios sin guardar?'))action(()=>load($('campaign').value));};
-$('undo').onclick=()=>{if(!dirty&&!basicDirty&&confirm('Deshacer la última edición de entidades de esta campaña?'))action(async()=>{await undoEntityExtensions(db,$('campaign').value,snapshot.revision);await load($('campaign').value);});};
+$('reload').onclick=()=>{if((!dirty&&!basicDirty)||confirm('Descartar cambios sin guardar?'))action(()=>load($('campaign').value,tome?selected:undefined));};
+$('undo').onclick=()=>{if(!dirty&&!basicDirty&&confirm('Deshacer la última edición de entidades de esta campaña?'))action(async()=>{await undoEntityExtensions(db,$('campaign').value,snapshot.revision);await load($('campaign').value,tome?selected:undefined);});};
 function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();if(busy||basicDirty){setStatus('Guarda primero la ficha.');return;}try{fn();mark();render();e.target.reset();}catch(err){setStatus('Error: '+err.message);}};}
 const ref=()=>registry.get(selected).ref;
 form('relationForm',()=>{doc.relations.push(validateRelation(registry,{id:crypto.randomUUID(),from:ref(),to:registry.get($('target').value)?.ref,type:$('relationType').value,description:$('relationText').value,direction:$('direction').value,visibility:$('relationVisibility').value}));});
@@ -621,8 +634,8 @@ form('appearanceForm',()=>{const x=$('x').value,y=$('y').value;if((x==='')!==(y=
 form('detailForm',()=>{const item={id:crypto.randomUUID(),text:$('detailText').value};if($('detailTarget').value)item.ref=registry.get($('detailTarget').value).ref;doc=upsertDetail(doc,ref(),$('field').value,item);});
 window.addEventListener('beforeunload',e=>{if(dirty||basicDirty||busy){e.preventDefault();e.returnValue='';}});
 opt($('kind'),'','Todas');for(const kind of ENTITY_KINDS)opt($('kind'),kind,labels[kind]||kind);
-$('basicForm').oninput=()=>{basicDirty=true;if(centralRegistry)setStatus('Cambios en la ficha sin guardar');};
-$('basicDiscard').onclick=()=>{if(!busy&&confirm('Descartar edición de ficha?')){render();if(centralRegistry)setStatus('Edición descartada');}};
+$('basicForm').oninput=event=>{if(tome&&event.target.closest('#fichaImagePanel,#orgStructure'))return;basicDirty=true;if(centralRegistry||tome)setStatus('Cambios en la ficha sin guardar');};
+$('basicDiscard').onclick=()=>{if(!busy&&confirm('Descartar edición de ficha?')){render();if(centralRegistry||tome)setStatus('Edición descartada');}};
 $('basicForm').onsubmit=e=>{e.preventDefault();if(busy||!selected)return;if(dirty){setStatus('Guarda primero las relaciones y detalles pendientes.');return;}const item=registry.get(selected),f=editFields(item.data),patch={};if(expandedRead){Object.assign(patch,expandedRead());if(!Object.keys(patch).length){setStatus('No hay cambios en la ficha.');return;}if((Object.hasOwn(patch,'richText')||Object.hasOwn(patch,'richHtml'))&&!confirm('¿Guardar la descripción editada? El formato no admitido se descartará. Puedes deshacer el último guardado.'))return;}else{if(f.name)patch[f.name]=$('basicName').value;if(f.description)patch[f.description]=$('basicDescription').value;}const key=selected,id=$('campaign').value;action(async()=>{if(expandedRead)await saveExpandedFicha(db,item.ref,snapshot.revision,patch);else await saveBasicFicha(db,item.ref,snapshot.revision,patch);await load(id,key);setStatus('Ficha guardada · revisión '+snapshot.revision);});};
 $('basicUndo').onclick=()=>{if(dirty||basicDirty||busy)return;if(confirm('Deshacer último guardado de ficha?'))action(async()=>{await undoLatest(db,$('campaign').value,snapshot.revision);await load($('campaign').value,selected);});};
 $('mediaLoad').onclick=()=>action(async()=>{const media=(await readCandidate(db)).media;$('media').replaceChildren();for(const m of mediaLibrary(media))row($('media'),m.name+' · '+m.type+' · '+Math.round(m.size/1024)+' KB');});
