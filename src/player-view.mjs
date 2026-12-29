@@ -1,12 +1,14 @@
+import {mountPiece} from './player-piece.mjs';
 import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=pin-lan-2';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs';
-import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=pin-lan-2';
+import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=move-player-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
-let port=null,url=null,frameId='',moving=false,canMove=false,pendingURL=null,decodeGeneration=0;
+let port=null,url=null,frameId='',pendingURL=null,decodeGeneration=0;
 const nonce=location.hash.slice(1),pairKey=nonce.startsWith('pair=')?nonce.slice(5):'',wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
 let local=null;
-const hud=mountHud(data=>{if(port)port.postMessage(data);else local?.exchange(data)});
+const piece=mountPiece(img,$('playerMove'),data=>port?.postMessage(data));
+const hud=mountHud(data=>{if(data.action==='pick')piece.select('');if(port)port.postMessage(data);else local?.exchange(data)});
 const topbar=document.querySelector('header');
 new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-top',topbar.offsetHeight+'px')).observe(topbar);
 if(!nonce){
@@ -19,7 +21,7 @@ if(!nonce){
   window.addEventListener('pagehide',()=>{clearInterval(timer);db.close()});
  })().catch(()=>{});
 }
-function clear(message='Esperando al Director de juego.'){decodeGeneration++;if(pendingURL){URL.revokeObjectURL(pendingURL);pendingURL=null;}$('playerMerchant').hidden=true;$('playerMerchant').replaceChildren();frameId='';moving=false;canMove=false;img.dataset.move='false';$('playerMove').textContent='Solicitar movimiento';img.hidden=true;img.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('publicTime').textContent='';$('playerMove').hidden=true;$('playerStatus').hidden=false;$('playerStatus').textContent=message;}
+function clear(message='Esperando al Director de juego.'){decodeGeneration++;if(pendingURL){URL.revokeObjectURL(pendingURL);pendingURL=null;}$('playerMerchant').hidden=true;$('playerMerchant').replaceChildren();frameId='';piece.reset();img.hidden=true;img.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('publicTime').textContent='';$('playerMove').hidden=true;$('playerStatus').hidden=false;$('playerStatus').textContent=message;}
 const curtain=document.createElement('div');
 curtain.hidden=true;curtain.textContent='Proyección en pausa · Mueve el ratón o toca la pantalla para volver';
 curtain.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#090909;color:#e0c18c;text-align:center;padding:45vh 1rem 0';
@@ -27,7 +29,8 @@ document.body.append(curtain);
 const idle=idleCurtain(curtain);
 trackActivity(window,idle.wake);
 function receive(data){
- if(data?.type==='party'){hud.receive(data);return}
+ if(data?.type==='party'){if(!data.error)piece.select(data.player?.id||'');hud.receive(data);return}
+ if(data?.type==='move-error'){piece.error(data);return}
  if(data?.type==='heartbeat'){if(data.active===true)idle.wake();return;}
  if(data?.type==='clear'){idle.wake();clear();return;}
  if(data?.type==='merchant'){const c=data.catalogue;if(!c||!Array.isArray(c.items))return;clear();const host=$('playerMerchant'),title=document.createElement('h1');title.textContent=String(c.title||'Comercio');host.append(title);const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');for(const t of ['Artículo','Precio','Descripción']){const th=document.createElement('th');th.textContent=t;tr.append(th);}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const item of c.items.slice(0,500)){const row=document.createElement('tr');for(const value of [item.name,item.amount+' '+item.currency,item.description]){const cell=document.createElement('td');cell.textContent=String(value??'');row.append(cell);}body.append(row);}table.append(body);host.append(table);host.hidden=false;$('playerStatus').hidden=true;return;}
@@ -35,13 +38,13 @@ function receive(data){
  if(!img.hidden){
   // Decode a replacement authorised map before swapping. A clear message
   // still hides it immediately (scene changes, private edits, disconnects).
-  if(data.id!==frameId){canMove=false;moving=false;img.dataset.move='false';$('playerMove').hidden=true;$('playerMove').textContent='Solicitar movimiento';}
+  if(data.id!==frameId){piece.reset();}
   const g=++decodeGeneration;if(pendingURL)URL.revokeObjectURL(pendingURL);const next=URL.createObjectURL(data.image);pendingURL=next;const preloader=new Image();
-  preloader.onload=()=>{if(g!==decodeGeneration||pendingURL!==next)return;pendingURL=null;const old=url;url=next;frameId=data.id;img.src=next;if(old)URL.revokeObjectURL(old);canMove=data.canMove===true;$('playerMove').hidden=!canMove;$('publicTime').textContent=typeof data.time==='string'?data.time:'';};
+  preloader.onload=()=>{if(g!==decodeGeneration||pendingURL!==next)return;pendingURL=null;const old=url;url=next;frameId=data.id;img.src=next;if(old)URL.revokeObjectURL(old);piece.update(data);$('publicTime').textContent=typeof data.time==='string'?data.time:'';};
   preloader.onerror=()=>{if(pendingURL===next){pendingURL=null;URL.revokeObjectURL(next);}};preloader.src=next;
-  if(data.canMove!==true){canMove=false;moving=false;img.dataset.move='false';$('playerMove').hidden=true;$('playerMove').textContent='Solicitar movimiento';}return;
+  if(data.canMove!==true){piece.reset();}return;
  }
- clear();frameId=data.id;canMove=data.canMove===true;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';$('playerMove').hidden=!canMove;
+ clear();frameId=data.id;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';piece.update(data);
 }
 window.addEventListener('message',e=>{
  if(pairKey||wifiCode||port||e.origin!==location.origin||e.source!==window.opener||e.data?.type!=='forja-player-connect'||e.data.nonce!==nonce||!e.ports[0])return;
@@ -115,8 +118,6 @@ if(!nonce){
 }else if(window.opener&&nonce)window.opener.postMessage({type:'forja-player-ready',nonce},location.origin);
 $('playerFit').onclick=()=>{img.dataset.full=String(img.dataset.full!=='true');};
 $('playerFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
-$('playerMove').onclick=()=>{if(canMove){moving=!moving;img.dataset.move=String(moving);$('playerMove').textContent=moving?'Pulsa destino en mapa':'Solicitar movimiento';}};
-img.onclick=e=>{if(!moving||!canMove||!port||!frameId)return;const r=img.getBoundingClientRect(),point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};port.postMessage({type:'move',id:frameId,point});moving=false;img.dataset.move='false';$('playerMove').textContent='Solicitud enviada';};
 // Background tabs may throttle timers. Never destroy the channel for a late heartbeat.
 setInterval(()=>{if(port)idle.check()},5000);
 window.addEventListener('pagehide',()=>{clear();port?.close();wifiSession?.close();});

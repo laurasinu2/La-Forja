@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-pin-lan-2-23122026";
+const CACHE = "forja-narrador-candidate-move-player-1-23122026";
 const ASSETS = [
   "./src/atlas-book.mjs",
   "./src/atlas-book.css",
@@ -91,6 +91,14 @@ const ASSETS = [
   "./src/light-area.mjs",
   "./src/projection-activity.mjs",
   "./src/wifi-pair.mjs",
+  "./src/player-movement.mjs",
+  "./src/player-piece.mjs",
+  "./src/session-preview.mjs?v=move-player-1",
+  "./src/projection-controller.mjs?v=move-player-1",
+  "./src/projection-render.mjs?v=move-player-1",
+  "./src/player-view.mjs?v=move-player-1",
+  "./src/projection-wifi.mjs?v=move-player-1",
+
   "./src/player-view.mjs?v=pin-lan-2",
   "./src/session-preview.mjs?v=pin-lan-2",
   "./src/projection-controller.mjs?v=pin-lan-2",
@@ -375,7 +383,7 @@ self.addEventListener('fetch',event=>{
  const art=/\/assets\/oracle-(?:cards-(?:[a-z]+-[a-z]+|expansion-\d+)|portraits-\d+)\.webp$/.test(clean.pathname);
  const versioned=paths.has(clean.href)&&/^\?v=[a-z0-9._-]+$/i.test(url.search);
  if(!known&&!nav&&!versioned&&!art)return;
- const pinned=url.search==='?v=pin-lan-2'&&known;
+ const pinned=['?v=pin-lan-2','?v=move-player-1'].includes(url.search)&&known;
  const key=pinned?url.href:known||nav?clean.href:url.href;
  event.respondWith((async()=>{
   let cache,saved;

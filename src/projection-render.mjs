@@ -1,3 +1,4 @@
+import {clearPath} from './player-movement.mjs';
 import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
 import {lightingFor,ambient} from './lighting.mjs?v=light7';
@@ -48,7 +49,7 @@ export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=
  redactPixels(final.data,l,f,true);
  ctx.putImageData(final,0,0);
  const frame=await new Promise((resolve,reject)=>output.toBlob(b=>b?resolve(b):reject(Error('No se pudo componer la proyección')),'image/png'));
- return {frame,visibleIds};
+ return {frame,visibleIds,canTravel:(from,to)=>clearPath(from,to,lighting,f,w,h)};
 }
 
 export async function makePresentation(blob){
