@@ -1,3 +1,4 @@
+import {markerMissions,createMissionTracker} from './mission-tracker.mjs?v=mission-track-1';
 import {paintArea} from './light-area.mjs';
 import {partyFrame,outsideParty} from './party-view.mjs';
 import {lifeRecord,lifeTarget,worldSheet,sheetXP,fightingEnemy} from './marker-life.mjs?v=combat-life-1';
@@ -25,7 +26,7 @@ import {createBattleDesk} from './session-battle.mjs?v=tip-spacing-1';
 import {createPlayDesk} from './play-desk.mjs?v=compact-turns-1';
 import {createProjection} from './projection-controller.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id);
-let battleDesk=null;
+let battleDesk=null,missionTracker=null;
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
 let markerMenu=null,contextMarkerId=null,markerClickPending=null,markerMovePreview=null,markerClickBlockedUntil=0;
 const viewport=$('mapViewport'),stage=$('stage'),img=$('map');
@@ -507,7 +508,7 @@ async function renderScene(id,keepSelected=null,entering=false){
  tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:isPlayerToken(t)?'Jugador':'Ficha móvil',visibility:t.visibility||'dm',token:t}));
  layerGroups(all);renderTokenList();
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){if(previousTool==='sheet'){select(m);$('cards').hidden=!cardsOpen;}else selected=m.id;}}
- playDesk?.render();battleDesk?.render();
+ playDesk?.render();battleDesk?.render();missionTracker?.render();
  if(!scene.imageId){projection?.update();$('map-empty').textContent='Esta escena no tiene imagen de fondo.';return;}
  if(reuse){stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center,entering||oldScene!==scene.id?tokens.filter(m=>isPlayerToken(m.token)):[]);projection?.update();return;}
  try{
@@ -559,7 +560,7 @@ async function load(id,sceneId,keepSelected,restore=false){
 }
 async function locked(fn,projectionOptions={}){
  if(activeTool==='linkedSheetPanel'&&!closingLinkedSheet){status('Cierra la ficha antes de modificar el Atlas.');return false;}if(busy)return;busy=true;projection?.beforeWrite(projectionOptions);$('projectPanel').inert=true;$('playControls').inert=true;$('playPanel').inert=true;$('workspace').inert=true;$('atlasTools').inert=true;document.querySelector('.atlas-topline').inert=true;document.querySelector('.atlas-controlbar-new').inert=true;$('lightingPanel').inert=true;$('fogPanel').inert=true;$('authorPanel').inert=true;$('objectsPanel').inert=true;$('campaign').disabled=true;$('scene').disabled=true;
- try{await fn();return true;}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);return false;}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;document.querySelector('.atlas-topline').inert=false;document.querySelector('.atlas-controlbar-new').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('authorPanel').inert=false;$('objectsPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();battleDesk?.render();projection?.afterWrite();}
+ try{await fn();return true;}catch(e){console.error('Atlas:',e);projection?.beforeScene();status('Error: '+e.message);return false;}finally{busy=false;$('projectPanel').inert=false;$('playControls').inert=false;$('playPanel').inert=false;$('workspace').inert=false;$('atlasTools').inert=false;document.querySelector('.atlas-topline').inert=false;document.querySelector('.atlas-controlbar-new').inert=false;$('lightingPanel').inert=false;$('fogPanel').inert=false;$('authorPanel').inert=false;$('objectsPanel').inert=false;$('campaign').disabled=!snapshot;$('scene').disabled=!scene;playDesk?.render();battleDesk?.render();missionTracker?.render();projection?.afterWrite();}
 }
 async function operate(op,{tokenDrop=false}={}){
  if(!scene||busy)return;if(activeTool==='linkedSheetPanel'){status('Cierra la ficha antes de modificar el mapa.');return false;}const id=campaign.id,sid=scene.id,selection=selected;rememberView();
@@ -1143,6 +1144,13 @@ function openMarkerMenu(m,x=null,y=null){
  }
  function action(host,glyph,label,fn,extra=''){const b=el('button',null,'marker-menu-action '+extra);b.type='button';const mark=el('span',glyph,'marker-menu-action-icon');mark.setAttribute('aria-hidden','true');b.append(mark,el('span',label));b.onclick=()=>{if(busy)return;const current=latestMarker(m);closeMarkerMenu();if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>fn(current));else fn(current);};host.append(b);return b;}
  const actions=el('section',null,'marker-menu-actions');menu.append(actions);
+ if(missionTracker){
+  const linked=markerMissions(campaign,m,scene.id).filter(missionTracker.canFollow);
+  for(const q of linked){
+   const on=missionTracker.isPinned(q.id);
+   action(actions,'⚑',(on?'Dejar de seguir':'Seguir misión')+(linked.length>1?' · '+q.title:''),()=>missionTracker.follow(q.id,!on));
+  }
+ }
  action(actions,'▤',m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
  const owner=playerForMarker(campaign,m);
  if(owner)action(actions,'▣','Objetos',()=>dmChest(campaign.id,owner.id));
@@ -1228,6 +1236,14 @@ const sessionTransact=async(fn,{auto=false}={})=>{
 };
 playDesk=createPlayDesk({finishBattle:developerAtlas?null:()=>battleDesk?.finish(),showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan:pan||draggingMapPoint}),status,transact:sessionTransact,navigate});
 if(!developerAtlas){
+ missionTracker=createMissionTracker({
+  getState:()=>({campaign,scene,busy}),pause:()=>playDesk.pause(),
+  open:q=>openLinkedSheet(fichaUrl('missions',q.id),q.title||'Misión'),
+  transact:async fn=>{
+   if(activeTool==='linkedSheetPanel'&&!await closeLinkedSheet())return false;
+   return sessionTransact(fn,{auto:true});
+  }
+ });
  battleDesk=createBattleDesk({getState:()=>({campaign,scene,busy,visible,tokens}),showTool:setTool,drawMarkers,pause:()=>playDesk.pause(),transact:sessionTransact,navigate,status});
  const top=document.querySelector('.atlas-topline'),hud=$('playHud'),controls=$('playControls'),clock=document.querySelector('.atlas-clock-mini');
  const sceneButton=$('playScenesToggle');sceneButton.hidden=false;top.insertBefore(sceneButton,top.firstChild);top.insertBefore($('playCombatOpen'),$('projectOpen'));
