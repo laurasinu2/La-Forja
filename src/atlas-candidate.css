@@ -582,3 +582,10 @@ dialog.atlas-edit-dialog.light-area-dialog[open]{
 @media(max-width:740px) and (orientation:portrait){
  dialog.atlas-edit-dialog.light-area-dialog[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr);gap:10px;padding:10px}
 }
+
+.atlas-marker-menu.atlas-light-menu{width:min(222px,calc(100vw - 20px));padding:6px;border-radius:11px}
+.atlas-light-menu header{display:flex;align-items:center;gap:9px;color:var(--gold);padding:7px 10px 9px;border-bottom:1px solid var(--line);margin-bottom:3px;overflow-wrap:anywhere}
+.atlas-light-menu .marker-menu-light-swatch{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #fff4}
+#lightingHandles .atlas-map-light[data-compact=true]{width:22px;height:22px;border-width:1px;font-size:14px;cursor:pointer;opacity:.65}
+#lightingHandles .atlas-map-light[data-compact=true]:is(:hover,:focus-visible){opacity:1;outline:2px solid var(--gold);outline-offset:2px}
+#lightingHandles[data-compact=true]{z-index:2}
