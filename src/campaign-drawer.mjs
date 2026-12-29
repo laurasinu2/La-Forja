@@ -1,6 +1,6 @@
 import {xpProgress,nextLevelXP} from './dnd-encounter.mjs';
 /* Private campaign controls and shortcuts. No campaign writes. */
-import {openForjaDB,readCandidateProfile,candidateRevision,listRecords,updateRecord} from './forja-db.mjs';
+import {openForjaDB,readCandidateProfile,candidateRevision,readCandidateMedia,listRecords,updateRecord} from './forja-db.mjs';
 import {entityKey} from './entities.mjs';
 const element=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
 export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSelect=null}){
@@ -52,15 +52,15 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
   shortcut(rLinks,'⌫','Papelera','forja-entities.html',id,{trash:'1',...mode});
   add.href=url('forja-entities.html',id,{create:'players',...mode});add.hidden=!id;
  }
- function xpPanel(p,id,href){
-  const panel=element('section',undefined,'drawer-xp');panel.hidden=true;
+ function xpPanel(p,id){
+  const panel=element('section',undefined,'drawer-xp');panel.hidden=false;
   const title=element('strong','Experiencia de '+(p.characterName||p.name)),summary=element('p','','drawer-xp-summary'),progress=element('progress');progress.setAttribute('aria-label','Progreso de experiencia');
   const current=element('input'),goal=element('input'),amount=element('input');for(const i of [current,goal,amount]){i.type='number';i.min='0';i.max='1000000000';i.step='1';}
   current.setAttribute('aria-label','XP actual');goal.setAttribute('aria-label','XP necesaria');amount.setAttribute('aria-label','Cantidad de XP');amount.value='100';
   function field(label,input){const l=element('label',label);l.append(input);return l;}
   const values=element('div',undefined,'drawer-xp-grid');values.append(field('XP actual',current),field('Objetivo de XP',goal));
-  const buttons=element('div',undefined,'drawer-xp-actions'),save=element('button','Guardar objetivo y XP'),plus=element('button','+ XP'),minus=element('button','− XP'),message=element('small',''),link=element('a','Abrir ficha completa');link.href=href;for(const b of [save,plus,minus])b.type='button';
-  buttons.append(amount,plus,minus);const standard=element('button','Objetivo D&D por nivel');standard.type='button';standard.onclick=()=>{goal.value=nextLevelXP(p);message.textContent='Pulsa Guardar objetivo y XP para aplicar.';};panel.append(title,summary,progress,values,standard,save,buttons,message,link);
+  const buttons=element('div',undefined,'drawer-xp-actions'),save=element('button','Guardar objetivo y XP'),plus=element('button','+ XP'),minus=element('button','− XP'),message=element('small','');for(const b of [save,plus,minus])b.type='button';
+  buttons.append(amount,plus,minus);const standard=element('button','Objetivo D&D por nivel');standard.type='button';standard.onclick=()=>{goal.value=nextLevelXP(p);message.textContent='Pulsa Guardar objetivo y XP para aplicar.';};panel.append(title,summary,progress,values,standard,save,buttons,message);
   const number=v=>v!==''&&Number.isSafeInteger(Number(v))&&Number(v)>=0&&Number(v)<=1000000000?Number(v):null;
   const xp=v=>xpProgress(p,v);
   function paint(value){const x=xp(value);current.value=x.current;goal.value=x.goal;progress.max=x.goal||1;progress.value=x.goal?Math.min(x.current,x.goal):0;summary.textContent=x.current.toLocaleString('es')+' XP'+(x.goal?' / '+x.goal.toLocaleString('es')+(x.current>=x.goal?' · Objetivo alcanzado':' · Faltan '+(x.goal-x.current).toLocaleString('es')):' · Sin objetivo');}
@@ -70,15 +70,72 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
    if(kind==='set'&&(c===null||g===null)||kind!=='set'&&(a===null||a===0)){message.textContent='Introduce una cantidad entera válida.';return;}
    let db;for(const b of [save,plus,minus])b.disabled=true;message.textContent='Guardando…';
    try{db=await openForjaDB();const rev=await candidateRevision(db),r=(await listRecords(db,id,'players')).find(r=>r.value.id===p.id);if(!r)throw Error('Jugador no encontrado');const prev=xpProgress(r.value),next=kind==='set'?{current:c,goal:g}:{...prev,current:Math.min(1000000000,Math.max(0,prev.current+(kind==='plus'?a:-a)))};
-    const revision=await updateRecord(db,r.key,rev,{...r.value,forjaExperience:next});paint(next);message.textContent='Guardado.';window.dispatchEvent(new CustomEvent('forja-player-xp-changed',{detail:{campaignId:id,revision}}));
+    const revision=await updateRecord(db,r.key,rev,{...r.value,forjaExperience:next});paint(next);panel.dispatchEvent(new CustomEvent('forja-xp-saved',{bubbles:true,detail:formatXP(next)}));message.textContent='Guardado.';window.dispatchEvent(new CustomEvent('forja-player-xp-changed',{detail:{campaignId:id,revision}}));
    }catch(e){message.textContent='No se ha guardado: '+e.message;}finally{db?.close();for(const b of [save,plus,minus])b.disabled=false;}
   }
   save.onclick=()=>change('set');plus.onclick=()=>change('plus');minus.onclick=()=>change('minus');return panel;
  }
+ let portraitURL='',request=0;
+ function clearPortrait(){
+  request++;
+  if(portraitURL)URL.revokeObjectURL(portraitURL);
+  portraitURL='';
+ }
+ async function portrait(player,host){
+  if(!player.imageId)return;
+  const token=request;
+  let db;
+  try{
+   db=await openForjaDB();
+   const media=await readCandidateMedia(db,player.imageId);
+   if(token!==request||!host.isConnected||!media?.blob?.type?.startsWith('image/'))return;
+   const img=element('img');img.alt=player.characterName||player.name||'Retrato';
+   img.style.objectFit=player.imageFit==='contain'?'contain':'cover';
+   img.style.objectPosition=(Number(player.imageFocusX??50))+'% '+(Number(player.imageFocusY??50))+'%';
+   img.onload=()=>{if(token===request)host.replaceChildren(img)};
+   img.src=portraitURL=URL.createObjectURL(media.blob);
+  }catch{/* Leave the initial visible if the portrait is offline. */}finally{db?.close()}
+ }
  function drawPlayers(players,id){
-  list.replaceChildren();let total=0;
-  for(const p of players){if(typeof p.id!=='string')continue;total++;const a=element('a',undefined,'drawer-player');a.href=url('forja-entities.html',id,{entity:entityKey({campaignId:id,kind:'players',owner:'',id:p.id}),...(session?{mode:'partida',...(scene?{scene}:{})}:{})});
-   const icon=element('span',(p.name||'?').trim().slice(0,1).toLocaleUpperCase('es')||'♟','drawer-player-icon'),info=element('span',undefined,'drawer-player-info'),label=element('strong',p.name||p.id);icon.setAttribute('aria-hidden','true');info.append(label);if(typeof p.role==='string'&&p.role)info.append(element('small',p.role));a.append(icon,info,element('span','›','drawer-player-arrow'));if(session){const href=a.href,panel=xpPanel(p,id,href);a.removeAttribute('href');a.setAttribute('role','button');a.tabIndex=0;a.setAttribute('aria-expanded','false');const toggle=()=>{const open=panel.hidden;for(const el of list.querySelectorAll('.drawer-xp'))el.hidden=true;for(const el of list.querySelectorAll('[aria-expanded]'))el.setAttribute('aria-expanded','false');panel.hidden=!open;a.setAttribute('aria-expanded',String(open));};a.onclick=toggle;a.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}};list.append(a,panel);}else list.append(a);
+  clearPortrait();list.replaceChildren();let total=0,opened;
+  for(const p of players){
+   if(typeof p.id!=='string'||!p.id)continue;
+   const vm=playerSummary(p),a=element('button',undefined,'drawer-player'),panel=element('section',undefined,'party-card');
+   a.type='button';panel.hidden=true;panel.id='drawerProfile'+(++total);
+   a.setAttribute('aria-controls',panel.id);a.setAttribute('aria-expanded','false');
+   const icon=element('span',vm.title.slice(0,1).toUpperCase(),'drawer-player-icon'),info=element('span',undefined,'drawer-player-info');
+   icon.setAttribute('aria-hidden','true');
+   info.append(element('strong',vm.title),element('small',vm.subtitle));
+   a.append(icon,info,element('span','Nv. '+vm.level,'party-level'),element('span','›','drawer-player-arrow'));
+   const face=element('div',vm.title.slice(0,1).toUpperCase(),'party-face'),intro=element('div',undefined,'party-intro'),identity=element('div');
+   identity.append(element('strong',p.characterName||'Personaje sin nombre'),element('small',p.active===false?'Fuera del grupo activo':'En el grupo activo'));
+   const link=element('a','Editar ficha completa ↗');
+   link.href=url('forja-entities.html',id,{sheet:'1',entity:entityKey({campaignId:id,kind:'players',owner:'',id:p.id}),...(session?{mode:'partida',...(scene?{scene}:{})}:{})});
+   identity.append(link);intro.append(face,identity);panel.append(intro);
+   for(const rows of [vm.vitals,vm.attributes]){
+    const grid=element('div',undefined,'party-stats');
+    for(const [label,value] of rows){
+     const cell=element('div');cell.append(element('small',label),element('strong',value));grid.append(cell);
+    }
+    panel.append(grid);
+   }
+   if(session){
+    const details=element('details');details.append(element('summary','Experiencia · '+vm.xp),xpPanel(p,id));panel.append(details);
+    details.addEventListener('forja-xp-saved',e=>details.firstElementChild.textContent='Experiencia · '+e.detail);
+   }else panel.append(element('strong','Experiencia · '+vm.xp,'party-level'));
+   for(const [label,value] of vm.text){
+    const row=element('details');row.open=label==='Descripción'&&value.length<=240;
+    row.append(element('summary',label),element('p',value));panel.append(row);
+   }
+   if(!vm.text.length)panel.append(element('small','Puedes añadir descripción, equipo y notas desde Editar ficha completa.'));
+   a.onclick=()=>{
+    clearPortrait();
+    const open=panel.hidden;
+    if(opened){opened.panel.hidden=true;opened.a.setAttribute('aria-expanded','false')}
+    panel.hidden=!open;a.setAttribute('aria-expanded',String(open));opened=open?{panel,a}:null;
+    if(open){portrait(p,face);a.scrollIntoView({block:'nearest'});if(panel.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom)a.scrollIntoView({block:'start'})}
+   };
+   list.append(a,panel);
   }
   count.textContent=String(total);if(!total)list.append(element('p','No hay jugadores registrados.','drawer-empty'));
  }
@@ -99,7 +156,18 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
  }
  const trigger=element('button','☰','f-theme drawer-trigger');trigger.id='campaignDrawerOpen';trigger.type='button';trigger.title='Abrir panel lateral';trigger.setAttribute('aria-label','Abrir panel lateral');trigger.setAttribute('aria-controls',d.id);trigger.setAttribute('aria-expanded','false');
  trigger.onclick=()=>{if(document.documentElement.dataset.forjaLocked==='true'||d.open)return;window.dispatchEvent(new Event('forja-drawer-open'));d.showModal();trigger.setAttribute('aria-expanded','true');refresh();};
- d.addEventListener('close',()=>{generation++;trigger.setAttribute('aria-expanded','false');list.replaceChildren();});
+ d.addEventListener('close',()=>{generation++;clearPortrait();trigger.setAttribute('aria-expanded','false');list.replaceChildren();});
  d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();});
  return {trigger,themeButton,setScope(id,sid,label=''){const previous=scope;scope=id||'';scene=sid||'';campaignLabel=label;if(d.open){if(previous!==scope)refresh();else drawLinks(scope);}}};
+}
+
+const formatXP=x=>x.current.toLocaleString('es')+(x.goal?' / '+x.goal.toLocaleString('es'):'')+' PX';
+export function playerSummary(p){
+ const stats=p.stats||{},show=v=>v==null||v===''?'—':String(v);
+ const title=p.characterName||p.name||'Jugador',level=show(stats.level||p.level);
+ const subtitle=[p.characterName&&p.name,p.role,p.active===false&&'Inactivo'].filter(Boolean).join(' · ')||'Sin clase asignada';
+ const vitals=[['PG',show(stats.hp)+' / '+show(stats.maxhp)],['CA',show(stats.ac)],['Iniciativa',show(stats.initiative)],['Velocidad',show(stats.speed)]];
+ const attributes=['str','dex','con','int','wis','cha'].map((k,i)=>[['FUE','DES','CON','INT','SAB','CAR'][i],show(stats[k])]);
+ const text=[['Descripción',p.description||p.descriptionMarkdown],['Equipo',p.equipment],['Objetos personales',p.personalObjects],['Notas del DM',p.notes]].filter(([,v])=>typeof v==='string'&&v.trim());
+ return {title,subtitle,level,vitals,attributes,text,xp:formatXP(xpProgress(p))};
 }

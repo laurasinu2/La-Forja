@@ -53,3 +53,26 @@
 
 /* Experience controls within the player row, only when in session mode. */
 .drawer-xp[hidden]{display:none!important}.drawer-xp{border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 7px;background:var(--raised);display:grid;gap:8px}.drawer-xp-summary{margin:0;color:var(--gold);font-size:.87rem}.drawer-xp progress{width:100%;height:8px;accent-color:#c49b58}.drawer-xp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.drawer-xp-grid label{display:grid;gap:4px;font-size:.8rem}.drawer-xp-grid input{width:100%;min-width:0}.drawer-xp-actions{display:flex;gap:6px;align-items:center}.drawer-xp-actions input{width:80px;min-width:0;flex:1}.drawer-xp a{color:var(--gold);font-size:.85rem}.drawer-player[role=button]{cursor:pointer}.drawer-player[aria-expanded=true]{border-color:var(--gold)}
+
+/* Private player summary */
+#campaignDrawer .drawer-player{width:100%;text-align:left;white-space:normal;cursor:pointer;height:auto;min-width:0}
+#campaignDrawer .drawer-player-info,#campaignDrawer .party-intro>div:last-child{display:grid;min-width:0;gap:2px;overflow-wrap:anywhere}
+#campaignDrawer .drawer-player[aria-expanded=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 7%,var(--surface))}
+#campaignDrawer .drawer-player[aria-expanded=true] .drawer-player-arrow{transform:rotate(90deg)}
+#campaignDrawer .party-card[hidden]{display:none!important}
+#campaignDrawer .party-level{font:600 .79rem system-ui;color:var(--gold)}
+#campaignDrawer .party-card{display:grid;gap:10px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+#campaignDrawer .party-intro{display:flex;align-items:center;gap:12px;font:1.04rem Georgia,serif}
+#campaignDrawer .party-face{display:grid;place-items:center;flex:0 0 64px;height:76px;border:1px solid var(--gold);border-radius:36px 36px 6px 6px;background:var(--surface);color:var(--gold);font:1.8rem Georgia;overflow:hidden}
+#campaignDrawer .party-face img{width:64px;height:76px}
+#campaignDrawer .party-intro a{font:600 .81rem system-ui;color:var(--gold);margin-top:5px}
+#campaignDrawer .party-card small{font:.75rem system-ui;color:var(--muted)}
+#campaignDrawer .party-stats{display:grid;grid-template-columns:1.25fr .65fr 1fr 1fr;gap:3px}
+#campaignDrawer .party-stats+.party-stats{grid-template-columns:repeat(6,1fr)}
+#campaignDrawer .party-stats div{display:grid;text-align:center;gap:4px;padding:7px 0;background:var(--surface);border-radius:4px;font:1rem Georgia}
+#campaignDrawer .party-stats small{font-size:.68rem}
+#campaignDrawer .party-card details{border:0;border-top:1px solid var(--line);background:transparent;padding:0}
+#campaignDrawer .party-card summary{padding:9px 0 2px;cursor:pointer;color:var(--gold);font:600 .86rem system-ui}
+#campaignDrawer .party-card p{white-space:pre-wrap;line-height:1.45;font-size:.86rem;margin:.5em 0}
+#campaignDrawer .party-card .drawer-xp{margin-top:8px;padding:8px;min-width:0}
+@media(max-width:390px){#campaignDrawer .party-stats{grid-template-columns:repeat(2,1fr)}#campaignDrawer .party-stats+.party-stats{grid-template-columns:repeat(3,1fr)}}
