@@ -1,3 +1,5 @@
+import {rewardEditor} from './reward-editor.mjs';
+import {attachScale,configure} from './level-rewards.mjs';
 import {showBook,closeBook,encounters} from './world-book.mjs?v=3';
 import {createMediaURLCache,paintFinalPortrait,portraitRenderKey} from './oracle-portrait-render.mjs?v=11';
 import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=11';
@@ -200,7 +202,10 @@ function plainHtml(text){return text.split(/\r?\n/).map(line=>'<p>'+line.replace
 function applyDraft(value,media){
  const next={...characterFields(value,draft.character),name:draft.name.trim(),updatedAt:new Date().toISOString(),oracleEncounter:encounterMeta(draft),...(media?{imageId:media.id}:{})};
  if((value.descriptionMarkdown||'')!==draft.story){next.descriptionMarkdown=draft.story;next.descriptionHtml=plainHtml(draft.story);if(Object.hasOwn(value,'description'))next.description=draft.story;}
- return next;
+ if(!draft.character){delete next.forjaScale;return next}
+ const pc=draft.character,settings={...pc.rewardOptions,difficulty:pc.difficulty,playerId:pc.playerId,enabled:pc.levelOverride==null};
+ attachScale(next,campaign.players||[],settings);
+ return configure(next,campaign.players||[],settings);
 }
 async function save(){
  if(busy||!campaign)return false;if(!draft.name.trim()){notice('Escribe un nombre o genera uno antes de guardar.');if($('characterDialog').open)$('finalName').focus();else{setNotebook(true);$('encounterName').focus();}return false;}
@@ -275,7 +280,18 @@ function budgetLabel(){
  const o=optionsFromForm(),level=o.levelOverride??oracleReference(campaign,o.playerId),budget=oracleBudget(campaign,o.difficulty,o.playerId,o.levelOverride);
  $('characterBudget').textContent='Referencia: nivel '+level+' · Presupuesto '+budget.toLocaleString('es')+' XP'+(o.difficulty==='challenge'?' · Desafío propio ×1,5 Alto':'')+' · Estadísticas orientativas y editables.';
 }
+function drawTreasure(){
+ const host=$('characterTreasure'),pc=draft.character;
+ if(!host||!pc)return;
+ host.replaceChildren();
+ const settings={...pc.rewardOptions,difficulty:pc.difficulty,playerId:pc.playerId,enabled:pc.levelOverride==null};
+ const v={stats:{maxhp:pc.hp,ac:pc.ac,cr:pc.cr,xp:pc.xp},oracleEncounter:{character:pc},name:draft.name,type:'Humanoide'};
+ attachScale(v,campaign.players||[],settings,currentEntry()?.forjaScale);
+ const control=rewardEditor(host,v,campaign.players||[],settings,()=>{pc.rewardOptions=control.read();edited()},{locked:true});
+ pc.rewardOptions=control.read();
+}
 function drawCharacterFields(){
+ drawTreasure();
  const host=$('characterFields');host.replaceChildren();const p=draft.character;if(!p)return;
  const defs=[['className','Clase u oficio','text'],['level','Nivel del PNJ','number',1,20],['hp','Puntos de vida','number',1,1000000],['ac','Clase de armadura','number',0,1000],['cr','Valor de desafío','cr'],['xp','XP de recompensa','number',0,1000000000],['attackName','Ataque','text'],['hitBonus','Bonificador de acierto','number',-1000,1000],['damageDice','Dados de daño','text'],['damageBonus','Bonificador de daño','number',-1000,1000]];
  for(const [key,label,type,min,max] of defs){
@@ -283,11 +299,11 @@ function drawCharacterFields(){
   if(type==='cr'){for(const cr of CR_VALUES)addOption(input,String(cr),crLabel(cr));}
   else {input.type=type;if(type==='number'){input.min=min;input.max=max;input.step=1;}else input.maxLength=120;}
   input.value=p[key]??'';input.oninput=()=>{p[key]=type==='number'||type==='cr'?(input.value===''?'':Number(input.value)):input.value;if(key==='cr'){p.xp=crXP(p.cr);host.querySelector('[data-character-field=xp]').value=p.xp;}edited();previewFinal();};
-  l.append(input);host.append(l);
+  if(['cr','hp','xp'].includes(key))input.onchange=drawTreasure;l.append(input);host.append(l);
  }
 }
 function regenerateCharacter(){
- const o=optionsFromForm();draft.character=createOracleCharacter(campaign,draft.cards,{...o,className:draft.character?.className,attackName:draft.character?.attackName});$('includeCombat').checked=true;$('characterCombat').hidden=false;drawCharacterFields();budgetLabel();edited();previewFinal();
+ const o=optionsFromForm(),rewardOptions=draft.character?.rewardOptions;draft.character=createOracleCharacter(campaign,draft.cards,{...o,className:draft.character?.className,attackName:draft.character?.attackName});draft.character.rewardOptions=rewardOptions;$('includeCombat').checked=true;$('characterCombat').hidden=false;drawCharacterFields();budgetLabel();edited();previewFinal();
 }
 function renderFinalSpread(){
  renderFinalReference($('finalSpreadCards'),$('finalSpreadDetail'),$('finalSpreadCount'),orderedReferenceCards(draft.cards,TYPES[draft.type]?.slots),{styleDeck,cardIllustration,deckLabel:deck=>DECKS[deck]?.label||deck,showMeaning:true});

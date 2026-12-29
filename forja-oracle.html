@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=viewport-12b"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script><link rel="stylesheet" href="./src/world-book.css?v=3"></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oráculo · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/oracle.css?v=viewport-12b"><script type="module" src="./src/forja-theme.mjs?v=oracle-1"></script><link rel="stylesheet" href="./src/world-book.css?v=3"><link rel="stylesheet" href="./src/rewards.css"></head><body data-page="oracle"><div data-forja-shell class="f-shell"></div>
 <main id="oracleMain" class="oracle-main">
   <header class="oracle-head"><div class="oracle-head-copy"><a id="worldBack" class="oracle-crumb" href="./forja-entities.html?library=world">Mundo</a><h1>Mesa del oráculo</h1></div><nav class="oracle-views" aria-label="Encuentros"><button id="libraryTab" type="button" aria-pressed="false">▦ Biblioteca</button><button id="tableTab" type="button" aria-pressed="true">✦ Mesa del oráculo</button></nav><div class="oracle-head-actions"><label>Campaña<select id="campaign" disabled></select></label><span id="oracleStatus" role="status">Cargando campaña…</span><small class="oracle-revision" title="Revisión de la mesa">Rev. 12b</small><button id="toggleNotebook" type="button" aria-expanded="false" aria-controls="oracleNotebook">▤ Cuaderno</button></div></header>
   <section id="oracleContent" inert>
@@ -60,6 +60,7 @@
             <button id="generateCharacter" type="button">⟳ Generar estadísticas</button>
           </div>
           <p id="characterBudget" class="oracle-budget"></p>
+          <div id="characterTreasure"></div>
           <div id="characterFields" class="oracle-character-grid"></div>
         </section>
         <p id="finalStatus" role="status"></p>
@@ -74,4 +75,4 @@
     <div class="oracle-portrait-filters"><label>Linaje<select id="portraitLineage"><option value="">Todos los linajes</option></select></label><label>Clase u oficio<select id="portraitVocation"><option value="">Todos los oficios</option></select></label><span id="portraitGalleryCount" role="status"></span></div>
     <div id="portraitGalleryGrid" class="oracle-portrait-grid"></div>
   </dialog>
-</main><script type="module" src="./src/oracle-editor.mjs?v=book-3"></script></body></html>
+</main><script type="module" src="./src/oracle-editor.mjs?v=rewards-1"></script></body></html>

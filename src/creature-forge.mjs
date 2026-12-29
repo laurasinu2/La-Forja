@@ -1,3 +1,4 @@
+import {rewardEditor} from './reward-editor.mjs';
 import {memory} from './creature-variety.mjs?v=3';
 import {cardArt} from './creature-art.mjs?v=2';
 import {habitats,decks as allDecks,redraw,finish,spread,creature} from './creature-model.mjs?v=7';
@@ -164,14 +165,16 @@ export function forge(campaign,category,manual,renderExpanded,save){
   const summary=node('p',catName+' · '+result[0]+' · '+result[2]+' · '+DIFFICULTIES[config.difficulty]);
   const hero=node('div','','cfhero'),copy=node('div'),title=node('h3',initial.name);
   copy.append(title,summary,label);hero.append(image,copy);
-  form.append(hero,host);const read=renderExpanded(host,'creatures',initial,()=>editing=true);
+  form.append(hero);
+  const treasure=rewardEditor(form,initial,campaign.players||[],config,()=>editing=true,{locked:true});
+  form.append(host);const read=renderExpanded(host,'creatures',initial,()=>editing=true);
   host.querySelector('.entry-title').addEventListener('input',e=>title.textContent=e.target.value);
   const saveBtn=button('Guardar en Bestiario',null,'cforange');saveBtn.type='submit';
   const bar=node('footer');bar.append(button('Regenerar detalles',()=>{if(saving||(editing&&!confirm('¿Descartar las ediciones y regenerar los detalles? Se mantienen las cuatro cartas.')))return;URL.revokeObjectURL(image.src);editing=false;result=patch=null;editor()}),button('Volver',()=>{if(!saving&&(!editing||confirm('¿Descartar cambios de edición?'))){URL.revokeObjectURL(image.src);editing=false;table()}}),saveBtn);form.append(status,bar);
   form.onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;saveBtn.disabled=true;
    try{await ready;const edits=read(),merged={...patch,...edits,loot:[...patch.loot,...(edits.loot||[])]};const name=merged.name.trim();if(!name)throw Error('Escribe un nombre');delete merged.name;
     patchFicha('creatures',{stats:{},loot:[]},merged,'now');
-    await save(catName,name,merged,upload.files[0]||blob);URL.revokeObjectURL(image.src);d.close();
+    await save(catName,name,merged,upload.files[0]||blob,treasure.read());URL.revokeObjectURL(image.src);d.close();
    }catch(err){status.textContent=err.message;status.scrollIntoView({block:'nearest'})}finally{saving=false;saveBtn.disabled=false}
   };
  }

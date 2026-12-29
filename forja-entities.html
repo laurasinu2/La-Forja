@@ -31,7 +31,7 @@ body[data-atlas-embed=true] #sheetWorkspace :is(input,textarea,select){max-width
 body[data-atlas-embed=true] #sheetWorkspace .entry-title{max-width:100%;min-width:0;overflow-wrap:anywhere}
 body[data-atlas-embed=true] #atlasSheetPresentation{display:flex;flex-wrap:wrap;gap:5px}
 body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-height:28px}
-</style><link rel="stylesheet" href="./src/creature.css?v=4"><link rel="stylesheet" href="./src/world-book.css?v=3"><link rel="stylesheet" href="./src/world-tome.css?v=2"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
+</style><link rel="stylesheet" href="./src/creature.css?v=4"><link rel="stylesheet" href="./src/world-book.css?v=3"><link rel="stylesheet" href="./src/world-tome.css?v=2"><link rel="stylesheet" href="./src/rewards.css"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
 <header><h1 id="libraryHeading">Registro central de entidades</h1><p>Editor central · Solo ForjaDB candidata. <a href="./forja-db-lab.html">Migración y copias</a></p><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save" disabled>Guardar cambios</button><button id="reload">Recargar candidata</button><button id="undo">Deshacer última edición de entidades</button></header>
 <main><aside><h2 id="libraryRailHeading">Biblioteca</h2><nav id="libraryTabs" aria-label="Colecciones" hidden></nav><label>Campaña<select id="campaign"></select></label><label id="kindRow">Tipo<select id="kind"></select></label><label>Buscar<input id="search" type="search"></label><label id="listRow">Entidades<select id="list" size="15"></select></label><div id="libraryTree" hidden></div><p id="count" class="muted"></p><details id="notebookTreePanel"><summary>Árbol del Cuaderno</summary><label>Tipo de Cuaderno<select id="treeType" aria-label="Tipo de árbol"></select></label><div id="notebookTree"></div><p class="muted" id="treeHint"></p></details><details id="manualPanel"><summary>Crear ficha manual</summary><form id="manualForm"><label>Nombre<input id="manualName" required maxlength="120"></label><label>Biblioteca<select id="manualKind"></select></label><div id="manualEntryFields"><label>Tipo de Cuaderno<select id="manualType"></select></label><label>Subtipo<select id="manualSubtype"></select></label></div><label id="manualTargetRow">Ubicación o categoría<select id="manualTarget"></select></label><button>Crear ficha</button></form></details><details id="storyCreatePanel"><summary>Crear misión, capítulo o suceso</summary><div id="storyCreate"></div></details><button id="manualUndo" type="button">Deshacer última creación, movimiento, jerarquía o Diario</button><details id="trashPanel"><summary>Papelera <span id="trashCount"></span></summary><p class="muted">Recupera fichas, escenas y registros narrativos retirados de esta campaña. Las imágenes se conservan. Las entradas antiguas no compatibles se muestran sin modificarlas.</p><div id="trashList"></div></details><details><summary>Biblioteca multimedia (solo consulta)</summary><button id="mediaLoad" type="button">Consultar archivos</button><div id="media"></div></details></aside>
 <section id="sheetWorkspace"><h2 id="title">Selecciona una ficha</h2><div id="libraryEmpty" hidden><span aria-hidden="true">✦</span><h2>Selecciona o crea una ficha</h2><p>Explora las colecciones del lateral.</p></div><div id="panel" hidden>
@@ -42,6 +42,8 @@ body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-
 <h2>Detalles ampliados</h2><div id="details"></div><form id="detailForm"><label>Sección<select id="field"><option value="motivations">Motivaciones</option><option value="secrets">Secretos</option><option value="knowledge">Conocimientos</option><option value="family">Familia</option><option value="inventory">Inventario</option></select></label><label>Descripción<textarea id="detailText" required></textarea></label><label>Ficha vinculada (opcional)<select id="detailTarget"></select></label><button>Añadir detalle privado</button></form>
 </div></section></main>
 <script type="module">
+import {target as scaleTarget} from './src/level-rewards.mjs';
+import {rewardEditor} from './src/reward-editor.mjs';
 import {renderTome} from './src/world-tome.mjs?v=2';
 import {showBook,closeBook,volumes} from './src/world-book.mjs?v=4';
 import {syncCampaignNavigation} from "./src/forja-theme.mjs?v=atlas-sheet-10";
@@ -256,11 +258,11 @@ async function openWorldCreate(kind,manual=false){
   if(!canOrganize())return;
   const c=campaignNow(),base=snapshot;
   try{
-   const {forge}=await import('./src/creature-forge.mjs?v=8');
+   const {forge}=await import('./src/creature-forge.mjs?v=9');
    if(library!=='world'||base!==snapshot||campaignNow()?.id!==c.id)return;
-   forge(c,worldCategory,()=>openWorldCreate(kind,true),renderExpanded,async(category,name,patch,blob)=>{
-    const {storeCreature}=await import('./src/creature-save.mjs?v=2');
-    const ref=await storeCreature(db,base,c.id,category,name,patch,blob);
+   forge(c,worldCategory,()=>openWorldCreate(kind,true),renderExpanded,async(category,name,patch,blob,settings)=>{
+    const {storeCreature}=await import('./src/creature-save.mjs?v=3');
+    const ref=await storeCreature(db,base,c.id,category,name,patch,blob,settings);
     $('search').value='';worldCategory='all';
     await action(async()=>{bookFocus=ref;await load(c.id,entityKey(ref));setStatus('Criatura guardada en '+category)});
    });
@@ -578,6 +580,33 @@ function render(){
  if(isEmptyDetailRecord(details)){
   const article=row($('details'),'Registro de detalles vacío. No contiene notas ni metadatos.',()=>{doc=removeEmptyDetailRecord(doc,e.ref);});
   article.querySelector('button').textContent='Quitar registro vacío';
+ }
+ if(expandedRead&&e.ref.kind==='creatures'){
+  const c=campaignNow(),read=expandedRead;
+  const habitat=c.world?.creatureCategories?.find(x=>x.id===e.data.categoryId)?.name;
+  const control=rewardEditor($('expandedFields'),e.data,c.players||[],{enabled:false,habitat},()=>{basicDirty=true;setStatus('Guarda la ficha para confirmar los cambios de tesoro.');});
+  expandedRead=()=>({...read(),...(control.edited()?{rewardSettings:control.read()}:{})});
+ }
+ if(expandedRead&&e.ref.kind==='players'){
+  const c=campaignNow(),level=$('expandedFields').querySelector('[data-field="stats.level"]');
+  if(level){
+   const hint=document.createElement('small');hint.className='level-note';
+   hint.textContent='Al guardar se ajustarán las criaturas dinámicas y los encuentros preparados de esta campaña. Los niveles fijos no cambian.';
+   const input=level.querySelector('input'),active=$('expandedFields').querySelector('[data-field="active"] input');
+   const preview=()=>{
+    const players=c.players.map(p=>p.id===e.data.id?{...p,stats:{...p.stats,level:input.value},active:active?.checked??p.active}:p);
+    const examples=[];
+    for(const v of [...(c.world?.creatures||[]),...(c.entries||[])]){
+     const pc=v.oracleEncounter?.character,s=v.forjaScale||pc;
+     if(!s||s.enabled===false||pc?.levelOverride!=null||v.oracleEncounter&&v.oracleEncounter.state!=='prepared')continue;
+     const next=scaleTarget(players,s);
+     if(next.budget!==s.budget||next.reference!==s.reference)examples.push(v.name);
+    }
+    hint.textContent=examples.length?'Al guardar se ajustarán '+examples.length+' fichas de combate y sus recompensas. '+examples.slice(0,3).join(' · ')+(examples.length>3?'…':''):'Sin cambios en fichas dinámicas.';
+   };
+   input.addEventListener('input',preview);active?.addEventListener('change',preview);
+   level.parentElement.after(hint);
+  }
  }
  if(tome&&expandedRead&&['creatures','characters','organisations'].includes(e.ref.kind))renderTome(e,campaignNow());
  if(library)return; // The active tab fills its own picker on demand.

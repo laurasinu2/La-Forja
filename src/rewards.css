@@ -1,0 +1,17 @@
+.reward-book{--reward-ink:var(--gold,#ebc688);margin:.65rem 0;padding:.6rem .8rem;border:1px solid color-mix(in srgb,var(--reward-ink) 35%,transparent);border-radius:8px;min-width:0;line-height:1.35}
+.reward-book summary{color:var(--reward-ink);font:600 1rem Georgia,serif;cursor:pointer}
+.reward-book :is(p,label),.level-note{font-size:.87rem;line-height:1.35;margin:.45rem 0;overflow-wrap:anywhere}
+.level-note{display:block;color:var(--gold,#ebc688)}
+.reward-book .reward-options,.reward-book .reward-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:5px}
+.reward-book .reward-options label{display:grid;min-width:0}
+.reward-book .reward-options select{width:100%;min-width:0}
+.reward-book .reward-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.reward-book .reward-actions{display:flex;flex-wrap:wrap;gap:6px}
+.reward-book .reward-grid button{font-size:.85rem;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.reward-book [hidden]{display:none!important}
+.reading #panel .cx-paper .reward-book{--reward-ink:var(--rust);break-inside:avoid}
+.reading #panel .cx-paper .reward-book p{margin:.45em 0;font-size:.95em}
+.reading #panel .cx-paper .reward-book summary{display:list-item}
+.reading #panel .cx-paper .reward-book button[aria-pressed=true],.reward-book button[aria-pressed=true]{color:var(--leaf,#22170b);background:var(--reward-ink);font-weight:bold}
+.reward-book p[aria-live]{border-inline-start:2px solid var(--reward-ink);padding-left:.6em}
+@media(max-height:650px),(max-width:760px){.reading #panel .cx-paper .reward-book{break-inside:auto}.reward-book .reward-grid button{break-inside:avoid}}

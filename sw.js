@@ -1,6 +1,12 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-tome-2-23122026";
+const CACHE = "forja-narrador-candidate-rewards-1-23122026";
 const ASSETS = [
+  "./src/level-rewards.mjs",
+  "./src/reward-editor.mjs",
+  "./src/rewards.css",
+  "./src/oracle-editor.mjs?v=rewards-1",
+  "./src/creature-save.mjs?v=3",
+  "./src/creature-forge.mjs?v=9",
   "./src/world-tome.mjs?v=2",
   "./src/world-tome.css?v=2",
   "./src/habitats.mjs",

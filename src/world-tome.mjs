@@ -229,7 +229,7 @@ export function renderTome(entity,campaign){
  // Keep collection editors and any future fields attached to their original readers.
  for(const section of original){
   if(!section.querySelector('input,select,textarea,button,p')){section.remove();continue}
-  (section.classList.contains('loot')?right:left).append(section);
+  (section.classList.contains('loot')||section.classList.contains('reward-book')?right:left).append(section);
  }
  if(org)right.append($('orgStructure'));
  panel.updatePages?.();

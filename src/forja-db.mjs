@@ -1,3 +1,4 @@
+import {partyChanges} from './level-rewards.mjs';
 import {validateLore} from './lore-model.mjs?v=notes-4';
 import {planTrash,planAtlasMarkerRemoval} from './trash-model.mjs';
 import {editGeneratorTable} from './generator-templates.mjs';
@@ -253,8 +254,15 @@ export async function updateRecord(db,key,expectedRevision,value,media=null){
   await addAttachedMedia(tx,media,[next]);
   for(const id of imageRefs(next))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing referenced image');
   const revision=head.revision+1;
+  const scaled=[];
+  if(before.kind==='players'&&(before.value.stats?.level!==next.stats?.level||before.value.level!==next.level||before.value.active!==next.active)){
+   const rows=await req(records.index('byCampaign').getAll(before.campaignId));
+   for(const {row,value:updated} of partyChanges(rows,before.value,next)){
+    scaled.push(row);records.put({...row,value:updated});
+   }
+  }
   records.put({...before,value:next});
-  history.add({revision,kind:'edit',campaignId:before.campaignId,key,before,...(media?{addedMedia:[media.id]}:{}),at:Date.now()});
+  history.add({revision,kind:'edit',campaignId:before.campaignId,key,before,...(scaled.length?{scaled}:{}),...(media?{addedMedia:[media.id]}:{}),at:Date.now()});
   meta.put({...head,revision});return revision;
  });
 }
@@ -266,7 +274,7 @@ export async function undoLatest(db,campaignId,expectedRevision){
   const last=await req(history.get(head.revision));
   insist(last?.kind==='edit'&&last.campaignId===campaignId,'No latest edit for this campaign');
   const revision=head.revision+1;
-  records.put(last.before);for(const id of last.addedMedia||[])tx.objectStore('media').delete(id);history.add({revision,kind:'undo',campaignId,undoes:last.revision,at:Date.now()});
+  records.put(last.before);for(const row of last.scaled||[])records.put(row);for(const id of last.addedMedia||[])tx.objectStore('media').delete(id);history.add({revision,kind:'undo',campaignId,undoes:last.revision,at:Date.now()});
   meta.put({...head,revision});return revision;
  });
 }
