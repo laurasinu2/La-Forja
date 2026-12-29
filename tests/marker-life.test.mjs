@@ -57,3 +57,27 @@ test('Los atajos de vida del HUD envían el cambio exacto al personaje en combat
   assert.equal(unit.hp,hp);assert.equal(p.stats.hp,hp);
  }
 });
+
+test('El retrato del DM indica la muerte individual y recupera el color al revivir',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {runInNewContext}=await import('node:vm');
+ const src=await readFile(new URL('../src/session-preview.mjs',import.meta.url),'utf8');
+ const dead=apply(c,op),scene=dead.atlas.scenes[0];
+ const env={campaign:dead,scene,lifeTarget,lifeRecord,document:{createElement:()=>({
+  dataset:{},style:{setProperty(){}},setAttribute(k,v){this[k]=v},isConnected:true
+ })},markerCanProject:()=>false,markerVisibilityMode:()=> 'dm',contextMarkerId:null,
+ markerAnimationRef:()=>null,animationFor:()=>null,animationKey:()=>'',animationSelection:new Set(),
+ battleDesk:null,markerRequirements:()=>[],markerDestination:()=>null,isPlayerToken:()=>false,
+ selected:null,linkedMarkerId:null,animationSelecting:false,markerPortraitId:()=> 'wolf',
+ portraitCache:{peek:()=>null,get:async()=>({src:'wolf.webp'})}};
+ const render=runInNewContext(src.slice(src.indexOf('function applyMarkerPortrait('),src.indexOf('function paintLight('))+'\nmarkerButton',env);
+ const wolf=render(scene.markers[0],true),other=render(scene.markers[1],true);
+ await Promise.resolve();
+ assert.equal(wolf.dataset.portrait,'true');
+ assert.equal(wolf.dataset.dead,'true');
+ assert.match(wolf['aria-label'],/Muerto/);
+ assert.equal(other.dataset.dead,undefined);
+ assert.equal(other.style.backgroundImage,wolf.style.backgroundImage);
+ env.campaign=apply(dead,{...op,dead:false,xp:0});
+ assert.equal(render(env.campaign.atlas.scenes[0].markers[0],true).dataset.dead,undefined);
+});

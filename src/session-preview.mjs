@@ -70,7 +70,7 @@ function pointRow(m){
  const item=markerButton(m,false);item.className='atlas-point-open';item.replaceChildren();
  const icon=document.createElement('span');icon.className='atlas-point-icon';icon.setAttribute('aria-hidden','true');icon.textContent=m.targetSceneId?'↗':m.token?(isPlayerToken(m.token)?'♟':'●'):String(m.icon||MARKER_TYPES[m.category]||'●').slice(0,6);
  const imageId=markerPortraitId(campaign,m);if(imageId&&!m.targetSceneId){const display=portrait=>{if(portrait&&icon.isConnected){icon.style.backgroundImage='url("'+portrait.src+'")';icon.textContent='';icon.dataset.portrait='true';}};const cached=portraitCache.peek(imageId);if(cached){icon.style.backgroundImage='url("'+cached.src+'")';icon.textContent='';icon.dataset.portrait='true';}else portraitCache.get(imageId).then(display);}
- const copy=document.createElement('span');copy.className='atlas-point-copy';const title=document.createElement('strong');title.textContent=destination?.name||name;const meta=document.createElement('small');meta.textContent=[destination&&destination.name!==name?name:m.token?(isPlayerToken(m.token)?'Jugador':'Ficha móvil'):null,m.appearanceState?(m.appearanceActive?'Presente':'Ausente'):null,markerVisibilityLabel(m)].filter(Boolean).join(' · ');copy.append(title,meta);item.append(icon,copy);row.append(item);
+ const copy=document.createElement('span');copy.className='atlas-point-copy';const title=document.createElement('strong');title.textContent=destination?.name||name;const meta=document.createElement('small');meta.textContent=[item.dataset.dead==='true'?'Muerto':null,destination&&destination.name!==name?name:m.token?(isPlayerToken(m.token)?'Jugador':'Ficha móvil'):null,m.appearanceState?(m.appearanceActive?'Presente':'Ausente'):null,markerVisibilityLabel(m)].filter(Boolean).join(' · ');copy.append(title,meta);item.append(icon,copy);row.append(item);
  if(destination){const go=button(row,'↗',()=>{if(markerRequirements(campaign,m,scene.id).length)select(m);else navigate(destination.id);});go.className='atlas-point-go';go.title='Abrir '+(destination.name||'escena');go.setAttribute('aria-label',go.title);}
  const eye=button(row,markerVisibilityOptions.find(([mode])=>mode===markerVisibilityMode(m))[2],()=>changeMarkerVisibility(m));eye.className='atlas-point-visibility';eye.dataset.visibilityMode=markerVisibilityMode(m);eye.title=markerVisibilityLabel(m)+' · Clic para cambiar';eye.setAttribute('aria-label',eye.title+' · '+name);
  return row;
@@ -277,13 +277,18 @@ function applyMarkerPortrait(b,m,locked){
  const cached=portraitCache.peek(imageId);if(cached)paint(cached);
  else portraitCache.get(imageId).then(portrait=>{if(b.isConnected)paint(portrait);});
 }
+function markerIsDead(m){
+ return lifeRecord(campaign,scene.id,lifeTarget(m))?.dead===true;
+}
 function markerButton(m,positioned){
  const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;b.dataset.projectionVisible=String(!!markerCanProject(m));b.dataset.visibilityMode=markerVisibilityMode(m);b.dataset.contextOpen=String(contextMarkerId===m.id);const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
  const destination=markerDestination(m),isAccess=!!m.targetSceneId,canMovePoint=positioned&&!m.token&&!route;
- b.title=name+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?(markerVisibilityMode(m)==='lit'?' · Visible con luz':' · Visible para jugadores'):' · Oculto para jugadores')+(isPlayerToken(m.token)?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'')+(canMovePoint?' · Doble clic o arrastrar: mover':'');b.setAttribute('aria-label',b.title);
+ const dead=markerIsDead(m);
+ if(dead)b.dataset.dead='true';
+ b.title=name+(dead?' · Muerto':'')+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?(markerVisibilityMode(m)==='lit'?' · Visible con luz':' · Visible para jugadores'):' · Oculto para jugadores')+(isPlayerToken(m.token)?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'')+(canMovePoint?' · Doble clic o arrastrar: mover':'');b.setAttribute('aria-label',b.title);
  if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(isPlayerToken(m.token));b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);b.dataset.hasLight=String(!!lighting?.lights.some(l=>l.tokenId===m.token.id&&l.enabled));const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));applyMarkerPortrait(b,m,locked);}
- else b.textContent=(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
+ else b.textContent=(dead?'☠ ':'')+(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
  let moved=false;if(positioned&&!route&&!animationSelecting&&!battleDesk?.selecting()){
   b.style.touchAction='none';b.style.cursor='grab';let drag=null;
   b.onpointerdown=e=>{if(e.button!==0||e.ctrlKey||e.metaKey||busy||placing||draggingMapPoint||activeTool==='linkedSheetPanel')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};draggingMapPoint=true;moved=false;b.setPointerCapture(e.pointerId);};
@@ -421,7 +426,12 @@ function drawMarkers(){
  queueLocator();
  const host=$('markers');host.replaceChildren();$('lightingHandles').replaceChildren();if(stage.hidden)return;
  const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
- const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=all.filter(m=>m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m))),normal=all.filter(m=>!m.targetSceneId&&markerMovePreview?.id!==m.id&&!animationFor(scene,markerAnimationRef(m)));const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&campaign.forjaCombat?.active)?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
+ const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=[],normal=[];
+ for(const m of all){
+  const separate=markerIsDead(m)||m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m));
+  (separate?individual:normal).push(m);
+ }
+ const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&campaign.forjaCombat?.active)?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
  for(const g of groups){
   if(g.items.length===1){host.append(markerButton(g.items[0],true));continue;}
   const b=document.createElement('button');b.type='button';b.className='f-marker a-cluster';b.style.left=g.x*100+'%';b.style.top=g.y*100+'%';b.textContent=String(g.items.length);b.dataset.projectionVisible=g.items.every(markerCanProject)?'true':g.items.some(markerCanProject)?'mixed':'false';b.title=g.items.length+' marcadores cercanos · '+g.items.filter(markerCanProject).length+' visibles';b.setAttribute('aria-label',b.title);

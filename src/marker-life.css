@@ -15,3 +15,27 @@
 .life-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}
 .life-controls button:last-child{color:#ffb5ab}
 .life-controls button:nth-child(3){color:#a7e8ba}
+
+/* Blend just the DM portrait. Borders, light badges and the cached image retain their colours. */
+#mapLists .atlas-point-open[data-dead=true] .atlas-point-icon{position:relative;overflow:visible}
+#markers .f-marker[data-dead=true][data-portrait=true],
+#mapLists .atlas-point-open[data-dead=true] .atlas-point-icon[data-portrait=true]{
+ background-color:#777;
+ background-blend-mode:luminosity;
+}
+#markers .f-marker[data-dead=true]::before,
+#mapLists .atlas-point-open[data-dead=true] .atlas-point-icon::before{
+ content:"";
+ position:absolute;
+ right:-5px;
+ bottom:-5px;
+ width:clamp(15px,44%,23px);
+ aspect-ratio:1;
+ box-sizing:border-box;
+ border-radius:50%;
+ border:1px solid #e4d7bf;
+ background:#211e1d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff2d6' fill-rule='evenodd' d='M12 1C6 1 2 5 2 11Q2 16 6.5 17L7 22H9.5V19H11V22H13V19H14.5V22H17L17.5 17Q22 16 22 11C22 5 18 1 12 1ZM5 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0M13 11a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 14L10 17H14Z'/%3E%3C/svg%3E") center/82% no-repeat;
+ box-shadow:0 1px 4px #000b;
+ pointer-events:none;
+ z-index:2;
+}
