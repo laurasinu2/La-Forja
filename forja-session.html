@@ -13,12 +13,13 @@
    <div class="atlas-project-connection-head"><span class="atlas-project-emblem" aria-hidden="true">▣</span><div class="atlas-project-connection-copy"><h3>Pantalla del jugador</h3><span id="projectConnectionLabel" class="atlas-project-connection-state"><i aria-hidden="true"></i> Sin conexión</span></div><button id="projectStop" type="button" disabled title="Desconectar pantalla">Desconectar</button></div>
    <div id="projectConnectionOptions" class="atlas-project-connect-options">
     <button id="projectStart" type="button"><span class="atlas-project-device-icon" aria-hidden="true">▣</span><strong>En este equipo</strong><small>Otra ventana o monitor</small></button>
-    <button id="projectWifiStart" type="button"><span class="atlas-project-device-icon" aria-hidden="true">⌁</span><strong>Por Wi-Fi</strong><small>Otro dispositivo</small></button>
+    <button id="projectWifiStart" type="button"><span class="atlas-project-device-icon" aria-hidden="true">⌁</span><strong>Por Wi-Fi</strong><small>6 cifras · Con Internet</small></button>
    </div>
+   <div id="wifiMethods" class="muted" style="font-size:.77rem;line-height:1.4;margin:6px 0">El modo de 6 cifras usa EMQX para el enlace cifrado y Cloudflare para detectar la red. El mapa viaja directamente entre dispositivos.<br><button type="button" id="wifiManual">Wi-Fi manual sin Internet</button></div>
    <div id="projectWifiPair" class="atlas-project-pair" hidden>
     <div class="atlas-project-pair-step"><span class="atlas-project-step-number" aria-hidden="true">1</span><div><label for="projectWifiLink">Comparte la invitación</label><textarea id="projectWifiLink" rows="2" readonly spellcheck="false" aria-label="Enlace de invitación"></textarea><button id="projectWifiCopy" type="button" disabled>Copiar enlace</button></div></div>
-    <div class="atlas-project-pair-step"><span class="atlas-project-step-number" aria-hidden="true">2</span><div><label for="projectWifiAnswer">Confirma el otro dispositivo</label><textarea id="projectWifiAnswer" rows="3" placeholder="Pega el código del jugador" spellcheck="false"></textarea><button id="projectWifiConnect" class="atlas-project-primary" type="button" disabled>Conectar pantalla</button></div></div>
-    <p class="muted atlas-project-network-hint">Usa la misma red Wi-Fi en ambos dispositivos.</p>
+    <div class="atlas-project-pair-step"><span class="atlas-project-step-number" aria-hidden="true">2</span><div><label for="projectWifiAnswer">Código del jugador</label><input id="projectWifiAnswer" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000" style="width:100%;text-align:center;letter-spacing:.25em;font:600 1.25rem monospace;box-sizing:border-box"><button id="projectWifiConnect" class="atlas-project-primary" type="button" disabled>Conectar pantalla</button></div></div>
+    <p class="muted atlas-project-network-hint">Usa la misma red Wi-Fi en ambos dispositivos. Comparte el enlace solo con tu jugador.</p>
    </div>
    <p id="projectWifiStatus" class="muted atlas-project-wifi-status" role="status" hidden></p>
   </section>

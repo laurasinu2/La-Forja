@@ -1,3 +1,4 @@
+import {inviteScreen} from './wifi-pair.mjs';
 import {trackActivity} from './projection-activity.mjs';
 import {partyChannel} from './party-channel.mjs';
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
@@ -78,7 +79,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  function buttons(){
   $('hideProjectionDirect').disabled=!port;for(const id of ['projectPublish','projectHide'])$(id).disabled=!port;$('projectPicturePublish').disabled=!port||!previewURL;
   const local=!!popup&&!popup.closed,wifi=wifiOpening||!!wifiSession,active=local||wifi||!!port;
-  $('projectStop').disabled=!active;$('projectStart').disabled=active;$('projectWifiStart').disabled=active;$('projectConnectionOptions').hidden=active;
+  $('projectStop').disabled=!active;$('projectStart').disabled=active;$('projectWifiStart').disabled=active;$('projectConnectionOptions').hidden=active;$('wifiMethods').hidden=active;
   $('projectPanel').dataset.connection=port?'connected':active?'pending':'idle';
   const label=$('projectConnectionLabel');label.lastChild.textContent=port?(wifi?' Conectada por Wi-Fi':' Conectada · local'):active?(wifi?' Conectando por Wi-Fi':' Abriendo pantalla'):' Sin conexión';
   $('projectStop').textContent=port?'Desconectar':'Cancelar';syncWifiStatus();
@@ -145,31 +146,53 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  function showScene(){const s=getState();if(s.busy||!s.scene||!s.snapshot)return false;if(!openScreen())return false;if(published==='map'&&scope===key(s))refreshMap();else hide();published='map';scope=key(s);publish();return true;}
  function showImage(presentationKey){const s=getState(),choice=choices(s).find(x=>x.key===presentationKey);if(s.busy||!choice){status('Esta ficha no tiene una imagen autorizable.');return false;}if(!openScreen())return false;hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();return true;}
  function showMerchant(presentationKey){const s=getState();if(s.busy||!merchantPresentation(s.campaign,presentationKey))return false;if(!openScreen())return false;hide();merchantKey=presentationKey;published='merchant';scope=key(s);publish();return true;}
- async function openWifi(){
+ async function openWifi(assisted=true){
   if(port||popup&&!popup.closed||wifiSession||wifiOpening)return;
+  const field=$('projectWifiAnswer');
+  field.inputMode=assisted?'numeric':'text';field.maxLength=assisted?6:100000;
+  field.placeholder=assisted?'000000':'Pega la respuesta larga';
+  field.style.letterSpacing=assisted?'.25em':'normal';field.style.fontSize=assisted?'1.25rem':'.86rem';
   const attempt=++wifiAttempt;wifiOpening=true;$('projectWifiPair').hidden=false;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiConnect').disabled=true;$('projectWifiCopy').disabled=true;$('projectWifiStatus').textContent='Preparando invitación Wi-Fi…';status('Preparando conexión remota…');buttons();
   try{
-   const session=await createWifiOffer({
+   let session=await createWifiOffer({assisted,
     onOpen(remote){
      if(attempt!==wifiAttempt){remote.close();return;}
      port=remote;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange();}wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published)void publish();
     },
     onClose(reason){
      if(attempt!==wifiAttempt)return;
-     wifiOpening=false;wifiSession=null;port=null;hide();$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=reason||'Conexión Wi-Fi cerrada';buttons();
+     wifiSession?.cancelPair?.();wifiOpening=false;wifiSession=null;port=null;hide();$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=reason||'Conexión Wi-Fi cerrada';buttons();
     }
    });
    if(attempt!==wifiAttempt){session.close();return;}
+   const address=new URL('./forja-player-preview.html?v=wifi-1',location.href);
+   const local=['localhost','127.0.0.1','[::1]'].includes(address.hostname)||address.protocol==='file:';
+   if(assisted){
+    const original=session;
+    try{
+     session=await inviteScreen(original,{
+      ready(){if(attempt===wifiAttempt){$('projectWifiStatus').textContent='Invitación válida durante 5 minutos. Abre el enlace en la pantalla del jugador.';syncWifiStatus()}},
+      received(){if(attempt===wifiAttempt){$('projectWifiStatus').textContent='Jugador detectado. Introduce sus seis cifras.';$('projectWifiConnect').disabled=false;syncWifiStatus()}}
+     });
+    }catch(error){original.close(error.message);throw error}
+    address.hash='pair='+session.secret;
+   }else address.hash='wifi='+session.code;
+   if(attempt!==wifiAttempt){session.close();return}
    wifiSession=session;wifiOpening=false;
-   const address=new URL('./forja-player-preview.html?v=wifi-1',location.href);address.hash='wifi='+session.code;
-   $('projectWifiLink').value=address.href;$('projectWifiCopy').disabled=false;$('projectWifiConnect').disabled=false;
-   $('projectWifiStatus').textContent=['localhost','127.0.0.1','[::1]'].includes(address.hostname)?'La dirección es local. Abre la misma página del jugador desde una URL accesible en el otro dispositivo y conserva el fragmento #wifi=…':'Comparte el enlace y pega el código del jugador.';status('Esperando confirmación del jugador');buttons();
+   $('projectWifiLink').value=address.href;
+   $('projectWifiPair').querySelector('.atlas-project-network-hint').textContent=local?'Esta dirección solo se abre en este equipo. Usa la versión publicada de La Forja para invitar a otro dispositivo.':assisted?'En la pantalla del jugador pulsa «Obtener código de 6 cifras». La invitación dura 5 minutos.':'Usa la misma red Wi-Fi. Copia la respuesta completa del jugador.';
+   $('projectWifiCopy').disabled=false;$('projectWifiConnect').disabled=assisted;
+   $('projectWifiStatus').textContent=assisted?'Conectando con el servicio de emparejamiento…':'Comparte el enlace y pega la respuesta completa del jugador.';
+   status('Esperando confirmación del jugador');buttons();
   }catch(e){if(attempt!==wifiAttempt)return;wifiOpening=false;wifiSession=null;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=e.message;status('No se pudo preparar la conexión Wi-Fi.');buttons();}
  }
- $('projectWifiStart').onclick=openWifi;
+ $('projectWifiStart').onclick=()=>openWifi(true);
+ $('wifiManual').onclick=()=>openWifi(false);
+ $('projectWifiAnswer').oninput=e=>{if(e.target.inputMode==='numeric')e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,6)};
+ $('projectWifiAnswer').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('projectWifiConnect').click()}};
  $('projectWifiCopy').onclick=async()=>{if(await copyWifiText($('projectWifiLink')))$('projectWifiStatus').textContent='Enlace copiado. Ábrelo en el otro dispositivo.';else $('projectWifiStatus').textContent='Copia el enlace seleccionado manualmente.';syncWifiStatus();};
  $('projectWifiConnect').onclick=async()=>{
-  if(!wifiSession)return;const session=wifiSession,answer=$('projectWifiAnswer').value;$('projectWifiConnect').disabled=true;
+  if(!wifiSession)return;const session=wifiSession,answer=$('projectWifiAnswer').value.trim();$('projectWifiConnect').disabled=true;
   try{await session.answer(answer);if(wifiSession===session&&!port){$('projectWifiStatus').textContent='Conectando pantallas…';syncWifiStatus();}}
   catch(e){if(wifiSession===session){$('projectWifiStatus').textContent=e.message;syncWifiStatus();$('projectWifiConnect').disabled=false;}}
  };

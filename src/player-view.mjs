@@ -1,9 +1,10 @@
+import {joinScreen} from './wifi-pair.mjs';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs';
 import {acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
 let port=null,url=null,frameId='',moving=false,canMove=false,pendingURL=null,decodeGeneration=0;
-const nonce=location.hash.slice(1),wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
+const nonce=location.hash.slice(1),pairKey=nonce.startsWith('pair=')?nonce.slice(5):'',wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
 let local=null;
 const hud=mountHud(data=>{if(port)port.postMessage(data);else local?.exchange(data)});
 const topbar=document.querySelector('header');
@@ -42,10 +43,31 @@ function receive(data){
  clear();frameId=data.id;canMove=data.canMove===true;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';$('playerMove').hidden=!canMove;
 }
 window.addEventListener('message',e=>{
- if(wifiCode||port||e.origin!==location.origin||e.source!==window.opener||e.data?.type!=='forja-player-connect'||e.data.nonce!==nonce||!e.ports[0])return;
+ if(pairKey||wifiCode||port||e.origin!==location.origin||e.source!==window.opener||e.data?.type!=='forja-player-connect'||e.data.nonce!==nonce||!e.ports[0])return;
  port=e.ports[0];port.onmessage=e=>receive(e.data);idle.wake();window.opener=null;clear('Conectado. Esperando mapa autorizado.');
 });
-if(wifiCode){
+if(pairKey){
+ const panel=$('playerWifiPair'),info=$('playerWifiStatus'),copy=$('playerWifiCopy'),answer=$('playerWifiAnswer');
+ panel.hidden=false;clear('Invitación de La Forja');answer.parentElement.hidden=true;
+ info.textContent='Se usará Internet para emparejar con EMQX y Cloudflare. La partida se transmite directamente al jugador. Abre solo invitaciones de tu DM.';
+ copy.textContent='Obtener código de 6 cifras';copy.disabled=false;
+ copy.onclick=async()=>{
+  copy.disabled=true;info.textContent='Buscando al DM…';
+  let connected=false;
+  function failed(reason){idle.wake();port=null;hud.reset();panel.hidden=false;answer.parentElement.hidden=true;copy.hidden=false;copy.disabled=false;copy.textContent='Reintentar';info.textContent=reason||'La conexión se ha cerrado. Pide otra invitación.';clear('Sin conexión')}
+  try{
+   wifiSession=await joinScreen(pairKey,acceptWifiOffer,{
+    showPin(pin){
+     answer.parentElement.hidden=false;answer.value=pin;answer.rows=1;
+     answer.style.cssText='display:block;width:100%;font:bold 2rem monospace;text-align:center;letter-spacing:.24em;resize:none;box-sizing:border-box;color:var(--gold)';
+     copy.hidden=true;info.textContent='Dile estas seis cifras al DM para que confirme la conexión.';
+    },
+    onOpen(remote){connected=true;port=remote;port.onmessage=e=>receive(e.data);idle.wake();panel.hidden=true;clear('Conectado por Wi-Fi. Esperando mapa autorizado.');},
+    onClose(reason){if(connected){copy.onclick=()=>location.reload()}failed(reason)}
+   });
+  }catch(e){failed(e.message)}
+ };
+}else if(wifiCode){
  const panel=$('playerWifiPair'),info=$('playerWifiStatus'),answer=$('playerWifiAnswer'),copy=$('playerWifiCopy');panel.hidden=false;clear('Preparando conexión Wi-Fi…');info.textContent='Preparando código de confirmación…';
  copy.onclick=async()=>{info.textContent=await copyWifiText(answer)?'Código copiado. Envíalo al DM.':'Copia manualmente el código seleccionado.';};
  void acceptWifiOffer(wifiCode,{

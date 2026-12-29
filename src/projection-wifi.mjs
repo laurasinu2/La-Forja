@@ -119,10 +119,10 @@ export function wifiPort(channel,role,onClose=()=>{}){
  };
  return port;
 }
-function peer(role,{onOpen,onClose}={}){
+function peer(role,{onOpen,onClose,assisted=false}={}){
  if(typeof RTCPeerConnection!=='function')throw Error('Este navegador no admite conexión Wi-Fi directa.');
- // Host candidates only: use the same local network; no third-party relay.
- const pc=new RTCPeerConnection({iceServers:[]});let port=null,closed=false,connectTimer=0;
+ // Manual pairing stays local. Assisted pairing can also discover a public address.
+ const pc=new RTCPeerConnection({iceServers:assisted?[{urls:'stun:stun.cloudflare.com:3478'}]:[]});let port=null,closed=false,connectTimer=0;
  function close(reason=''){
   if(closed)return;closed=true;clearTimeout(connectTimer);try{port?.close();}catch{}try{pc.close();}catch{}onClose?.(reason);
  }
@@ -133,7 +133,7 @@ function peer(role,{onOpen,onClose}={}){
   if(channel.readyState==='open')ready();
  }
  function expectConnection(){if(closed||port)return;clearTimeout(connectTimer);connectTimer=setTimeout(()=>close('No se pudo conectar. Verifica que ambos dispositivos estén en la misma red Wi-Fi y que la red permita comunicación entre dispositivos.'),45000);}
- pc.addEventListener('connectionstatechange',()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed')close('Conexión Wi-Fi perdida.');});
+ pc.addEventListener('connectionstatechange',()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed')close('Conexión Wi-Fi perdida. Comprueba que la red no sea de invitados y permite el acceso a la red local.');});
  return {pc,attach,close,expectConnection};
 }
 export async function createWifiOffer(callbacks={}){
@@ -141,17 +141,19 @@ export async function createWifiOffer(callbacks={}){
  try{
   link.attach(link.pc.createDataChannel(LABEL,{ordered:true}));
   await link.pc.setLocalDescription(await link.pc.createOffer());await waitIce(link.pc);
+  if(!link.pc.localDescription.sdp.includes('a=candidate:'))throw Error('No hay direcciones WebRTC disponibles. Revisa los permisos de red local del navegador.');
   const code=encodeWifiSignal(link.pc.localDescription);let answered=false;
   return {code,close:link.close,async answer(value){if(answered)throw Error('Esta invitación ya se ha usado.');const answer=decodeWifiSignal(value,'answer');await link.pc.setRemoteDescription(answer);answered=true;link.expectConnection();}};
- }catch(e){link.close();throw e;}
+ }catch(e){link.close(e.message);throw e;}
 }
 export async function acceptWifiOffer(code,callbacks={}){
  const offer=decodeWifiSignal(code,'offer'),link=peer('player',callbacks);
  try{
   link.pc.addEventListener('datachannel',e=>link.attach(e.channel));
   await link.pc.setRemoteDescription(offer);await link.pc.setLocalDescription(await link.pc.createAnswer());await waitIce(link.pc);
+  if(!link.pc.localDescription.sdp.includes('a=candidate:'))throw Error('No hay direcciones WebRTC disponibles. Revisa los permisos de red local del navegador.');
   return {code:encodeWifiSignal(link.pc.localDescription),close:link.close};
- }catch(e){link.close();throw e;}
+ }catch(e){link.close(e.message);throw e;}
 }
 export async function copyWifiText(element){
  const value=element.value;if(!value)return false;
