@@ -1,6 +1,7 @@
 import {projectionPortraitId} from './atlas-portraits.mjs?v=portrait-1';
 /* Local projection: explicit publication, never serialize a campaign. */
 import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
+import {markerHours} from './marker-hours.mjs';
 import {appearanceMarkers} from './agenda.mjs?v=light-visibility-1';
 import {markerRequirements} from './session-model.mjs';
 import {clockForCampaign,clockDate} from './campaign-clock.mjs';
@@ -69,7 +70,8 @@ export function merchantPresentation(c,key){
 /* Static and animated scene markers: use the DM's saved visibility and requirements. */
 export function publicMarkers(c,scene,portraits=false){
  const dynamic=scene&&c.forjaEntities?.appearances?appearanceMarkers(c,c.forjaEntities.appearances,scene.id).filter(m=>m.appearanceActive):[];
- return [...(scene?.markers||[]),...dynamic].filter(m=>m&&validPosition(m)&&['visible','discovered','lit'].includes(m.visibility)&&!markerRequirements(c,m,scene.id).length).map(m=>{
+ const rules=scene?markerHours(c,scene.id):new Map();
+ return [...(scene?.markers||[]).filter(m=>rules.get(m.id)?.active!==false),...dynamic].filter(m=>m&&validPosition(m)&&['visible','discovered','lit'].includes(m.visibility)&&!markerRequirements(c,m,scene.id).length).map(m=>{
   const npc=['npc','enemy','ally','merchant','appearance'].includes(m.category);
   // A creature's private name is never revealed automatically; use its public alias.
   return {x:m.x,y:m.y,icon:String(m.icon||'●').slice(0,12),name:String(m.alias||(npc?'':m.name)||'').slice(0,100),category:String(m.category||''),...(m.visibility==='lit'?{visibility:'lit'}:{}),size:Number.isFinite(m.mapSize)?Math.max(.25,Math.min(8,m.mapSize)):1,...(portraits?{portraitId:projectionPortraitId(c,m)}:{})};

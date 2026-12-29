@@ -13,6 +13,7 @@ import {openForjaDB,readCandidateProfile,readCandidateMedia,undoAtlas} from './f
 import {clockForCampaign,clockDate,daySeconds} from './campaign-clock.mjs';
 import {markerRequirements,markerCards,positionedMarkers,chooseScene} from './session-model.mjs';
 import {campaignDocument} from './entity-service.mjs';
+import {markerHours,hours} from './marker-hours.mjs';
 import {entityKey} from './entities.mjs';
 import {appearanceMarkers} from './agenda.mjs?v=light-visibility-1';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment,isPlayerToken,isFollowingPlayer,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
@@ -504,7 +505,8 @@ async function renderScene(id,keepSelected=null,entering=false){
  let dynamic=[];
  try{if(agendaState)dynamic=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).map(m=>({...m,name:agendaState.registry.get(entityKey(m.appearanceRef))?.label||'Aparición'}));}catch(e){status('Apariciones no disponibles: '+e.message);}
  const ids=new Set((scene.markers||[]).map(m=>m.id));dynamic=dynamic.filter(m=>!ids.has(m.id));
- const all=[...(scene.markers||[]),...dynamic];visible=positionedMarkers({...scene,markers:[...(scene.markers||[]),...dynamic.filter(m=>m.appearanceActive)]});
+ const rules=developerAtlas?new Map():markerHours(campaign,scene.id);
+ const all=[...(scene.markers||[]),...dynamic];visible=positionedMarkers({...scene,markers:[...(scene.markers||[]).filter(m=>rules.get(m.id)?.active!==false),...dynamic.filter(m=>m.appearanceActive)]});
  tokens=atlasDocument(campaign).tokens.filter(t=>t.sceneId===scene.id).map(t=>({id:'token:'+t.id,name:t.name,x:t.x,y:t.y,icon:t.name.slice(0,2).toUpperCase(),category:isPlayerToken(t)?'Jugador':'Ficha móvil',visibility:t.visibility||'dm',token:t}));
  layerGroups(all);renderTokenList();
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){if(previousTool==='sheet'){select(m);$('cards').hidden=!cardsOpen;}else selected=m.id;}}
@@ -1151,6 +1153,17 @@ function openMarkerMenu(m,x=null,y=null){
    action(actions,'⚑',(on?'Dejar de seguir':'Seguir misión')+(linked.length>1?' · '+q.title:''),()=>missionTracker.follow(q.id,!on));
   }
  }
+ if(!m.token&&agendaState){
+  const ref=m.appearanceRef||{campaignId:campaign.id,kind:'markers',owner:scene.id,id:m.id};
+  const key=entityKey(ref),rule=markerHours(campaign,scene.id).get(m.id);
+  const a=m.appearanceId&&agendaState.document.appearances.find(a=>a.id===m.appearanceId);
+  const slots=a?hours(a):rule?.slots.join(' · ');
+  if(agendaState.registry.has(key))action(actions,'◷',slots?'Horario · '+slots:'Horario y planes',()=>{
+   if(playDesk&&!playDesk.canLeave())return;
+   playDesk?.pause();
+   location.href='./forja-agenda.html?'+new URLSearchParams({campaign:campaign.id,scene:scene.id,entity:key,mode:developerAtlas?'desarrollador':'partida'});
+  });
+ }
  action(actions,'▤',m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
  const owner=playerForMarker(campaign,m);
  if(owner)action(actions,'▣','Objetos',()=>dmChest(campaign.id,owner.id));
@@ -1216,7 +1229,7 @@ function clockMapSignature(c){
  const {forjaTime,gameCalendar,...rest}=c;return JSON.stringify(rest);
 }
 function clockAppearances(c,doc,sid){
- try{return doc&&sid?JSON.stringify(appearanceMarkers(c,doc.document.appearances,sid)):'';}catch{return null;}
+ try{return doc&&sid?JSON.stringify([appearanceMarkers(c,doc.document.appearances,sid),...markerHours(c,sid)]):'';}catch{return null;}
 }
 const sessionTransact=async(fn,{auto=false}={})=>{
  if(busy||!campaign)return false;const id=campaign.id,sid=scene?.id,selection=selected;rememberView();let ok=false;

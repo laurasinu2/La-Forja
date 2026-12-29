@@ -64,7 +64,7 @@ export function resolveAppearances(c,appearances,clock=clockForCampaign(c)){
 }
 export function appearanceMarkers(c,appearances,sceneId){
  const existing=new Set((c.atlas?.scenes||[]).flatMap(s=>(s.markers||[]).map(m=>JSON.stringify([s.id,m.id]))));
- return resolveAppearances(c,appearances).filter(x=>x.appearance.scene.id===sceneId&&! (x.appearance.legacyMarker&&existing.has(JSON.stringify([x.appearance.legacyMarker.owner,x.appearance.legacyMarker.id])))).map(x=>{
+ return resolveAppearances(c,appearances).filter(x=>x.appearance.scene.id===sceneId&&!x.appearance.bindMarker&&! (x.appearance.legacyMarker&&existing.has(JSON.stringify([x.appearance.legacyMarker.owner,x.appearance.legacyMarker.id])))).map(x=>{
   const a=x.appearance,p=a.position;
   return {id:'appearance:'+a.id,appearanceRef:a.entity,appearanceState:x.reason,appearanceActive:x.active,x:p?.x??null,y:p?.y??null,category:'appearance',visibility:a.projectionVisible===true?(a.projectionVisibility==='lit'?'lit':'visible'):'dm',icon:x.active?'●':'○',name:'Aparición',appearanceId:a.id};
  });

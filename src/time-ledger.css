@@ -1,0 +1,66 @@
+body:is([data-page=clock],[data-page=agenda]){--vellum:#f4d69c;--edge:#bf9b603d;--ink:#171d21;background:radial-gradient(ellipse at 48% 0,#22323677,transparent 70%),#101215}
+:is(#clockView,.agenda-split) h2,.time-journal h3,#calendarTitle{color:var(--vellum);font:600 1.22rem Georgia,serif;margin:0}
+.time-spread{margin:clamp(12px,3vh,36px) auto 14px;max-width:1200px;display:grid;grid-template-columns:minmax(0,2.4fr) minmax(255px,1fr);gap:14px}
+#clockView .clock-face-panel,.time-journal,.agenda-split .agenda-rail,.agenda-lists>.f-panel,.ledger-heading{background:linear-gradient(145deg,#222b2e,#161a1e 76%);border:1px solid var(--edge);border-radius:14px;box-shadow:0 10px 24px #0002;min-width:0}
+#clockView .clock-face-panel{margin:0!important;padding:0 20px 14px!important;overflow:hidden;max-width:none}
+.almanac-sky{position:relative;isolation:isolate;margin:0 -20px;padding:26px 8px 36px;background:radial-gradient(ellipse at 50% 140%,#cda76b,#355462 56%,#152833);text-shadow:0 2px 6px #101822}
+.almanac-sky svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+[data-phase=night] .almanac-sky{background:radial-gradient(ellipse at 50% 140%,#516284,#17213b 66%,#101623)}
+:is([data-phase=dawn],[data-phase=dusk]) .almanac-sky{background:radial-gradient(ellipse at 50% 130%,#edbb75,#81554c 48%,#23283c)}
+#skyPhase,#ledgerType,.time-journal h3{letter-spacing:.16em;font:600 11px system-ui;text-transform:uppercase;color:var(--vellum);letter-spacing:.15em}
+#clockView #clock{font:clamp(42px,5vw,74px)/1.15 Georgia,serif;font-variant-numeric:tabular-nums;color:#fff4db;letter-spacing:.025em}
+#clockView #date{color:#f3ede1}
+#clockView #bar{margin-top:18px;height:14px;border-radius:20px;box-shadow:0 0 0 4px #0002}
+#clockView #pointer{height:25px;top:-6px;width:3px}
+#ticks{color:#b5bcbe;font-variant-numeric:tabular-nums}
+#clockView :is(.clock-session-actions,.clock-activity,.clock-quick){gap:6px;margin:12px auto}
+#clockView :is(.clock-quick,.clock-activity,.clock-session-actions) button{font:500 13px system-ui;padding:7px 12px;border-radius:8px;min-height:34px}
+#clockView :is(#start,#activitySwitch button[aria-pressed=true]),#calendarView #calendarNew,#workspace :is(#newAppearance,#newTask):enabled{background:linear-gradient(#efd193,#c79a57);color:#281d10;border-color:#e9c88c;font-weight:650}
+#clockView .clock-quick button{background:#12191d;color:#ecd3a7;border-color:var(--edge)}
+#clockView .clock-quick button:hover{border-color:var(--vellum)}
+.time-journal{padding:21px;display:flex;flex-direction:column;gap:18px}
+.solar{display:grid;grid-template-columns:1fr 1fr;gap:8px;color:#c5c6bf;font-size:12px}
+.solar div{background:#10161891;padding:10px;border-radius:8px}
+.solar b{display:block;color:#ffdea4;font:24px Georgia,serif;margin-top:6px}
+.solar div+div b{color:#c8d6f1}
+#upcoming>div{border-left:2px solid #c19b60;padding-left:9px;margin-bottom:12px;overflow-wrap:anywhere}
+#upcoming small,#upcoming strong{display:block;font-size:13px}
+#upcoming small{color:#b1c6c7}
+#upcoming p,.agenda-lists p{margin:0;color:#b8c2c5;line-height:1.55;font-size:14px}
+.time-journal a,#backAtlas{font-size:13px;color:var(--vellum);margin-top:auto;text-decoration:none}
+#clockView .clock-tools>details{background:#1b2226;border-color:var(--edge);padding:12px;border-radius:10px}
+#clockView .clock-tools>details[open]{grid-column:span 2!important}
+#calendarView #calendarGrid .agenda-calendar-day{background:#1b2226;border-color:#ffffff14;border-radius:8px}
+#calendarView #calendarGrid .today{background:linear-gradient(145deg,#4c3a22,#25221d)}
+#calendarView #calendarGrid .agenda-calendar-event{background:#254548;color:#d4ede6}
+body[data-page=agenda] .f-page{max-width:1440px;margin:auto;padding:18px}
+body[data-page=agenda] main>.f-row{border:0;background:transparent;padding:0}
+body[data-page=agenda] #clock{font:24px Georgia,serif;color:var(--vellum);margin-right:auto}
+body[data-page=agenda] #status{font-size:12px;color:#a6b0b3;margin:10px 0 16px}
+#workspace .agenda-split{grid-template-columns:minmax(215px,22%) minmax(0,1fr);gap:16px;align-items:start}
+#workspace .agenda-rail{padding:16px}
+#workspace .agenda-rail h2{margin-bottom:14px}
+#agendaTree summary{padding:8px 2px;border-bottom:1px solid #ffffff0f;color:#dac49c;font-size:13px}
+#agendaTree .agenda-tree-item[aria-current=true]{background:#494030;color:#ffdda0}
+#workspace .agenda-lists{gap:14px}
+#workspace .agenda-lists>.f-panel{margin:0;padding:16px}
+.ledger-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1/-1;padding:20px;background:radial-gradient(ellipse at top left,#324b4a,transparent 75%),#1c2226}
+#workspace #ledgerTitle{font-size:26px;color:#fff0d3;margin-top:5px;overflow-wrap:anywhere}
+#backAtlas{flex:none;margin:0}
+#workspace :is(#tasks,#appearances){display:grid;grid-template-columns:100%;gap:10px;margin-top:14px}
+#workspace :is(.ledger-choice,.agenda-lists article){padding:13px;text-align:left;background:#12191dcc;border:1px solid #ffffff13;border-radius:9px;overflow-wrap:anywhere;margin:0}
+#workspace .ledger-choice:hover{border-color:#d4b37a;background:#262b2c}
+#workspace .agenda-lists :is(strong,small){display:block}
+#workspace .agenda-lists strong{font:600 17px Georgia,serif;color:#f4ddba}
+#workspace .agenda-lists small:not(#ledgerType){font-size:13px;color:#b0bec3;margin:5px 0}
+#workspace .agenda-lists article[data-active=true]{border-left:3px solid #7abbaa}
+#workspace .agenda-lists article button{margin:6px 5px 0 0;font-size:12px}
+#workspace .agenda-dialog{border:1px solid #96774b;border-radius:14px;background:#1b2125}
+#appearanceForm.attached>label:has(#scene,#visibility),#appearanceForm.attached>.f-grid:has(#x)+p,#appearanceForm.attached>.f-grid:has(#x)+p+button,#appearanceForm.attached>.f-grid:has(#x)+p+button+button{display:none!important}
+#markerNote{padding:12px;background:#283b39;color:#d9eae1;border-radius:8px}
+@media(max-width:900px){.time-spread{grid-template-columns:1fr}.time-journal{gap:12px}#workspace .agenda-lists{grid-template-columns:1fr}}
+@media(max-width:650px){#workspace .agenda-split{grid-template-columns:1fr}#workspace .agenda-rail{max-height:34vh;overflow:auto}.ledger-heading{flex-wrap:wrap}#clockView .clock-activity>span{display:none}#clockView .clock-tools>details[open]{grid-column:1/-1!important}}
+#workspace #ledgerSummary{background:none;border:none;padding:0;min-height:0;color:#e3d5ba;margin:0 0 8px}
+.ledger-strip{position:relative;height:7px;background:#364249;border-radius:4px;margin:14px 0}
+.ledger-strip i,.ledger-strip b{position:absolute;background:#d6aa66;inset-block:0;border-radius:4px}
+.ledger-strip b{width:3px;inset-block:-4px;background:#fff9dd;box-shadow:0 0 3px #000}
