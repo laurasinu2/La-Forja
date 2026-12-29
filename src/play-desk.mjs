@@ -1,3 +1,4 @@
+import {nextStep} from './mission-tracker.mjs?v=mission-track-1';
 import {clockForCampaign,clockDate,acknowledge} from './campaign-clock.mjs';
 import {saveClock} from './clock-service.mjs';
 import {saveCombat} from './combat-service.mjs?v=compact-turns-1';
@@ -11,6 +12,38 @@ function text(el,s,tag='p'){const n=document.createElement(tag);n.textContent=s;
 function button(el,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;el.append(b);return b;}
 function link(el,label,url){const a=document.createElement('a');a.textContent=label;a.href=url;el.append(a);}
 function randomDie(sides){const max=2**32-(2**32%sides),v=new Uint32Array(1);do{crypto.getRandomValues(v);}while(v[0]>=max);return v[0]%sides+1;}
+const labels={undiscovered:'Sin descubrir',available:'Disponible',active:'En curso',info:'Información',completed:'Completada',failed:'Fallida',pending:'Pendiente'};
+function missionCard(m,url,toggle){
+ const card=document.createElement('article'),steps=m.milestones;
+ const finished=['completed','failed'].includes(m.status);
+ const current=finished?null:nextStep(m);
+ const done=steps.filter(h=>h.status==='completed').length;
+ card.className='desk-mission'+(m.pinned?' is-pinned':'');
+ const meta=text(card,'','div');meta.className='desk-meta';
+ text(meta,labels[m.status]||'Pendiente','span');
+ if(m.pinned)text(meta,'⚑ Fijada','span');
+ if(steps.length)text(meta,done+' / '+steps.length+' hitos','small');
+ link(card,m.title,url);
+ if(steps.length){
+  const progress=text(card,'','progress');progress.max=steps.length;progress.value=done;
+  progress.setAttribute('aria-label','Hitos completados');
+  const list=text(card,'','ol');
+  for(const h of steps){
+   const item=text(list,'','li');
+   const state=h===current?'current':h.status||'pending';
+   item.dataset.state=state;
+   const label=state==='current'?'Objetivo actual':state==='completed'?'Completado':state==='failed'?'Fallido':labels[state]||'Pendiente';
+   item.title=label;
+   const icon=text(item,({current:'◆',completed:'✓',failed:'×'})[state]||'○','span');
+   icon.setAttribute('aria-label',label);
+   const body=text(item,'','div');
+   if(state==='current'){item.setAttribute('aria-current','step');text(body,label,'small');}
+   text(body,h.title,'span');
+  }
+ }else text(card,'Sin hitos definidos.','p');
+ button(card,m.pinned?'Desfijar misión':'Fijar misión',toggle);
+ return card;
+}
 export function createPlayDesk({getState,status,transact,navigate,showTool,finishBattle}){
  let running=false,last=0,fraction=0,saving=false,pendingClock=null,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false,deskTab='combat';
  function pause(){running=false;last=0;fraction=0;renderClock();}
@@ -70,7 +103,13 @@ export function createPlayDesk({getState,status,transact,navigate,showTool,finis
   }
   if(!notices.children.length)text(notices,'Sin avisos pendientes.');
   const count=clock.pending.length+(c.forjaNarrative?.pending||[]).length;$('playNoticeCount').textContent=count?String(count):'';
-  const missions=$('playMissions');missions.replaceChildren();for(const m of sessionMissions(c,scene?.id)){const row=document.createElement('article');link(row,m.title,entityLink(entityRef(c.id,'missions',m.id))+'&'+new URLSearchParams({mode:'partida',scene:scene?.id||''}));text(row,String(m.status)+(m.pinned?' · Fijada':''),'small');for(const h of m.milestones)text(row,h.title+' · '+h.status,'small');button(row,m.pinned?'Desfijar misión':'Fijar misión',()=>run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'pin',id:m.id,pinned:!m.pinned})));missions.append(row);}if(!missions.children.length)text(missions,'Sin misiones vinculadas.');
+  const missions=$('playMissions');
+  missions.replaceChildren();
+  for(const m of sessionMissions(c,scene?.id)){
+   const url=entityLink(entityRef(c.id,'missions',m.id))+'&'+new URLSearchParams({mode:'partida',scene:scene?.id||''});
+   missions.append(missionCard(m,url,()=>run((db,id,rev)=>saveSessionDetails(db,id,rev,{type:'pin',id:m.id,pinned:!m.pinned}))));
+  }
+  if(!missions.children.length)text(missions,'Sin misiones vinculadas.');
   const pinned=new Set(c.session?.pinnedMissionIds||[]),picker=$('playPinSelect'),previous=picker.value;
   picker.replaceChildren(new Option('Seleccionar misión',''));for(const m of c.diary?.missions||[])if(!pinned.has(m.id))picker.add(new Option(m.title||m.id,m.id));if([...picker.options].some(o=>o.value===previous))picker.value=previous;
   $('playPinAdd').disabled=!picker.value;renderNote(c);

@@ -23,7 +23,7 @@ import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,a
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=live-drag-1';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
 import {createBattleDesk} from './session-battle.mjs?v=tip-spacing-1';
-import {createPlayDesk} from './play-desk.mjs?v=compact-turns-1';
+import {createPlayDesk} from './play-desk.mjs?v=mission-style-1';
 import {createProjection} from './projection-controller.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null,missionTracker=null;
