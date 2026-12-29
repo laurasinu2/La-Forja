@@ -55,6 +55,9 @@ export function publicPlayer(c,p){
  const start=goal>base&&current>=base?base:0;
  const progress=goal>start?Math.min(1,Math.max(0,(current-start)/(goal-start))):0;
  return {id:p.id,name:playerName(p),level:playerLevel(p),...health(c,p),progress,coins:wallet(p),
-  items:(p.forjaItems||[]).map(({id,name,detail,gold})=>({id,name,detail,gold}))};
+  items:(p.forjaItems||[]).map(({id,name})=>({id,name}))};
+}
+export function dmPlayer(c,p){
+ return {...publicPlayer(c,p),items:structuredClone(p.forjaItems||[])};
 }
 export const hpColor=({hp,max})=>!max?'#777':hp/max<=.1?'#e3423d':hp/max<=.5?'#f89528':'#26bf68';

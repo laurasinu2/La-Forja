@@ -178,3 +178,13 @@ body[data-library=world] .cx-mode #sheetWorkspace.world-detail-host{border:0;bac
 .codex .cx-paper[data-side=single] .cx-edge{min-width:16px}
 .codex .cx-tabs button{align-self:flex-start;display:block}
 @media(prefers-reduced-motion:reduce){.codex .cx-tabs button{transition:none}}
+/* Category colours are shared by Mundo and the Atlas selector. */
+.codex .cx-tabs button.cx-custom[data-paper][aria-pressed]{
+ background:linear-gradient(90deg,#0005,transparent 23%,transparent 84%,#fff2),var(--category);
+ color:var(--category-ink);outline-color:color-mix(in srgb,var(--category-ink) 35%,transparent);
+ border-color:color-mix(in srgb,var(--category) 72%,#eed291);text-shadow:none
+}
+.codex .cx-tabs button.cx-custom[data-paper][aria-pressed=true],
+.codex .cx-tabs button.cx-custom[data-paper]:focus-visible{
+ outline:2px solid #ffdc84;outline-offset:-3px;border-color:#653f1d;box-shadow:0 0 7px #ffcf6790
+}

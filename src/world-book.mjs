@@ -20,9 +20,9 @@ function profile(x,kind){
  const stats=[['PG',s.maxhp??s.hp],['CA',s.ac],['VD',s.cr??x.challengeRating]].filter(([,n])=>n!=null&&n!=='').map(([k,n])=>k+' '+n).join('   ·   ');
  return {id:x.id,kind,name:x.name,imageId:x.imageId,meta:text(x.type,({ally:'Aliado',enemy:'Hostil',neutral:'Neutral'})[x.disposition]),body:x.description||x.personality?.appearance||x.combatStyle||x.abilities||x.tags,stats};
 }
-function faction(o,people,items){
+function faction(o,people,items,picking){
  const mood=Object.hasOwn(moods,o.bookRelation)?o.bookRelation:'neutral';
- const lead={...profile(o,'organisations'),meta:text(moods[mood],o.headquarters),body:o.description||o.goals||o.attitude,stats:'Editar organización  ↗'};
+ const lead={...profile(o,'organisations'),meta:text(moods[mood],o.headquarters),body:o.description||o.goals||o.attitude,stats:picking?'Colocar organización':'Editar organización  ↗'};
  const sections=[{heading:'Fundación y propósito',rows:[lead]}];
  const levels=[...(o.hierarchyLevels||[])].sort((a,b)=>a.order-b.order);
  const groups=new Map(levels.map(l=>[l.id,[]])),other=[];
@@ -34,7 +34,7 @@ function faction(o,people,items){
   const members=groups.get(level.id)||other;
   if(members.length)sections.push(...pages(members,'Jerarquía  ·  '+level.name));
  }
- if(sections.length===1)sections.push({heading:'Jerarquía',rows:[{name:'Sin miembros',body:'Abre la organización para añadir rangos y vincular personajes.',kind:'organisations',id:o.id}]});
+ if(sections.length===1)sections.push({heading:'Jerarquía',rows:[picking?{name:'Sin miembros'}:{name:'Sin miembros',body:'Abre la organización para añadir rangos y vincular personajes.',kind:'organisations',id:o.id}]});
  const relics=(o.objects||[]).map(x=>{
   const item=items.get(x.notebookEntryId);
   return {name:item?.name||'Objeto',imageId:item?.imageId,meta:({symbol:'Símbolo',standard:'Estandarte',relic:'Reliquia',rank:'Rango',uniform:'Uniforme',document:'Documento',currency:'Moneda',secret:'Secreto'})[x.relationship]||'Patrimonio',body:x.purpose||x.notes||x.finding||item?.descriptionMarkdown,kind:'organisations',id:o.id};
@@ -44,14 +44,22 @@ function faction(o,people,items){
  sections.push(...pages(culture,'Lenguas y emblemas'));
  return {id:o.id,name:o.name,tone:mood,sigil:'⚜',pages:sections};
 }
-export function volumes(c,kind,query=''){
+export function tabColors(color){
+ if(!/^#[0-9a-f]{6}$/i.test(color||''))return null;
+ const [r,g,b]=color.slice(1).match(/../g).map(pair=>{
+  const n=parseInt(pair,16)/255;
+  return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;
+ });
+ return {paper:color,ink:.2126*r+.7152*g+.0722*b>.179?'#100c07':'#fff'};
+}
+export function volumes(c,kind,query='',picking=false){
  const w=c.world||{},q=fold(query.trim()),people=index(w.characters),items=index(c.entries);
  const matches=x=>!q||fold(text(x.name,x.type,x.tags,x.description,x.headquarters,x.bookLanguages,x.bookSymbols)).includes(q);
- if(kind==='organisations')return (w.organisations||[]).filter(o=>matches(o)||(o.members||[]).some(m=>matches(people.get(m.characterId)||{})||fold(m.role).includes(q))).map(o=>faction(o,people,items));
+ if(kind==='organisations')return (w.organisations||[]).filter(o=>matches(o)||(o.members||[]).some(m=>matches(people.get(m.characterId)||{})||fold(m.role).includes(q))).map(o=>faction(o,people,items,picking));
  const beasts=kind==='creatures',groups=new Map();
  for(const x of (beasts?groupedCategories(w.creatureCategories):c.history?.chapters)||[]){
   const name=x.name||x.title||'Sin título',[tone,sigil]=beasts?habitat(name):['chronicle','✧'];
-  const group={id:x.id,name,tone,sigil,entries:[],ids:beasts?x.ids:[x.id]};
+  const group={id:x.id,name,tone,sigil,entries:[],...(beasts&&x.color?{color:x.color}:{}),ids:beasts?x.ids:[x.id]};
   for(const id of group.ids)groups.set(id,group);
  }
  const loose={id:'',name:beasts?'Sin categoría':'Sin capítulo',tone:beasts?'plain':'chronicle',sigil:'✦',entries:[]};
@@ -126,7 +134,7 @@ function button(label,fn,cls=''){
  const b=node('button',cls,label);b.type='button';b.onclick=fn;return b;
 }
 const books=new WeakMap();
-export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,release,focus,empty='No hay fichas en esta sección.'}){
+export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,release,focus,picking=false,empty='No hay fichas en esta sección.'}){
  books.get(host)?.();
  const mobile=matchMedia('(max-width:760px)');
  const sheets=[],starts=[];
@@ -162,7 +170,13 @@ export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,rele
   if(mobile.matches&&sheets[dest]?.end)dest+=direction;
   if(sheets[dest])paint(dest);
  }
- groups.forEach((g,i)=>{const b=button(g.sigil+'  '+g.name,()=>paint(starts[i]));b.title=g.name;b.dataset.paper=g.tone||'plain';tabs.append(b);});
+ groups.forEach((g,i)=>{const b=button(g.sigil+'  '+g.name,()=>paint(starts[i]));b.title=g.name;b.dataset.paper=g.tone||'plain';
+  const colors=tabColors(g.color);
+  if(colors){
+   b.classList.add('cx-custom');
+   b.style.setProperty('--category',colors.paper);b.style.setProperty('--category-ink',colors.ink);
+  }
+  tabs.append(b);});
  const favKey='forja-stars:'+JSON.stringify([campaignId,title]);
  let marked=new Set();
  try{marked=new Set(JSON.parse(localStorage.getItem(favKey)||'[]'));}catch{}
@@ -180,7 +194,7 @@ export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,rele
  favorites();
  const expand=button('⛶',()=>{if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen?.();});
  expand.title='Pantalla completa';expand.setAttribute('aria-label',expand.title);expand.hidden=!document.fullscreenEnabled;
- foot.append(stars,prev,status,next,expand);root.append(spread,tabs,foot);host.replaceChildren(root);
+ if(picking)foot.append(prev,status,next);else foot.append(stars,prev,status,next,expand);root.append(spread,tabs,foot);host.replaceChildren(root);
  function paint(request,animate=true){
   settle?.();settle=null;
   const before=[...spread.children],old=pos;pos=Math.max(0,Math.min(sheets.length-1,request));pos-=pos%step();if(mobile.matches&&sheets[pos].end)pos--;
@@ -200,7 +214,7 @@ export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,rele
   for(let i=pos;i<pos+step();i++){
    const p=sheets[i],page=node('div','cx-paper'),header=node('header','cx-head'),list=node('div','cx-list');
    header.append(node('small','',p.heading||title),node('strong','',g.name));
-   if(!p.end&&gi>=0){
+   if(!picking&&!p.end&&gi>=0){
     const id=pageKey(i),pin=button(marked.has(id)?'★':'☆',()=>{
      if(marked.has(id))marked.delete(id);else marked.add(id);
      pin.textContent=marked.has(id)?'★':'☆';pin.setAttribute('aria-pressed',String(marked.has(id)));
@@ -235,7 +249,7 @@ export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,rele
     for(const [cls,val] of [['cx-meta',x.meta],['cx-body',x.body],['cx-stats',x.stats]])if(val)copy.append(node('span',cls,val));
     row.append(pic,copy);row.title=x.name||'Abrir ficha';
     const wrap=node('div','cx-entry');wrap.dataset.motif=g.sigil||'✦';wrap.append(row);
-    if(campaignId&&x.id&&(x.entry||x.kind!=='organisations'||x.stats)){
+    if(!picking&&campaignId&&x.id&&(x.entry||x.kind!=='organisations'||x.stats)){
      const place=button('⌖ Atlas',()=>atlas(campaignId,x),'cx-atlas');
      place.title='Colocar en el Atlas · '+x.name;place.setAttribute('aria-label',place.title);wrap.append(place);
     }

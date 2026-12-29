@@ -5,7 +5,7 @@ export function mountHud(send){
  box.hidden=true;message.setAttribute('role','status');picker.setAttribute('aria-label','Elige tu personaje');
  let player=null,chest=null,lastRoster='',opener=null;
  const sendFor=op=>send({type:'party-action',id:player.id,...op});
- picker.onchange=()=>{chest?.close();opener?.close();card.hidden=true;send({type:'party-action',action:'pick',id:picker.value})};
+ picker.onchange=()=>{chest?.close();opener?.close();box.prepend(picker);card.hidden=true;send({type:'party-action',action:'pick',id:picker.value})};
  box.append(picker,card,message);document.body.append(box);
  function life(){
   const dialog=node('dialog','','chest-modal life-pop'),amount=node('input'),label=node('label','Cantidad de PG');
@@ -15,7 +15,7 @@ export function mountHud(send){
   dialog.onclose=()=>{dialog.remove();opener=null};document.body.append(dialog);dialog.showModal();amount.select();
  }
  function draw(photo){
-  const face=node('div','','hud-face'),info=node('div','','hud-info'),name=node('strong',player.name);
+  const face=node('div','','hud-face'),info=node('div','','hud-info');
   if(photo){const img=node('img');img.src=photo;img.alt='';face.append(img)}else face.append(node('strong',player.name.slice(0,1)));
   face.append(node('b','Nv. '+player.level));
   const xp=node('div','','hud-xp'),progress=node('i');
@@ -24,7 +24,7 @@ export function mountHud(send){
   health.title=player.max?'Modificar vida':'Pide al DM que defina tus PG máximos';
   fill.style.background=hpColor(player);fill.style.width=(player.max?player.hp*100/player.max:0)+'%';track.append(fill);
   health.append(track,node('b',player.max?player.hp+' / '+player.max:'— PG'));
-  info.append(name,xp,health);
+  picker.title='Cambiar personaje · '+player.name;info.append(picker,xp,health);
   const items=button('▣ Objetos · '+player.items.length,()=>{
    chest=openChest(player,op=>sendFor({action:'remove',itemId:op.itemId}));
    chest.dialog.addEventListener('close',()=>chest=null);
@@ -42,7 +42,7 @@ export function mountHud(send){
   player=data.player;picker.value=player?.id||'';box.hidden=!data.roster.length;
   card.hidden=!player;message.textContent=data.message||'';
   if(player){draw(data.photo);chest?.update(player,data.message)}
-  else card.replaceChildren();
+  else {box.prepend(picker);picker.title='Elige tu personaje';card.replaceChildren()}
  }
  return {receive,reset:()=>receive({roster:[],player:null})};
 }

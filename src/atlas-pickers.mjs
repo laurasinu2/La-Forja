@@ -36,13 +36,14 @@ const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 export function searchNodes(nodes,query){const words=normalize(query).trim().split(/\s+/).filter(Boolean);return flattenNodes(nodes).filter(n=>words.every(w=>normalize(n.path+' '+n.label).includes(w)));}
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
 const makeButton=(txt,fn,cls)=>{const b=el('button',txt,cls);b.type='button';b.onclick=fn;return b;};
-const bindings=new WeakMap();let modal=null,search=null,body=null,heading=null,done=null,current=null;
+const bindings=new WeakMap();let modal=null,search=null,body=null,heading=null,done=null,current=null,bookButton=null;
 function ensureModal(){
  if(modal)return;
  modal=el('dialog',undefined,'atlas-tree-picker');modal.setAttribute('aria-labelledby','atlasTreePickerHeading');
  const head=el('header'),h=el('h2','Elegir ficha');h.id='atlasTreePickerHeading';heading=h;const close=makeButton('×',()=>modal.close(),'atlas-picker-close');close.setAttribute('aria-label','Cerrar selector');head.append(h,close);
  search=el('input');search.type='search';search.placeholder='Buscar por nombre o categoría…';search.setAttribute('aria-label','Buscar en el árbol');search.oninput=render;body=el('div',undefined,'atlas-picker-tree');
- const foot=el('footer');done=makeButton('Listo',()=>modal.close(),'f-primary');foot.append(done);modal.append(head,search,body,foot);document.body.append(modal);
+ const foot=el('footer');done=makeButton('Listo',()=>modal.close(),'f-primary');foot.append(done);bookButton=makeButton('▤  Elegir del tomo',()=>current?.openBook?.(()=>modal.close()),'atlas-book-button');
+ modal.append(head,bookButton,search,body,foot);document.body.append(modal);
  modal.addEventListener('close',()=>{current?.trigger.focus();current=null;});
 }
 function selection(b){return [...b.select.selectedOptions].map(o=>o.value);}
@@ -52,12 +53,12 @@ function updateButton(b){
  b.titleText.textContent=main;b.pathText.textContent=b.select.multiple?'':row?.path||'';b.pathText.hidden=!b.pathText.textContent;
  b.trigger.disabled=b.select.disabled;
 }
-export function bindTreePicker(select,nodes,{title='Elegir',placeholder='Seleccionar…'}={}){
+export function bindTreePicker(select,nodes,{title='Elegir',placeholder='Seleccionar…',openBook=null}={}){
  let b=bindings.get(select);
  if(!b){const trigger=makeButton('',e=>{e.preventDefault();open(b);},'atlas-picker-trigger');const content=el('span'),titleText=el('strong'),pathText=el('small');content.append(titleText,pathText);trigger.append(content,el('span','⌄','atlas-picker-chevron'));select.hidden=true;select.dataset.treeSelect='true';select.after(trigger);b={select,trigger,titleText,pathText};bindings.set(select,b);select.addEventListener('change',()=>updateButton(b));}
- b.nodes=nodes;b.title=title;b.placeholder=placeholder;b.trigger.setAttribute('aria-label',title);updateButton(b);return b.trigger;
+ b.openBook=openBook;b.nodes=nodes;b.title=title;b.placeholder=placeholder;b.trigger.setAttribute('aria-label',title);updateButton(b);return b.trigger;
 }
-function open(b){if(b.select.disabled)return;ensureModal();current=b;heading.textContent=b.title;search.value='';done.hidden=!b.select.multiple;render();modal.showModal();search.focus();}
+function open(b){if(b.select.disabled)return;ensureModal();current=b;bookButton.hidden=!b.openBook;heading.textContent=b.title;search.value='';done.hidden=!b.select.multiple;render();modal.showModal();search.focus();}
 function render(){
  if(!current)return;const b=current,selected=new Set(selection(b)),allowed=new Map([...b.select.options].map(x=>[x.value,x])),found=new Set(flattenNodes(b.nodes).map(n=>n.value)),extra=[...allowed].filter(([v])=>!found.has(v)).map(([v,o])=>leaf(v,o.textContent));
  const usable=n=>(allowed.has(n.value)&&!allowed.get(n.value).disabled)||(n.children||[]).some(usable);

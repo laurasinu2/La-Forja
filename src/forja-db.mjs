@@ -1,4 +1,4 @@
-import {receiveReward,changePlayer,publicPlayer,playerName} from './party-items.mjs';
+import {receiveReward,changePlayer,publicPlayer,dmPlayer,playerName} from './party-items.mjs';
 import {partyChanges} from './level-rewards.mjs';
 import {validateLore} from './lore-model.mjs?v=notes-4';
 import {planTrash,planAtlasMarkerRemoval} from './trash-model.mjs';
@@ -263,7 +263,7 @@ export async function partyAction(db,cid,id,op,dm=false){
   records.put({...row,value});
   if(op.type==='hp')campaigns.put(campaign);
   tx.objectStore('revisions').add({revision,kind:'partyItem',campaignId:cid,before,beforeRecords:[row],at:Date.now()});
-  meta.put({...head,revision});return {revision,player:publicPlayer(campaign.value,value)};
+  meta.put({...head,revision});return {revision,player:dm?dmPlayer(campaign.value,value):publicPlayer(campaign.value,value)};
  });
 }
 // The standalone screen receives just active names and the selected player's HUD.

@@ -637,7 +637,7 @@ function sourceCategory(src){
 function syncMarkerDraft(resetCategory=false){
  const mode=markerCreateMode,source=markerSource(),destination=(campaign?.atlas?.scenes||[]).find(s=>s.id===$('newMarkerTarget').value),linked=mode==='source'?source.row:mode==='portal'?destination:null;
  for(const b of document.querySelectorAll('[data-create-marker-mode]'))b.setAttribute('aria-pressed',String(b.dataset.createMarkerMode===mode));
- $('markerSourceRow').hidden=mode!=='source';$('markerTargetRow').hidden=mode==='source';$('markerTargetLabel').textContent=mode==='portal'?'Escena de destino':'Escena vinculada (opcional)';
+ $('markerBook').hidden=$('markerSourceRow').hidden=mode!=='source';$('markerTargetRow').hidden=mode==='source';$('markerTargetLabel').textContent=mode==='portal'?'Escena de destino':'Escena vinculada (opcional)';
  $('markerEntryRow').hidden=mode==='portal'||mode==='source'&&source.kind==='entry';
  $('newMarkerName').required=false;$('newMarkerName').placeholder=linked?(linked.name||linked.title||'Nombre de la ficha'):'Nombre del marcador';
  $('markerNameLabel').textContent=mode==='custom'?'Nombre':'Nombre personalizado (opcional)';
@@ -647,6 +647,25 @@ function syncMarkerDraft(resetCategory=false){
 }
 function setMarkerCreateMode(mode){if(markerCreateMode===mode)return;markerCreateMode=mode;$('newMarkerName').value='';$('newMarkerEntry').value='';$('newMarkerEntry').dispatchEvent(new Event('change'));$('newMarkerTarget').value='';$('newMarkerTarget').dispatchEvent(new Event('change'));$('markerAdvanced').open=mode==='custom';syncMarkerDraft(true);}
 for(const b of document.querySelectorAll('[data-create-marker-mode]'))b.onclick=()=>setMarkerCreateMode(b.dataset.createMarkerMode);
+async function chooseMarkerBook(closePicker){
+ if(!campaign||!scene||busy||placing)return;
+ const cid=campaign.id,sid=scene.id,select=$('newMarkerSource');
+ try{
+  const {openAtlasBook}=await import('./atlas-book.mjs');
+  if(campaign.id!==cid||scene.id!==sid||busy||placing)return;
+  openAtlasBook(campaign,db,select.value,value=>{
+   if(campaign.id!==cid||scene.id!==sid||busy||placing||![...select.options].some(o=>o.value===value)){
+    status('La ficha o el mapa han cambiado. Vuelve a abrir el tomo.');return;
+   }
+   closePicker?.();
+   setMarkerCreateMode('source');
+   select.value=value;
+   select.dispatchEvent(new Event('change',{bubbles:true}));
+   $('markerCreate').requestSubmit();
+  });
+ }catch(error){status('No se pudo abrir el tomo: '+error.message)}
+}
+$('markerBook').onclick=()=>chooseMarkerBook();
 $('newMarkerSource').onchange=()=>{$('newMarkerName').value='';syncMarkerDraft(true);};
 $('newMarkerTarget').onchange=()=>{if(markerCreateMode==='portal')$('newMarkerName').value='';syncMarkerDraft(markerCreateMode==='portal');};
 function loadAuthor(){
@@ -670,7 +689,7 @@ function loadAuthor(){
  $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('openDungeon').disabled=!scene||(!scene.mapProject&&scene.sourceType!=='dungeon'&&!!scene.imageId)||!!scene.rotationQuarterTurns;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
  for(const id of ['newSceneParent','newMarkerTarget','newMarkerEntry','newMarkerSource'])$(id).disabled=false;
  bindTreePicker($('newSceneParent'),sceneNodes(campaign),{title:'Elegir escena superior'});bindTreePicker($('editSceneParent'),sceneNodes(campaign),{title:'Mover escena dentro del árbol'});bindTreePicker($('editSceneRequirement'),historyNodes(campaign),{title:'Elegir requisito de Historia'});
- bindTreePicker($('newMarkerTarget'),sceneNodes(campaign),{title:'Elegir escena de destino'});bindTreePicker($('newMarkerEntry'),notebookNodes(campaign),{title:'Elegir ficha del Cuaderno'});bindTreePicker($('newMarkerSource'),sources,{title:'Elegir ficha existente'});if(!sameCampaign)$('newMarkerName').value='';syncMarkerDraft(true);
+ bindTreePicker($('newMarkerTarget'),sceneNodes(campaign),{title:'Elegir escena de destino'});bindTreePicker($('newMarkerEntry'),notebookNodes(campaign),{title:'Elegir ficha del Cuaderno'});bindTreePicker($('newMarkerSource'),sources,{title:'Elegir ficha existente',openBook:chooseMarkerBook});if(!sameCampaign)$('newMarkerName').value='';syncMarkerDraft(true);
 }
 async function createRecord(op,file=null){
  if(!campaign||busy)return;playDesk?.pause();const id=campaign.id,sid=scene?.id;rememberView();

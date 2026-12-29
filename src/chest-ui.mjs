@@ -40,14 +40,15 @@ export function openChest(player,perform,dm=false){
   content.replaceChildren(money(p.coins));
   if(dm){
    const add=node('details'),form=node('form','','chest-sale'),name=node('input'),note=node('textarea'),save=node('button','Añadir');
-   name.placeholder='Nombre del objeto';name.required=true;name.maxLength=120;note.maxLength=500;note.placeholder='Descripción visible para el jugador';
+   name.placeholder='Nombre del objeto';name.required=true;name.maxLength=120;note.maxLength=500;note.placeholder='Descripción privada del DM';
    form.append(name,note,save);add.append(node('summary','+ Añadir objeto'),form);content.append(add);
    form.onsubmit=e=>{e.preventDefault();apply({type:'add',name:name.value,detail:note.value})};
   }
   if(!p.items.length)content.append(node('p','El baúl está vacío.'));
   for(const item of p.items){
-   const row=node('article'),title=node('strong',item.name),details=node('p',item.detail);
-   row.append(title,details);
+   const row=node('article'),title=node('strong',item.name);
+   row.append(title);
+   if(dm&&item.detail)row.append(node('p',item.detail));
    if(dm)row.append(button('Vender',()=>sale(item,row)));
    row.append(button('Eliminar',()=>{if(confirm('¿Eliminar «'+item.name+'» del baúl sin recibir monedas?'))apply({type:'remove',itemId:item.id})}));
    content.append(row);
