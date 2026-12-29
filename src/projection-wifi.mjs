@@ -1,5 +1,5 @@
 /* Local Wi-Fi projection via an explicitly paired, encrypted WebRTC data channel.
-   No signalling server, STUN/TURN, campaign snapshots or raw map assets. */
+   Only the assisted mode uses external discovery and STUN. */
 const LABEL='forja-projection-v1',CHUNK=16*1024,MAX=12*1024*1024,LOW=128*1024,HIGH=256*1024;
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 function b64(bytes){let s='';for(let i=0;i<bytes.length;i+=0x4000)s+=String.fromCharCode(...bytes.subarray(i,i+0x4000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
@@ -17,13 +17,24 @@ export function decodeWifiSignal(code,type){
   return {type:d.type,sdp:d.sdp};
  }catch{throw Error('El código de conexión no es válido. Copia el código completo.');}
 }
-function waitIce(pc){
+export function waitIce(pc){
  if(pc.iceGatheringState==='complete')return Promise.resolve();
  return new Promise((resolve,reject)=>{
-  const finish=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',changed);resolve();};
-  const changed=()=>{if(pc.iceGatheringState==='complete')finish();};
-  const timer=setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',changed);reject(Error('No se pudieron preparar las direcciones de red. Comprueba el Wi-Fi e inténtalo otra vez.'));},15000);
-  pc.addEventListener('icegatheringstatechange',changed);changed();
+  let grace;
+  const finish=error=>{
+   clearTimeout(deadline);clearTimeout(grace);
+   pc.removeEventListener('icegatheringstatechange',changed);
+   pc.removeEventListener('icecandidate',changed);
+   error?reject(error):resolve();
+  };
+  const hasRoute=()=>pc.localDescription?.sdp?.includes('a=candidate:');
+  const changed=()=>{
+   if(pc.iceGatheringState==='complete')return finish();
+   // A slow or unreachable STUN service must not discard local LAN routes.
+   if(!grace&&hasRoute())grace=setTimeout(()=>finish(),2500);
+  };
+  const deadline=setTimeout(()=>finish(hasRoute()?null:Error('Sin direcciones de red. Comprueba los permisos de red local de La Forja.')),12000);
+  pc.addEventListener('icecandidate',changed);pc.addEventListener('icegatheringstatechange',changed);changed();
  });
 }
 /* MessagePort-like adapter. An image is chunked to avoid SCTP message-size

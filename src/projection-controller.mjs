@@ -1,4 +1,4 @@
-import {connectPin} from './wifi-pair.mjs';
+import {startPin} from './wifi-pair.mjs';
 import {trackActivity} from './projection-activity.mjs';
 import {partyChannel} from './party-channel.mjs';
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
@@ -154,9 +154,10 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   field.inputMode=assisted?'numeric':'text';field.maxLength=assisted?6:100000;
   field.placeholder=assisted?'000000':'Pega la respuesta larga';
   field.style.letterSpacing=assisted?'.25em':'normal';field.style.fontSize=assisted?'1.25rem':'.86rem';
-  const attempt=++wifiAttempt;wifiOpening=true;$('projectWifiPair').hidden=assisted;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiConnect').disabled=true;$('projectWifiCopy').disabled=true;$('projectWifiStatus').textContent=assisted?'Buscando la pantalla del jugador…':'Preparando invitación Wi-Fi…';status('Preparando conexión remota…');buttons();
+  const attempt=++wifiAttempt;wifiOpening=true;$('projectWifiPair').hidden=assisted;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiConnect').disabled=true;$('projectWifiCopy').disabled=true;$('projectWifiStatus').textContent=assisted?'Conectando al servicio de emparejamiento…':'Preparando invitación Wi-Fi…';status('Preparando conexión remota…');buttons();
   try{
-   let session=await createWifiOffer({assisted,
+   const callbacks={assisted,
+    onStatus(message){if(attempt===wifiAttempt){$('projectWifiStatus').textContent=message;syncWifiStatus()}}, 
     onOpen(remote){
      if(attempt!==wifiAttempt){remote.close();return;}
      $('screenPin').value='';port=remote;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange();}wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published)void publish();
@@ -165,16 +166,10 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
      if(attempt!==wifiAttempt)return;
      wifiSession?.cancelPair?.();wifiOpening=false;wifiSession=null;port=null;hide();$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent=reason||'Conexión Wi-Fi cerrada';buttons();
     }
-   });
+   };
+   const session=assisted?await startPin(pin,createWifiOffer,callbacks):await createWifiOffer(callbacks);
    if(attempt!==wifiAttempt){session.close();return;}
-   if(assisted){
-    const original=session;
-    try{
-     session=await connectPin(pin,original,message=>{
-      if(attempt===wifiAttempt){$('projectWifiStatus').textContent=message;syncWifiStatus()}
-     });
-    }catch(error){original.close(error.message);throw error}
-   }else{
+   if(!assisted){
     const address=new URL('./forja-player-preview.html?v=wifi-1',location.href);
     address.hash='wifi='+session.code;
     $('projectWifiLink').value=address.href;

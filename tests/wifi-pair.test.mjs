@@ -85,3 +85,14 @@ test('Solo se conecta la pantalla cuyo PIN introduce el DM, sin intercambiar enl
  for(const bytes of sent)for(const text of ['001245','999888','test-offer','test-answer'])assert.ok(!bytes.includes(text));
  assert.equal(channels.size,1);
 });
+
+import {waitIce} from '../src/projection-wifi.mjs';
+test('Se conservan las direcciones LAN cuando STUN no responde',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const pc=Object.assign(new EventTarget(),{iceGatheringState:'gathering',localDescription:{sdp:'v=0\r\na=candidate:1 1 UDP 1234 device.local 5000 typ host'}});
+ const waiting=waitIce(pc);t.mock.timers.tick(2501);
+ await waiting;
+ pc.localDescription.sdp='v=0';
+ const failed=waitIce(pc);t.mock.timers.tick(12001);
+ await assert.rejects(failed,/Sin direcciones/);
+});

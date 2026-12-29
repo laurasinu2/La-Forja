@@ -1,7 +1,7 @@
-import {joinScreen,listenPin,newPin} from './wifi-pair.mjs';
+import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs';
-import {acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
+import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
 let port=null,url=null,frameId='',moving=false,canMove=false,pendingURL=null,decodeGeneration=0;
 const nonce=location.hash.slice(1),pairKey=nonce.startsWith('pair=')?nonce.slice(5):'',wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
@@ -54,7 +54,7 @@ if(!nonce){
   const current=++generation;
   clearTimeout(refresh);wifiSession?.close();wifiSession=null;
   const pin=newPin();
-  panel.hidden=false;$('playerStatus').hidden=true;number.textContent=pin;
+  panel.hidden=false;$('playerStatus').hidden=true;number.textContent="······";
   renew.disabled=false;message.textContent='Conectando al servicio de emparejamiento…';
   function failed(reason){
    if(current!==generation)return;
@@ -65,7 +65,7 @@ if(!nonce){
   try{
    const next=await listenPin(pin,acceptWifiOffer,{
     ready(){if(current!==generation)return;
-     message.textContent='Dile estas seis cifras al DM. Se renovarán en 5 minutos.';
+     number.textContent=pin;message.textContent='Dile estas seis cifras al DM. Se renovarán en 5 minutos.';
      refresh=setTimeout(start,295000);
     },
     connecting(){if(current!==generation)return;clearTimeout(refresh);renew.disabled=true;message.textContent='DM encontrado. Conectando…'},
@@ -119,3 +119,37 @@ img.onclick=e=>{if(!moving||!canMove||!port||!frameId)return;const r=img.getBoun
 // Background tabs may throttle timers. Never destroy the channel for a late heartbeat.
 setInterval(()=>{if(port)idle.check()},5000);
 window.addEventListener('pagehide',()=>{clear();port?.close();wifiSession?.close();});
+
+// A round-trip through the same signalling and RTC paths, without a campaign.
+async function testScreenConnection(){
+ const button=$('testPair'),result=$('testResult');
+ const pin=newPin();
+ let host,screen,finished=false;
+ button.disabled=true;
+ const timer=setTimeout(()=>end('Tiempo agotado. Revisa la conexión a Internet.'),75000);
+ function end(message){
+  if(finished)return;
+  finished=true;clearTimeout(timer);host?.close();screen?.close();
+  result.textContent=message;button.disabled=false;
+ }
+ const fail=reason=>end(reason||'Prueba interrumpida.');
+ result.textContent='1/3 · Contactando con el servicio…';
+ try{
+  screen=await listenPin(pin,acceptWifiOffer,{
+   async ready(){
+    result.textContent='2/3 · Comprobando el intercambio de códigos…';
+    try{
+     host=await startPin(pin,createWifiOffer,{
+      onStatus(message){if(!finished)result.textContent=message},
+      onClose:fail,onOpen(remote){remote.postMessage({type:'heartbeat',active:true})}
+     });
+     if(finished)host.close();
+    }catch(e){fail(e.message)}
+   },
+   connecting(){result.textContent='3/3 · Probando el canal directo…'},
+   onOpen(remote){remote.onmessage=({data})=>{if(data.type==='heartbeat')end('Prueba correcta en este navegador. El servicio y el canal de prueba funcionan.')}},onClose:fail
+  });
+  if(finished)screen.close();
+ }catch(e){fail(e.message)}
+}
+if(!nonce)$('testPair').onclick=testScreenConnection;

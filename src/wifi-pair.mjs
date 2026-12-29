@@ -58,6 +58,8 @@ function openBus(box,{onSignal,onError,onReady}){
  }
  ws.onopen=()=>ws.send(packet(16,field('MQTT'),[4,2,0,90],field('fj'+hex(bytes(10)))));
  const parse=unpack((type,body)=>{
+  if(type===32&&body[1]!==0)return fail('El servicio de emparejamiento ha rechazado la conexión.');
+  if(type===144&&body[2]===128)return fail('El servicio no admite esta sala de emparejamiento.');
   if(type===32&&body[1]===0)ws.send(packet(130,[0,1],field(box.incoming),[0]));
   if(type===144&&body[2]===0&&!ready){ready=true;clearTimeout(connect);deadline=setTimeout(()=>fail('La sesión de emparejamiento ha caducado. Inténtalo de nuevo.'),box.lifetime||300000);onReady(send)}
   if(type!==48||!ready||body.length<2)return;
@@ -137,7 +139,7 @@ async function discoveryBox(pin,role){
  async function context(peer){
   const key=hex(peer);
   if(!contexts.has(key)){
-   if(contexts.size>=12)throw Error('Demasiadas solicitudes.');
+   if(contexts.size>=12)contexts.delete(contexts.keys().next().value);
    const derive=async()=>{
     const remote=await crypto.subtle.importKey('raw',peer,algorithm,false,[]);
     const shared=await crypto.subtle.deriveBits({name:'ECDH',public:remote},keys.privateKey,256);
@@ -162,6 +164,23 @@ async function discoveryBox(pin,role){
   }
  };
 }
+export async function startPin(pin,createOffer,callbacks){
+ let link,cancelled=false;
+ const offer={
+  async prepare(){
+   link=await createOffer({...callbacks,assisted:true});
+   if(cancelled){link.close();return}
+   offer.code=link.code;
+  },
+  answer:value=>link.answer(value),
+  close(reason){
+   if(cancelled)return;
+   cancelled=true;
+   if(link)link.close(reason);else callbacks.onClose(reason);
+  }
+ };
+ return connectPin(pin,offer,callbacks.onStatus);
+}
 export async function connectPin(pin,offer,onStatus){
  const box=await discoveryBox(pin,'dm');
  let retry,deadline,selected,done=false;
@@ -170,6 +189,7 @@ export async function connectPin(pin,offer,onStatus){
  const bus=openBus(box,{
   onError:fail,
   onReady(send){
+   onStatus('Buscando la pantalla · Servicio conectado. Comprobando las cifras…');
    const transmit=()=>send(selected?{peer:selected,data:{kind:'offer',code:offer.code}}:{}).catch(()=>fail('No se pudo enviar la solicitud.'));
    transmit();retry=setInterval(transmit,3000);
    deadline=setTimeout(()=>fail('No se encontró la pantalla. Revisa las seis cifras y vuelve a intentarlo.'),22000);
@@ -177,11 +197,16 @@ export async function connectPin(pin,offer,onStatus){
   async onSignal({peer,kind,code},send){
    if(done)return;
    if(kind==='ready'&&!selected){
-    selected=peer;onStatus('Jugador detectado. Conectando pantallas…');
+    selected=peer;clearInterval(retry);clearTimeout(deadline);
+    onStatus('Código confirmado · Preparando la conexión de red…');
+    try{await offer.prepare?.()}catch(e){fail(e.message);return}
+    if(done)return;
+    onStatus('Jugador detectado · Esperando la respuesta de red…');
+    retry=setInterval(()=>send({peer,data:{kind:'offer',code:offer.code}}),3000);
     clearTimeout(deadline);deadline=setTimeout(()=>fail('El jugador no ha respondido. Revisa el Wi-Fi.'),30000);
     await send({peer,data:{kind:'offer',code:offer.code}});
    }else if(kind==='answer'&&selected&&hex(peer)===hex(selected)&&typeof code==='string'){
-    finish();
+    finish();onStatus('Código confirmado · Abriendo el canal directo entre dispositivos…');
     try{await offer.answer(code)}catch(e){offer.close(e.message)}
    }
   }
