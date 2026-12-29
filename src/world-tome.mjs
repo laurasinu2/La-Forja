@@ -204,6 +204,7 @@ export function renderTome(entity,campaign){
  const take=(dest,...keys)=>{for(const key of keys){const n=field(key);if(n)dest.append(n)}};
  const name=host.querySelector('.entry-title');
  name.setAttribute('aria-label','Nombre');left.append(name);
+ const difficulty=host.querySelector('.beast-difficulty');if(difficulty){left.append(difficulty);original.splice(original.indexOf(difficulty),1);}
  const hero=el('div','folio-hero'),bio=el('div','folio-bio');
  const picture=el('button','folio-picture');picture.type='button';picture.title='Editar imagen';
  picture.setAttribute('aria-label','Editar imagen');

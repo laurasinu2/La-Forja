@@ -1,0 +1,26 @@
+body .atlas-marker-menu{width:min(284px,calc(100vw - 20px));padding:9px 10px;border:1px solid #b495625e;background:linear-gradient(145deg,#272823fa,#181b1ffd 36%);box-shadow:0 12px 28px #0006;font-size:13px;border-radius:13px}
+.atlas-marker-menu .marker-menu-header{padding:1px 2px 7px;gap:8px}
+.atlas-marker-menu .marker-menu-icon{width:28px;height:28px;border-radius:7px}
+.atlas-marker-menu .marker-menu-identity strong{font:600 16px Georgia,serif;color:#f2d8ab}
+.atlas-marker-menu .marker-menu-close{width:25px;height:25px}
+.atlas-marker-menu .life-section{border-top:1px solid #ffffff16;padding:4px 2px;font-size:12px}
+.atlas-marker-menu .life-switch{padding:3px;font-size:12px}
+.atlas-marker-menu .marker-menu-visibility{display:block;padding:0;border:0;background:none}
+.atlas-marker-menu .marker-menu-visibility>div:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.atlas-marker-menu .marker-menu-visibility .marker-menu-visibility-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:3px}
+.atlas-marker-menu .marker-menu-visibility-options button{min-height:28px;padding:4px 2px;font:500 11.5px system-ui;border-radius:6px}
+.atlas-marker-menu .marker-menu-actions{padding:6px 0 0;gap:1px}
+.atlas-marker-menu .marker-menu-action{gap:7px;padding:5px 6px;min-height:29px;font-size:12.5px}
+.atlas-marker-menu .marker-menu-action-icon{width:17px;font-size:14px}
+.atlas-marker-menu .marker-menu-danger{margin-top:4px;padding-top:4px}
+.atlas-marker-menu .marker-menu-danger button{font-size:12px}
+#expandedFields .beast-difficulty{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;font:600 13px Georgia,serif;color:inherit;margin:4px 0 8px;break-inside:avoid}
+#expandedFields .beast-difficulty select{display:inline-block;width:auto;min-width:100px;border:1px solid currentColor;border-radius:12px;background:transparent;color:inherit;font:inherit;padding:3px 8px;cursor:pointer}
+#expandedFields .beast-difficulty option{background:#1b2022;color:#f8e9ca}
+#expandedFields .beast-difficulty small{font:12px/1.3 system-ui;opacity:.85}
+dialog.variant-card{width:min(350px,92vw);box-sizing:border-box;max-height:80dvh;overflow:auto;background:linear-gradient(145deg,#273434,#181c21 65%);color:#e9e3da;border:1px solid #b79255aa;border-radius:13px;padding:18px;font:14px/1.45 system-ui;box-shadow:0 12px 48px #0009}
+.variant-card::backdrop{background:#0003}
+.variant-card h2{color:#f5d399;font:600 23px Georgia,serif;margin:6px 0;overflow-wrap:anywhere}
+.variant-card small{display:block;font-size:11px;color:#c5c6bf}
+.variant-card strong{display:block;color:#ffdfa6;padding:10px 0;border-block:1px solid #b59c6944}
+.variant-card button{display:block;margin:14px 0 0 auto}

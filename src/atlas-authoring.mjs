@@ -1,4 +1,5 @@
 /* Additive Atlas authoring; preserve existing scene/marker fields and references. */
+import {variant} from './bestiary-variants.mjs';
 import {validPosition} from './atlas-model.mjs?v=light-visibility-1';
 import {buildRegistry,entityKey} from './entities.mjs';
 import {legacyExtensions,validateCampaignDocument} from './entity-service.mjs';
@@ -53,6 +54,11 @@ export function planAtlasCreate(profile,campaignId,op,now){
   check(m&&!find(s.markers,op.id)&&validPosition(op.position),'Invalid marker duplication');
   const copy=structuredClone(m);
   Object.assign(copy,{id:op.id,name:name(op.name),x:op.position.x,y:op.position.y,visibility:'dm',autoOpenDmSheet:false,diaryRefs:[],worldCreatureOverrides:{}});
+  if(op.variant){
+   copy.worldCreatureOverrides=variant(c,m,copy.id,s.id);
+   // Direct combat fields on older map pins otherwise outrank the local sheet.
+   for(const k of ['stats','attack','attacks','actions','playerId'])delete copy[k];
+  }
   s.markers.push(copy);ref={campaignId,kind:'markers',owner:s.id,id:op.id};
  }else if(op.type==='createScene'){
   check(!find(c.atlas.scenes,op.id)&&(!op.parentId||find(c.atlas.scenes,op.parentId)),'Invalid scene or parent');
@@ -73,6 +79,14 @@ export function planAtlasCreate(profile,campaignId,op,now){
   const markerName=typeof op.name==='string'&&op.name.trim()?op.name:name(String(linked?.name||linked?.title||'').slice(0,100));
   const disposition=['neutral','ally','enemy'].includes(world?.disposition)?world.disposition:'neutral';
   s.markers??=[];s.markers.push({id:op.id,name:name(markerName),alias:'',x:op.position.x,y:op.position.y,category:op.category,icon:MARKER_TYPES[op.category],visibility:op.visibility,unlockEventId:'',targetSceneId:op.targetSceneId||'',relatedEntryIds:op.entryId?[op.entryId]:[],disposition,mapSize:1,size:42,autoOpenDmSheet:false,worldRefType:worldType,worldRefId:worldId,diaryRefs:[],sheetMode:op.entryId?'notebook':'',primaryEntryId:op.entryId||'',internalSheetId:'',worldCreatureOverrides:{}});
+  if(op.variant){
+   const marker=s.markers.at(-1);
+   if(op.internalSheetId){
+    check(find(c.atlas.markerSheets,op.internalSheetId)?.kind==='creature','Ficha interna no disponible');
+    marker.internalSheetId=op.internalSheetId;marker.sheetMode='internal';
+   }
+   marker.worldCreatureOverrides=variant(c,marker,op.id,s.id);
+  }
   ref={campaignId,kind:'markers',owner:s.id,id:op.id};
  }else throw Error('Unknown creation operation');
  // If the extensions have already been persisted, append only the newly derived links.
@@ -215,3 +229,4 @@ export function replaceSceneImage(campaign,sceneId,media){
  Object.assign(s,{imageId:media.id,imageName:media.name,imageType:media.type,imageWidth:media.width,imageHeight:media.height,rotationQuarterTurns:0});
  return c;
 }
+

@@ -22,6 +22,7 @@ function battleUnit(b,target){
 }
 export function worldSheet(c,m){
  if(m.token?.playerId)return null;
+ if(m.worldCreatureOverrides?.temporary)return m.worldCreatureOverrides;
  const ref=m.appearanceRef||m.token?.entityRef||m.entityRef;
  if(ref?.campaignId&&ref.campaignId!==c.id)return null;
  const kind=groups[m.worldRefType]||ref?.kind;

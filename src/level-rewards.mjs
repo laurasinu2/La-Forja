@@ -37,7 +37,7 @@ export function attachScale(value,players,settings,old=value.forjaScale){
  const t=target(players,cfg);
  if(value.oracleEncounter?.character?.levelOverride!=null)t.reference=value.oracleEncounter.character.levelOverride;
  const cr=numericCR(value.stats?.cr)??t.cr;
- const base=combatBase(value,cr);
+ const base={...combatBase(value,cr),difficulty:cfg.difficulty};
  const currency=value.loot?.find(x=>(old?.coins?x.id===old.coins:!old&&settings.generated)&&x.name==='gp'&&x.quantity===Math.max(1,Math.ceil(crXP(cr)/25)));
  value.forjaScale={...cfg,...t,base,coins:currency?.id,seed:old?.seed||settings.seed||value.id||crypto.randomUUID(),habitat:settings.habitat||old?.habitat||'',
   treasure:settings.treasure==='hoard'?'hoard':'personal',roll:settings.roll||0,wealth:settings.wealth||old?.wealth||0,claimed:old?.claimed||null};
@@ -55,15 +55,19 @@ export function rescale(value,players,previous=players){
  const scale=v.forjaScale,t=target(players,scale);
  if(scale.budget===t.budget&&scale.reference===t.reference)return value;
  const b=scale.base,s=v.stats??={},d=t.cr-b.cr;
- const max=cap(Math.round(b.hp*hpBase(t.cr)/hpBase(b.cr)),1,1000000);
+ const weights={low:.88,moderate:1,high:1.12,challenge:1.4};
+ const baseDifficulty=b.difficulty||scale.difficulty;
+ const factor=pc?1:weights[scale.difficulty]/weights[baseDifficulty];
+ const elite=pc?0:Number(scale.difficulty==='challenge')-Number(baseDifficulty==='challenge');
+ const max=cap(Math.round(b.hp*hpBase(t.cr)/hpBase(b.cr)*factor),1,1000000);
  const oldMax=finite(s.maxhp,b.hp),hp=finite(s.hp,oldMax);
  s.hp=hp===0?0:cap(Math.round(max*hp/Math.max(1,oldMax)),1,max);
  s.maxhp=max;s.cr=pc?t.cr:String(t.cr);s.xp=t.xp;
- s.ac=cap(b.ac+Math.floor(t.cr/3)-Math.floor(b.cr/3),0,1000);
+ s.ac=cap(b.ac+elite+Math.floor(t.cr/3)-Math.floor(b.cr/3),0,1000);
  if(!pc)s.proficiency=2+Math.floor(Math.max(0,t.cr-1)/4);
- const hit=b.hit+Math.floor(t.cr/2)-Math.floor(b.cr/2);
+ const hit=b.hit+elite+Math.floor(t.cr/2)-Math.floor(b.cr/2);
  const count=cap(b.count+Math.round(d*3.2/(b.sides/2+.5)),1,99);
- const dice=count+'d'+b.sides,bonus=b.bonus+Math.floor(t.cr/3)-Math.floor(b.cr/3);
+ const dice=count+'d'+b.sides,bonus=b.bonus+elite+Math.floor(t.cr/3)-Math.floor(b.cr/3);
  if(pc){
   s.level=t.reference;
   Object.assign(v.oracleEncounter.character,t,{level:s.level,hp:max,ac:s.ac,hitBonus:hit,damageDice:dice,damageBonus:bonus});
@@ -159,7 +163,11 @@ export function configure(value,players,settings){
  const cfg={...old,...settings,difficulty,playerId:pc?.playerId??settings.playerId??old?.playerId??''};
  const changed=!old||difficulty!==old.difficulty||cfg.playerId!==old.playerId||cfg.enabled&&!old.enabled;
  let v=structuredClone(value);
- if(!old||changed)attachScale(v,players,cfg);
+ if(!old||changed){
+  attachScale(v,players,cfg);
+  if(!old&&!pc&&settings.initialDifficulty)v.forjaScale.base.difficulty=settings.initialDifficulty;
+  if(old?.base&&old.enabled&&!pc)v.forjaScale.base={...old.base,difficulty:old.base.difficulty||old.difficulty};
+ }
  else Object.assign(v.forjaScale,{enabled:cfg.enabled,treasure:cfg.treasure,roll:cfg.roll,wealth:cfg.wealth||old.wealth||0});
  if(changed&&cfg.enabled&&!pc&&(!settings.generated||old)){
   v.forjaScale.budget=-1;

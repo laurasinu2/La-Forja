@@ -1,3 +1,4 @@
+import {variantSource,portableLink} from './bestiary-variants.mjs';
 import {openSchedule} from './atlas-schedule.mjs?v=hours-panel-1';
 import {markerMissions,createMissionTracker} from './mission-tracker.mjs?v=mission-track-1';
 import {paintArea} from './light-area.mjs';
@@ -210,12 +211,35 @@ function updateMarkerMovePreview(e){
 }
 function cancelPlace(){clearMarkerMovePreview();const previousLight=lightGesture;lightGesture=null;if(previousLight&&viewport.hasPointerCapture(previousLight.pointerId))viewport.releasePointerCapture(previousLight.pointerId);if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}if(placing?.type==='animationPath')$('animationFinish').hidden=true;const previous=fogGesture;fogGesture=null;if(previous&&viewport.hasPointerCapture(previous.pointerId))viewport.releasePointerCapture(previous.pointerId);if(previous)queueFogPaint();placing=null;viewport.dataset.place='false';$('cancelPlace').hidden=true;$('placeHint').textContent='';syncPanelPlacement();drawLightingHandles();drawAnimationRoutes();}
 function beginPlace(op,label){if(op.type==='lightPoint'&&!label.includes('arrastra'))label+=' · clic para colocar o arrastra para ajustar el radio';playDesk?.pause();if($('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}cancelPlace();if(stage.hidden){status('La escena necesita una imagen de fondo para colocar fichas.');return;}placing=op;viewport.dataset.place='true';syncPanelPlacement();drawLightingHandles();$('cancelPlace').hidden=false;$('placeHint').textContent='Pulsa sobre el mapa: '+label;}
+function placeVariant(m){
+ const base=(m.name||m.alias||'Criatura').replace(/ · \d+$/,'').slice(0,89);
+ let n=2;const names=new Set(scene.markers.map(x=>x.name));
+ while(names.has(base+' · '+n))n++;
+ const link=portableLink(campaign,m);
+ const op=link?{type:'createMarker',category:link.category,entryId:link.primaryEntryId,internalSheetId:link.internalSheetId,worldRefType:link.worldRefType,worldRefId:link.worldRefId,visibility:'dm'}:{type:'duplicateMarker',sourceId:m.id};
+ beginPlace({...op,variant:true,id:crypto.randomUUID(),sceneId:scene.id,name:base+' · '+n},'colocar variante · solo DM');
+}
+function variantCard(m){
+ const local=m.worldCreatureOverrides,base=variantSource(campaign,m),s=local.stats;
+ const dialog=document.createElement('dialog');dialog.className='variant-card';
+ const add=(tag,copy)=>{const n=document.createElement(tag);n.textContent=copy;dialog.append(n);return n};
+ add('small','FICHA TEMPORAL · '+local.difficulty);
+ add('h2',m.name);add('p',(local.type||base?.type||'')+' · '+local.profile);
+ const battle=campaign.forjaCombat;
+ const unit=battle?.active&&battle.sceneId===scene.id?battle.participants.find(p=>p.markerId===m.id):null;
+ add('strong','PG '+(markerIsDead(m)?0:unit?.hp??s.hp)+' / '+(unit?.maxHp??s.maxhp)+'    ·    CA '+(unit?.ac??s.ac)+'    ·    '+s.xp+' PX');
+ add('p',local.actions);
+ for(const k of ['abilities','combatStyle','reactions','nonAggression'])if(base?.[k])add('p',base[k]);
+ add('small','Solo en este marcador. Se elimina al retirarlo del Atlas.');
+ add('button','Cerrar').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+}
 function openMarkerCard(m){
  if(!m||busy||closingLinkedSheet)return;
  if(activeTool==='linkedSheetPanel'){
   if(linkedMarkerId===m.id)return;
   closeLinkedSheet(()=>openMarkerCard(m));return;
  }
+ if(m.worldCreatureOverrides?.temporary){variantCard(m);return;}
  const player=m.token?.playerId&&(campaign.players||[]).find(p=>p.id===m.token.playerId);
  if(player){selected=m.id;openLinkedSheet(fichaUrl('players',player.id),player.characterName||player.name||m.name);return;}
  const cards=markerCards(campaign,m),kinds={'Ficha interna':'markerSheets','Personaje':'characters','Criatura':'creatures','Organización':'organisations','Cuaderno':'entries','Misión':'missions'};
@@ -251,6 +275,7 @@ function select(m){
  }else{
   button(quick,'⌖ Mover',()=>beginPlace({type:'place',markerId:m.id},m.name||'Marcador'));
   button(quick,'▣ Duplicar',()=>{const name=prompt('Nombre de la copia',(m.name||'Marcador')+' (copia)');if(!name?.trim())return;beginPlace({type:'duplicateMarker',id:crypto.randomUUID(),sourceId:m.id,sceneId:scene.id,name},'colocar copia privada');});
+  if(variantSource(campaign,m))button(quick,'✦ Duplicar con variante',()=>placeVariant(m));
   markerEditForm(actions,m);
   const related=document.createElement('details');related.className='atlas-inspector-extra';const summary=document.createElement('summary');summary.textContent='Más acciones';related.append(summary);const inner=document.createElement('div');inner.className='atlas-inspector-extra-actions';related.append(inner);actions.append(related);
   sheetLink(inner,'Gestionar ficha del marcador','markers',m.id,scene.id);
@@ -1092,6 +1117,7 @@ function openMarkerMenu(m,x=null,y=null){
  const modeButtons=markerVisibilityOptions.map(([mode,label,symbol])=>{const b=el('button',symbol+' '+label);b.type='button';b.dataset.mode=mode;choices.append(b);b.onclick=async()=>{if(busy||markerVisibilityMode(latestMarker(m))===mode)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>changeMarkerVisibility(latestMarker(m),mode));return;}modeButtons.forEach(x=>x.disabled=true);try{await changeMarkerVisibility(latestMarker(m),mode);}finally{if(markerMenu===menu){paintVisibility();modeButtons.forEach(x=>x.disabled=false);}}};return b;});
  function paintVisibility(){m=latestMarker(m);const mode=markerVisibilityMode(m),effective=markerCanProject(m);modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));visibility.dataset.visible=String(mode!=='dm');hint.textContent=mode==='dm'?'Solo lo ve el DM':!effective?'Autorizado · pendiente de requisitos o presencia':mode==='lit'?'Con más del 40 % de oscuridad, solo aparece donde recibe luz.':'Se proyecta en zonas reveladas e iluminadas';}
  paintVisibility();
+ visibility.addEventListener('pointerenter',()=>visibility.title=hint.textContent);
  const sheet=worldSheet(campaign,m),inBattle=fightingEnemy(campaign,scene.id,lifeTarget(m));
  if(sheet||inBattle||markerIsDead(m)){
   const target=lifeTarget(m),record=lifeRecord(campaign,scene.id,target),dead=!!record?.dead;
@@ -1171,11 +1197,12 @@ function openMarkerMenu(m,x=null,y=null){
    if(slots){option.title=slots;option.lastElementChild.append(el('small',slots,'ah-preview'));}
   }
  }
- action(actions,'▤',m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
+ action(actions,'▤',m.worldCreatureOverrides?.temporary?'Ficha temporal':m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
+ if(variantSource(campaign,m))action(actions,'✦','Duplicar con variante',placeVariant);
  const owner=playerForMarker(campaign,m);
  if(owner)action(actions,'▣','Objetos',()=>dmChest(campaign.id,owner.id));
  const sourceCampaign=campaign,sourceRevision=snapshot.revision;
- const sources=treasureSources(campaign,m);
+ const sources=m.worldCreatureOverrides?.temporary?[]:treasureSources(campaign,m);
  async function deliver(item,row,recipientId){
   if(busy||sourceCampaign!==campaign||snapshot.revision!==sourceRevision)throw Error('Vuelve a abrir el marcador para actualizar los datos.');
   const kind=campaign.world?.creatures?.includes(item)?'creatures':campaign.entries?.includes(item)?'entries':'markerSheets';
@@ -1194,7 +1221,7 @@ function openMarkerMenu(m,x=null,y=null){
  }
  if(m.targetSceneId){const target=markerDestination(m);if(target){const b=action(actions,'↗','Ir a '+(target.name||'escena'),current=>navigate(current.targetSceneId));b.disabled=!!markerRequirements(campaign,m,scene.id).length;}}
  if(m.token){action(actions,'✎','Editar ficha móvil',current=>editMobileToken(current.token));action(actions,'⌖','Mover ficha',current=>beginPlace({type:'token',token:current.token},current.name));}
- else{action(actions,'✎','Propiedades del marcador',current=>select(current));action(actions,'⌖',m.appearanceId?'Colocar aparición':'Mover marcador',current=>beginPlace(current.appearanceId?{type:'place',appearanceId:current.appearanceId}:{type:'place',markerId:current.id},current.name));}
+ else{action(actions,'✎','Propiedades',current=>select(current));action(actions,'⌖',m.appearanceId?'Colocar aparición':'Mover marcador',current=>beginPlace(current.appearanceId?{type:'place',appearanceId:current.appearanceId}:{type:'place',markerId:current.id},current.name));}
  const route=animationFor(scene,markerAnimationRef(m));if(route){action(actions,route.paused?'▶':'Ⅱ',route.paused?'Reanudar recorrido':'Pausar recorrido',()=>toggleAnimatedRoute(route));action(actions,'↝','Editar recorrido',()=>editAnimationRoute(route));}
  if(m.token){const lightSection=el('section',null,'marker-menu-lights'),head=el('div',null,'marker-menu-light-head');head.append(el('strong','Iluminación'));const add=action(head,'+','Añadir',current=>editLight(null,current.token));add.classList.add('marker-menu-light-add');lightSection.append(head);
  for(const l of lighting?.lights.filter(l=>l.tokenId===m.token.id)||[]){const row=el('div',null,'marker-menu-light-row'),swatch=el('span',null,'marker-menu-light-swatch');row.oncontextmenu=e=>openLightMenu(e,l);swatch.style.background=l.color;const label=el('span',l.name);const power=el('button',l.enabled?'Encendida':'Apagada','marker-menu-light-power');power.type='button';power.setAttribute('aria-pressed',String(l.enabled));power.onclick=async()=>{if(busy)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>toggleLightPower(l.id));return;}power.disabled=true;await toggleLightPower(l.id);if(markerMenu===menu){const live=lighting?.lights.find(x=>x.id===l.id);power.textContent=live?.enabled?'Encendida':'Apagada';power.setAttribute('aria-pressed',String(!!live?.enabled));power.disabled=false;}};const edit=action(row,'✎','Editar',current=>{const live=lighting?.lights.find(x=>x.id===l.id);if(live)editLight(live,current.token);});edit.classList.add('marker-menu-light-edit');row.prepend(swatch,label,power);lightSection.append(row);}

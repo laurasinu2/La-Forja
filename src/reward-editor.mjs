@@ -38,7 +38,14 @@ export function rewardEditor(host,value,players,defaults,changed,{locked=false}=
   l.append(s);controls.append(l);return s;
  }
  if(!locked&&!pc){
-  select('Ajuste de nivel','difficulty',[['','Ficha fija'],...Object.entries(difficulties)]).value=settings.enabled?settings.difficulty:'';
+  const difficulty=select('Dificultad','difficulty',[['','Ficha fija'],...Object.entries(difficulties)]);
+  difficulty.value=settings.enabled?settings.difficulty:'';
+  if(defaults.atTop){
+   const label=difficulty.parentElement;label.className='beast-difficulty';
+   const preview=node('small');label.append(preview);host.prepend(label);
+   function refresh(){const v=configure(value,players,settings);preview.textContent=settings.enabled?'Nivel '+v.forjaScale.reference+' · '+v.stats.maxhp+' PG · CA '+v.stats.ac+' · '+v.stats.xp+' PX':'Sin ajuste automático';}
+   const previous=difficulty.onchange;difficulty.onchange=()=>{previous();refresh()};refresh();
+  }
   select('Referencia','playerId',[['','Grupo activo'],...players.map(p=>[p.id,p.characterName||p.name||'Jugador'])]);
  }
  const mode=select('Tesoro','treasure',[['personal','Personal'],['hoard','Acumulado']]);

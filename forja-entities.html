@@ -31,7 +31,7 @@ body[data-atlas-embed=true] #sheetWorkspace :is(input,textarea,select){max-width
 body[data-atlas-embed=true] #sheetWorkspace .entry-title{max-width:100%;min-width:0;overflow-wrap:anywhere}
 body[data-atlas-embed=true] #atlasSheetPresentation{display:flex;flex-wrap:wrap;gap:5px}
 body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-height:28px}
-</style><link rel="stylesheet" href="./src/creature.css?v=4"><link rel="stylesheet" href="./src/world-book.css?v=3"><link rel="stylesheet" href="./src/world-tome.css?v=2"><link rel="stylesheet" href="./src/rewards.css"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
+</style><link rel="stylesheet" href="./src/creature.css?v=4"><link rel="stylesheet" href="./src/world-book.css?v=3"><link rel="stylesheet" href="./src/world-tome.css?v=2"><link rel="stylesheet" href="./src/rewards.css"><link rel="stylesheet" href="./src/variants.css?v=variants-1"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
 <header><h1 id="libraryHeading">Registro central de entidades</h1><p>Editor central · Solo ForjaDB candidata. <a href="./forja-db-lab.html">Migración y copias</a></p><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save" disabled>Guardar cambios</button><button id="reload">Recargar candidata</button><button id="undo">Deshacer última edición de entidades</button></header>
 <main><aside><h2 id="libraryRailHeading">Biblioteca</h2><nav id="libraryTabs" aria-label="Colecciones" hidden></nav><label>Campaña<select id="campaign"></select></label><label id="kindRow">Tipo<select id="kind"></select></label><label>Buscar<input id="search" type="search"></label><label id="listRow">Entidades<select id="list" size="15"></select></label><div id="libraryTree" hidden></div><p id="count" class="muted"></p><details id="notebookTreePanel"><summary>Árbol del Cuaderno</summary><label>Tipo de Cuaderno<select id="treeType" aria-label="Tipo de árbol"></select></label><div id="notebookTree"></div><p class="muted" id="treeHint"></p></details><details id="manualPanel"><summary>Crear ficha manual</summary><form id="manualForm"><label>Nombre<input id="manualName" required maxlength="120"></label><label>Biblioteca<select id="manualKind"></select></label><div id="manualEntryFields"><label>Tipo de Cuaderno<select id="manualType"></select></label><label>Subtipo<select id="manualSubtype"></select></label></div><label id="manualTargetRow">Ubicación o categoría<select id="manualTarget"></select></label><button>Crear ficha</button></form></details><details id="storyCreatePanel"><summary>Crear misión, capítulo o suceso</summary><div id="storyCreate"></div></details><button id="manualUndo" type="button">Deshacer última creación, movimiento, jerarquía o Diario</button><details id="trashPanel"><summary>Papelera <span id="trashCount"></span></summary><p class="muted">Recupera fichas, escenas y registros narrativos retirados de esta campaña. Las imágenes se conservan. Las entradas antiguas no compatibles se muestran sin modificarlas.</p><div id="trashList"></div></details><details><summary>Biblioteca multimedia (solo consulta)</summary><button id="mediaLoad" type="button">Consultar archivos</button><div id="media"></div></details></aside>
 <section id="sheetWorkspace"><h2 id="title">Selecciona una ficha</h2><div id="libraryEmpty" hidden><span aria-hidden="true">✦</span><h2>Selecciona o crea una ficha</h2><p>Explora las colecciones del lateral.</p></div><div id="panel" hidden>
@@ -42,6 +42,8 @@ body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-
 <h2>Detalles ampliados</h2><div id="details"></div><form id="detailForm"><label>Sección<select id="field"><option value="motivations">Motivaciones</option><option value="secrets">Secretos</option><option value="knowledge">Conocimientos</option><option value="family">Familia</option><option value="inventory">Inventario</option></select></label><label>Descripción<textarea id="detailText" required></textarea></label><label>Ficha vinculada (opcional)<select id="detailTarget"></select></label><button>Añadir detalle privado</button></form>
 </div></section></main>
 <script type="module">
+import {completeBeast} from './src/bestiary-variants.mjs';
+import {writeNarrativeCampaign} from './src/forja-db.mjs';
 import {target as scaleTarget} from './src/level-rewards.mjs';
 import {rewardEditor} from './src/reward-editor.mjs';
 import {renderTome} from './src/world-tome.mjs?v=2';
@@ -163,12 +165,32 @@ import {groupedCategories} from './src/habitats.mjs';
 let worldAliases=new Map();
 function isWorldRoot(e){return e.ref.kind===libraryTab&&(libraryTab!=='creatures'||worldCategory==='all'||(worldAliases.get(e.data.categoryId)||e.data.categoryId||'')===worldCategory);}
 function worldRootItems(){return all().filter(isWorldRoot);}
+async function completeBestiary(){
+ if(!canOrganize())return;
+ const id=campaignNow().id;
+ await action(async()=>{
+  const fresh=await readCandidateProfile(db);
+  if(fresh.revision!==snapshot.revision)throw Error('Actualiza el bestiario antes de completar fichas.');
+  const c=fresh.profile.campaigns.find(x=>x.id===id);
+  if(c.forjaCombat?.active)throw Error('Termina el combate antes de completar el bestiario.');
+  let count=0;
+  for(const beast of c.world?.creatures||[]){
+   const draft=completeBeast(c,beast);
+   if(draft.changed){Object.assign(beast,draft.value);count++;}
+  }
+  if(!count){setStatus('Todas las fichas están completas.');return;}
+  if(!confirm('¿Completar los huecos de '+count+' fichas del bestiario? Se conservan los datos escritos. Las fichas sin dificultad usarán Medio y se ajustarán al grupo.'))return;
+  await writeNarrativeCampaign(db,id,fresh.revision,c,'storyEdit');
+  await load(id,selected);setStatus(count+' fichas completadas.');
+ });
+}
 function drawWorldToolbar(){
  const host=$('worldCategoryStrip'),actions=$('worldActions'),c=campaignNow();if(!host||!actions||!c)return;host.replaceChildren();actions.replaceChildren();host.hidden=libraryTab!=='creatures';
  function btn(label,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;return b;}
  const newLabel=libraryTab==='creatures'?'+ Criatura':libraryTab==='characters'?'+ Personaje':'+ Organización';
  actions.append(btn(newLabel,()=>openWorldCreate(libraryTab),'world-primary'));
  if(libraryTab!=='creatures')return;
+ actions.prepend(btn('✦ Completar fichas',completeBestiary));
  const cats=groupedCategories(c.world?.creatureCategories),creatures=c.world?.creatures||[];worldAliases=new Map(cats.flatMap(g=>g.ids.map(id=>[id,g.id])));worldCategory=worldAliases.get(worldCategory)??worldCategory;if(worldCategory!=='all'&&worldCategory!==''&&!cats.some(x=>x.id===worldCategory))worldCategory='all';
  const values=[{id:'all',name:'Todos'},...cats,...(creatures.some(x=>!x.categoryId)?[{id:'',name:'Sin categoría'}]:[])];
  for(const cat of values){const b=btn('',()=>{if(!canOrganize())return;worldCategory=cat.id;selected=null;libraryLimit=150;populate();},'world-category-chip');b.classList.toggle('is-active',worldCategory===cat.id);b.setAttribute('aria-pressed',String(worldCategory===cat.id));b.style.setProperty('--world-category-color',worldColor(cat.color));const dot=document.createElement('span');dot.className='world-category-chip__swatch';const label=document.createElement('span');label.textContent=cat.name;const count=document.createElement('small');count.textContent=String(cat.id==='all'?creatures.length:creatures.filter(x=>(worldAliases.get(x.categoryId)||x.categoryId||'')===cat.id).length);b.append(dot,label,count);host.append(b);}
@@ -560,7 +582,8 @@ function render(){
  basicDirty=false;expandedRead=null;$('expandedFields').replaceChildren();$('basicForm').inert=dirty;
  const e=selected&&registry.get(selected);if(atlasEmbed)renderAtlasPresentation(e);renderArchive(e);renderOrganization(e);if(!library)renderNotebookTree();renderNotebookProperties(e);renderNotebookLinks(e);renderOrgStructure(e);renderFichaImage(e);renderStory($('storyPanel'),campaignNow(),e,storySave,()=>{basicDirty=true;if(centralRegistry||tome)setStatus('Cambios en la ficha sin guardar');},()=>{if(confirm('¿Descartar cambios narrativos?'))render();},ref=>{if(!canOrganize())return;selected=entityKey(ref);$('kind').value='';$('search').value='';populate();});$('panel').hidden=!e;$('sheetWorkspace').classList.toggle('has-classic-mission',!!e&&['missions','milestones'].includes(e.ref.kind));text($('title'),e?e.label:'Selecciona una ficha');$('libraryEmpty').hidden=(!library&&!centralRegistry)||!!e;if(centralRegistry)renderRegistryHeader(e);if(library||sheetOnly||centralRegistry)switchSheetTab(sheetTab);if(!e)return;
  const f=editFields(e.data);$('basicNameRow').hidden=!f.name;$('basicDescriptionRow').hidden=!f.description;$('basicName').value=f.name?e.data[f.name]:'';$('basicDescription').value=f.description?e.data[f.description]:'';$('basicSave').disabled=!f.name&&!f.description;$('basicHint').textContent=f.description?'Se modifica únicamente el texto de la ficha.':'Descripción enriquecida o no editable: se conserva intacta.';
- expandedRead=renderExpanded($('expandedFields'),e.ref.kind,e.data,()=>{basicDirty=true;if(centralRegistry||tome)setStatus('Cambios en la ficha sin guardar');},e.ref.kind==='entries'&&e.data.type==='locations'?{
+ const draft=e.ref.kind==='creatures'&&!campaignNow().forjaCombat?.active?completeBeast(campaignNow(),e.data):null;
+ expandedRead=renderExpanded($('expandedFields'),e.ref.kind,draft?.value||e.data,()=>{basicDirty=true;if(centralRegistry||tome)setStatus('Cambios en la ficha sin guardar');},e.ref.kind==='entries'&&e.data.type==='locations'?{
  entryLabel:id=>campaignNow()?.entries?.find(x=>x.id===id)?.name,
  linkItem:(id,targetId,name)=>openItemLink(e,id,targetId,name)
  }:{chapters:campaignNow()?.history?.chapters||[]});if(expandedRead){$('basicNameRow').hidden=true;$('basicDescriptionRow').hidden=true;$('basicSave').disabled=false;$('basicHint').textContent='Edición por secciones. Solo se modifican los campos que cambies.';}
@@ -584,8 +607,16 @@ function render(){
  if(expandedRead&&e.ref.kind==='creatures'){
   const c=campaignNow(),read=expandedRead;
   const habitat=c.world?.creatureCategories?.find(x=>x.id===e.data.categoryId)?.name;
-  const control=rewardEditor($('expandedFields'),e.data,c.players||[],{enabled:false,habitat},()=>{basicDirty=true;setStatus('Guarda la ficha para confirmar los cambios de tesoro.');});
-  expandedRead=()=>({...read(),...(control.edited()?{rewardSettings:control.read()}:{})});
+  const control=rewardEditor($('expandedFields'),draft?.value||e.data,c.players||[],{enabled:false,habitat,atTop:true},()=>{basicDirty=true;setStatus('Guarda la ficha para confirmar los cambios de tesoro.');});
+  if(draft?.changed)$('expandedFields').querySelector('.beast-difficulty')?.append(Object.assign(document.createElement('small'),{textContent:'Sugerencias · Guarda para conservarlas'}));
+  expandedRead=()=>{
+   const patch={...draft?.patch,...read()};
+   if(control.edited()||draft?.changed&&!e.data.forjaScale){
+    const settings=control.read(),initial=draft?.value.forjaScale?.difficulty||'moderate';
+    patch.rewardSettings={...settings,difficulty:settings.difficulty||initial,initialDifficulty:initial,generated:!e.data.forjaScale&&settings.difficulty===initial};
+   }
+   return patch;
+  };
  }
  if(expandedRead&&e.ref.kind==='players'){
   const c=campaignNow(),level=$('expandedFields').querySelector('[data-field="stats.level"]');
