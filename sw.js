@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-party-view-1-23122026";
+const CACHE = "forja-narrador-candidate-edit-coins-1-23122026";
 const ASSETS = [
   "./src/atlas-book.mjs",
   "./src/atlas-book.css",

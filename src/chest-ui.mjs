@@ -21,24 +21,33 @@ export function openChest(player,perform,dm=false){
   pending=true;content.inert=true;status.textContent='Guardando…';
   try{
    const next=await perform(op);if(next)render(next);
-   status.textContent=next?(op.type==='sell'?'Venta realizada.':op.type==='add'?'Objeto añadido.':'Objeto eliminado.'):'Esperando al DM…';
+   status.textContent=next?(op.type==='setCoins'?'Monedas actualizadas.':op.type==='sell'?'Venta realizada.':op.type==='add'?'Objeto añadido.':'Objeto eliminado.'):'Esperando al DM…';
   }catch(e){status.textContent=e.message}finally{pending=false;content.inert=false}
  }
- function sale(item,row){
-  content.querySelector('.chest-sale')?.remove();
+ function coinForm(row,item,balance){
+  content.querySelector('[data-coin-form]')?.remove();
   const form=node('form','','chest-sale'),grid=node('div','','chest-values'),inputs={};
+  form.dataset.coinForm='';
   for(const [key,name] of coins){
-   const label=node('label',name),input=node('input');input.type='number';input.min='0';input.max='1000000000';input.step='1';input.placeholder='0';
+   const label=node('label',name),input=node('input');input.type='number';input.min='0';input.max=item?'1000000000':String(Number.MAX_SAFE_INTEGER);input.step='1';input.placeholder='0';
+   if(!item){input.required=true;input.value=String(balance[key])}
    label.append(input);grid.append(label);inputs[key]=input;
   }
-  const submit=node('button','Vender');submit.type='submit';
-  form.append(node('strong','¿Por cuánto quieres venderlo?'),grid,submit,button('Cancelar',()=>form.remove()));
-  form.onsubmit=e=>{e.preventDefault();apply({type:'sell',itemId:item.id,price:Object.fromEntries(coins.map(([k])=>[k,Number(inputs[k].value)]))})};
-  row.append(form);inputs.gp.focus();
+  const submit=node('button',item?'Vender':'Guardar monedas');submit.type='submit';
+  form.append(node('strong',item?'¿Por cuánto quieres venderlo?':'Saldo total de cada moneda'),grid,submit,button('Cancelar',()=>form.remove()));
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const values=Object.fromEntries(coins.map(([k])=>[k,Number(inputs[k].value)]));
+   apply(item?{type:'sell',itemId:item.id,price:values}:{type:'setCoins',balance:values,previous:balance});
+  };
+  row.append(form);inputs.gp.focus();inputs.gp.select();
  }
  function render(p){
   content.replaceChildren(money(p.coins));
   if(dm){
+   const editor=node('div');
+   editor.append(button('✎ Editar monedas',()=>coinForm(editor,null,p.coins)));
+   content.append(editor);
    const add=node('details'),form=node('form','','chest-sale'),name=node('input'),note=node('textarea'),save=node('button','Añadir');
    name.placeholder='Nombre del objeto';name.required=true;name.maxLength=120;note.maxLength=500;note.placeholder='Descripción privada del DM';
    form.append(name,note,save);add.append(node('summary','+ Añadir objeto'),form);content.append(add);
@@ -49,7 +58,7 @@ export function openChest(player,perform,dm=false){
    const row=node('article'),title=node('strong',item.name);
    row.append(title);
    if(dm&&item.detail)row.append(node('p',item.detail));
-   if(dm)row.append(button('Vender',()=>sale(item,row)));
+   if(dm)row.append(button('Vender',()=>coinForm(row,item)));
    row.append(button('Eliminar',()=>{if(confirm('¿Eliminar «'+item.name+'» del baúl sin recibir monedas?'))apply({type:'remove',itemId:item.id})}));
    content.append(row);
   }

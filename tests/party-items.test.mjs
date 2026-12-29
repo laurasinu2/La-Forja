@@ -65,3 +65,20 @@ test('claim is deposited once in the same revision and undo restores both record
  assert.equal(history.get(2).scaled[0],p);
  meta.revision=2;await undoLatest(db,'c',2);assert.deepEqual(records.get(key(p)),p);assert.deepEqual(records.get(key(w)),w);
 });
+
+test('El DM ajusta saldos absolutos, incluso a cero, sin alterar objetos',()=>{
+ const previous={ptp:2,gp:9,sp:5,cp:2},balance={ptp:1,gp:13,sp:0,cp:7};
+ const p={id:'a',level:1,forjaCoins:previous,forjaItems:[{id:'ring',name:'Anillo'}]};
+ const op={type:'setCoins',previous,balance};
+ assert.throws(()=>changePlayer({},p,op),/permitida/);
+ assert.throws(()=>playerOperation({action:'setCoins',balance}),/permitida/);
+ for(const cp of [-1,0.5,undefined,Number.MAX_SAFE_INTEGER+1]){
+  assert.throws(()=>changePlayer({},p,{...op,balance:{...balance,cp}},true),/enteras/);
+  assert.equal(p.forjaCoins,previous);
+ }
+ changePlayer({},p,op,true);
+ assert.deepEqual(publicPlayer({},p).coins,balance);
+ assert.equal(p.forjaItems[0].id,'ring');
+ assert.throws(()=>changePlayer({},p,op,true),/saldo ha cambiado/);
+ assert.deepEqual(p.forjaCoins,balance);
+});

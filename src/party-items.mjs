@@ -38,6 +38,17 @@ export function changePlayer(c,p,op,dm=false){
   if(unit||!p.stats.maxhp)p.stats.maxhp=max;
   return;
  }
+ if(dm&&op.type==='setCoins'){
+  const current=wallet(p),next={...p.forjaCoins};
+  for(const [key] of coins){
+   check(current[key]===op.previous?.[key],'El saldo ha cambiado. Cierra y vuelve a abrir Objetos para revisarlo.');
+   const amount=op.balance?.[key];
+   check(Number.isSafeInteger(amount)&&amount>=0,'Usa cantidades enteras de cero o más monedas.');
+   next[key]=amount;
+  }
+  p.forjaCoins=next;
+  return;
+ }
  if(dm&&op.type==='add'){
   const name=String(op.name||'').trim(),detail=String(op.detail||'').trim();
   check(name&&name.length<=120&&detail.length<=500,'Revisa el nombre del objeto.');
