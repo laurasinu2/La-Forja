@@ -41,11 +41,13 @@ export async function signalBox(secret,role){
   return JSON.parse(dec.decode(plain));
  }};
 }
-export async function pairSignals(secret,role,{onSignal,onError,onReady}){
- const box=await signalBox(secret,role);
+export async function pairSignals(secret,role,callbacks){
+ return openBus(await signalBox(secret,role),callbacks);
+}
+function openBus(box,{onSignal,onError,onReady}){
  const ws=new WebSocket('wss://broker.emqx.io:8084/mqtt','mqtt');ws.binaryType='arraybuffer';
  let closed=false,ready=false;
- const deadline=setTimeout(()=>fail('La invitación ha caducado. Crea otra.'),300000);
+ let deadline;
  const connect=setTimeout(()=>fail('No se pudo contactar con EMQX. Comprueba Internet o usa el modo manual.'),15000);
  const ping=setInterval(()=>{if(ready&&ws.readyState===1)ws.send(packet(192))},20000);
  function close(){if(closed)return;closed=true;clearTimeout(deadline);clearTimeout(connect);clearInterval(ping);ws.close()}
@@ -57,11 +59,11 @@ export async function pairSignals(secret,role,{onSignal,onError,onReady}){
  ws.onopen=()=>ws.send(packet(16,field('MQTT'),[4,2,0,90],field('fj'+hex(bytes(10)))));
  const parse=unpack((type,body)=>{
   if(type===32&&body[1]===0)ws.send(packet(130,[0,1],field(box.incoming),[0]));
-  if(type===144&&body[2]===0&&!ready){ready=true;clearTimeout(connect);onReady(send)}
-  if(type!==48||!ready)return;
+  if(type===144&&body[2]===0&&!ready){ready=true;clearTimeout(connect);deadline=setTimeout(()=>fail('La sesión de emparejamiento ha caducado. Inténtalo de nuevo.'),box.lifetime||300000);onReady(send)}
+  if(type!==48||!ready||body.length<2)return;
   const end=2+body[0]*256+body[1];
   if(dec.decode(body.slice(2,end))!==box.incoming)return;
-  box.open(body.slice(end)).then(data=>{if(!closed)onSignal(data,send)},()=>{});
+  box.open(body.slice(end)).then(data=>{if(!closed&&data)onSignal(data,send)},()=>{});
  });
  ws.onmessage=e=>{try{parse(new Uint8Array(e.data))}catch{fail('Respuesta de emparejamiento inválida.')}};
  ws.onclose=ws.onerror=()=>fail('No se pudo mantener el enlace con EMQX. Reintenta o usa el modo manual.');
@@ -117,6 +119,101 @@ export async function joinScreen(secret,accept,callbacks,signals=pairSignals){
     await send({kind:'answer',pin,code:session.code});
     if(!ended)callbacks.showPin(pin);
    }catch(e){fail(e.message)}
+  }
+ });
+ return {close(){finish();session?.close()}};
+}
+
+// Link-free pairing. Only temporary public keys and sealed messages go to
+// discovery topics. The PIN is never a topic, client identifier or payload.
+async function discoveryBox(pin,role){
+ if(!/^\d{6}$/.test(pin))throw Error('Introduce las seis cifras del jugador.');
+ if(!globalThis.crypto?.subtle)throw Error('Abre La Forja mediante HTTPS para conectar las pantallas.');
+ const algorithm={name:'ECDH',namedCurve:'P-256'};
+ const keys=await crypto.subtle.generateKey(algorithm,false,['deriveBits']);
+ const own=new Uint8Array(await crypto.subtle.exportKey('raw',keys.publicKey));
+ const contexts=new Map(),other=role==='player'?'dm':'player';
+ const prefix='forja/v2/discovery/';
+ async function context(peer){
+  const key=hex(peer);
+  if(!contexts.has(key)){
+   if(contexts.size>=12)throw Error('Demasiadas solicitudes.');
+   const derive=async()=>{
+    const remote=await crypto.subtle.importKey('raw',peer,algorithm,false,[]);
+    const shared=await crypto.subtle.deriveBits({name:'ECDH',public:remote},keys.privateKey,256);
+    const material=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);
+    const secret=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:shared},material,128);
+    return signalBox(hex(new Uint8Array(secret)),role);
+   };
+   contexts.set(key,derive());
+  }
+  return contexts.get(key);
+ }
+ return {incoming:prefix+role,outgoing:prefix+other,lifetime:350000,
+  async seal({peer,data}){
+   if(!peer)return own;
+   return join(own,peer,await (await context(peer)).seal(data));
+  },
+  async open(payload){
+   if(payload.length===65&&role==='player'&&payload[0]===4)return {peer:payload,kind:'hello'};
+   if(payload.length<159||!own.every((b,i)=>payload[65+i]===b))return null;
+   const peer=payload.slice(0,65),data=await (await context(peer)).open(payload.slice(130));
+   return {peer,kind:data.kind,code:data.code};
+  }
+ };
+}
+export async function connectPin(pin,offer,onStatus){
+ const box=await discoveryBox(pin,'dm');
+ let retry,deadline,selected,done=false;
+ function finish(){done=true;clearInterval(retry);clearTimeout(deadline);bus.close()}
+ function fail(message){if(!done){finish();offer.close(message)}}
+ const bus=openBus(box,{
+  onError:fail,
+  onReady(send){
+   const transmit=()=>send(selected?{peer:selected,data:{kind:'offer',code:offer.code}}:{}).catch(()=>fail('No se pudo enviar la solicitud.'));
+   transmit();retry=setInterval(transmit,3000);
+   deadline=setTimeout(()=>fail('No se encontró la pantalla. Revisa las seis cifras y vuelve a intentarlo.'),22000);
+  },
+  async onSignal({peer,kind,code},send){
+   if(done)return;
+   if(kind==='ready'&&!selected){
+    selected=peer;onStatus('Jugador detectado. Conectando pantallas…');
+    clearTimeout(deadline);deadline=setTimeout(()=>fail('El jugador no ha respondido. Revisa el Wi-Fi.'),30000);
+    await send({peer,data:{kind:'offer',code:offer.code}});
+   }else if(kind==='answer'&&selected&&hex(peer)===hex(selected)&&typeof code==='string'){
+    finish();
+    try{await offer.answer(code)}catch(e){offer.close(e.message)}
+   }
+  }
+ });
+ return {cancelPair:finish,close(reason){finish();offer.close(reason)}};
+}
+export async function listenPin(pin,accept,callbacks){
+ const box=await discoveryBox(pin,'player');
+ let selected,session,done=false,timeout,connected=false;
+ function finish(){done=true;clearTimeout(timeout);bus.close()}
+ function fail(reason){if(done)return;finish();session?.close();callbacks.onClose(reason)}
+ const bus=openBus(box,{
+  onError:fail,onReady:()=>callbacks.ready(),
+  async onSignal({peer,kind,code},send){
+   if(done)return;
+   if(kind==='hello'&&!selected){
+    try{await send({peer,data:{kind:'ready'}})}catch{}
+    return;
+   }
+   if(kind!=='offer'||typeof code!=='string'||(selected&&hex(selected)!==hex(peer)))return;
+   if(!selected){
+    selected=peer;callbacks.connecting();
+    timeout=setTimeout(()=>fail('No se pudo abrir la conexión directa. Comprueba los permisos de red local.'),45000);
+    try{
+     session=await accept(code,{assisted:true,onOpen(remote){if(done){remote.close();return}connected=true;finish();callbacks.onOpen(remote)},onClose(reason){
+      if(done){if(connected)callbacks.onClose(reason);return}
+      finish();callbacks.onClose(reason);
+     }});
+     if(done){if(!connected)session.close();return}
+    }catch(e){fail(e.message);return}
+   }
+   if(session&&!done)await send({peer,data:{kind:'answer',code:session.code}});
   }
  });
  return {close(){finish();session?.close()}};

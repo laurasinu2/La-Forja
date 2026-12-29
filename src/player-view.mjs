@@ -1,4 +1,4 @@
-import {joinScreen} from './wifi-pair.mjs';
+import {joinScreen,listenPin,newPin} from './wifi-pair.mjs';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs';
 import {acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
@@ -13,8 +13,9 @@ if(!nonce){
  (async()=>{
   const [{partyChannel},{openForjaDB}]=await Promise.all([import('./party-channel.mjs'),import('./forja-db.mjs')]);
   const db=await openForjaDB();
-  local=partyChannel(()=>({db}),data=>{hud.receive(data);if(data.roster?.length)$('playerStatus').textContent='Consulta tu personaje o abre la invitación del DM para ver el mapa.'});
-  local.exchange();const timer=setInterval(()=>local.exchange(),2000);
+  local=partyChannel(()=>({db}),data=>{if(!port)hud.receive(data)});
+  if(!port)local.exchange();
+  const timer=setInterval(()=>{if(!port)local.exchange()},2000);
   window.addEventListener('pagehide',()=>{clearInterval(timer);db.close()});
  })().catch(()=>{});
 }
@@ -46,7 +47,43 @@ window.addEventListener('message',e=>{
  if(pairKey||wifiCode||port||e.origin!==location.origin||e.source!==window.opener||e.data?.type!=='forja-player-connect'||e.data.nonce!==nonce||!e.ports[0])return;
  port=e.ports[0];port.onmessage=e=>receive(e.data);idle.wake();window.opener=null;clear('Conectado. Esperando mapa autorizado.');
 });
-if(pairKey){
+if(!nonce){
+ const panel=$('pinPanel'),number=$('pinNumber'),message=$('pinMessage'),renew=$('renewPin');
+ let generation=0,refresh;
+ async function start(){
+  const current=++generation;
+  clearTimeout(refresh);wifiSession?.close();wifiSession=null;
+  const pin=newPin();
+  panel.hidden=false;$('playerStatus').hidden=true;number.textContent=pin;
+  renew.disabled=false;message.textContent='Conectando al servicio de emparejamiento…';
+  function failed(reason){
+   if(current!==generation)return;
+   generation++;clearTimeout(refresh);port=null;hud.reset();local?.reset();idle.wake();
+   clear();$('playerStatus').hidden=true;panel.hidden=false;renew.disabled=false;
+   number.textContent='······';message.textContent=reason||'La conexión se ha cerrado. Genera otro código.';
+  }
+  try{
+   const next=await listenPin(pin,acceptWifiOffer,{
+    ready(){if(current!==generation)return;
+     message.textContent='Dile estas seis cifras al DM. Se renovarán en 5 minutos.';
+     refresh=setTimeout(start,295000);
+    },
+    connecting(){if(current!==generation)return;clearTimeout(refresh);renew.disabled=true;message.textContent='DM encontrado. Conectando…'},
+    onOpen(remote){
+     if(current!==generation){remote.close();return}
+     clearTimeout(refresh);idle.wake();hud.reset();port=remote;
+     remote.onmessage=e=>{if(port===remote)receive(e.data)};
+     number.textContent='';panel.hidden=true;clear('Conectado. Esperando el mapa del DM.');
+    },
+    onClose:failed
+   });
+   if(current===generation)wifiSession=next;else next.close();
+  }catch(e){failed(e.message)}
+ }
+ renew.onclick=start;
+ window.addEventListener('pagehide',()=>{generation++;clearTimeout(refresh)});
+ void start();
+}else if(pairKey){
  const panel=$('playerWifiPair'),info=$('playerWifiStatus'),copy=$('playerWifiCopy'),answer=$('playerWifiAnswer');
  panel.hidden=false;clear('Invitación de La Forja');answer.parentElement.hidden=true;
  info.textContent='Se usará Internet para emparejar con EMQX y Cloudflare. La partida se transmite directamente al jugador. Abre solo invitaciones de tu DM.';

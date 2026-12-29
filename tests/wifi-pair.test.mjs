@@ -44,3 +44,44 @@ test('Emparejamiento con seis cifras desde dos pantallas simuladas',async t=>{
  await host.answer(pin);assert.equal(confirmed,'response');
  await assert.rejects(host.answer(pin),/usado/);
 });
+
+import {connectPin,listenPin} from '../src/wifi-pair.mjs';
+test('Solo se conecta la pantalla cuyo PIN introduce el DM, sin intercambiar enlaces',{timeout:9000},async t=>{
+ const old=globalThis.WebSocket,channels=new Set(),sent=[];
+ t.after(()=>{globalThis.WebSocket=old});
+ globalThis.WebSocket=class{
+  readyState=1;
+  constructor(){channels.add(this);setImmediate(()=>this.onopen())}
+  reply(a){setImmediate(()=>this.onmessage({data:a.buffer}))}
+  send(data){
+   unpack((type,b)=>{
+    if(type===16)this.reply(packet(32,[0,0]));
+    if(type===130){this.topic=new TextDecoder().decode(b.slice(4,-1));this.reply(packet(144,[0,1,0]))}
+    if(type===48){
+     sent.push(Buffer.from(b));
+     const topic=new TextDecoder().decode(b.slice(2,2+b[0]*256+b[1]));
+     for(const c of channels)if(c.topic===topic)c.reply(data);
+    }
+   })(data)
+  }
+  close(){channels.delete(this);this.readyState=3}
+ };
+ let open,resolveAnswer;
+ const accepted=[],answer=new Promise(r=>resolveAnswer=r);
+ for(const pin of ['001245','999888']){
+  let ready;
+  const waiting=new Promise(r=>ready=r);
+  const player=await listenPin(pin,async(code,handlers)=>{
+   accepted.push([pin,code]);open=handlers.onOpen;
+   return {code:'test-answer',close(){}};
+  },{ready,connecting(){},onOpen(){},onClose:assert.fail});
+  t.after(()=>player.close());await waiting;
+ }
+ const dm=await connectPin('001245',{code:'test-offer',answer:resolveAnswer,close(){}},()=>{});
+ t.after(()=>dm.close());
+ assert.equal(await answer,'test-answer');
+ open({});
+ assert.deepEqual(accepted,[['001245','test-offer']]);
+ for(const bytes of sent)for(const text of ['001245','999888','test-offer','test-answer'])assert.ok(!bytes.includes(text));
+ assert.equal(channels.size,1);
+});
