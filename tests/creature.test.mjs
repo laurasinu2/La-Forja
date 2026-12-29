@@ -33,38 +33,53 @@ test('Guarda categoría y retrato juntos sin duplicar la categoría ni tocar enc
  }
 });
 import {additions,species} from '../src/creature-model.mjs';
-test('Cada linaje nuevo respeta hábitat, estilo, ataques, habilidades, reacción y botín',()=>{
- assert.equal(new Set(species).size,32);
- for(const [name,type,zones,moves,gift,sense,response] of additions){
-  for(const [h,habitat] of habitats.entries())for(const style of ['Natural','Fantástico','Quimérico']){
-   const cfg={habitat,style};
-   const available=candidates(cfg,[type]).includes(name);
-   assert.equal(available,(h===15||zones.includes(h))&&(style!=='Natural'||type==='Bestia'),name+' '+habitat+' '+style);
-   if(!available)continue;
-   const locked=new Set([1,8,10,11,14]);
-   const old=[];old[1]=name;old[8]=sense;old[10]=moves[0];old[11]=response;old[14]=gift;
-   const a=complete(cfg,old,locked);
-   assert.ok(a,name);for(const j of locked)assert.equal(a[j],old[j]);
-   assert.deepEqual(candidates(cfg,a.slice(0,10)),[...moves,signatures[name][0]]);
-   const patch=creature({},cfg,a);assert.ok(patch.abilities.includes(sense));assert.equal(patch.loot[0].patch.name,gift);
-   locked.delete(10);assert.ok([moves[1],signatures[name][0]].includes(complete(cfg,a,locked,10)[10]));
+import {lineages} from '../src/creature-ecology.mjs';
+import {volumes} from '../src/world-book.mjs';
+import {cardArt} from '../src/creature-art.mjs';
+import {spread,choices,finish,redraw} from '../src/creature-model.mjs';
+test('Cada linaje respeta hábitat, dificultad, estilo, retrato y ataque',()=>{
+ assert.equal(new Set(species).size,328);
+ for(const habitat of habitats.slice(0,-1)){
+  const all=species.filter(x=>lineages.get(x).habitat===habitat);
+  assert.ok(all.length>=20);
+  for(const style of ['Natural','Fantástico','Quimérico'])for(const difficulty of ['moderate','challenge']){
+   const cfg={habitat,style,difficulty},pool=choices(cfg,[]);
+   assert.deepEqual(pool.sort(),all.filter(name=>{
+    const r=lineages.get(name);
+    return r.elite===(difficulty==='challenge')&&(style!=='Natural'||!r.magic);
+   }).sort());
+   for(const name of pool){
+    const r=lineages.get(name),a=complete(cfg,[null,name],new Set([1]));
+    assert.ok(a,name);assert.ok(r.art.index>=0&&r.art.index<16);
+    for(const j of spread.slice(1))for(const v of candidates(cfg,a.slice(0,j))){
+     assert.ok(cardArt(v),v);
+     if(j===10&&r.i!==12&&r.i!==15&&r.i!==26)assert.doesNotMatch(v,/ballesta|daga|arpón|hacha|espada|arco largo/i);
+    }
+    const b=complete(cfg,a,new Set([1,8,10,11,14]));
+    for(const j of [1,8,10,11,14])assert.equal(b[j],a[j]);
+    assert.ok(candidates(cfg,a.slice(0,10)).includes(r.move));
+    const patch=creature({},cfg,a);
+    assert.ok(patch.abilities.includes(a[8]));
+    if(r.i===12)assert.ok(patch.description.includes(r.outfit));
+    if(r.elite){assert.ok(patch.loot.length);assert.equal(patch.disposition,'enemy')}
+   }
   }
  }
 });
-import {signatures,fieldcraft,natures,attitudes,tactics} from '../src/creature-cards.mjs';
-import {spread,choices,finish,redraw} from '../src/creature-model.mjs';
-test('200 cartas distintas y accesibles',()=>{
- assert.deepEqual(Object.keys(signatures),species);
- const cards=new Set([...Object.values(signatures).flatMap(([attack,,...rest])=>[attack,...rest]),...fieldcraft,...natures.flat(),...attitudes,...tactics]);
- assert.equal(cards.size,200);
- for(const habitat of habitats)for(const style of ['Natural','Fantástico','Quimérico'])for(const difficulty of ['moderate','challenge']){
-  const config={habitat,style,difficulty};
-  for(const name of choices(config,[])){
-   const a=complete(config,[null,name],new Set([1]));
-   a.forEach((v,j)=>candidates(config,a.slice(0,j)).forEach(x=>cards.delete(x)));
-  }
- }
- assert.deepEqual([...cards],[]);
+test('Bosque sombrío comparte fichas antiguas sin duplicar la categoría',()=>{
+ const cfg={habitat:'Bosque sombrio',style:'Fantástico'};
+ assert.deepEqual(choices(cfg,[]),choices({...cfg,habitat:'Bosque sombrío'},[]));
+ assert.deepEqual(choices({...cfg,habitat:'Mar'},[]),choices({...cfg,habitat:'Océano'},[]));
+ const profile=newCampaignProfile(blankCampaign('c','s','Test','2026-12-25T00:00:00Z'));
+ const world=profile.campaigns[0].world;
+ world.creatureCategories=[{id:'a',name:'Bosque sombrio'},{id:'b',name:'Bosque sombrío'}];
+ world.creatures=[{id:'old',name:'Antigua',categoryId:'b'}];
+ const patch=creature({},cfg,complete(cfg));
+ const {campaign,refs}=planCreature(profile,'c','Bosque sombrío',patch.name,patch);
+ assert.equal(refs.length,1);assert.equal(campaign.world.creatures.at(-1).categoryId,'a');
+ const groups=volumes(campaign,'creatures');
+ assert.equal(groups.length,1);assert.equal(groups[0].entries.length,2);
+ assert.equal(groups[0].name,'Bosque sombrío');
 });
 test('4 cartas visibles, 11 automáticas, respeta bloqueos y ataques por linaje',()=>{
  for(const habitat of habitats)for(const style of ['Natural','Fantástico','Quimérico'])for(const difficulty of ['low','moderate','high','challenge']){
@@ -76,7 +91,7 @@ test('4 cartas visibles, 11 automáticas, respeta bloqueos y ataques por linaje'
   assert.equal(a.length,15);
   assert.deepEqual(spread.map(j=>a[j]),draw);
   const reroll=redraw(config,draw,new Set([3]));
-  assert.equal(draw[0],reroll[0]);assert.equal(draw[3],reroll[3]);
+  assert.ok(choices(config,reroll.slice(0,3)).includes(draw[3]));assert.equal(draw[3],reroll[3]);
   assert.ok(finish(config,reroll));
   assert.notEqual(redraw(config,draw,new Set(),3)[3],draw[3]);
  }

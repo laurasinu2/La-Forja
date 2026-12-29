@@ -1,8 +1,10 @@
 import {planManualFicha} from './ficha-authoring.mjs';
 import {appendGenerated,hashBlob} from './forja-db.mjs';
+import {categoryName} from './habitats.mjs';
 export function planCreature(profile,id,category,name,patch,imageId=''){
  const now=new Date().toISOString(),refs=[];
- let cat=profile.campaigns.find(c=>c.id===id).world?.creatureCategories?.find(x=>x.name===category);
+ category=categoryName(category);
+ let cat=profile.campaigns.find(c=>c.id===id).world?.creatureCategories?.find(x=>categoryName(x.name)===category);
  if(!cat){
   const created=planManualFicha(profile,id,{kind:'creatureCategories',id:crypto.randomUUID(),name:category},now);
   profile=created.profile;cat=created.ref;refs.push(cat);

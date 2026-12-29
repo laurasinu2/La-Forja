@@ -75,3 +75,15 @@ test('opens the creature table for each habitat and completes a full draw from t
   assert.equal(body.children.length,0);
  }
 }));
+
+test('El selector reconoce Bosque sombrio sin pedir otro hábitat',async()=>withDom(async body=>{
+ forge({players:[],world:{creatureCategories:[{id:'a',name:'Bosque sombrio'},{id:'b',name:'Bosque sombrío'}]}},'a',()=>{},()=>{},()=>{});
+ const dialog=body.firstChild;
+ byText(dialog,'✦  Forja de criaturas').click();
+ const [cat,env]=descendants(dialog,n=>n.tagName==='select');
+ assert.equal(cat.value,'Bosque sombrío');
+ assert.equal(cat.children.filter(n=>/sombr/.test(n.value)).length,1);
+ assert.equal(env.value,cat.value);assert.equal(env.parentElement.hidden,true);
+ byText(dialog,'Empezar tirada').click();assert.ok(dialog.querySelector('.cfboard'));
+ dialog.close();
+}));

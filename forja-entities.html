@@ -155,7 +155,9 @@ async function worldImage(box,id,alt,scope='profile',opts={}){
  }catch{}
 }
 function worldLightbox(url,alt){const d=document.createElement('dialog');d.className='world-lightbox';const b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','Cerrar imagen');b.onclick=()=>d.close();const img=document.createElement('img');img.src=url;img.alt=alt||'';d.append(b,img);document.body.append(d);d.onclose=()=>d.remove();d.showModal();}
-function isWorldRoot(e){return e.ref.kind===libraryTab&&(libraryTab!=='creatures'||worldCategory==='all'||(e.data.categoryId||'')===worldCategory);}
+import {groupedCategories} from './src/habitats.mjs';
+let worldAliases=new Map();
+function isWorldRoot(e){return e.ref.kind===libraryTab&&(libraryTab!=='creatures'||worldCategory==='all'||(worldAliases.get(e.data.categoryId)||e.data.categoryId||'')===worldCategory);}
 function worldRootItems(){return all().filter(isWorldRoot);}
 function drawWorldToolbar(){
  const host=$('worldCategoryStrip'),actions=$('worldActions'),c=campaignNow();if(!host||!actions||!c)return;host.replaceChildren();actions.replaceChildren();host.hidden=libraryTab!=='creatures';
@@ -163,9 +165,9 @@ function drawWorldToolbar(){
  const newLabel=libraryTab==='creatures'?'+ Criatura':libraryTab==='characters'?'+ Personaje':'+ Organización';
  actions.append(btn(newLabel,()=>openWorldCreate(libraryTab),'world-primary'));
  if(libraryTab!=='creatures')return;
- const cats=c.world?.creatureCategories||[],creatures=c.world?.creatures||[];if(worldCategory!=='all'&&worldCategory!==''&&!cats.some(x=>x.id===worldCategory))worldCategory='all';
+ const cats=groupedCategories(c.world?.creatureCategories),creatures=c.world?.creatures||[];worldAliases=new Map(cats.flatMap(g=>g.ids.map(id=>[id,g.id])));worldCategory=worldAliases.get(worldCategory)??worldCategory;if(worldCategory!=='all'&&worldCategory!==''&&!cats.some(x=>x.id===worldCategory))worldCategory='all';
  const values=[{id:'all',name:'Todos'},...cats,...(creatures.some(x=>!x.categoryId)?[{id:'',name:'Sin categoría'}]:[])];
- for(const cat of values){const b=btn('',()=>{if(!canOrganize())return;worldCategory=cat.id;selected=null;libraryLimit=150;populate();},'world-category-chip');b.classList.toggle('is-active',worldCategory===cat.id);b.setAttribute('aria-pressed',String(worldCategory===cat.id));b.style.setProperty('--world-category-color',worldColor(cat.color));const dot=document.createElement('span');dot.className='world-category-chip__swatch';const label=document.createElement('span');label.textContent=cat.name;const count=document.createElement('small');count.textContent=String(cat.id==='all'?creatures.length:creatures.filter(x=>(x.categoryId||'')===cat.id).length);b.append(dot,label,count);host.append(b);}
+ for(const cat of values){const b=btn('',()=>{if(!canOrganize())return;worldCategory=cat.id;selected=null;libraryLimit=150;populate();},'world-category-chip');b.classList.toggle('is-active',worldCategory===cat.id);b.setAttribute('aria-pressed',String(worldCategory===cat.id));b.style.setProperty('--world-category-color',worldColor(cat.color));const dot=document.createElement('span');dot.className='world-category-chip__swatch';const label=document.createElement('span');label.textContent=cat.name;const count=document.createElement('small');count.textContent=String(cat.id==='all'?creatures.length:creatures.filter(x=>(worldAliases.get(x.categoryId)||x.categoryId||'')===cat.id).length);b.append(dot,label,count);host.append(b);}
  host.append(btn('+ Categoría',()=>openWorldCreate('creatureCategories'),'world-category-add'));
  const selectedCategory=cats.find(x=>x.id===worldCategory);if(selectedCategory){const edit=btn('✎',()=>openWorldSheet({campaignId:c.id,kind:'creatureCategories',owner:'',id:selectedCategory.id}),'world-edit-button');edit.title='Editar categoría';host.append(edit);}
 }
@@ -247,10 +249,10 @@ async function openWorldCreate(kind,manual=false){
   if(!canOrganize())return;
   const c=campaignNow(),base=snapshot;
   try{
-   const {forge}=await import('./src/creature-forge.mjs?v=7');
+   const {forge}=await import('./src/creature-forge.mjs?v=8');
    if(library!=='world'||base!==snapshot||campaignNow()?.id!==c.id)return;
    forge(c,worldCategory,()=>openWorldCreate(kind,true),renderExpanded,async(category,name,patch,blob)=>{
-    const {storeCreature}=await import('./src/creature-save.mjs');
+    const {storeCreature}=await import('./src/creature-save.mjs?v=2');
     const ref=await storeCreature(db,base,c.id,category,name,patch,blob);
     $('search').value='';worldCategory='all';
     await action(async()=>{bookFocus=ref;await load(c.id,entityKey(ref));setStatus('Criatura guardada en '+category)});

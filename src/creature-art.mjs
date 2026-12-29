@@ -11,4 +11,6 @@ for(const [file,tiles] of Object.entries({nature,mood,attack})){
   names.split('|').forEach(name=>images.set(name,tile));
  });
 }
-export const cardArt=name=>images.get(name);
+import {illustrations} from './creature-ecology.mjs';
+images.set('Arpón de buceo',images.get('Lanza'));
+export const cardArt=name=>images.get(name)??illustrations.get(name);

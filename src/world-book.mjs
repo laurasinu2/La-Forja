@@ -1,3 +1,4 @@
+import {groupedCategories} from './habitats.mjs';
 const fold=v=>String(v||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const index=rows=>new Map((rows||[]).map(x=>[x.id,x]));
 const text=(...values)=>values.filter(v=>typeof v==='string'&&v.trim()).join(' · ');
@@ -48,9 +49,10 @@ export function volumes(c,kind,query=''){
  const matches=x=>!q||fold(text(x.name,x.type,x.tags,x.description,x.headquarters,x.bookLanguages,x.bookSymbols)).includes(q);
  if(kind==='organisations')return (w.organisations||[]).filter(o=>matches(o)||(o.members||[]).some(m=>matches(people.get(m.characterId)||{})||fold(m.role).includes(q))).map(o=>faction(o,people,items));
  const beasts=kind==='creatures',groups=new Map();
- for(const x of (beasts?w.creatureCategories:c.history?.chapters)||[]){
+ for(const x of (beasts?groupedCategories(w.creatureCategories):c.history?.chapters)||[]){
   const name=x.name||x.title||'Sin título',[tone,sigil]=beasts?habitat(name):['chronicle','✧'];
-  groups.set(x.id,{id:x.id,name,tone,sigil,entries:[]});
+  const group={id:x.id,name,tone,sigil,entries:[],ids:beasts?x.ids:[x.id]};
+  for(const id of group.ids)groups.set(id,group);
  }
  const loose={id:'',name:beasts?'Sin categoría':'Sin capítulo',tone:beasts?'plain':'chronicle',sigil:'✦',entries:[]};
  for(const x of w[kind]||[]){
@@ -59,7 +61,7 @@ export function volumes(c,kind,query=''){
   (groups.get(key)||loose).entries.push(profile(x,kind));
  }
  if(loose.entries.length||!groups.size)groups.set('',loose);
- return [...groups.values()].filter(g=>!q||g.entries.length).map(g=>({...g,pages:pages(g.entries.sort((a,b)=>a.name.localeCompare(b.name,'es')),beasts?'Bestiario':'Crónicas')}));
+ return [...new Set(groups.values())].filter(g=>!q||g.entries.length).map(g=>({...g,pages:pages(g.entries.sort((a,b)=>a.name.localeCompare(b.name,'es')),beasts?'Bestiario':'Crónicas')}));
 }
 export function encounters(rows,types,states){
  return Object.entries(types).map(([id,t])=>{
@@ -144,7 +146,7 @@ export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,rele
  try{const [id,i]=JSON.parse(localStorage.getItem('forja-book:'+key)||'[]'),start=starts[groups.findIndex(g=>g.id===id)];
  if(start!=null&&sheets[start+i]?.group===sheets[start].group)pos=start+i;}catch{}
  if(focus){
-  const found=sheets.findIndex(s=>s.rows.some(x=>x.kind===focus.kind&&x.id===focus.id)||s.group.id===focus.category);
+  const found=sheets.findIndex(s=>s.rows.some(x=>x.kind===focus.kind&&x.id===focus.id)||s.group.id===focus.category||s.group.ids?.includes(focus.category));
   if(found>=0)pos=found;
  }
  const root=node('div','codex'),spread=node('div','cx-spread'),tabs=node('nav','cx-tabs'),foot=node('div','cx-foot'),status=node('span','cx-position');

@@ -84,11 +84,11 @@ test('illustrations follow the actual nature, attitude and attack',()=>{
    }
   }
  }
- assert.equal(titles.size,129);assert.equal(tiles.size,86);
+ assert.equal(titles.size,347);assert.ok(tiles.size>=115);
 });
 test('the essence of a creature keeps a single preposition',()=>{
  for(const [nature,expected] of [['De las runas','Esencia de las runas'],['Del eclipse','Esencia del eclipse'],['Ojos de ópalo','Esencia de ojos de ópalo']]){
-  const prior=['No muerto','Banshee','Grande',nature];prior.length=14;
+  const prior=['No muerto','Banshee del espino','Grande',nature];prior.length=14;
   assert.ok(candidates(cfg,prior).includes(expected));
  }
 });

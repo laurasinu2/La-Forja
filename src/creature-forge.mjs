@@ -1,10 +1,11 @@
-import {memory} from './creature-variety.mjs?v=2';
-import {cardArt} from './creature-art.mjs?v=1';
-import {habitats,species,decks as allDecks,redraw,finish,spread,creature} from './creature-model.mjs?v=6';
+import {memory} from './creature-variety.mjs?v=3';
+import {cardArt} from './creature-art.mjs?v=2';
+import {habitats,decks as allDecks,redraw,finish,spread,creature} from './creature-model.mjs?v=7';
 import {DIFFICULTIES,oracleReference} from './oracle-character.mjs';
 import {patchFicha} from './ficha-model.mjs';
 const decks=spread.map(i=>allDecks[i]);
-const art=index=>new URL(index<16?'../assets/creature-beasts.webp':'../assets/creature-wilds.webp',import.meta.url).href;
+import {categoryName,environment} from './habitats.mjs';
+import {lineages} from './creature-ecology.mjs';
 function node(tag,txt='',cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;
 }
@@ -16,8 +17,8 @@ function select(label,entries,parent){
  for(const item of entries){const [id,name]=Array.isArray(item)?item:[item,item];s.add(new Option(name,id))}
  l.append(s);parent.append(l);return s;
 }
-async function portrait(index){
- const im=new Image();im.src=art(index);index%=16;await im.decode();
+async function portrait({url,index}){
+ const im=new Image();im.src=url;await im.decode();
  const canvas=node('canvas');canvas.width=canvas.height=320;
  const w=im.naturalWidth/4,h=im.naturalHeight/4;
  canvas.getContext('2d').drawImage(im,index%4*w+4,Math.floor(index/4)*h+4,w-8,h-8,0,0,320,320);
@@ -38,20 +39,21 @@ export function forge(campaign,category,manual,renderExpanded,save){
  creationChoices.append(button('✎  Crear manualmente',()=>{d.close();manual()}),button('✦  Forja de criaturas',setup,'cforange'));creationChoices.firstChild.append(node('small','Escribe la ficha desde cero'));creationChoices.lastChild.append(node('small','Revela las cartas del bestiario'));d.append(creationChoices);d.showModal();
  function setup(){
   page('Forja de criaturas','setup');const panel=node('section','','cfsetup');d.append(panel);
-  const names=[...new Set([...cats.map(c=>c.name),...habitats])];
-  const cat=select('Categoría del Bestiario',names,panel);cat.value=cats.find(c=>c.id===category)?.name||names[0];
+  const names=[...new Set([...cats.map(c=>categoryName(c.name)),...habitats])];
+  const cat=select('Categoría del Bestiario',names,panel);cat.value=categoryName(cats.find(c=>c.id===category)?.name)||names[0];
   const env=select('Hábitat de referencia',habitats,panel);
-  cat.onchange=()=>{env.parentElement.hidden=habitats.includes(cat.value);env.value=habitats.includes(cat.value)?cat.value:'Cualquier entorno'};cat.onchange();
+  cat.onchange=()=>{const zone=environment(cat.value);env.parentElement.hidden=!!zone;env.value=zone||'Cualquier entorno'};cat.onchange();
   const style=select('Estilo',['Fantástico','Natural','Quimérico'],panel);
   const diff=select('Dificultad',Object.entries(DIFFICULTIES),panel);diff.value='moderate';
   const player=select('Referencia',[['','Grupo activo'],...(campaign.players||[]).map(p=>[p.id,p.characterName||p.name||'Jugador'])],panel);
-  const info=node('small');diff.onchange=player.onchange=()=>info.textContent='Nivel de referencia '+oracleReference(campaign,player.value)+(diff.value==='challenge'?' · Enemigo de élite con vida, defensa y ataque reforzados':' · VD estimado para una criatura');player.onchange();
+  const info=node('small');diff.onchange=player.onchange=()=>info.textContent='Nivel de referencia '+oracleReference(campaign,player.value)+(diff.value==='challenge'?' · Linajes exclusivos de Desafío con vida, defensa y ataque reforzados':' · VD estimado para una criatura');player.onchange();
   panel.append(info,node('small','Elige 4 cartas. Al crear la ficha se generan otros 11 detalles compatibles, incluidos defensa, habilidades y botín.'),button('Empezar tirada',()=>{config={style:style.value,habitat:env.value,difficulty:diff.value,playerId:player.value};catName=cat.value;table()},'cforange'));
  }
  function face(j,full=false){
   const i=full?j:spread[j],values=full?result:a;
-  const b=button('',()=>review(j),'cfface'),pic=node('span','','cfpic'),k=i===1?species.indexOf(a[0]):i;
-  const tile=i===1?{url:art(k),size:4,index:k%16}:cardArt(values[j]);
+  const b=button('',()=>review(j),'cfface'),pic=node('span','','cfpic');
+  const lineage=lineages.get(a[0]);
+  const tile=i===1||i===10&&values[j]===lineage.move?lineage.art:cardArt(values[j]);
   const {size,index}=tile??{size:4,index:i};
   if(tile)pic.style.backgroundImage='url("'+tile.url+'")';
   pic.style.backgroundSize=(size*100)+'% '+(size*100)+'%';
@@ -154,7 +156,7 @@ export function forge(campaign,category,manual,renderExpanded,save){
   const initial=patchFicha('creatures',{stats:{},loot:[],personality:{traits:[],fullEnabled:false}},patch,'now');
   const split=node('div','','cfsplit'),form=node('form'),host=node('div'),status=node('p'),image=node('img'),upload=node('input');
   list(split);split.append(form);d.append(split);
-  const index=species.indexOf(a[0]);let blob;
+  const index=lineages.get(a[0]).art;let blob;
   const ready=portrait(index).then(b=>{if(!b)throw Error();blob=b;image.src=URL.createObjectURL(b)}).catch(()=>status.textContent='Retrato no disponible. Puedes subir uno.');
   image.alt=a[0];upload.type='file';upload.accept='image/png,image/webp,image/jpeg,image/avif';
   upload.onchange=async()=>{editing=true;await ready;const file=upload.files[0];if(file){URL.revokeObjectURL(image.src);image.src=URL.createObjectURL(file)}};

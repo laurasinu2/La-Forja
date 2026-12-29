@@ -1,6 +1,6 @@
-import {choices,spread,shuffled} from './creature-model.mjs?v=6';
+import {choices,spread,shuffled} from './creature-model.mjs?v=7';
 
-import {cardArt} from './creature-art.mjs?v=1';
+import {cardArt} from './creature-art.mjs?v=2';
 
 const storageKey='forja.creature.decks.v1';
 export function drawMemory(storage) {
@@ -12,7 +12,8 @@ export function drawMemory(storage) {
  }catch{} // In private mode the in-memory decks still work.
  const keyOf=(index,pool)=>index+'|'+pool.join('|');
  function order(index,pool,avoid){
-  const cycle=state.cycles.find(x=>x.key===keyOf(index,pool));
+  const key=keyOf(index,pool);
+  const cycle=state.cycles.find(x=>x.key===key);
   const recent=state.recent[index];
   const fresh=pool.filter(x=>!cycle?.used.includes(x));
   // Start the next pass with a different card, including after a page reload.

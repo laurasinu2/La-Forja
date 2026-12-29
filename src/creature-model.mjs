@@ -1,6 +1,8 @@
 import {signatures,fieldcraft,natures,attitudes,tactics} from './creature-cards.mjs?v=1';
 import {createOracleCharacter} from './oracle-character.mjs';
-export const habitats=['Bosque','Bosque sombrío','Nieve','Montañas','Desierto','Pantano','Cueva/ruinas','Praderas','Selva','Costa','Océano','Ciudades','Subterráneo','Volcánico','Planos mágicos','Cualquier entorno'];
+import {habitats} from './habitats.mjs';
+import {lineages,roster,anatomy} from './creature-ecology.mjs';
+export {habitats};
 // Sprite order, family, habitat indices, signature moves, gift, sense, response.
 export const additions=[
  ['Jabalí','Bestia',[0,1,3,5,7,8],['Carga de colmillos','Embestida de barro'],'Colmillo curvo','Huele raíces enterradas','Arremete si le cierran el paso'],
@@ -21,57 +23,54 @@ export const additions=[
  ['Banshee','No muerto',[1,2,5,6,11,12,14],['Lamento espectral','Susurro de ultratumba'],'Velo funerario','Escucha las últimas palabras de los muertos','Se desvanece al oír su nombre']
 ];
 const original=['Lobo','Oso','Lince','Búho','Araña','Víbora','Escorpión','Cocodrilo','Tiburón','Pulpo','Serpiente marina','Cangrejo','Explorador','Gólem','Dragón','Caballero espectral'];
-export const species=[...original,...additions.map(x=>x[0])];
-const ranges=['012345','012345','0123','012346','356','3457b','03456','02356','123457','389ab','89ab','345','456','356','0123456789ab','0123456789ab'];
+const templates=[...original,...additions.map(x=>x[0])];
+export const species=[...lineages.keys()];
 export const decks=['Tipo','Linaje','Tamaño','Naturaleza','Actitud','Conducta','Atributos','Defensa','Habilidades','Estilo de combate','Acciones','Reacciones','No agresión','Debilidad','Botín'];
 const traits=['Se oculta entre la maleza','Ve entre sombras densas','Rastrea sobre la nieve','Avanza por cornisas','Resiste el calor seco','Ignora el barro profundo','Se orienta por los ecos','Detecta pasos en la hierba','Se camufla entre lianas','Reconoce el cambio de marea','Percibe vibraciones en el agua','Distingue pasos entre el bullicio','Se orienta sin luz','Resiste las cenizas','Detecta portales cercanos','Reconoce huellas recientes'];
 const parts=['Colmillos','Garras','Garras','Garras','Quelíceros','Colmillos','Aguijón','Mandíbulas','Mandíbulas','Tentáculos','Colmillos','Pinzas','Acero','Núcleo','Escamas','Ectoplasma'];
-const families=['Bestia','Humanoide','Constructo','Dragón','No muerto'];
-const family=i=>additions[i-original.length]?.[1]??(i<12?families[0]:families[i-11]);
+const family=i=>i>=32||i<12?'Bestia':additions[i-16]?.[1]??['Humanoide','Constructo','Dragón','No muerto'][i-12];
+const typeOf=r=>r.magic&&family(r.i)==='Bestia'?'Monstruosidad':family(r.i);
+const flies=i=>[3,18,20,25,30].includes(i);
+const swims=r=>r.h===10||[8,9,10,11,22,23,27,37,40].includes(r.i);
+const basic=[
+ ['Mordisco','Zarpazo'],['Mordisco','Zarpazo'],['Dentellada rápida','Zarpazo'],['Picotazo','Garra en picado'],
+ ['Mordisco venenoso','Mordisco de presa'],['Mordisco venenoso','Dentellada rápida'],['Aguijón','Pinzamiento'],
+ ['Mordisco','Mordisco de presa'],['Mordisco','Mordisco de presa'],['Presa tentacular','Latigazo'],
+ ['Mordisco','Dentellada rápida'],['Pinzamiento','Presa de tenaza'],['Daga curva','Maza de hierro'],
+ ['Puño de piedra','Impacto sísmico','Pisotón'],['Mordisco','Zarpazo'],['Daga curva','Maza de hierro']
+];
 export function candidates(config,a){
- const {habitat,style,difficulty}=config,elite=difficulty==='challenge';
- const [attack,,sense,tactic,response,gift]=signatures[a[1]]||[];
- const base=standard(config,a);
- switch(a.length){
- case 2:return elite&&base.includes('Grande')?base.filter(x=>['Grande','Enorme'].includes(x)):base;
- case 3:return base.concat(natures[style==='Quimérico'?2:style==='Natural'||a[1]==='Explorador'?0:1]);
- case 4:return elite?['Hostil','Desafiante',...attitudes.slice(0,4)]:base.concat(attitudes);
- case 5:return elite?['Defiende su refugio','Persigue intrusos','Acecha en silencio','Patrulla en grupo']:base;
- case 6:return elite?['Robusto','Feroz']:base;
- case 8:return base.concat(sense,fieldcraft[habitats.indexOf(habitat)]);
- case 9:return elite?[tactic,...tactics]:base.concat(tactic);
- case 10:return base.concat(attack);
- case 11:return elite?[response,...base.filter(x=>!x.startsWith('Se aparta')&&!x.startsWith('Retrocede'))]:base.concat(response);
- case 14:return (elite?base.filter(x=>x!=='Sin botín'):base).concat(gift);
- default:return base;
+ if(a.length<2){
+  const pool=roster(config);
+  return a.length?pool.filter(r=>typeOf(r)===a[0]).map(r=>r.name):[...new Set(pool.map(typeOf))];
  }
-}
-function standard({habitat,style},a){
- const h=habitats.indexOf(habitat),sea=h===10;
- const pool=[...ranges[h]].map(v=>parseInt(v,16));
- if(!sea)pool.push(12);
- if(style!=='Natural')pool.push(...(sea?[14,15]:[13,14,15]));
- const i=species.indexOf(a[1]),hands=[12,15].includes(i),armor=[6,7,11,13,14,28,29,30].includes(i),magic=style!=='Natural',social=['Aliado','Curioso','Protector','Juguetón','Tolerante'].includes(a[4]);
- const extra=additions[i-original.length],beast=family(i)==='Bestia';
- additions.forEach(([name,type,zones],k)=>{
-  if((h===15||zones.includes(h))&&(magic||type==='Bestia'))pool.push(original.length+k);
- });
+ const r=lineages.get(a[1]);if(!r||a[0]!==typeOf(r))return [];
+ const {i,h,elite,magic,move,nature,terrain}=r;
+ const [attack,,sense,tactic,response,gift]=signatures[templates[i]]||[];
+ const adaptation=[
+  'Cruza raíces sin perder velocidad','Distingue siluetas en la oscuridad','Resiste el frío extremo','Conserva el equilibrio sobre roca suelta','Avanza sin hundirse en la arena','Se mueve entre juncos sin dejar ondas','Reconoce obstáculos por el eco','Mantiene el ritmo en persecuciones largas','Se esconde bajo el dosel','Resiste el embate de las olas','Tolera la presión abisal','Reconoce escondites entre edificios','Se orienta en galerías oscuras','Tolera el calor del suelo','Percibe grietas entre planos'
+ ][h];
+ 
+ const extra=additions[i-16],local=anatomy[i-32],hands=i===12,water=swims(r);
+ const social=['Aliado','Curioso','Protector','Juguetón','Tolerante'].includes(a[4]);
+ const small=[4,5,6,17,20,21,34,38,39,41].includes(i);
+ const heavy=[1,7,8,13,14,22,26,28,36,37].includes(i);
+ const armored=[6,7,11,13,14,28,29,30].includes(i);
+ const essence='Esencia '+(/^del? /i.test(a[3])?'':'de ')+(a[3]||'').toLowerCase();
  switch(a.length){
- case 0:return [...new Set(pool.map(family))];
- case 1:return pool.filter(k=>family(k)===a[0]).map(k=>species[k]);
- case 2:return [17,21].includes(i)?['Diminuto','Pequeño']:hands?['Mediano','Grande']:[1,7,8,10,13,14,22,26,28].includes(i)?['Grande','Enorme']:['Pequeño','Mediano','Grande'];
- case 3:return style==='Quimérico'?['Espinas de cristal','Dos cabezas','Mirada de basilisco','Sangre de tormenta','Ojos de ópalo','Piel de espejo']:!magic||i===12?['De la frontera','Errante','Ancestral','Del crepúsculo','De la aurora']:['Del eclipse','De la niebla','De las runas','Del umbral','Del solsticio','Del velo estelar'];
- case 4:return ['Territorial','Hostil','Curioso','Aliado','Receloso','Cauteloso','Protector','Desafiante'];
- case 5:return social?['Guía a los perdidos','Vigila a los viajeros','Busca compañía','Escolta a las crías','Custodia un lugar de paso']:['Defiende su refugio','Acecha en silencio','Patrulla en grupo','Persigue intrusos','Vigila desde un escondite','Sigue a los heridos'];
- case 6:return ['Ágil','Robusto','Perceptivo','Feroz','Astuto','Veloz'];
- case 7:return [...(hands?['Cota de malla','Escudo','Cuero endurecido']:armor?['Coraza natural','Placas reforzadas']:['Reflejos','Instinto defensivo','Quiebro evasivo']),...(magic?['Velo arcano','Barrera de runas']:[])];
- case 8:return [...(extra?[extra[5]]:[traits[h]]),...(hands?['Rastrea huellas','Conoce rutas secretas']:['Distingue presas inmóviles','Presiente una emboscada']),...(magic?['Visión etérea','Detecta magia residual']:[])];
- case 9:return [a[6]==='Veloz'?'Hostiga en movimiento':'Espera una apertura',social?'Protege a sus aliados':'Ataca por sorpresa',a[5]==='Patrulla en grupo'?'Rodea en grupo':'Golpea y retrocede',...(a[6]==='Robusto'?['Bloquea el paso']:[])];
- case 10:return extra?extra[3]:hands?['Arco largo','Espada corta','Lanza','Daga curva','Maza de hierro']:i===13?['Puño de piedra','Impacto sísmico','Pisotón']:i===9?['Presa tentacular','Latigazo']:i===11?['Pinzamiento','Presa de tenaza']:i===6?['Aguijón','Pinzamiento']:i===3?['Picotazo','Garra en picado']:['Mordisco','Dentellada rápida','Mordisco de presa',...([0,1,2,7,14].includes(i)?['Zarpazo']:[]),...([4,5].includes(i)?['Mordisco venenoso']:[]),...(i===14?[sea?'Aliento de vapor':'Aliento de fuego']:[])];
- case 11:return [...(extra?[extra[6]]:[]),'Se aparta al recibir daño','Retrocede al fallar el rival',...(a[7]==='Escudo'?['Interpone el escudo']:[]),...(a[5]==='Patrulla en grupo'?['Alerta al grupo']:[])];
- case 12:return [social?'Acepta compañía tranquila':'Respeta una retirada lenta','Dejar libre su paso','Evitar el contacto visual',...(hands?['Negociar una tregua']:beast?['Ofrecer alimento','Alejarse de sus crías']:['Mostrar el sello de su guardián'])];
- case 13:return ['Se distrae con destellos','Confunde ecos con amenazas','Se obsesiona con la primera amenaza','Pierde interés si no hay movimiento',...(magic?['Pierde el rastro ante símbolos sagrados']:[])];
- case 14:return hands?['Bolsa de monedas','Mapa de rutas','Insignia del clan','Llave de bronce','Diario de viaje']:['Rastro hacia un escondite',extra?.[4]??parts[i],...(magic?['Esencia '+(/^del? /i.test(a[3])?'':'de ')+a[3].toLowerCase()]:[]),'Sin botín'];
+ case 2:return elite?(magic?['Enorme','Colosal']:['Grande','Enorme']):hands?['Mediano']:small?['Diminuto','Pequeño']:heavy?['Grande','Enorme']:['Pequeño','Mediano'];
+ case 3:return [nature,...(config.style==='Quimérico'?['Espinas de cristal','Dos cabezas','Mirada de basilisco','Sangre de tormenta','Ojos de ópalo','Piel de espejo',...natures[2]]:magic?['Del eclipse','De la niebla','De las runas','Del umbral','Del solsticio','Del velo estelar',...natures[1]]:['Errante','Ancestral','Del crepúsculo','De la aurora','De la frontera',...natures[0].filter((_,j)=>!water||j===2)])];
+ case 4:return elite?['Hostil','Desafiante',...attitudes.slice(0,4)]:['Territorial','Hostil','Receloso','Cauteloso','Protector','Desafiante',...attitudes.slice(0,4),...(![13,15,30,31].includes(i)?['Curioso','Aliado','Tolerante','Juguetón']:[])];
+ case 5:return social?['Guía a los perdidos','Vigila a los viajeros','Custodia un lugar de paso']:['Defiende su refugio','Persigue intrusos',terrain];
+ case 6:return elite?['Robusto','Feroz']:heavy?['Robusto','Feroz','Perceptivo']:['Ágil','Perceptivo','Astuto','Veloz'];
+ case 7:return hands?(water?['Escafandra reforzada','Traje de buceo']:['Cuero endurecido','Escudo']):armored?['Coraza natural','Placas reforzadas']:elite||heavy?['Masa imponente','Instinto defensivo']:['Reflejos','Quiebro evasivo'];
+ case 8:return [...new Set([local?.[2]||sense,adaptation,fieldcraft[h],...(extra&&!(i===16&&h===13)?[extra[5]]:[]),...(magic?['Detecta magia residual']:[])])];
+ case 9:return [social?'Protege a sus aliados':a[5]===terrain?'Corta la retirada':terrain,...(tactic&&!(water&&hands)?[tactic]:[]),...(elite?tactics:['Espera una apertura'])];
+ case 10:return hands&&water?[move,'Daga curva','Arpón de buceo']:[...new Set([move,...(local?.slice(0,2)||extra?.[3]||basic[i]),...(attack?[attack]:[])])];
+ case 11:return [...new Set([local?.[3]||(hands&&water?'Expulsa lastre para ascender':response),...(extra?[extra[6]]:[]),elite?'Contraataca al recibir daño':'Cambia de posición al verse rodeado',...(a[7]==='Escudo'?['Interpone el escudo']:[])])];
+ case 12:return [social?'Acepta compañía tranquila':'Respeta una retirada lenta','Dejar libre su paso',hands?'Negociar una tregua':magic?'Devolver una ofrenda al santuario':'Ofrecer alimento'];
+ case 13:return ['Se obsesiona con la primera amenaza','Pierde interés si no hay movimiento',...(h===2?['El calor intenso debilita su resistencia']:h===13?['El frío ralentiza sus movimientos']:[])];
+ case 14:return [...new Set([local?.[4]||(i===1&&h!==6?'Garra de oso':gift),...(hands?[r.outfit]:[]),...(extra?[extra[4]]:parts[i]?[parts[i]]:[]),...(hands?['Mapa de rutas','Bolsa de monedas']:[]),...(magic?[essence]:[]),...(elite?['Trofeo de '+r.name]:['Sin botín'])])];
  default:return [];
  }
 }
@@ -86,7 +85,7 @@ export function choices(config,draw){
 function expand(draw){
  const full=[];
  draw.forEach((v,j)=>full[spread[j]]=v);
- if(draw.length)full[0]=family(species.indexOf(draw[0]));
+ if(draw.length)full[0]=typeOf(lineages.get(draw[0]));
  return full;
 }
 export function finish(config,draw,memory){
@@ -140,7 +139,7 @@ export function complete(config,old=[],locks=new Set(),target=-1){
   let opts=fixed?pool.filter(x=>x===old[n]):shuffled(pool).filter(x=>target!==n||x!==old[n]);
   if(target>=0&&n>target&&opts.includes(old[n]))opts.unshift(...opts.splice(opts.indexOf(old[n]),1));
   // Reject a branch as soon as the prerequisites of a locked draw are known.
-  const requires=[-1,0,1,1,-1,4,-1,1,1,6,1,7,4,-1,3];
+  const requires=[-1,0,1,1,1,4,1,1,1,6,1,7,4,1,3];
   for(const j of locks)if(j>n&&requires[j]===n)opts=opts.filter(x=>{
    const prior=[...a,x];prior.length=j;return candidates(config,prior).includes(old[j]);
   });
@@ -149,7 +148,7 @@ export function complete(config,old=[],locks=new Set(),target=-1){
  return search([]);
 }
 export function creature(campaign,config,a){
- const i=species.indexOf(a[1]),p=createOracleCharacter(campaign,[],config),mod=x=>Math.floor((x-10)/2);
+ const r=lineages.get(a[1]),{i,h,habitat}=r,p=createOracleCharacter(campaign,[],config),mod=x=>Math.floor((x-10)/2);
  const elite=config.difficulty==='challenge';
  // Challenge uses the same XP budget, even when the next CR is out of reach.
  // Set a floor above the strongest ordinary roll at the same CR.
@@ -161,13 +160,14 @@ export function creature(campaign,config,a){
   p.damageDice=p.cr<1?'1d6':Math.ceil((6+p.cr*3.2)/4.5)+'d8';
   p.damageBonus=4+Math.floor(p.cr/3);
  }
- const big=['Grande','Enorme'].includes(a[2]),fast=a[6]==='Ágil',tank=a[6]==='Robusto',wise=a[6]==='Perceptivo';
+ const big=['Grande','Enorme','Colosal'].includes(a[2]),fast=a[6]==='Ágil',tank=a[6]==='Robusto',wise=a[6]==='Perceptivo';
  const hp=Math.max(1,Math.round(p.hp*(tank?1.18:fast?.9:1)*(big?1.08:1))),dex=fast?17:big?10:14;
  const stats={hp,maxhp:hp,ac:p.ac+Number(['Coraza natural','Cota de malla','Escudo','Placas reforzadas'].includes(a[7])),speed:a[6]==='Veloz'?50:fast?40:30,initiative:mod(dex),proficiency:2+Math.floor(Math.max(0,p.cr-1)/4),str:(elite?17:big?16:12)+(a[6]==='Feroz'?3:0),dex,con:elite?18:tank?17:13,int:(family(i)==='Bestia'?3:12)+Number(a[6]==='Astuto')*3,wis:wise?17:12,cha:8,cr:String(p.cr),xp:p.xp};
  const sign=x=>x>=0?'+'+x:String(x);
- const signature=signatures[a[1]];
- const damage=a[10]===signature[0]?signature[1]:/glacial|hielo/.test(a[10])?'frío':/espectral|ultratumba/.test(a[10])?'necrótico':/fuego|brasas|vapor/.test(a[10])?'fuego':/veneno|Aguijón/.test(a[10])?'veneno':/Puño|Impacto|Presa|Latigazo|Pinzamiento|Embestida|trituradora|Aletazo|Lengua|Salto|Barrido|Golpe|Chorro|Raíz|Ala de piedra|Maza|Pisotón/.test(a[10])?'contundente':/Espada|Garra|Zarpazo|Hacha|Daga|Látigo/.test(a[10])?'cortante':'perforante';
- const abilities=[...new Set([traits[habitats.indexOf(config.habitat)],a[7],a[8]])].join('. ')+'. '+(config.habitat==='Océano'||[8,9,10,22,23,27].includes(i)?'Nado':[3,18,20,25,30].includes(i)?'Vuelo':'Movimiento')+' '+stats.speed+' pies.';
+ const signature=signatures[templates[i]]||[];
+ const damage=a[10]===r.move&&r.damage?r.damage:a[10]===signature[0]?signature[1]:/glacial|hielo/.test(a[10])?'frío':/espectral|ultratumba/.test(a[10])?'necrótico':/fuego|brasas|vapor/.test(a[10])?'fuego':/veneno|aguijón/i.test(a[10])||i===40?'veneno':/Choque|Testarazo|Puño|Impacto|Presa|Latigazo|Pinzamiento|Embestida|trituradora|Aletazo|Lengua|Salto|Barrido|Golpe|Chorro|Raíz|Ala de piedra|Maza|Pisotón/i.test(a[10])?'contundente':/Espada|Garra|Zarpazo|Hacha|Daga|Látigo/i.test(a[10])?'cortante':'perforante';
+ const inherited=i===0?({0:'Flanquea a su presa entre los árboles',1:'Su pelaje negro lo disimula en la penumbra',2:'Sus patas distribuyen el peso sobre la nieve',3:'Persigue presas por pendientes de roca',7:'Coordina largas persecuciones en manada'})[h]:null;
+ const abilities=[...new Set([inherited||traits[h],a[7],a[8]])].join('. ')+'. '+(swims(r)?'Nado':flies(i)?'Vuelo':'Movimiento')+' '+stats.speed+' pies.';
  const loot=a[14]==='Sin botín'?[]:[{action:'add',id:crypto.randomUUID(),patch:{name:a[14]==='Bolsa de monedas'?'gp':a[14],quantity:a[14]==='Bolsa de monedas'?Math.max(1,Math.ceil(p.xp/25)):1,notes:''}}];
- return {name:a[1]+' '+a[3].toLowerCase(),type:a[0]+' · '+a[1],tags:[config.habitat,a[2],a[3],a[6]].join(', '),description:a[4]+'. '+a[5]+'. Hábitat: '+config.habitat+'.',disposition:elite||attitudes.slice(0,4).includes(a[4])?'enemy':a[4]==='Aliado'?'ally':a[4]==='Hostil'?'enemy':'neutral',...Object.fromEntries(Object.entries(stats).map(([k,v])=>['stats.'+k,v])),modifiers:['str','dex','con','int','wis','cha'].map((k,j)=>['FUE','DES','CON','INT','SAB','CAR'][j]+' '+sign(mod(stats[k]))).join(' · '),abilities,combatStyle:a[9],nonAggression:a[12],actions:a[10]+': '+sign(p.hitBonus)+' al ataque. Daño '+p.damageDice+sign(p.damageBonus+Number(a[6]==='Feroz'))+' ('+damage+').',reactions:a[11],notes:'Debilidad: '+a[13]+'. '+a[5]+'.',loot};
+ return {name:a[1]+' · '+a[3],type:a[0]+' · '+a[1],tags:[habitat,a[2],a[3],a[6]].join(', '),description:a[4]+'. '+a[5]+'. Hábitat: '+habitat+'.'+(i===12?' Viste '+r.outfit+'.':''),disposition:elite||attitudes.slice(0,4).includes(a[4])?'enemy':a[4]==='Aliado'?'ally':a[4]==='Hostil'?'enemy':'neutral',...Object.fromEntries(Object.entries(stats).map(([k,v])=>['stats.'+k,v])),modifiers:['str','dex','con','int','wis','cha'].map((k,j)=>['FUE','DES','CON','INT','SAB','CAR'][j]+' '+sign(mod(stats[k]))).join(' · '),abilities,combatStyle:a[9],nonAggression:a[12],actions:a[10]+': '+sign(p.hitBonus)+' al ataque. Daño '+p.damageDice+sign(p.damageBonus+Number(a[6]==='Feroz'))+' ('+damage+').',reactions:a[11],notes:'Debilidad: '+a[13]+'. '+a[5]+'.',loot};
 }

@@ -1,3 +1,4 @@
+import {groupedCategories} from '../src/habitats.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -76,9 +77,10 @@ test('library navigation reuses a campaign, protects edits and restores list sta
   IntersectionObserver:class {constructor(){observer=this;this.targets=new Set();}observe(n){this.targets.add(n);}disconnect(){this.targets.clear();}}
  });
  const script=html.split('<script type="module">')[1].split('</script>')[0].replace(/^import .*$/gm,'');
+ context.groupedCategories=groupedCategories;
  const run=code=>vm.runInContext(code,context);
  const idle=async()=>{for(let i=0;i<20&&main.inert;i++)await new Promise(r=>setImmediate(r));assert.equal(main.inert,false);assert.doesNotMatch(get('status').textContent,/^Error/);};
- Object.assign(context,run('(()=>{'+source('src/world-book.mjs').replace(/^export /gm,'')+';return {showBook,closeBook,volumes}})()'));
+ Object.assign(context,run('(()=>{'+source('src/world-book.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')+';return {showBook,closeBook,volumes}})()'));
  await run(script);await idle();
  assert.equal(get('worldBook').children[0].className,'codex');
  assert.equal(get('worldBook').children[0].children[0].children.length,2);
@@ -148,7 +150,7 @@ test('page edges turn both ways, controls stay independent and interrupted turns
  }
  const state={mobile:false,reduced:false};
  const context=vm.createContext({document:{createElement:()=>new Part()},matchMedia:q=>({matches:q.includes('max-width')?state.mobile:state.reduced,addEventListener(){},removeEventListener(){}})});
- const show=vm.runInContext('(()=>{'+source('src/world-book.mjs').replace(/^export /gm,'')+';return showBook})()',context);
+ const show=vm.runInContext('(()=>{'+source('src/world-book.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')+';return showBook})()',context);
  const host=new Part(),groups=['A','B','C'].map(id=>({id,name:id,sigil:'*',pages:[{rows:[]},{rows:[]}]}));
  show(host,groups,{title:'Test',key:'test'});
  const [spread,tabs]=host.children[0].children;
