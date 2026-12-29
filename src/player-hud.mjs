@@ -11,7 +11,10 @@ export function mountHud(send){
   const dialog=node('dialog','','chest-modal life-pop'),amount=node('input'),label=node('label','Cantidad de PG');
   opener=dialog;amount.type='number';amount.min='1';amount.max='1000000';amount.value='1';label.append(amount);
   const apply=sign=>{if(!amount.reportValidity()||!amount.value)return;sendFor({action:'hp',delta:sign*Number(amount.value)});dialog.close()};
-  dialog.append(node('strong','Vida · '+player.hp+' / '+player.max),label,button('− Restar',()=>apply(-1)),button('+ Sumar',()=>apply(1)),button('Cerrar',()=>dialog.close()));
+  const setLife=full=>{sendFor({action:'hp',delta:full?player.max-player.hp:-player.hp});dialog.close()};
+  const controls=node('div','','life-controls');
+  controls.append(button('− Restar',()=>apply(-1)),button('+ Sumar',()=>apply(1)),button('Vida máxima',()=>setLife(true)),button('Muerto',()=>setLife(false)));
+  dialog.append(node('strong','Vida · '+player.hp+' / '+player.max),label,controls,button('Cerrar',()=>dialog.close()));
   dialog.onclose=()=>{dialog.remove();opener=null};document.body.append(dialog);dialog.showModal();amount.select();
  }
  function draw(photo){

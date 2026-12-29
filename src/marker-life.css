@@ -1,0 +1,17 @@
+.atlas-marker-menu .life-section,.life-switch,.life-award>div:last-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.atlas-marker-menu .life-section{padding:5px 8px 10px;font-size:.84rem}
+.atlas-marker-menu .life-switch{background:transparent;border:0;padding:5px;color:inherit;font-size:.8rem}
+.life-switch i{width:34px;background:#416959;border-radius:20px;padding:3px;box-sizing:border-box}
+.life-switch i:before{content:"";display:block;width:14px;height:14px;background:#fff5df;border-radius:50%;transition:transform .16s}
+.life-switch[aria-checked=true] i{background:#904744}
+.life-switch[aria-checked=true] i:before{transform:translateX(14px)}
+.life-switch[aria-checked=false] span:last-child,.life-switch[aria-checked=true] span:first-child{opacity:.6}
+.life-award,.life-award>label,.life-players{display:grid;gap:9px}
+.life-award{padding:8px 4px;font-size:.88rem}
+.life-award strong,.life-award small{color:var(--gold)}
+.life-players{max-height:30vh;overflow:auto}
+.life-players label{display:flex;align-items:center;gap:8px}
+.life-players input[type=checkbox]{width:auto;margin:0;accent-color:var(--gold)}
+.life-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.life-controls button:last-child{color:#ffb5ab}
+.life-controls button:nth-child(3){color:#a7e8ba}

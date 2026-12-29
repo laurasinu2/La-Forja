@@ -3,12 +3,26 @@ import {campaignDocument,validateCampaignDocument} from './entity-service.mjs';
 import {planAtlasCreate,renameAtlas,editMarker,editScene,replaceSceneImage} from './atlas-authoring.mjs?v=light-visibility-1';
 import {planObjects} from './atlas-objects.mjs';
 import {planAtlas} from './atlas-model.mjs?v=light-visibility-1';
+import {lifeVisibility,lifeRecord,recordLife,lifeMarker,worldSheet,lifeKey} from './marker-life.mjs';
 export async function saveAtlas(db,campaignId,revision,operation){
  if(operation.type==='removeMarker')return removeAtlasMarker(db,campaignId,revision,operation);
  const snapshot=await readCandidateProfile(db);if(snapshot.revision!==revision)throw Error('Revision conflict');
  const campaign=snapshot.profile.campaigns.find(c=>c.id===campaignId);if(!campaign)throw Error('Unknown campaign');
  const {registry,document}=campaignDocument(snapshot.profile,campaignId);
+ const life=operation.type==='markerLife'?operation:null;
+ if(life)operation=lifeVisibility(campaign,life);
  const next=operation.type==='objects'?planObjects(campaign,operation.sceneId,operation):operation.type==='editMarker'?editMarker(campaign,operation):operation.type==='editScene'?editScene(campaign,operation):['renameScene','renameMarker'].includes(operation.type)?renameAtlas(campaign,operation):planAtlas(campaign,registry,document,operation);
+ if(life)recordLife(campaign,next,life);
+ else if(['editMarker','appearanceVisibility','tokenVisibility','token'].includes(operation.type)){
+  const target={kind:operation.type==='editMarker'?'marker':operation.type==='appearanceVisibility'?'appearance':'token',id:operation.markerId||operation.token?.id||operation.id};
+  const sid=operation.sceneId,record=lifeRecord(campaign,sid,target);
+  if(record){
+   const prev=lifeMarker(campaign,sid,target),m=lifeMarker(next,sid,target);
+   if(worldSheet(campaign,prev)?.id!==worldSheet(next,m)?.id||prev.worldRefType!==m.worldRefType){
+    next.forjaMarkerLives=next.forjaMarkerLives.filter(r=>r.key!==lifeKey(sid,target));
+   }else if(record.dead&&m.visibility!=='dm')throw Error('Marca como vivo el marcador antes de mostrarlo.');
+  }
+ }
  if(next.forjaEntities)validateCampaignDocument(registry,campaignId,next.forjaEntities);
  return writeNarrativeCampaign(db,campaignId,revision,next,'atlas');
 }

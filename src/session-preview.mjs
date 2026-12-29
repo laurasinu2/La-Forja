@@ -1,5 +1,6 @@
 import {paintArea} from './light-area.mjs';
 import {partyFrame,outsideParty} from './party-view.mjs';
+import {lifeRecord,lifeTarget,worldSheet,sheetXP} from './marker-life.mjs';
 import {dmChest,notifyParty} from './chest-dm.mjs';
 import {playerForMarker} from './session-battle-model.mjs';
 import {updateRecord as saveTreasure} from './forja-db.mjs';
@@ -16,11 +17,11 @@ import {appearanceMarkers} from './agenda.mjs?v=light-visibility-1';
 import {scenePath,sceneRequirements,normalPoint,groupMarkers,atlasDocument,fogSegment,isPlayerToken,isFollowingPlayer,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
 import {OBJECT_TYPES,drawObjects,validObject} from './atlas-objects.mjs';
 import {MARKER_TYPES,canCreateMarkerSheet,WORLD_LINK_KINDS,hasLocalCreatureData,canReparentScene} from './atlas-authoring.mjs?v=marker-panel-1';
-import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs?v=marker-panel-1';
+import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs?v=marker-life-1';
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=live-drag-1';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {createBattleDesk} from './session-battle.mjs?v=dnd-xp-1';
+import {createBattleDesk} from './session-battle.mjs?v=marker-life-1';
 import {createPlayDesk} from './play-desk.mjs?v=world-clock-1';
 import {createProjection} from './projection-controller.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id);
@@ -57,6 +58,7 @@ function markerCanProject(m){return !!(markerIsPublic(m)&&(m.token||m.appearance
 async function changeMarkerVisibility(m,value=nextMarkerVisibility(m)){
  if(!m||busy)return false;
  if(activeTool==='linkedSheetPanel'){await closeLinkedSheet(()=>changeMarkerVisibility(m,value));return false;}
+ if(value!=='dm'&&lifeRecord(campaign,scene.id,lifeTarget(m))?.dead){status('Primero marca la ficha como viva.');return false}
  if(value!=='dm')projection?.enableMarkers();
  return operate(m.token?{type:'tokenVisibility',id:m.token.id,visibility:value}:m.appearanceId?{type:'appearanceVisibility',id:m.appearanceId,visibility:value}:{type:'editMarker',markerId:m.id,patch:{visibility:value}});
 }
@@ -1076,6 +1078,59 @@ function openMarkerMenu(m,x=null,y=null){
  const modeButtons=markerVisibilityOptions.map(([mode,label,symbol])=>{const b=el('button',symbol+' '+label);b.type='button';b.dataset.mode=mode;choices.append(b);b.onclick=async()=>{if(busy||markerVisibilityMode(latestMarker(m))===mode)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>changeMarkerVisibility(latestMarker(m),mode));return;}modeButtons.forEach(x=>x.disabled=true);try{await changeMarkerVisibility(latestMarker(m),mode);}finally{if(markerMenu===menu){paintVisibility();modeButtons.forEach(x=>x.disabled=false);}}};return b;});
  function paintVisibility(){m=latestMarker(m);const mode=markerVisibilityMode(m),effective=markerCanProject(m);modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));visibility.dataset.visible=String(mode!=='dm');hint.textContent=mode==='dm'?'Solo lo ve el DM':!effective?'Autorizado · pendiente de requisitos o presencia':mode==='lit'?'Con más del 40 % de oscuridad, solo aparece donde recibe luz.':'Se proyecta en zonas reveladas e iluminadas';}
  paintVisibility();
+ const sheet=worldSheet(campaign,m);
+ if(sheet){
+  const target=lifeTarget(m),record=lifeRecord(campaign,scene.id,target),dead=!!record?.dead;
+  const section=el('section',null,'life-section'),toggle=el('button',null,'life-switch');
+  toggle.type='button';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Muerto');
+  toggle.setAttribute('aria-checked',String(dead));
+  toggle.append(el('span','Vivo'),el('i'),el('span','Muerto'));
+  section.append(el('strong','Estado'),toggle);visibility.before(section);
+  if(dead){modeButtons.forEach(b=>b.disabled=true);hint.textContent='Muerto · Solo lo ve el DM'}
+  const revision=snapshot.revision,players=campaign.players||[];
+  async function commit(xp=0,recipients=[]){
+   if(busy)return;
+   if(snapshot.revision!==revision||sourceCampaign!==campaign){closeMarkerMenu();status('Vuelve a abrir el marcador para actualizar los datos.');return}
+   closeMarkerMenu();
+   if(activeTool==='linkedSheetPanel'){await closeLinkedSheet(()=>openMarkerMenu(latestMarker(m),x,y));return}
+   if(await operate({type:'markerLife',target,dead:!dead,xp,recipients})){
+    if(xp)notifyParty(campaign.id,snapshot.revision);
+    status(dead?'Marcador vivo · Visibilidad restaurada':'Muerto · Solo DM'+(xp?' · '+Math.floor(xp/recipients.length)+' XP por jugador':' · Sin XP'));
+   }
+  }
+  toggle.onclick=()=>{
+   if(dead){void commit();return}
+   const form=el('form',null,'life-award'),amount=el('input'),summary=el('small');
+   const label=el('label','¿Cuántos XP quieres otorgar?');
+   amount.type='number';amount.min='0';amount.max='1000000000';amount.step='1';amount.required=true;
+   amount.disabled=!!record?.award||!players.length;
+   amount.value=String(amount.disabled?0:sheetXP(sheet));label.append(amount);
+   form.append(el('strong','Muerto · Solo DM'),label);
+   const options=[];
+   if(record?.award)form.append(el('small','Este marcador ya repartió XP.'));
+   else if(!players.length)form.append(el('small','No hay jugadores para repartir XP.'));
+   else{
+    const list=el('div',null,'life-players');
+    for(const p of players){
+     const choice=el('label'),check=el('input');check.type='checkbox';check.checked=true;check.value=p.id;
+     choice.append(check,el('span',p.characterName||p.name||'Jugador'));list.append(choice);options.push(check);
+    }
+    form.append(list,summary);
+   }
+   const buttons=el('div'),back=el('button','Cancelar'),save=el('button','Confirmar muerte','f-primary');
+   back.type='button';back.onclick=()=>openMarkerMenu(m,x,y);save.type='submit';buttons.append(back,save);form.append(buttons);
+   const ids=()=>options.filter(i=>i.checked).map(i=>i.value);
+   function update(){
+    const n=ids().length,total=amount.valueAsNumber,each=Math.floor(total/n);
+    save.disabled=!amount.validity.valid||!!total&&(!n||!each);
+    summary.textContent=!total?'Sin recompensa':!n?'Elige al menos un jugador':each+' XP por jugador'+(total%n?' · Quedan '+total%n+' XP sin repartir':'');
+   }
+   form.oninput=update;update();
+   form.onsubmit=e=>{e.preventDefault();if(!save.disabled)void commit(amount.valueAsNumber,ids())};
+   menu.replaceChildren(header,form);displayAtlasMenu(menu,x,y);
+   if(!amount.disabled){amount.focus();amount.select()}else save.focus();
+  };
+ }
  function action(host,glyph,label,fn,extra=''){const b=el('button',null,'marker-menu-action '+extra);b.type='button';const mark=el('span',glyph,'marker-menu-action-icon');mark.setAttribute('aria-hidden','true');b.append(mark,el('span',label));b.onclick=()=>{if(busy)return;const current=latestMarker(m);closeMarkerMenu();if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>fn(current));else fn(current);};host.append(b);return b;}
  const actions=el('section',null,'marker-menu-actions');menu.append(actions);
  action(actions,'▤',m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
@@ -1096,7 +1151,7 @@ function openMarkerMenu(m,x=null,y=null){
  if(sources.length){
   const treasure=el('button',null,'marker-menu-action');treasure.type='button';
   treasure.append(el('span','⚄','marker-menu-action-icon'),el('span','Tesoro'));
-  treasure.onclick=()=>showTreasure(menu,header,sources,el,()=>openMarkerMenu(m,x,y),positionMenu,campaign.players||[],deliver);
+  treasure.onclick=()=>showTreasure(menu,header,sources,el,()=>openMarkerMenu(m,x,y),()=>displayAtlasMenu(menu,x,y),campaign.players||[],deliver);
   actions.append(treasure);
  }
  if(m.targetSceneId){const target=markerDestination(m);if(target){const b=action(actions,'↗','Ir a '+(target.name||'escena'),current=>navigate(current.targetSceneId));b.disabled=!!markerRequirements(campaign,m,scene.id).length;}}

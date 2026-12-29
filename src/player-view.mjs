@@ -1,7 +1,7 @@
 import {mountPiece} from './player-piece.mjs?v=drag-resume-1';
 import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=drag-resume-1';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
-import {mountHud} from './player-hud.mjs';
+import {mountHud} from './player-hud.mjs?v=marker-life-1';
 import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
 let port=null,url=null,frameId='',pendingURL=null,decodeGeneration=0;

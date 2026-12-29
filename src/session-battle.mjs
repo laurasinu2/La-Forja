@@ -25,7 +25,7 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
  function updateReferenceLevel(){if(!levelOverride)referenceLevel=battleLevel(getState().campaign,draft);rebuildDraft(true);}
  function finishEncounter(b){
   const c=getState().campaign,d=node('dialog',null,'f-panel battle-xp-dialog'),h=node('h2','Finalizar combate'),intro=node('p','Selecciona los enemigos derrotados o neutralizados y los jugadores que recibirán la recompensa.');d.append(h,intro);
-  const enemies=b.participants.filter(isEnemy),players=c.players||[],party=partyFor(c,b.participants),defaultIds=new Set(party.players.map(p=>p.id)),chosen=[],receivers=[];
+  const enemies=b.participants.filter(p=>isEnemy(p)&&!p.markerXpPaid),players=c.players||[],party=partyFor(c,b.participants),defaultIds=new Set(party.players.map(p=>p.id)),chosen=[],receivers=[];
   function checkbox(host,label,checked,id,rows){const l=node('label',null,'battle-xp-option'),i=node('input');i.type='checkbox';i.checked=checked;l.append(i,node('span',label));host.append(l);rows.push({id,input:i});i.onchange=paint;}
   const enemyBox=node('section',null,'battle-xp-options');enemyBox.append(node('h3','Enemigos'));for(const p of enemies)checkbox(enemyBox,p.name+' · '+rewardXP(p).toLocaleString('es')+' XP',p.hp===0,p.id,chosen);if(!enemies.length)enemyBox.append(node('p','No hay enemigos registrados.'));d.append(enemyBox);
   const playerBox=node('section',null,'battle-xp-options');playerBox.append(node('h3','Jugadores'));for(const p of players)checkbox(playerBox,p.characterName||p.name,defaultIds.has(p.id),p.id,receivers);d.append(playerBox);
