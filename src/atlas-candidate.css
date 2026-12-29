@@ -546,3 +546,12 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 #atlasRightBody #sheet .atlas-inspector-remove:hover,.atlas-marker-menu .marker-menu-remove:hover{background:color-mix(in srgb,#c75454 20%,var(--surface));border-color:#ce7777}
 .atlas-marker-menu .marker-menu-danger{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
 .atlas-marker-menu .marker-menu-remove{color:color-mix(in srgb,#ce5353 70%,var(--text))}
+.atlas-marker-menu .atlas-treasure{display:grid;gap:7px;padding:5px 2px 0;overflow-wrap:anywhere}
+.atlas-treasure>div:first-child,.atlas-treasure .treasure-faces button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.atlas-treasure strong{color:var(--gold)}
+.atlas-treasure select{min-width:0;width:100%}
+.atlas-treasure .treasure-faces{display:grid;gap:3px}
+.atlas-treasure .treasure-faces button{padding:5px 7px;min-height:32px;border:1px solid var(--line);border-radius:6px;color:var(--text);background:var(--bg);white-space:normal;text-align:left}
+.atlas-treasure .treasure-faces button:is(:hover,[aria-pressed=true]){border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--surface))}
+.treasure-faces span{flex:1}
+.atlas-treasure p{display:grid;gap:4px;margin:9px 0;font-size:.84rem;line-height:1.35}

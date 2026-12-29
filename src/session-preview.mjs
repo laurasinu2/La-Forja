@@ -1,3 +1,4 @@
+import {treasureSources,showTreasure} from './atlas-treasure.mjs';
 import {markerPortraitId,createPortraitCache} from './atlas-portraits.mjs?v=portrait-1';
 import {bindTreePicker,flattenNodes,sceneNodes,sourceNodes,notebookNodes,historyNodes,worldNodes,group,leaf,encodeRef,noRef} from './atlas-pickers.mjs?v=oracle-1';
 import {syncCampaignNavigation} from './forja-theme.mjs?v=oracle-1';
@@ -918,6 +919,13 @@ function openMarkerMenu(m,x=null,y=null){
  function action(host,glyph,label,fn,extra=''){const b=el('button',null,'marker-menu-action '+extra);b.type='button';const mark=el('span',glyph,'marker-menu-action-icon');mark.setAttribute('aria-hidden','true');b.append(mark,el('span',label));b.onclick=()=>{if(busy)return;const current=latestMarker(m);closeMarkerMenu();if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>fn(current));else fn(current);};host.append(b);return b;}
  const actions=el('section',null,'marker-menu-actions');menu.append(actions);
  action(actions,'▤',m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
+ const sources=treasureSources(campaign,m);
+ if(sources.length){
+  const treasure=el('button',null,'marker-menu-action');treasure.type='button';
+  treasure.append(el('span','⚄','marker-menu-action-icon'),el('span','Tesoro'));
+  treasure.onclick=()=>showTreasure(menu,header,sources,el,()=>openMarkerMenu(m,x,y),positionMenu);
+  actions.append(treasure);
+ }
  if(m.targetSceneId){const target=markerDestination(m);if(target){const b=action(actions,'↗','Ir a '+(target.name||'escena'),current=>navigate(current.targetSceneId));b.disabled=!!markerRequirements(campaign,m,scene.id).length;}}
  if(m.token){action(actions,'✎','Editar ficha móvil',current=>editMobileToken(current.token));action(actions,'⌖','Mover ficha',current=>beginPlace({type:'token',token:current.token},current.name));}
  else{action(actions,'✎','Propiedades del marcador',current=>select(current));action(actions,'⌖',m.appearanceId?'Colocar aparición':'Mover marcador',current=>beginPlace(current.appearanceId?{type:'place',appearanceId:current.appearanceId}:{type:'place',markerId:current.id},current.name));}
@@ -926,7 +934,8 @@ function openMarkerMenu(m,x=null,y=null){
  for(const l of lighting?.lights.filter(l=>l.tokenId===m.token.id)||[]){const row=el('div',null,'marker-menu-light-row'),swatch=el('span',null,'marker-menu-light-swatch');swatch.style.background=l.color;const label=el('span',l.name);const power=el('button',l.enabled?'Encendida':'Apagada','marker-menu-light-power');power.type='button';power.setAttribute('aria-pressed',String(l.enabled));power.onclick=async()=>{if(busy)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>changeLighting(doc=>{const target=doc.lights.find(x=>x.id===l.id);if(target)target.enabled=!target.enabled;}));return;}power.disabled=true;await changeLighting(doc=>{const target=doc.lights.find(x=>x.id===l.id);if(target)target.enabled=!target.enabled;});if(markerMenu===menu){const live=lighting?.lights.find(x=>x.id===l.id);power.textContent=live?.enabled?'Encendida':'Apagada';power.setAttribute('aria-pressed',String(!!live?.enabled));power.disabled=false;}};const edit=action(row,'✎','Editar',current=>{const live=lighting?.lights.find(x=>x.id===l.id);if(live)editLight(live,current.token);});edit.classList.add('marker-menu-light-edit');row.prepend(swatch,label,power);lightSection.append(row);}
  if(!lighting?.lights.some(l=>l.tokenId===m.token.id))lightSection.append(el('small','Sin luces vinculadas','marker-menu-muted'));menu.append(lightSection);}
  if(!m.token&&!m.appearanceId){const danger=el('section',null,'marker-menu-danger');action(danger,'×','Eliminar del Atlas',removeMapMarker,'marker-menu-remove');menu.append(danger);}
- document.body.append(menu);const rect=menu.getBoundingClientRect(),pad=10;menu.style.left=Math.max(pad,Math.min(x+8,window.innerWidth-rect.width-pad))+'px';menu.style.top=Math.max(pad,Math.min(y+6,window.innerHeight-rect.height-pad))+'px';menu.focus({preventScroll:true});
+ function positionMenu(){const rect=menu.getBoundingClientRect(),pad=10;menu.style.left=Math.max(pad,Math.min(x+8,window.innerWidth-rect.width-pad))+'px';menu.style.top=Math.max(pad,Math.min(y+6,window.innerHeight-rect.height-pad))+'px';}
+ document.body.append(menu);positionMenu();menu.focus({preventScroll:true});
 }
 function tokenLightMenu(token){openMarkerMenu(tokens.find(m=>m.token.id===token.id)||{id:'token:'+token.id,name:token.name,token,icon:token.name.slice(0,2).toUpperCase()});}
 document.addEventListener('pointerdown',e=>{if(markerMenu&&!markerMenu.contains(e.target))closeMarkerMenu();});

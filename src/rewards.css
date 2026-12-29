@@ -15,3 +15,10 @@
 .reading #panel .cx-paper .reward-book button[aria-pressed=true],.reward-book button[aria-pressed=true]{color:var(--leaf,#22170b);background:var(--reward-ink);font-weight:bold}
 .reward-book p[aria-live]{border-inline-start:2px solid var(--reward-ink);padding-left:.6em}
 @media(max-height:650px),(max-width:760px){.reading #panel .cx-paper .reward-book{break-inside:auto}.reward-book .reward-grid button{break-inside:avoid}}
+dialog.reward-dialog{width:min(540px,94vw);max-width:96vw;max-height:92dvh;overflow:auto;box-sizing:border-box;padding:0 15px 15px;color:var(--text);background:var(--surface);border:1px solid var(--gold);border-radius:12px;box-shadow:0 18px 60px #0009}
+dialog.reward-dialog::backdrop{background:#100d09ad}
+.reward-dialog .reward-bar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);padding:12px 0;z-index:1}
+.reward-dialog .reward-bar strong{font:700 1.15rem Georgia,serif;color:var(--gold);overflow-wrap:anywhere}
+.reward-dialog .reward-bar button{flex:none}
+.reward-dialog .reward-book{margin:0 0 8px}
+.reward-dialog small{color:var(--muted)}

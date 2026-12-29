@@ -12,6 +12,23 @@ export function rewardEditor(host,value,players,defaults,changed,{locked=false}=
  panel.className='reward-book';panel.append(head,controls,info,actions,result,grid);host.append(panel);
  controls.className='reward-options';grid.className='reward-grid';actions.className='reward-actions';
  result.setAttribute('aria-live','polite');
+ // Expanding in a paginated column moves the whole panel to the next leaf.
+ // Keep the summary in place and use the same live controls in a dialog.
+ head.addEventListener('click',event=>{
+  if(!panel.closest('.folio-content'))return;
+  event.preventDefault();
+  const dialog=node('dialog'),content=node('div'),bar=node('div'),title=node('strong',value.name||'Tesoro 1d6');
+  dialog.className='reward-dialog';dialog.setAttribute('aria-label','Tesoro 1d6');
+  const close=button('Volver a la ficha ×',()=>dialog.close());
+  bar.className='reward-bar';bar.append(title,close);content.className='reward-book';
+  content.append(controls,info,actions,result,grid);
+  dialog.append(bar,content,node('small','Guarda la ficha para conservar los cambios.'));
+  dialog.onclose=()=>{
+   panel.append(controls,info,actions,result,grid);
+   dialog.remove();head.focus({preventScroll:true});
+  };
+  document.body.append(dialog);dialog.showModal();
+ });
  let dirty=false;
  function update(){dirty=true;changed?.();paint()}
  function select(title,key,items){
