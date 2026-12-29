@@ -1,0 +1,25 @@
+.atlas-marker-menu .ah-preview{display:block;color:#d9bd8f;font-size:11px;max-width:210px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+dialog.atlas-hours{position:fixed;inset:auto;margin:0;padding:12px;width:min(306px,calc(100vw - 16px));max-width:none;max-height:min(480px,calc(100dvh - 16px));overflow:auto;box-sizing:border-box;border:1px solid #ba965d99;border-radius:12px;background:linear-gradient(145deg,#292724f7,#171b1ffb 45%);color:#f3efe6;font:13px/1.35 system-ui;box-shadow:0 10px 32px #0007;color-scheme:dark;overscroll-behavior:contain}
+dialog.atlas-hours::backdrop{background:transparent;backdrop-filter:none}
+.atlas-hours :is(.ah-head,.ah-row,.ah-actions){display:flex;align-items:center;justify-content:space-between;gap:8px}
+.atlas-hours .ah-head{padding-bottom:9px;border-bottom:1px solid #ffffff20;margin-bottom:9px}
+.atlas-hours .ah-head strong{font:600 17px Georgia,serif;color:#f6d69d;margin-top:3px}
+.atlas-hours :is(strong,small){display:block;overflow-wrap:anywhere}
+.atlas-hours small,.atlas-hours .ah-msg{font:12px/1.4 system-ui;color:#b8c2c3}
+.atlas-hours .ah-msg:not(:empty){margin-top:8px;color:#edc783}
+.atlas-hours .ah-row{padding:7px 0;font-variant-numeric:tabular-nums}
+.atlas-hours .ah-row+.ah-row{border-top:1px solid #ffffff12}
+.atlas-hours :is(button,input,select){border-radius:6px;min-height:28px;min-width:0;margin:0;padding:5px 8px;box-sizing:border-box;border:1px solid #ffffff24;background:#ffffff0b;font:12px system-ui;color:#f0e9da}
+.atlas-hours button{cursor:pointer;flex:none;width:auto}
+.atlas-hours button:hover{border-color:#d6b378;background:#d6b37820}
+.atlas-hours .ah-add{color:#f0cf93;margin-top:6px;width:100%;border:1px dashed #c9ab746b}
+.atlas-hours .ah-save{background:#e5bc7b;color:#20180b;font-weight:650}
+.atlas-hours .ah-save:hover{background:#ffdaa0}
+.atlas-hours .ah-remove{color:#f1a999;margin-right:auto}
+.atlas-hours details{border:0;border-top:1px solid #ffffff20;margin:10px 0 0;padding:8px 0 0;background:none}
+.atlas-hours summary{font-size:12px;cursor:pointer;color:#e3c696}
+.atlas-hours .ah-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.atlas-hours .ah-wide{grid-column:1/-1}
+.atlas-hours label{display:grid;gap:4px;min-width:0;margin:0;font:12px system-ui;color:#cccac5}
+.atlas-hours :is(input,select){width:100%;background:#141719;font-size:13px}
+.atlas-hours .ah-actions{justify-content:flex-end;margin-top:12px}

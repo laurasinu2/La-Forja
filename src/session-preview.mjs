@@ -1,3 +1,4 @@
+import {openSchedule} from './atlas-schedule.mjs?v=hours-panel-1';
 import {markerMissions,createMissionTracker} from './mission-tracker.mjs?v=mission-track-1';
 import {paintArea} from './light-area.mjs';
 import {partyFrame,outsideParty} from './party-view.mjs';
@@ -1158,11 +1159,17 @@ function openMarkerMenu(m,x=null,y=null){
   const key=entityKey(ref),rule=markerHours(campaign,scene.id).get(m.id);
   const a=m.appearanceId&&agendaState.document.appearances.find(a=>a.id===m.appearanceId);
   const slots=a?hours(a):rule?.slots.join(' · ');
-  if(agendaState.registry.has(key))action(actions,'◷',slots?'Horario · '+slots:'Horario y planes',()=>{
-   if(playDesk&&!playDesk.canLeave())return;
-   playDesk?.pause();
-   location.href='./forja-agenda.html?'+new URLSearchParams({campaign:campaign.id,scene:scene.id,entity:key,mode:developerAtlas?'desarrollador':'partida'});
-  });
+  if(agendaState.registry.has(key)){
+   const rect=anchor?.getBoundingClientRect()||{left:x,right:x,top:y,bottom:y};
+   const option=action(actions,'◷','Horario y planes',current=>{
+    const resume=!developerAtlas&&!$('playPause').disabled;
+    playDesk?.pause();
+    openSchedule({marker:current,ref,rect,getState:()=>({campaign,scene,agendaState}),
+     transact:fn=>sessionTransact(fn,{auto:true}),
+     onClose:()=>{if(resume&&!document.hidden&&!$('playStart').disabled)$('playStart').click();}});
+   });
+   if(slots){option.title=slots;option.lastElementChild.append(el('small',slots,'ah-preview'));}
+  }
  }
  action(actions,'▤',m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
  const owner=playerForMarker(campaign,m);
