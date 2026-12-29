@@ -64,7 +64,7 @@ test('DM Partida inicia desde el mapa, cambia vida y turno y termina sin abrir e
   assert.equal(state.campaign.forjaCombat.participants[0].hp,hp);
   assert.equal(byClass('combat-health')[0].children[0].children[0].style.backgroundColor,color);
  }
- const first=byClass('combat-tip')[0];assert.match(first.style.transform,/translate\(45px,/);
+ const first=byClass('combat-tip')[0];assert.match(first.style.transform,/translate\(52px,/);
  byClass('combat-health')[0].onclick();await click('Muerto');
  assert.equal(state.campaign.forjaCombat.currentId,'marker:b');
  assert.equal(byClass('combat-tip').length,1);
@@ -89,4 +89,26 @@ test('Reconoce varias armas de una ficha antigua y ataques estructurados',()=>{
  assert.deepEqual(bandit.extraAttacks,[{attackName:'Arco corto',hitBonus:4,damageDice:'1d6',damageBonus:1}]);
  const beast=participantFromMarker({},{id:'a',attacks:[{name:'Garra',hitBonus:2},{name:'Mordisco',damageDice:'1d6',damageBonus:2}]});
  assert.equal(beast.attackName,'Garra');assert.equal(beast.extraAttacks[0].attackName,'Mordisco');
+});
+
+test('Las etiquetas dejan 12 px y cambian de lado antes de alejarse',()=>{
+ const a={x:300,y:200,w:40,h:40},used=[a],bounds={w:800,h:600,top:50};
+ for(const [x,y] of [[352,195],[170,195],[261,138],[261,252]]){
+  const pos=locateCard(a,118,50,bounds,used);
+  assert.deepEqual(pos,{x,y,w:118,h:50});used.push(pos);
+ }
+ const extra=locateCard(a,118,50,bounds,used);
+ for(const r of used)assert.ok(extra.x+extra.w+6<=r.x||r.x+r.w+6<=extra.x||extra.y+extra.h+6<=r.y||r.y+r.h+6<=extra.y);
+});
+
+test('El grupo mantiene libres los marcadores al cambiar el zoom y el tamaño de las etiquetas',()=>{
+ for(const size of [28,42,60]){
+  const group=[[335,235],[380,233],[335,281],[374,279],[403,269],[375,317]].map(([x,y])=>({x,y,w:size,h:size}));
+  const used=group.slice();
+  for(const [i,a] of group.entries()){
+   const p=locateCard(a,118,i%2?54:69,{w:850,h:600,top:61},used);
+   for(const r of used)assert.ok(p.x+p.w<=r.x||r.x+r.w<=p.x||p.y+p.h<=r.y||r.y+r.h<=p.y);
+   used.push(p);
+  }
+ }
 });

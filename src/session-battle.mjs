@@ -1,5 +1,5 @@
 import {alreadyRewarded} from './marker-life.mjs?v=combat-life-1';
-import {createBattleMap} from './battle-map.mjs?v=compact-turns-1';
+import {createBattleMap} from './battle-map.mjs?v=tip-spacing-1';
 import {participantFromMarker,participantFromPlayer,markerCombatKey,validateBattleDraft,attackResult,battleLevel,generateCombatStats,editGeneratedField} from './session-battle-model.mjs?v=combat-map-1';
 import {combatFor,ordered,defeated} from './combat.mjs?v=compact-turns-1';
 import {saveCombat} from './combat-service.mjs?v=compact-turns-1';

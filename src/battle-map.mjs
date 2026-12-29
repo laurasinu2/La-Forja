@@ -6,20 +6,52 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*
  Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
 
-// Anchor beside the token. Only switch sides if the right edge would clip the label.
+// All geometry is in viewport pixels, independent of Atlas zoom.
 export function locateCard(anchor,w,h,bounds,obstacles){
- const right=anchor.x+anchor.w+5;
- const x=clamp(right+w<=bounds.w-4?right:anchor.x-w-5,4,bounds.w-w-4);
- const center=anchor.y+(anchor.h-h)/2;
- let best,score=Infinity;
- for(const shift of [0,-.25,.25,-.5,.5,-.75,.75,-1,1,-1.25,1.25,-1.5,1.5]){
-  const y=clamp(center+shift*(h+6),bounds.top,bounds.h-h-4);
-  const area={x:x-2,y:y-2,w:w+4,h:h+4};
-  const cost=obstacles.reduce((n,r)=>n+overlap(area,r),0)*30+Math.abs(y-center);
-  if(cost<score){score=cost;best={x,y,w,h}}
-  if(!score)break;
+ const gap=12,pad=6,left=4,right=bounds.w-w-4,top=bounds.top,bottom=bounds.h-h-4;
+ const cx=anchor.x+(anchor.w-w)/2,cy=anchor.y+(anchor.h-h)/2;
+ const x=clamp(cx,left,right),y=clamp(cy,top,bottom);
+ const sides=[[anchor.x+anchor.w+gap,y],[anchor.x-w-gap,y],
+              [x,anchor.y-h-gap],[x,anchor.y+anchor.h+gap]];
+ const blocked=[anchor,...obstacles.filter(r=>r!==anchor)];
+ let best=null,least=Infinity;
+ for(const [px,py] of sides){
+  if(px<left||px>right||py<top||py>bottom)continue;
+  const area={x:px-pad,y:py-pad,w:w+2*pad,h:h+2*pad};
+  const cost=blocked.reduce((sum,r)=>sum+overlap(area,r),0);
+  if(!cost)return {x:px,y:py,w,h};
+  if(cost<least){least=cost;best={x:px,y:py,w,h}}
  }
- return best;
+ // If every side is occupied, slide along obstacle edges to the closest free
+ // rectangle. Try narrower margins before allowing any overlap on a full map.
+ for(const margin of [pad,2,0]){
+  const xs=new Set([x,left,right]);
+  const zones=blocked.map(r=>{
+   const d=r===anchor?gap:margin;
+   const zone={l:r.x-w-d,r:r.x+r.w+d,t:r.y-h-d,b:r.y+r.h+d};
+   if(zone.l>=left&&zone.l<=right)xs.add(zone.l);
+   if(zone.r>=left&&zone.r<=right)xs.add(zone.r);
+   return zone;
+  }).sort((a,b)=>a.t-b.t);
+  let nearest=null,distance=Infinity;
+  for(const px of [...xs].sort((a,b)=>Math.abs(a-cx)-Math.abs(b-cx))){
+   if(Math.abs(px-cx)>=distance)break;
+   let start=top;
+   function consider(end){
+    if(end<start)return;
+    const py=clamp(cy,start,end),dist=Math.hypot(px-cx,py-cy);
+    if(dist<distance){distance=dist;nearest={x:px,y:py,w,h}}
+   }
+   for(const z of zones){
+    if(z.t>bottom||start>bottom)break;
+    if(px<=z.l||px>=z.r||z.b<=start)continue;
+    consider(z.t);start=z.b;
+   }
+   consider(bottom);
+  }
+  if(nearest)return nearest;
+ }
+ return best||{x,y,w,h};
 }
 const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text!=null)n.textContent=text;return n};
 function button(label,fn,cls=''){
