@@ -11,12 +11,13 @@ export function entityRef(campaignId,kind,id,owner=''){
 }
 export function entityKey(ref){const r=entityRef(ref.campaignId,ref.kind,ref.id,ref.owner??'');return JSON.stringify([r.campaignId,r.kind,r.owner,r.id]);}
 export function buildRegistry(profile){
+ // splitProfile already produces independent record values.
  const registry=new Map();
  for(const r of splitProfile(profile).records){
   if(!kinds.has(r.kind))continue;
   const ref=entityRef(r.campaignId,r.kind,r.id,r.owner);
   const key=entityKey(ref);check(!registry.has(key),'Duplicate entity');
-  registry.set(key,{ref,label:String(r.value.name||r.value.title||r.value.label||r.id),data:clone(r.value)});
+  registry.set(key,{ref,label:String(r.value.name||r.value.title||r.value.label||r.id),data:r.value});
  }
  return registry;
 }
@@ -28,7 +29,7 @@ export function searchEntities(registry,{campaignId,kind,query=''}){
 }
 export function validateRelation(registry,relation){
  check(relation&&typeof relation.id==='string'&&relation.id,'Relation ID required');
- const from=resolveEntity(registry,relation.from),to=resolveEntity(registry,relation.to);
+ const from=registry.get(entityKey(relation.from)),to=registry.get(entityKey(relation.to));
  check(from&&to,'Unknown endpoint');check(from.ref.campaignId===to.ref.campaignId,'Cross-campaign relation');
  check(entityKey(from.ref)!==entityKey(to.ref),'Self relation');
  check(typeof relation.type==='string'&&relation.type.trim(),'Relation type required');
@@ -39,7 +40,7 @@ export function validateRelation(registry,relation){
 }
 export function validateAppearance(registry,appearance){
  check(appearance&&typeof appearance.id==='string'&&appearance.id,'Appearance ID required');
- const entity=resolveEntity(registry,appearance.entity),scene=resolveEntity(registry,appearance.scene);
+ const entity=registry.get(entityKey(appearance.entity)),scene=registry.get(entityKey(appearance.scene));
  check(entity&&scene&&scene.ref.kind==='scenes','Unknown entity or scene');
  check(entity.ref.campaignId===scene.ref.campaignId,'Cross-campaign appearance');
  check(['always','manual','scheduled','conditional','random'].includes(appearance.mode),'Invalid appearance mode');
@@ -55,14 +56,14 @@ export function makePlayerCard(registry,ref,approved){
  return {ref:entity.ref,label:String(approved.label||''),description:String(approved.description||'')};
 }
 export function validateDetails(registry,details){
- check(details&&resolveEntity(registry,details.entity),'Unknown entity');
+ check(details&&registry.get(entityKey(details.entity)),'Unknown entity');
  for(const field of ['motivations','secrets','knowledge','family','inventory']){
   if(details[field]===undefined)continue;
   check(Array.isArray(details[field]),'Invalid '+field);
   const ids=new Set();
   for(const item of details[field]){
    check(item&&typeof item.id==='string'&&item.id&&!ids.has(item.id),'Invalid detail ID');ids.add(item.id);
-   if(item.ref){const target=resolveEntity(registry,item.ref);check(target&&target.ref.campaignId===details.entity.campaignId,'Invalid detail reference');}
+   if(item.ref){const target=registry.get(entityKey(item.ref));check(target&&target.ref.campaignId===details.entity.campaignId,'Invalid detail reference');}
   }
  }
  return clone(details);

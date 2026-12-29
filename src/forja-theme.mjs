@@ -27,6 +27,27 @@ if(shell&&document.documentElement.dataset.atlasSheet!=='true'){
  drawer=mountCampaignDrawer({session,lockDM,modeSelect:mode,campaignSelect:campaignSelect?.tagName==='SELECT'?campaignSelect:null});inner.append(drawer.trigger);
  const nav=make('nav','f-nav');nav.setAttribute('aria-label',session?'Herramientas de partida':'Herramientas de desarrollo');
  for(const [file,label,library] of session?sessionRoutes:devRoutes){const a=anchor(file,label,page===file&&(file!=='forja-entities.html'||(new URLSearchParams(location.search).get('library')||'')===(library||'')));if(library){a.dataset.library=library;a.href='./'+file+'?library='+library;}if(!session&&file==='forja-session.html')a.dataset.devAtlas='true';nav.append(a);}
+ // A normal click on the current tool should keep the running screen.
+ nav.addEventListener('click',event=>{
+  if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  const link=event.target.closest('a[aria-current="page"]');
+  if(link&&!link.target&&!link.hasAttribute('download'))event.preventDefault();
+ });
+ // Warm the next document only on intent. Never run its scripts or start
+ // another projection, clock or cloud worker in the background.
+ const warmed=new Set();
+ function warm(event){
+  const a=event.target.closest('a[href]');
+  if(!a||a.hasAttribute('aria-current')||navigator.connection?.saveData||!navigator.onLine)return;
+  if(a.dataset.library&&page==='forja-entities.html'&&new URLSearchParams(location.search).has('library'))return;
+  if(navigator.serviceWorker?.controller||warmed.has(a.href))return;
+  warmed.add(a.href);
+  const hint=make('link');hint.rel='prefetch';hint.as='document';hint.href=a.href;document.head.append(hint);
+ }
+ nav.addEventListener('pointerover',warm);nav.addEventListener('focusin',warm);
+ if(page!=='index.html'&&window.top===window&&window.isSecureContext&&'serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}),{once:true});
+ }
  const notice=make('p','f-notice',session?'Área privada del DM. Abre la pantalla del jugador desde la proyección autorizada.':'Entorno candidato · Usa una copia de seguridad. La instalación original no se modifica.');
  const scope=make('span','f-scope');scope.id='forjaScope';notice.append(scope);
  inner.insertBefore(nav,drawer.trigger);shell.replaceChildren(inner,notice);

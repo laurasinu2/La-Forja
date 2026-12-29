@@ -1,5 +1,5 @@
-import {readCandidate,writeEntityExtensions} from './forja-db.mjs';
-import {entityRef,entityKey,buildRegistry,resolveEntity,validateExtensions,emptyExtensions} from './entities.mjs';
+import {readCandidateProfile,writeEntityExtensions} from './forja-db.mjs';
+import {entityRef,entityKey,buildRegistry,validateExtensions,emptyExtensions} from './entities.mjs';
 const clone=v=>structuredClone(v);
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const id=(...parts)=>JSON.stringify(parts);
@@ -9,7 +9,7 @@ export function legacyExtensions(profile,campaignId,registry=buildRegistry(profi
  const doc=emptyExtensions(),warnings=[];
  const ref=(kind,key,owner='')=>entityRef(campaignId,kind,key,owner);
  function relation(from,to,type,description,key){
-  if(!resolveEntity(registry,from)||!resolveEntity(registry,to)){warnings.push({type,key});return;}
+  if(!registry.has(entityKey(from))||!registry.has(entityKey(to))){warnings.push({type,key});return;}
   if(entityKey(from)===entityKey(to))return;
   doc.relations.push({id:id('legacy',type,key,entityKey(from),entityKey(to)),from,to,type,description:String(description||''),direction:'directed',visibility:'dm'});
  }
@@ -30,7 +30,7 @@ export function legacyExtensions(profile,campaignId,registry=buildRegistry(profi
    const kind={character:'characters',creature:'creatures',organisation:'organisations'}[m.worldRefType];
    if(kind&&m.worldRefId){
     const entity=ref(kind,m.worldRefId);
-    if(resolveEntity(registry,entity)){
+    if(registry.has(entityKey(entity))){
      relation(marker,entity,'representa','Referencia Mundo',m.id);
      doc.appearances.push({id:id('legacy-appearance',s.id,m.id),entity,scene,position:Number.isFinite(m.x)&&Number.isFinite(m.y)&&m.x>=0&&m.x<=1&&m.y>=0&&m.y<=1?{x:m.x,y:m.y}:null,mode:m.unlockEventId?'conditional':'manual',visibility:m.visibility==='dm'?'dm':m.visibility==='visible'?'public':m.visibility==='lit'?'lit':'discovered',legacyMarker:marker,unlockEventId:m.unlockEventId||''});
     }else warnings.push({type:'worldRef',key:m.id});
@@ -62,7 +62,7 @@ export function validateCampaignDocument(registry,campaignId,document){
  return d;
 }
 export async function saveCampaignDocument(db,campaignId,revision,document){
- const snapshot=await readCandidate(db);check(snapshot.revision===revision,'Revision conflict');
+ const snapshot=await readCandidateProfile(db);check(snapshot.revision===revision,'Revision conflict');
  const validated=validateCampaignDocument(buildRegistry(snapshot.profile),campaignId,document);
  return writeEntityExtensions(db,campaignId,revision,validated);
 }

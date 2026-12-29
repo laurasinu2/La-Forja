@@ -1,6 +1,7 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-creature-forge-8-23122026";
+const CACHE = "forja-narrador-candidate-fast-navigation-1-23122026";
 const ASSETS = [
+  "./src/forja-db.mjs?v=library-1",
   "./src/creature-variety.mjs?v=2",
   "./src/creature-art.mjs?v=1",
   "./assets/creature-nature.webp",
@@ -282,38 +283,61 @@ const ASSETS = [
   "./assets/statues/afrodita.png",
   "./assets/statues/bailarina.png"
 ];
-const STATIC = new Set(ASSETS.map(p=>new URL(p,self.registration.scope).href));
-self.addEventListener("install",event=>{
- event.waitUntil(caches.open(CACHE).then(async cache=>{
-  await cache.addAll(ASSETS.map(p=>new Request(new URL(p,self.registration.scope),{cache:"reload"})));
-  // Optional images are cached in the background on installation; a failed
-  // image download must not prevent the entire application from being updated.
-  await Promise.allSettled(Array.from({length:9},(_,i)=>cache.add(new URL('./assets/oracle-portraits-'+String(i+1).padStart(2,'0')+'.webp',self.registration.scope))));
- }));
-});
-self.addEventListener("activate",event=>{
- event.waitUntil(self.clients.claim());
- // Do not delete other apps' caches or the legacy rollback cache.
-});
-self.addEventListener("fetch",event=>{
- if(event.request.method!=="GET")return;
- const url=new URL(event.request.url);
+// GitHub Pages serves one file per path. The historical ?v= aliases
+// in the manifest share a cache entry within this release only.
+const absolute=path=>new URL(path,self.registration.scope).href;
+const STATIC=new Set(ASSETS.map(absolute));
+const paths=new Set(ASSETS.map(path=>absolute(path.split('?')[0])));
+const core=['./index.html','./forja-entities.html','./src/forja-theme.mjs','./src/forja-db.mjs','./src/forja-ui.css'].map(absolute);
+const isArt=path=>/\.(?:webp|png|jpg|jpeg)$/.test(path);
+
+async function installRelease(){
+ const cache=await caches.open(CACHE);
+ const refresh=url=>new Request(url,{cache:'no-cache'});
+ await cache.addAll(core.map(refresh));
+ // A missing optional asset must not break installation. Cap concurrency
+ // so filling the offline cache doesn't crowd out interactive requests.
+ const queue=[...paths].filter(url=>!core.includes(url)).sort((a,b)=>Number(isArt(a))-Number(isArt(b)));
+ for(let i=1;i<=9;i++)queue.push(absolute('./assets/oracle-portraits-'+String(i).padStart(2,'0')+'.webp'));
+ async function download(){
+  while(queue.length){
+   const url=queue.shift();
+   try{await cache.add(refresh(url));}catch{/* Retry on demand. */}
+  }
+ }
+ await Promise.all(Array.from({length:4},download));
+ await self.skipWaiting();
+}
+self.addEventListener('install',event=>event.waitUntil(installRelease()));
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',event=>{
+ const request=event.request;
+ if(request.method!=='GET'||request.headers.has('range'))return;
+ const url=new URL(request.url);
  if(url.origin!==self.location.origin||!url.href.startsWith(self.registration.scope))return;
- const exact=STATIC.has(url.href);
- const clean=new URL(url.href);clean.search="";clean.hash="";
- const compatibilityNav=event.request.mode==="navigate"&&STATIC.has(clean.href);
- const sharedPanel=["/src/forja-theme.mjs","/src/campaign-drawer.mjs","/src/campaign-drawer.css"].some(path=>clean.pathname.endsWith(path));
- const oracleArt=/\/assets\/oracle-(?:cards-(?:[a-z]+-[a-z]+|expansion-\d+)|portraits-\d+)\.webp$/.test(clean.pathname);
- if(!exact&&!compatibilityNav&&!sharedPanel&&!oracleArt)return;
+ const clean=new URL(url.href);clean.search='';clean.hash='';
+ const nav=request.mode==='navigate'&&paths.has(clean.href);
+ const known=STATIC.has(url.href)||(!url.search&&paths.has(clean.href));
+ const art=/\/assets\/oracle-(?:cards-(?:[a-z]+-[a-z]+|expansion-\d+)|portraits-\d+)\.webp$/.test(clean.pathname);
+ const versioned=paths.has(clean.href)&&/^\?v=[a-z0-9._-]+$/i.test(url.search);
+ if(!known&&!nav&&!versioned&&!art)return;
+ const key=known||nav?clean.href:url.href;
  event.respondWith((async()=>{
+  let cache,saved;
+  try{cache=await caches.open(CACHE);saved=await cache.match(key);}
+  catch{return fetch(request);}
+  if(saved&&request.cache!=='reload'&&request.cache!=='no-cache')return saved;
   try{
-   if(oracleArt){const cached=await (await caches.open(CACHE)).match(event.request);if(cached)return cached;const older=await caches.match(event.request);if(older?.ok)return older;}
-   const response=await fetch(event.request,sharedPanel||compatibilityNav?{cache:'no-cache'}:undefined);
-   if(response.ok&&(exact||sharedPanel||oracleArt)){const cache=await caches.open(CACHE);await cache.put(event.request,response.clone());}
+   const response=await fetch(request);
+   if(response.ok&&!response.redirected&&(!url.search||known||versioned||art)){
+    const copy=response.clone();
+    event.waitUntil(cache.put(key,copy).catch(()=>{}));
+   }
    return response;
   }catch(error){
-   const cache=await caches.open(CACHE),saved=await cache.match(exact||sharedPanel||oracleArt?event.request:clean.href);
-   if(saved)return saved;if(oracleArt){const older=await caches.match(event.request);if(older?.ok)return older;}throw error;
+   if(saved)return saved;
+   if(art){const older=await caches.match(request);if(older?.ok)return older;}
+   throw error;
   }
  })());
 });

@@ -329,6 +329,20 @@ export async function undoEntityExtensions(db,campaignId,expectedRevision){
 }
 
 // Clock saves update the legacy calendar day and candidate temporal state atomically.
+// Read-only view for the entity browser. Keep the full profile API for
+// backups, writers and the registry. Read the head and records atomically.
+export async function readLibraryCampaign(db,preferred){
+ return run(db,['meta','profiles','campaigns','records'],'readonly',async tx=>{
+  const [head,p,campaigns]=await Promise.all([req(tx.objectStore('meta').get('head')),req(tx.objectStore('profiles').get('main')),req(tx.objectStore('campaigns').getAll())]);
+  insist(head&&p,'Candidate not initialized');
+  const id=p.campaignIds.includes(preferred)?preferred:p.root.activeCampaignId;
+  const byId=new Map(campaigns.map(c=>[c.id,c]));
+  const choices=p.campaignIds.map(id=>({id,campaignName:byId.get(id).value.campaignName}));
+  const records=await req(tx.objectStore('records').index('byCampaign').getAll(id));
+  const profile=joinProfile({root:{...p.root,activeCampaignId:id},campaignIds:[id],campaigns:[byId.get(id)],records});
+  return {revision:head.revision,profile,choices};
+ });
+}
 export async function readCandidateProfile(db){
  return run(db,['meta','profiles','campaigns','records'],'readonly',async tx=>{
   const [head,p,campaigns,records]=await Promise.all([req(tx.objectStore('meta').get('head')),req(tx.objectStore('profiles').get('main')),req(tx.objectStore('campaigns').getAll()),req(tx.objectStore('records').getAll())]);
