@@ -1,3 +1,4 @@
+import {paintArea} from './light-area.mjs';
 import {partyFrame,outsideParty} from './party-view.mjs';
 import {dmChest,notifyParty} from './chest-dm.mjs';
 import {playerForMarker} from './session-battle-model.mjs';
@@ -951,12 +952,45 @@ function loadLighting(){
   button(row,'Quitar',()=>changeLighting(d=>{d.darkvision=d.darkvision.filter(x=>x.id!==v.id);}));$('visionList').append(row);
  }
 }
+function attachLightArea(dialog,form,read,old){
+ const sourceScene=scene,sourceImage=img.currentSrc,center=centerRatio();
+ const panel=document.createElement('section'),canvas=document.createElement('canvas'),mask=document.createElement('canvas');
+ panel.className='light-area';
+ panel.innerHTML='<header><strong>Área de efecto</strong><button type="button">Ampliar</button></header><footer><span></span><small></small></footer>';
+ const footer=panel.querySelector('footer'),label=panel.querySelector('span'),legend=panel.querySelector('small'),toggle=panel.querySelector('button');
+ canvas.setAttribute('aria-label','Alcance de la luz sobre el mapa');
+ panel.insertBefore(canvas,footer);dialog.prepend(panel);dialog.classList.add('light-area-dialog');
+ let detail=false,frame=0,timer=0;
+ function paint(){
+  frame=0;clearTimeout(timer);
+  if(!dialog.open||scene!==sourceScene||img.currentSrc!==sourceImage||stage.hidden)return;
+  const v=read(),fixed=!v.tokenId&&old&&!old.tokenId;
+  const ref=v.tokenId?{kind:'token',id:v.tokenId}:fixed?{kind:'light',id:old.id}:null;
+  const point=ref?(currentAnimationPositions().get(animationKey(ref))||lightPosition(campaign,scene,v.tokenId?{tokenId:v.tokenId}:old)):center;
+  if(!point)return;
+  const light={id:old?.id||'preview',x:point.x,y:point.y,enabled:true,when:'always',color:v.color,
+   radius:Math.min(200,Math.max(.5,v.radius||.5))/100,intensity:v.intensity/100,falloff:v.falloff/100,
+   flickerLevel:v.flickerLevel,flicker:v.flickerLevel!=='off'};
+  const name=v.tokenId?tokens.find(t=>t.token.id===v.tokenId)?.name:fixed?'Luz fija':'Posición provisional';
+  label.textContent=name+' · Vista nocturna de esta luz';
+  legend.textContent='Línea continua · Radio útil '+Number((light.radius*100).toFixed(1))+' %   /   Discontinua · Alcance total '+Number((lightReach(light)*100).toFixed(1))+' %';
+  paintArea(canvas,mask,img,campaign,scene,lightDraft||lighting,light,detail);
+  if(light.flicker||(!developerAtlas&&ref&&animationFor(scene,ref)))timer=setTimeout(schedule,90);
+ }
+ function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
+ toggle.onclick=()=>{detail=!detail;toggle.textContent=detail?'Mapa completo':'Ampliar';schedule()};
+ const observer=new ResizeObserver(schedule);observer.observe(canvas);
+ form.addEventListener('input',schedule);form.addEventListener('change',schedule);
+ dialog.addEventListener('close',()=>{observer.disconnect();cancelAnimationFrame(frame);clearTimeout(timer)},{once:true});
+ schedule();
+}
 function lightDialog(title,fields,onSave,config={}){
  const d=document.createElement('dialog');d.className='f-panel atlas-edit-dialog';d.setAttribute('aria-label',title);const form=document.createElement('form');const h=document.createElement('h2');h.textContent=title;form.append(h);if(config.description){const desc=document.createElement('p');desc.className='atlas-dialog-description';desc.textContent=config.description;form.append(desc);}const inputs={};let advanced=null;
- if(config.preview){const preview=document.createElement('div');preview.className='atlas-light-preview';preview.innerHTML='<span class="atlas-light-core"></span><span class="atlas-light-preview-caption"></span>';form.append(preview);}
+ const mapPreview=config.preview&&!stage.hidden&&img.naturalWidth&&lighting;
+ if(config.preview&&!mapPreview){const preview=document.createElement('div');preview.className='atlas-light-preview';preview.innerHTML='<span class="atlas-light-core"></span><span class="atlas-light-preview-caption"></span>';form.append(preview);}
  const read=()=>Object.fromEntries(Object.entries(inputs).map(([k,el])=>[k,el.type==='checkbox'?el.checked:['number','range'].includes(el.type)?el.valueAsNumber:el.value]));
  for(const f of fields){const label=document.createElement('label');label.textContent=f.label;const el=document.createElement(f.options?'select':'input');if(f.options){for(const [v,t] of f.options)el.add(new Option(t,v));}else{el.type=f.type||'text';for(const k of ['min','max','step','maxlength'])if(f[k]!==undefined)el.setAttribute(k,f[k]);}if(el.type==='checkbox')el.checked=!!f.value;else el.value=f.value??'';el.required=el.type!=='checkbox'&&f.key!=='tokenId';inputs[f.key]=el;if(el.type==='range'){const out=document.createElement('output');const update=()=>{out.textContent=el.value+'%';el.style.setProperty('--range-value',(Number(el.value)-Number(el.min))/(Number(el.max)-Number(el.min))*100+'%');};el.addEventListener('input',update);update();label.append(out);}label.append(el);if(f.key==='radius'&&config.preview){const slider=document.createElement('input');slider.type='range';slider.min=el.min;slider.max=String(Math.max(50,Number(el.value)||50));slider.step=el.step;slider.value=el.value;slider.setAttribute('aria-label','Ajustar radio de luz');slider.oninput=()=>{el.value=slider.value;el.dispatchEvent(new Event('input',{bubbles:true}));};el.addEventListener('input',()=>{slider.max=String(Math.max(50,Number(el.value)||50));slider.value=el.value;});label.append(slider);}if(f.advanced){if(!advanced){advanced=document.createElement('details');advanced.className='atlas-light-advanced';const summary=document.createElement('summary');summary.textContent='Opciones avanzadas';advanced.append(summary);form.append(advanced);}advanced.append(label);}else form.append(label);}
- const actions=document.createElement('div');actions.className='f-row';const save=document.createElement('button');save.type='submit';save.textContent=config.saveLabel||'Aceptar';save.className=config.danger?'atlas-danger-action':'f-primary';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>d.close();actions.append(cancel,save);form.append(actions);const error=document.createElement('p');error.setAttribute('role','alert');form.append(error);d.append(form);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});form.onsubmit=e=>{e.preventDefault();const values=read();if(Object.hasOwn(values,'name')&&!values.name.trim()){error.textContent='Introduce un nombre.';return;}try{onSave(values);d.close();}catch(err){error.textContent=err.message;}};if(config.preview){const preview=form.querySelector('.atlas-light-preview'),caption=preview.querySelector('.atlas-light-preview-caption');const paint=()=>{const v=read(),radius=Math.max(.5,v.radius||12),falloff=Math.max(10,v.falloff||DEFAULT_LIGHT_FALLOFF*100)/100;preview.style.setProperty('--light-preview-color',v.color||'#ffc66d');preview.style.setProperty('--light-preview-alpha',(v.intensity??100)/100*flickerFactor({id:'preview',flickerLevel:v.flickerLevel},performance.now()));preview.style.setProperty('--light-core',(100/(1+falloff))+'%');caption.textContent='Radio '+radius+'% · alcance total '+(Math.round(radius*(1+falloff)*10)/10)+'%';};form.addEventListener('input',paint);paint();const timer=setInterval(()=>{if(d.open&&read().flickerLevel!=='off')paint();},90);d.addEventListener('close',()=>clearInterval(timer),{once:true});}d.showModal();
+ const actions=document.createElement('div');actions.className='f-row';const save=document.createElement('button');save.type='submit';save.textContent=config.saveLabel||'Aceptar';save.className=config.danger?'atlas-danger-action':'f-primary';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>d.close();actions.append(cancel,save);form.append(actions);const error=document.createElement('p');error.setAttribute('role','alert');form.append(error);d.append(form);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});form.onsubmit=e=>{e.preventDefault();const values=read();if(Object.hasOwn(values,'name')&&!values.name.trim()){error.textContent='Introduce un nombre.';return;}try{onSave(values);d.close();}catch(err){error.textContent=err.message;}};if(mapPreview)attachLightArea(d,form,read,config.old);else if(config.preview){const preview=form.querySelector('.atlas-light-preview'),caption=preview.querySelector('.atlas-light-preview-caption');const paint=()=>{const v=read(),radius=Math.max(.5,v.radius||12),falloff=Math.max(10,v.falloff||DEFAULT_LIGHT_FALLOFF*100)/100;preview.style.setProperty('--light-preview-color',v.color||'#ffc66d');preview.style.setProperty('--light-preview-alpha',(v.intensity??100)/100*flickerFactor({id:'preview',flickerLevel:v.flickerLevel},performance.now()));preview.style.setProperty('--light-core',(100/(1+falloff))+'%');caption.textContent='Radio '+radius+'% · alcance total '+(Math.round(radius*(1+falloff)*10)/10)+'%';};form.addEventListener('input',paint);paint();const timer=setInterval(()=>{if(d.open&&read().flickerLevel!=='off')paint();},90);d.addEventListener('close',()=>clearInterval(timer),{once:true});}d.showModal();
 }
 function editLight(old=null,token=null,mode='any'){
  if(!scene||busy)return;const ts=(campaign.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===scene.id);if(mode==='mobile'&&!ts.length){status('Crea primero una ficha móvil y selecciónala como portadora.');return;}
@@ -969,7 +1003,7 @@ function editLight(old=null,token=null,mode='any'){
  {key:'when',label:'Horario',advanced:true,options:[['always','Siempre'],['night','Noche'],['day','Día']],value:old?.when||'always'},
  {key:'tokenId',label:'Tipo de iluminación',options:[...(mode==='mobile'?[]:[['','Estática (posición en mapa)']]),...(mode==='fixed'?[]:ts.map(t=>[t.id,'Móvil · '+t.name]))],value:token?.id||old?.tokenId||(mode==='mobile'?ts[0]?.id:'')},
  {key:'flickerLevel',label:'Parpadeo',options:Object.entries(FLICKER_LEVELS).map(([key,v])=>[key,v.label]),value:flickerLevel(old)}
- ],v=>{const light={...old,id:old?.id||crypto.randomUUID(),name:v.name.trim(),radius:v.radius/100,falloff:v.falloff/100,intensity:v.intensity/100,color:v.color,when:v.when,enabled:old?.enabled??true,flicker:v.flickerLevel!=='off',flickerLevel:v.flickerLevel,tokenId:v.tokenId||null,x:old?.x??token?.x??.5,y:old?.y??token?.y??.5};if(!light.name)return;if(light.tokenId||old&&!old.tokenId){changeLighting(d=>{d.enabled=true;d.lights=d.lights.filter(l=>l.id!==light.id);d.lights.push(light);});}else beginPlace({type:'lightPoint',light},light.name);},{preview:true,saveLabel:old?'Guardar luz':mode==='fixed'?'Colocar en mapa':'Continuar'});
+ ],v=>{const light={...old,id:old?.id||crypto.randomUUID(),name:v.name.trim(),radius:v.radius/100,falloff:v.falloff/100,intensity:v.intensity/100,color:v.color,when:v.when,enabled:old?.enabled??true,flicker:v.flickerLevel!=='off',flickerLevel:v.flickerLevel,tokenId:v.tokenId||null,x:old?.x??token?.x??.5,y:old?.y??token?.y??.5};if(!light.name)return;if(light.tokenId||old&&!old.tokenId){changeLighting(d=>{d.enabled=true;d.lights=d.lights.filter(l=>l.id!==light.id);d.lights.push(light);});}else beginPlace({type:'lightPoint',light},light.name);},{preview:true,old,saveLabel:old?'Guardar luz':mode==='fixed'?'Colocar en mapa':'Continuar'});
 }
 function closeMarkerMenu(){if(!markerMenu)return;markerMenu.remove();markerMenu=null;contextMarkerId=null;for(const b of document.querySelectorAll('[data-context-open=true]'))b.dataset.contextOpen='false';}
 function latestMarker(m){const current=[...visible,...tokens].find(x=>x.id===m.id)||scene?.markers?.find(x=>x.id===m.id);if(current)return current;if(m.appearanceId&&agendaState){const a=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).find(x=>x.id===m.id);if(a)return {...a,name:m.name};}return m;}

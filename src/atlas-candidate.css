@@ -564,3 +564,21 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 }
 .party-locator:is(:hover,:focus-visible){background:#503a21;color:white}
 .party-locator[hidden]{display:none}
+
+dialog.atlas-edit-dialog.light-area-dialog[open]{
+ display:grid;grid-template-columns:minmax(0,1fr) min(37vw,370px);gap:16px;
+ width:min(1130px,96vw);height:min(710px,92dvh);max-height:92dvh;
+ box-sizing:border-box;overflow:hidden;grid-template-rows:minmax(0,1fr)
+}
+.light-area-dialog form{min-height:0;overflow:auto;padding-right:6px}
+.light-area-dialog h2{margin:0 0 4px;font-size:1.08rem}
+.light-area-dialog form .f-row{position:sticky;bottom:0;padding:6px 0;background:var(--surface)}
+.light-area{min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+.light-area header{display:flex;align-items:center;justify-content:space-between;color:var(--gold)}
+.light-area header button{font-size:.8rem;min-height:30px;padding:4px 10px}
+.light-area canvas{display:block;width:100%;height:100%;min-height:0;background:#100f0d;border-radius:8px;box-shadow:0 0 0 1px var(--line)}
+.light-area footer{display:grid;gap:4px;font-size:.86rem;overflow-wrap:anywhere}
+.light-area small{color:var(--gold);font-size:.77rem}
+@media(max-width:740px) and (orientation:portrait){
+ dialog.atlas-edit-dialog.light-area-dialog[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr);gap:10px;padding:10px}
+}
