@@ -12,3 +12,5 @@
 .chest-values{margin:12px 0}.chest-values label{font-size:.8rem;min-width:0}.chest-values input{width:100%;min-width:0;box-sizing:border-box}
 .chest-modal summary{padding:10px 0;color:var(--gold);cursor:pointer}
 .chest-modal .chest-sale>input,.chest-modal .chest-sale>textarea{width:100%;margin-bottom:8px;box-sizing:border-box}
+.chest-coins-editable{grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:center}
+.chest-modal .chest-coins-editable>button{display:grid;place-items:center;width:30px;min-width:30px;height:30px;min-height:30px;padding:0;margin:0!important;font-size:17px;line-height:1;color:var(--gold)}

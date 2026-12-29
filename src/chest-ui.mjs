@@ -43,10 +43,13 @@ export function openChest(player,perform,dm=false){
   row.append(form);inputs.gp.focus();inputs.gp.select();
  }
  function render(p){
-  content.replaceChildren(money(p.coins));
+  const strip=money(p.coins);
+  content.replaceChildren(strip);
   if(dm){
    const editor=node('div');
-   editor.append(button('✎ Editar monedas',()=>coinForm(editor,null,p.coins)));
+   const edit=button('✎',()=>coinForm(editor,null,p.coins));
+   edit.title='Editar monedas';edit.setAttribute('aria-label',edit.title);
+   strip.classList.add('chest-coins-editable');strip.append(edit);
    content.append(editor);
    const add=node('details'),form=node('form','','chest-sale'),name=node('input'),note=node('textarea'),save=node('button','Añadir');
    name.placeholder='Nombre del objeto';name.required=true;name.maxLength=120;note.maxLength=500;note.placeholder='Descripción privada del DM';
