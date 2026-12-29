@@ -11,12 +11,11 @@ body.reading[data-sheet-only]>main,body.reading[data-sheet-only] #sheetWorkspace
 .reading #panel>[data-sheet-pane]{grid-area:1/1;min-width:0;min-height:0}
 .reading #panel .cx-tabs{grid-area:1/2}
 .reading #basicForm,.reading #expandedFields,.reading .cx-spread{height:100%;min-height:0;min-width:0;display:block;margin:0;padding:0}
-.reading #panel .cx-spread{display:grid;animation:open-folio .32s ease-out}
-@keyframes open-folio{from{opacity:.55;transform:perspective(2200px) rotateX(7deg) rotateY(-4deg)}}
+.reading #panel .cx-spread{display:grid;isolation:isolate}
 .reading #panel .cx-paper{padding:3% 6% 1.5%;gap:1%;font:clamp(14px,1.14vw,21px)/1.28 Georgia,serif}
 .folio-heading,.folio-number{text-align:center;color:var(--rust);font-weight:bold;letter-spacing:.13em;text-transform:uppercase;font-size:.86em}
 .folio-heading:before,.folio-heading:after{content:' ✧ ';padding:0 1%}
-.folio-content{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--rust) 40%,transparent) transparent;padding:1% 3%;background:radial-gradient(ellipse 75% 70%,var(--leaf) 20%,var(--wash) 67%,transparent);overflow-wrap:anywhere}
+.folio-content{min-height:0;overflow:hidden;columns:1;column-fill:auto;column-gap:0;padding:0;margin:0 2%;background:radial-gradient(ellipse 75% 70%,var(--leaf) 20%,var(--wash) 67%,transparent);overflow-wrap:anywhere}
 .reading #panel .cx-paper :is(section,article,form,details,.legacy-panel-body,.legacy-panel-titlebar,.personality-subsection,.classic-item-table){background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;min-width:0;color:inherit}
 .reading #panel .cx-paper :is(summary,h2,h3,.legacy-panel-titlebar){font:bold 1.04em Georgia;color:var(--rust);margin:.55em 0;cursor:pointer}
 .reading #panel .cx-paper :is(label,.muted,p,output){font:inherit;color:inherit;margin:0}
@@ -47,9 +46,9 @@ body.reading[data-sheet-only]>main,body.reading[data-sheet-only] #sheetWorkspace
 .reading #panel :is(#basicSave,#save){background:#dbb477;color:#261607;font-weight:bold}
 .reading #panel [hidden]{display:none!important}
 @media(max-width:760px){
- .reading #panel .cx-spread{grid-template-columns:100%;grid-template-rows:100% 100%;overflow:auto;scroll-snap-type:y proximity;transform:none}
- .reading #panel .cx-paper[data-side=right]{grid-area:2/1}
- .reading #panel .cx-paper{scroll-snap-align:start}
+ .reading #panel .cx-spread{grid-template-columns:100%;grid-template-rows:100%;overflow:hidden;transform:none}
+ .reading #panel .cx-paper[data-side=right]{grid-area:1/1}
+ .reading #panel .cx-paper{grid-area:1/1}
  .reading #panel .cx-foot button{font-size:12px;padding:4px}
  .reading #panel .cx-tabs button{font-size:12px;padding:6px;min-height:53px}
  .reading>header button{font-size:11px}
@@ -79,3 +78,62 @@ body.reading[data-sheet-only]>main,body.reading[data-sheet-only] #sheetWorkspace
 .reading #panel .cx-paper input.entry-title:focus{border-bottom-color:var(--rust)}
 .reading #panel .cx-paper .folio-bio textarea{font-style:italic}
 .reading #panel .cx-paper .folio-content .stats :is(input,select){font-size:1.26em;text-align:center;padding:2px}
+/* Each column occupies one leaf. Keep the two columns at the same origin. */
+.reading #panel .cx-paper{font-size:clamp(13px,min(1.05vw,1.94vh),18px);padding:clamp(9px,2vh,23px) 5.2% 1%;gap:.6%;grid-template-rows:auto minmax(0,1fr) auto}
+.reading #panel .folio-content{min-width:0;height:100%;line-height:1.2;overscroll-behavior:none;scroll-behavior:auto}
+.reading #panel .folio-copy{pointer-events:none;will-change:transform}
+.reading #panel .folio-away{visibility:hidden;pointer-events:none}
+.reading #panel .folio-pair,.reading #panel .folio-hero,.reading #panel .stats-primary,.reading #panel .abilities,.reading #panel .classic-item-row,.reading #panel label,.reading #panel summary{break-inside:avoid}
+.reading #panel .folio-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4%;align-items:start}
+.reading #panel .folio-pair>:only-child{grid-column:1/-1}
+.reading #panel .folio-content :is(form,section,details,.legacy-panel-body,.personality-subsection,.classic-item-table){overflow:visible}
+.reading #panel .cx-paper .folio-content form{display:block}
+.reading #panel .cx-paper .folio-content :is(input:not([type=checkbox]),textarea,select){line-height:1.17;padding:.15em .1em}
+.reading #panel .cx-paper .folio-content label{font-size:.89em;margin:0 0 .35em}
+.reading #panel .cx-paper .folio-content textarea{min-height:1.6em;max-height:17vh;resize:none}
+.reading #panel .cx-paper .folio-content .folio-picture{height:clamp(86px,21vh,266px)}
+.reading #panel .folio-picture img{max-height:21vh!important}
+.reading #panel .cx-paper input.entry-title{font-size:clamp(18px,min(1.8vw,3.2vh),35px)}
+.reading #panel .cx-paper .stats label{font-size:.8em;margin:0}
+.reading #panel .stats-primary{padding:0 0 .3em}
+.reading #panel .cx-paper .stats .legacy-panel-titlebar{margin:.28em 0}
+.reading #panel .cx-paper .folio-content :is(summary,h2,h3,.legacy-panel-titlebar){margin:.35em 0}
+.reading #panel .cx-paper .folio-content .stats :is(input,select){padding:1px}
+.reading #panel .cx-paper .folio-content .stats output{margin:0}
+.reading #panel .folio-counter{font:14px Georgia;color:#e3cba4}
+.reading #panel .cx-foot{padding-top:19px}
+.reading #panel .cx-tabs{height:100%;justify-content:center;overflow:hidden}
+.reading #panel .cx-tabs button{font-size:clamp(11px,1.75vh,15px);max-height:19%;min-height:0}
+.reading #panel .cx-paper .folio-content article{white-space:pre-wrap;display:block}
+.reading #panel .cx-paper .folio-content .legacy-sheet-panel{overflow:visible}
+@media(max-width:1050px){
+ .reading #panel .cx-paper .folio-content .stats-primary{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .reading #panel .cx-paper .folio-content .stats label{font-size:11px}
+}
+@media(max-height:650px){
+ .world-volume>header{height:32px;font-size:14px}
+ .reading #panel:not([hidden]){padding:8px 1.5vw 3px}
+ .reading #panel .cx-foot button{padding:3px 6px;font-size:12px}
+ .reading #panel .cx-paper{padding-block:5px}
+ .reading #panel .folio-heading,.reading #panel .folio-number{font-size:11px}
+ .reading #panel .cx-tabs button{font-size:11px;padding-block:2px}
+}
+@media(max-width:760px){
+ .reading #panel .cx-paper{grid-column:1;grid-row:1;font-size:14px}
+ .reading #panel .cx-foot{gap:4px}
+ .reading #panel .folio-counter{font-size:12px}
+ .world-volume>header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+ .world-volume>header button{white-space:nowrap}
+}
+@media(max-width:480px){
+ .reading #panel .folio-pair{display:block}
+ .reading #panel .cx-paper .folio-content .stats-primary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .reading #panel .cx-paper .folio-content .abilities{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.reading #panel .cx-paper .folio-prose{display:none}
+.reading #panel .cx-paper .folio-long:not(:focus-within) textarea{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.reading #panel .cx-paper .folio-long:not(:focus-within) .folio-prose{display:block;color:var(--ink);font:normal 1.14em/1.26 Georgia;white-space:pre-wrap;cursor:text;overflow-wrap:anywhere;orphans:2;widows:2}
+.reading #panel .cx-paper label.folio-long{break-inside:auto}
+.reading #panel .cx-paper :is(.folio-pair,.folio-hero,.personality-field-grid):has(.folio-long){display:block;break-inside:auto}
+.reading #panel .cx-paper .folio-hero:has(.folio-long) .folio-picture{float:left;width:40%;margin-right:4%}
+.reading #panel .cx-paper .folio-hero:has(.folio-long){clear:both}

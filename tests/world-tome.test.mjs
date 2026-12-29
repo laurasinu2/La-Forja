@@ -7,10 +7,14 @@ import {renderExpanded} from '../src/ficha-editor.mjs';
 class Node {
  constructor(tag,id){
   this.tag=tag;this.id=id;this.className='';this.dataset={};this.children=[];this.attrs={};this.events={};
-  this.classList={contains:key=>this.className.split(' ').includes(key),add:key=>this.className+=' '+key};
+  this.classList={contains:key=>this.className.split(' ').includes(key),add:key=>this.className+=' '+key,toggle:()=>{}};
  }
  append(...children){for(const c of children){c.remove();this.children.push(c);c.parentElement=this}}
  add(c){this.append(c)}
+ before(c){const p=this.parentElement;p.children.splice(p.children.indexOf(this),0,c);c.parentElement=p}
+ get clientWidth(){return 400}
+ get scrollWidth(){return this.width||400}
+ click(){if(!this.disabled)this.onclick?.()}
  remove(){const p=this.parentElement;if(p)p.children=p.children.filter(v=>v!==this)}
  replaceChildren(){this.children=[]}
  setAttribute(k,v){this.attrs[k]=v}
@@ -33,10 +37,19 @@ test('World tome keeps all five spreads, paper, inputs, and original patch reade
  globalThis.document={body,createElement:tag=>new Node(tag),getElementById:$,createTextNode:()=>new Node('text')};
  globalThis.Option=class extends Node{constructor(name,v){super('option');this.value=v}};
  t.after(()=>{delete globalThis.document;delete globalThis.Option});
+ const restore={};
+ const small={matches:false};
+ for(const [key,val] of Object.entries({
+  ResizeObserver:class{observe(){}},MutationObserver:class{observe(){}},
+  matchMedia:q=>q.includes('max-width')?small:{matches:true},
+  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}
+ })){restore[key]=globalThis[key];globalThis[key]=val}
+ t.after(()=>{for(const key in restore)if(restore[key]===undefined)delete globalThis[key];else globalThis[key]=restore[key]});
  const panel=add('panel'),nav=add('tabs',panel);nav.className='sheet-tabs';
  for(const id of ['ficha','relations','appearances','details','organize']){
   const b=add(id+'Button',nav);b.setAttribute('aria-pressed',String(id==='ficha'));
   const pane=add(id+'Pane',panel);pane.dataset.sheetPane=id;
+  b.onclick=()=>nav.children.forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
   if(id!=='ficha'&&id!=='organize')for(const s of ['Heading','','Form'])add(id+s,pane);
  }
  for(const key of ['organizationControls','archivePanel','basicSave','basicDiscard','basicUndo','save','undo','reload','libraryHeading','orgStructure','fichaImagePanel'])add(key);
@@ -60,6 +73,32 @@ test('World tome keeps all five spreads, paper, inputs, and original patch reade
    const input=right.querySelector('[data-field="actions"]').querySelector('textarea');
    input.value='Mordisco';input.events.input();
    assert.deepEqual(read(),{actions:'Mordisco'});
+   const foot=panel.querySelector('.cx-foot'),next=foot.children.at(-1),back=foot.children[0];
+   const box=right.querySelector('.folio-content');
+   box.width=1200;
+   panel.events.change();
+   $('relationsButton').events.click({stopImmediatePropagation(){}});
+   assert.equal($('relationsButton').attrs['aria-pressed'],'true');
+   back.click();assert.equal(box.scrollLeft,800);
+   back.click();assert.equal(box.scrollLeft,400);
+   back.click();assert.equal(box.scrollLeft,0);
+   next.click();assert.equal(box.scrollLeft,400);
+   next.click();next.click();assert.equal($('relationsButton').attrs['aria-pressed'],'true');
+   small.matches=true;back.click();assert.equal(box.scrollLeft,800);
+   assert.equal(left.inert,true);assert.equal(right.inert,false);
+   panel.events.keydown({target:{closest:()=>true},key:'ArrowLeft',preventDefault:()=>assert.fail()});
+   assert.equal(box.scrollLeft,800);
+   $('fichaButton').events.click({stopImmediatePropagation(){}});
+   assert.equal(left.inert,false);assert.equal(right.inert,true);
+   assert.deepEqual(read(),{actions:'Mordisco'});
   }
  }
+});
+
+import {pageSteps} from '../src/world-tome.mjs';
+test('Every continuation is reachable on desktop and on a single mobile leaf',()=>{
+ assert.deepEqual(pageSteps([1,1],false),[[0,0]]);
+ assert.deepEqual(pageSteps([1,3],false),[[0,0],[0,1],[0,2]]);
+ assert.deepEqual(pageSteps([3,2],false),[[0,0],[1,1],[2,1]]);
+ assert.deepEqual(pageSteps([2,3],true),[[0,0],[0,1],[1,0],[1,1],[1,2]]);
 });

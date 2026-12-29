@@ -74,8 +74,8 @@ export function encounters(rows,types,states){
 }
 // The two printed faces rotate around the same gutter. Keep the old
 // spread mounted until both faces have settled, even when changing tabs.
-function flipSheets(spread,before,forward,single){
- const after=[...spread.children],duration=single?510:780;
+export function flipSheets(spread,before,forward,single){
+ const after=[...spread.children].filter(p=>!p.inert),duration=single?350:510;
  const animations=[];
  function animate(el,frames){
   const a=el.animate(frames,{duration,easing:'cubic-bezier(.36,.03,.24,1)',fill:'both'});
@@ -95,8 +95,7 @@ function flipSheets(spread,before,forward,single){
  }
  const frames=[0,.18,.5,.82,1].map(t=>({
   offset:t,transform:'rotateY('+dir*180*t+'deg) skewY('+dir*Math.sin(t*Math.PI)*1.6+'deg)',
-  filter:'brightness('+(1-.27*Math.sin(t*Math.PI))+')',
-  boxShadow:'0 4px '+(5+35*Math.sin(t*Math.PI))+'px #24100255'
+  filter:'brightness('+(1-.27*Math.sin(t*Math.PI))+')'
  }));
  front.style.zIndex='5';animate(front,frames);
  if(!single)animate(back,frames.map(f=>({...f,transform:'rotateY('+dir*180*(f.offset-1)+'deg) skewY('+(-dir)*Math.sin(f.offset*Math.PI)*1.6+'deg)'})));
