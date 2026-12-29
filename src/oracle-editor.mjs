@@ -1,3 +1,4 @@
+import {showBook,closeBook,encounters} from './world-book.mjs?v=1';
 import {createMediaURLCache,paintFinalPortrait,portraitRenderKey} from './oracle-portrait-render.mjs?v=11';
 import {choosePortrait,portraitContext,portraitById,portraitHints,portraitMatch,attachPortraitGallery,renderFinalCard} from './oracle-portraits.mjs?v=11';
 import {inscribe,scatter,renderFanButtons,orderedReferenceCards,renderFinalReference} from './oracle-interaction.mjs?v=9b';
@@ -35,7 +36,7 @@ function persist(){
 function edited(){const ok=persist();status(ok?'Borrador guardado en este dispositivo':'No se pudo guardar el borrador local',!ok);}
 function saveAction(fn){if(busy)return false;try{const next=fn();if(next)draft=next;edited();notice('');render();return true;}catch(e){notice(e.message);return false;}}
 function setNotebook(open){notebookOpen=open;$('oracleNotebook').hidden=!open;$('oracleWorkspace').dataset.notebook=String(open);$('toggleNotebook').setAttribute('aria-expanded',String(open));if(open&&resultsDirty)renderResults();}
-function setView(next){view=next;$('toggleNotebook').hidden=next!=='table';$('resetSpread').hidden=next!=='table';$('tableView').hidden=next!=='table';$('libraryView').hidden=next!=='library';$('tableTab').setAttribute('aria-pressed',String(next==='table'));$('libraryTab').setAttribute('aria-pressed',String(next==='library'));if(next==='library')renderLibrary();else render();}
+function setView(next){view=next;$('toggleNotebook').hidden=next!=='table';$('resetSpread').hidden=next!=='table';$('tableView').hidden=next!=='table';$('libraryView').hidden=next!=='library';$('tableTab').setAttribute('aria-pressed',String(next==='table'));$('libraryTab').setAttribute('aria-pressed',String(next==='library'));if(next==='library')renderLibrary();else {closeBook($('encounterList'));render();}}
 function selectType(type){
  if(!TYPES[type]||type===draft.type||busy)return;persist();({draft,base}=stored(type));restorePortrait();activeDeck=TYPES[type].slots[0]||Object.keys(DECKS)[0];rendered=new Set(draft.cards.map(c=>c.id));fanKey='';readingId=null;notice('');render();status('Borrador de '+TYPES[type].label.toLowerCase());
 }
@@ -170,8 +171,16 @@ function render(){
 function renderLibrary(){
  const host=$('encounterList');host.replaceChildren();const q=$('encounterSearch').value.trim().toLocaleLowerCase('es'),kind=$('libraryFilter').value,state=$('stateFilter').value;
  const rows=(campaign?.entries||[]).filter(isEncounter).filter(e=>(!kind||e.oracleEncounter.type===kind)&&(!state?e.oracleEncounter.state!=='archived':e.oracleEncounter.state===state)&&(!q||[e.name,e.descriptionMarkdown,TYPES[e.oracleEncounter.type].label].join(' ').toLocaleLowerCase('es').includes(q))).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
- for(const e of rows){const meta=e.oracleEncounter,t=TYPES[meta.type],b=btn('',()=>{openEntry(e);if(draft.id===e.id&&view==='table')openCharacter();});b.className='oracle-library-card';const art=el('span',undefined,'oracle-library-art'),copy=el('div',undefined,'oracle-library-card-copy');const artCard=meta.cards?.find(c=>cardArt(c.deck,c.cardId))||meta.cards?.find(c=>deckArt(c.deck));const artDeck=artCard?.deck||t.slots[0]||'theme';styleDeck(art,artDeck,artCard?.cardId);art.append(cardIllustration(),el('span',t.icon,'oracle-library-emblem'));if(e.imageId)attachPortrait(art,e.imageId,e.name);copy.append(el('small',t.label+' · '+(stateLabels[meta.state]||'Preparado')),el('strong',e.name),el('p',e.descriptionMarkdown||'Sin historia escrita'),el('small',meta.character?('Nivel '+meta.character.level+' · '+meta.character.className+' · '+meta.character.hp+' PG'):(meta.cards||[]).length+' cartas'));b.append(art,copy);host.append(b);}
- if(!rows.length){const empty=el('div',undefined,'oracle-empty');empty.append(el('strong','No hay encuentros en esta selección.'),btn('Crear una tirada',newDraft));host.append(empty);}
+ showBook(host,encounters(rows,TYPES,stateLabels),{
+  campaignId:campaign?.id,key:JSON.stringify([campaign?.id,'encounters',kind,state,q?'search':'all']),title:'Encuentros',
+  empty:'No hay encuentros en esta selección. Usa «Nueva tirada» para crear uno.',
+  open:({entry:e})=>{openEntry(e);if(draft.id===e.id&&view==='table')openCharacter();},
+  art:(pic,x)=>{
+   const m=x.entry.oracleEncounter,card=m.cards?.find(c=>cardArt(c.deck,c.cardId))||m.cards?.[0];
+   styleDeck(pic,card?.deck||TYPES[m.type].slots[0]||'theme',card?.cardId);
+   pic.append(cardIllustration());if(x.imageId)attachPortrait(pic,x.imageId,x.name);
+  }
+ });
 }
 function openEntry(e){
  if(busy)return;persist();const existing=stored(e.oracleEncounter.type);

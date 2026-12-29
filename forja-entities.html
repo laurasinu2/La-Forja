@@ -31,7 +31,7 @@ body[data-atlas-embed=true] #sheetWorkspace :is(input,textarea,select){max-width
 body[data-atlas-embed=true] #sheetWorkspace .entry-title{max-width:100%;min-width:0;overflow-wrap:anywhere}
 body[data-atlas-embed=true] #atlasSheetPresentation{display:flex;flex-wrap:wrap;gap:5px}
 body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-height:28px}
-</style><link rel="stylesheet" href="./src/creature.css?v=4"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
+</style><link rel="stylesheet" href="./src/creature.css?v=4"><link rel="stylesheet" href="./src/world-book.css?v=1"></head><body data-page="entities"><div class="f-shell" data-forja-shell><a class="f-brand" href="./index.html"><img src="./assets/icon.svg" alt="">La Forja del Narrador</a></div>
 <header><h1 id="libraryHeading">Registro central de entidades</h1><p>Editor central · Solo ForjaDB candidata. <a href="./forja-db-lab.html">Migración y copias</a></p><p id="status" role="status" aria-live="polite">Cargando…</p><button id="save" disabled>Guardar cambios</button><button id="reload">Recargar candidata</button><button id="undo">Deshacer última edición de entidades</button></header>
 <main><aside><h2 id="libraryRailHeading">Biblioteca</h2><nav id="libraryTabs" aria-label="Colecciones" hidden></nav><label>Campaña<select id="campaign"></select></label><label id="kindRow">Tipo<select id="kind"></select></label><label>Buscar<input id="search" type="search"></label><label id="listRow">Entidades<select id="list" size="15"></select></label><div id="libraryTree" hidden></div><p id="count" class="muted"></p><details id="notebookTreePanel"><summary>Árbol del Cuaderno</summary><label>Tipo de Cuaderno<select id="treeType" aria-label="Tipo de árbol"></select></label><div id="notebookTree"></div><p class="muted" id="treeHint"></p></details><details id="manualPanel"><summary>Crear ficha manual</summary><form id="manualForm"><label>Nombre<input id="manualName" required maxlength="120"></label><label>Biblioteca<select id="manualKind"></select></label><div id="manualEntryFields"><label>Tipo de Cuaderno<select id="manualType"></select></label><label>Subtipo<select id="manualSubtype"></select></label></div><label id="manualTargetRow">Ubicación o categoría<select id="manualTarget"></select></label><button>Crear ficha</button></form></details><details id="storyCreatePanel"><summary>Crear misión, capítulo o suceso</summary><div id="storyCreate"></div></details><button id="manualUndo" type="button">Deshacer última creación, movimiento, jerarquía o Diario</button><details id="trashPanel"><summary>Papelera <span id="trashCount"></span></summary><p class="muted">Recupera fichas, escenas y registros narrativos retirados de esta campaña. Las imágenes se conservan. Las entradas antiguas no compatibles se muestran sin modificarlas.</p><div id="trashList"></div></details><details><summary>Biblioteca multimedia (solo consulta)</summary><button id="mediaLoad" type="button">Consultar archivos</button><div id="media"></div></details></aside>
 <section id="sheetWorkspace"><h2 id="title">Selecciona una ficha</h2><div id="libraryEmpty" hidden><span aria-hidden="true">✦</span><h2>Selecciona o crea una ficha</h2><p>Explora las colecciones del lateral.</p></div><div id="panel" hidden>
@@ -42,6 +42,7 @@ body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-
 <h2>Detalles ampliados</h2><div id="details"></div><form id="detailForm"><label>Sección<select id="field"><option value="motivations">Motivaciones</option><option value="secrets">Secretos</option><option value="knowledge">Conocimientos</option><option value="family">Familia</option><option value="inventory">Inventario</option></select></label><label>Descripción<textarea id="detailText" required></textarea></label><label>Ficha vinculada (opcional)<select id="detailTarget"></select></label><button>Añadir detalle privado</button></form>
 </div></section></main>
 <script type="module">
+import {showBook,closeBook,volumes} from './src/world-book.mjs?v=1';
 import {syncCampaignNavigation} from "./src/forja-theme.mjs?v=atlas-sheet-10";
 
 import {openForjaDB,candidateRevision,readLibraryCampaign,readCandidateProfile,readCandidate,readCandidateMedia,undoEntityExtensions} from './src/forja-db.mjs?v=library-1';
@@ -75,6 +76,7 @@ let library=!sheetOnly&&['notebook','world','missions'].includes(libraryParam)?l
 const centralRegistry=!library&&!sheetOnly;
 const missionTypes=[['main','Principal'],['secondary','Secundaria'],['task','Tarea']];
 const libraryTypes={missions:[['all','☷','Todas'],['main','✦','Principales'],['secondary','◈','Secundarias'],['task','✓','Tareas']],notebook:[['locations','⌖','Localizaciones'],['organisations','⚑','Organizaciones'],['creatures','♟','Criaturas'],['quests','✦','Misiones'],['things','◆','Elementos']],world:[['creatures','♞','Criaturas'],['characters','♟','Personajes'],['organisations','⚑','Organizaciones']]};
+let snapshotInitialized=false,worldIndex=false,bookFocus=null;
 let worldCategory='all',worldCampaign='',worldOrgTab='hierarchy',worldModal=null;
 const worldMedia={list:{generation:0,urls:[]},profile:{generation:0,urls:[]}};
 let missionSort='manual',missionChapter='all',missionState='all';
@@ -167,7 +169,34 @@ function drawWorldToolbar(){
  host.append(btn('+ Categoría',()=>openWorldCreate('creatureCategories'),'world-category-add'));
  const selectedCategory=cats.find(x=>x.id===worldCategory);if(selectedCategory){const edit=btn('✎',()=>openWorldSheet({campaignId:c.id,kind:'creatureCategories',owner:'',id:selectedCategory.id}),'world-edit-button');edit.title='Editar categoría';host.append(edit);}
 }
+function renderWorldBook(){
+ const c=campaignNow(),host=$('worldBook'),search=$('search');
+ if(!c||!host)return;
+ clearWorldImages('list');$('libraryTree').replaceChildren();$('worldPreview').replaceChildren();
+ const titles={creatures:'Bestiario',characters:'Personajes',organisations:'Organizaciones'};
+ const groups=volumes(c,libraryTab,search.value);
+ const edit=$('bookCategoryEdit');
+ showBook(host,groups,{
+  campaignId:c.id,key:JSON.stringify([c.id,libraryTab,search.value.trim()?'search':'all']),title:titles[libraryTab],focus:bookFocus,
+  release:()=>clearWorldImages('profile'),
+  art:(pic,x)=>worldImage(pic,x.imageId,x.name),
+  onGroup:g=>{
+   if(libraryTab!=='creatures')return;
+   worldCategory=g.id;
+   edit.hidden=!g.id;edit.textContent='Editar categoría';
+   edit.onclick=()=>openWorldSheet({campaignId:c.id,kind:'creatureCategories',owner:'',id:g.id});
+  },
+  open:x=>{
+   const ref={campaignId:c.id,kind:x.kind,owner:'',id:x.id};
+   if(x.kind===libraryTab)selected=entityKey(ref);
+   openWorldSheet(ref);
+  }
+ });
+ bookFocus=null;
+ if(!groups.length)edit.hidden=true;
+}
 function renderWorldLibrary(){
+ if(!worldIndex){renderWorldBook();return;}
  const c=campaignNow(),host=$('libraryTree');if(!c)return;clearWorldImages('list');host.replaceChildren();host.className='world-card-list '+(libraryTab==='organisations'?'world-org-list':'world-creature-list');drawWorldToolbar();
  const q=normalize($('search').value.trim()),items=worldRootItems().filter(e=>!q||normalize([e.label,e.data.type,e.data.tags,e.data.headquarters,e.data.description].join(' ')).includes(q)).sort((a,b)=>a.label.localeCompare(b.label,'es'));
  for(const e of items.slice(0,libraryLimit)){
@@ -189,6 +218,7 @@ function openWorldReference(kind,id){
  openWorldSheet(target.ref);
 }
 function renderWorldDetail(e){
+ if(!worldIndex)return;
  clearWorldImages('profile');const host=$('worldPreview');host.hidden=false;
  renderWorldProfile(host,campaignNow(),e,{
   icon:libraryTab==='organisations'?'⚑':libraryTab==='characters'?'♟':'🐉',newLabel:libraryTab==='organisations'?'+ Crear organización':libraryTab==='characters'?'+ Crear personaje':'+ Crear criatura',
@@ -204,7 +234,13 @@ function openWorldSheet(ref){
  const dialog=document.createElement('dialog');dialog.className='world-sheet-modal';dialog.setAttribute('aria-label','Ficha de Mundo');const header=document.createElement('header'),title=document.createElement('strong'),close=document.createElement('button'),frame=document.createElement('iframe');const entity=registry.get(entityKey(ref));title.textContent=entity?.label||'Ficha de Mundo';close.type='button';close.textContent='Cerrar ficha ×';frame.title=title.textContent;
  const p=new URLSearchParams({campaign:ref.campaignId,entity:entityKey(ref),sheet:'1'}),incoming=new URLSearchParams(location.search);for(const key of ['mode','scene'])if(incoming.has(key))p.set(key,incoming.get(key));frame.src='./forja-entities.html?'+p;
  header.append(title,close);dialog.append(header,frame);document.body.append(dialog);worldModal=dialog;
- const requestClose=()=>{try{if(frame.contentWindow?.forjaCanCloseSheet?.()===false)return;}catch{}dialog.close();};close.onclick=requestClose;dialog.oncancel=e=>{e.preventDefault();requestClose();};dialog.onclose=()=>{dialog.remove();worldModal=null;const cid=$('campaign').value,key=selected;action(()=>load(cid,key));};dialog.showModal();
+ const requestClose=()=>{try{if(frame.contentWindow?.forjaCanCloseSheet?.()===false)return;}catch{}dialog.close();};close.onclick=requestClose;dialog.oncancel=e=>{e.preventDefault();requestClose();};dialog.onclose=()=>{dialog.remove();worldModal=null;const cid=$('campaign').value,key=selected;
+  const query=$('search').value;
+  action(async()=>{
+   await load(cid,key);
+   if(!worldIndex&&query){$('search').value=query;$('bookTools').firstElementChild.value=query;renderWorldBook();}
+  });
+ };dialog.showModal();
 }
 async function openWorldCreate(kind,manual=false){
  if(kind==='creatures'&&!manual){
@@ -217,7 +253,7 @@ async function openWorldCreate(kind,manual=false){
     const {storeCreature}=await import('./src/creature-save.mjs');
     const ref=await storeCreature(db,base,c.id,category,name,patch,blob);
     $('search').value='';worldCategory='all';
-    await action(async()=>{await load(c.id,entityKey(ref));setStatus('Criatura guardada en '+category)});
+    await action(async()=>{bookFocus=ref;await load(c.id,entityKey(ref));setStatus('Criatura guardada en '+category)});
    });
   }catch(e){setStatus(e.message)}
   return;
@@ -225,10 +261,10 @@ async function openWorldCreate(kind,manual=false){
  if(!canOrganize())return;const c=campaignNow(),dialog=document.createElement('dialog');dialog.className='world-editor-modal';dialog.setAttribute('aria-label','Nueva ficha de Mundo');
  const form=document.createElement('form');form.className='world-editor-dialog';const header=document.createElement('div');header.className='world-editor-head';const title=document.createElement('h2');title.textContent=({creatures:'Nueva criatura',characters:'Nuevo personaje',organisations:'Nueva organización',creatureCategories:'Nueva categoría'})[kind]||'Nueva ficha';const close=document.createElement('button');close.type='button';close.textContent='×';close.onclick=()=>dialog.close();header.append(title,close);form.append(header);
  let category;
- if(['creatures','characters'].includes(kind)){const l=document.createElement('label');l.textContent='Categoría';category=document.createElement('select');opt(category,'','Sin categoría');for(const cat of c.world?.creatureCategories||[])opt(category,cat.id,cat.name);category.value=worldCategory==='all'?'':worldCategory;l.append(category);form.append(l);}
+ if(kind==='creatures'){const l=document.createElement('label');l.textContent='Categoría';category=document.createElement('select');opt(category,'','Sin categoría');for(const cat of c.world?.creatureCategories||[])opt(category,cat.id,cat.name);category.value=worldCategory==='all'?'':worldCategory;l.append(category);form.append(l);}
  const host=document.createElement('div');host.id='worldCreateFields';form.append(host);const initial={name:'',description:'',type:'',tags:'',color:'#6b7f8f',stats:{},personality:{traits:[],fullEnabled:false},loot:[]};
- const read=renderExpanded(host,kind,initial,()=>{});const name=host.querySelector('.entry-title');name.required=true;name.placeholder='Nombre';const actions=document.createElement('div');actions.className='world-editor-actions';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>dialog.close();const submit=document.createElement('button');submit.type='submit';submit.textContent='Guardar ficha';submit.className='world-primary';actions.append(cancel,submit);form.append(actions);const error=document.createElement('p');error.setAttribute('role','status');form.append(error);dialog.append(form);document.body.append(dialog);dialog.onclose=()=>dialog.remove();
- form.onsubmit=async ev=>{ev.preventDefault();if(!canOrganize())return;submit.disabled=true;const patch=read?.()||{};delete patch.name;const result=await action(async()=>{const result=await createManualFicha(db,c.id,snapshot.revision,{kind,name:name.value,categoryId:category?.value,patch});if(kind==='creatureCategories')worldCategory=result.ref.id;else if(kind==='creatures'&&worldCategory!=='all')worldCategory=category.value;await load(c.id,entityKey(result.ref));setStatus('Ficha creada · revisión '+snapshot.revision);});submit.disabled=false;if(result)dialog.close();else error.textContent=$('status').textContent;};
+ const read=renderExpanded(host,kind,initial,()=>{},{chapters:c.history?.chapters||[]});const name=host.querySelector('.entry-title');name.required=true;name.placeholder='Nombre';const actions=document.createElement('div');actions.className='world-editor-actions';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>dialog.close();const submit=document.createElement('button');submit.type='submit';submit.textContent='Guardar ficha';submit.className='world-primary';actions.append(cancel,submit);form.append(actions);const error=document.createElement('p');error.setAttribute('role','status');form.append(error);dialog.append(form);document.body.append(dialog);dialog.onclose=()=>dialog.remove();
+ form.onsubmit=async ev=>{ev.preventDefault();if(!canOrganize())return;submit.disabled=true;const patch=read?.()||{};delete patch.name;const result=await action(async()=>{const result=await createManualFicha(db,c.id,snapshot.revision,{kind,name:name.value,categoryId:category?.value,patch});bookFocus=result.ref;if(kind==='creatureCategories')worldCategory=result.ref.id;else if(kind==='creatures'&&worldCategory!=='all')worldCategory=category.value;await load(c.id,entityKey(result.ref));setStatus('Ficha creada · revisión '+snapshot.revision);});submit.disabled=false;if(result)dialog.close();else error.textContent=$('status').textContent;};
  dialog.showModal();name.focus();
 }
 function renderLibraryTree(){
@@ -326,6 +362,8 @@ function configureLibrary(){
  const world=library==='world',missions=library==='missions';
  const mainNode=document.querySelector('main'),railNode=mainNode.querySelector('aside');
  if($('worldPreview')){
+  closeBook($('worldBook'));$('worldBook').remove();
+  mainNode.classList.remove('cx-mode');
   clearWorldImages('list');clearWorldImages('profile');
   $('libraryRailHeading').after($('libraryTabs'));
   mainNode.querySelector('.world-toolbar-restored').remove();$('worldPreview').remove();
@@ -352,6 +390,21 @@ function configureLibrary(){
  if(library==='world'){
   const main=document.querySelector('main'),toolbar=document.createElement('div');toolbar.className='world-toolbar-restored';const top=document.createElement('div');top.className='world-toolbar-top';
   const actions=document.createElement('div');actions.id='worldActions';actions.className='world-toolbar__actions';top.append($('libraryTabs'),actions);
+  const tools=document.createElement('div');tools.className='world-toolbar__actions';
+  const toggle=document.createElement('button');toggle.type='button';
+  const filter=document.createElement('input');filter.type='search';filter.placeholder='Buscar en el libro…';filter.setAttribute('aria-label','Buscar en el libro');
+  filter.oninput=()=>{$('search').value=filter.value;renderWorldBook();};
+  const add=document.createElement('button');add.type='button';add.textContent='+ Categoría';add.onclick=()=>openWorldCreate('creatureCategories');
+  const edit=document.createElement('button');edit.type='button';edit.id='bookCategoryEdit';edit.hidden=true;
+  const book=document.createElement('div');book.id='worldBook';$('sheetWorkspace').append(book);
+  tools.id='bookTools';tools.append(filter,add,edit,toggle);top.insertBefore(tools,actions);
+  toggle.onclick=()=>{
+   if(!canOrganize())return;
+   worldIndex=!worldIndex;
+   if(worldIndex){closeBook(book);book.replaceChildren();worldCategory='all';}
+   else bookFocus=registry.get(selected)?.ref;
+   populate();
+  };
   const categories=document.createElement('div');categories.id='worldCategoryStrip';categories.className='world-category-strip';toolbar.append(top,categories);main.prepend(toolbar);
   const rail=main.querySelector('aside');rail.classList.add('world-rail');$('libraryRailHeading').hidden=true;$('manualPanel').hidden=true;$('manualUndo').hidden=true;
   const search=$('search');search.placeholder='Buscar…';const label=search.closest('label');if(label){label.replaceChildren(search);search.setAttribute('aria-label','Buscar en Mundo');}
@@ -446,6 +499,15 @@ let campaignItems=[];
 function all(){return campaignItems;}
 function populate(){
  if(library==='world'){
+  const tools=$('bookTools');
+  document.querySelector('main').classList.toggle('cx-mode',!worldIndex);
+  $('worldBook').hidden=worldIndex;
+  tools.firstElementChild.value=$('search').value;
+  tools.firstElementChild.hidden=worldIndex;
+  tools.children[1].hidden=worldIndex||libraryTab!=='creatures';
+  tools.children[2].hidden=true;
+  tools.lastElementChild.textContent=worldIndex?'▤ Volver al libro':'☷ Índice';
+  if(!worldIndex)drawWorldToolbar();
   const c=campaignNow();if(c&&worldCampaign!==c.id){worldCampaign=c.id;worldCategory='all';worldOrgTab='hierarchy';}
   const items=scopedItems();
   if(selected&&!items.some(x=>entityKey(x.ref)===selected))selected=null;
@@ -485,7 +547,7 @@ function render(){
  expandedRead=renderExpanded($('expandedFields'),e.ref.kind,e.data,()=>{basicDirty=true;if(centralRegistry)setStatus('Cambios en la ficha sin guardar');},e.ref.kind==='entries'&&e.data.type==='locations'?{
  entryLabel:id=>campaignNow()?.entries?.find(x=>x.id===id)?.name,
  linkItem:(id,targetId,name)=>openItemLink(e,id,targetId,name)
- }:{});if(expandedRead){$('basicNameRow').hidden=true;$('basicDescriptionRow').hidden=true;$('basicSave').disabled=false;$('basicHint').textContent='Edición por secciones. Solo se modifican los campos que cambies.';}
+ }:{chapters:campaignNow()?.history?.chapters||[]});if(expandedRead){$('basicNameRow').hidden=true;$('basicDescriptionRow').hidden=true;$('basicSave').disabled=false;$('basicHint').textContent='Edición por secciones. Solo se modifican los campos que cambies.';}
  $('basicForm').hidden=STORY_KINDS.includes(e.ref.kind);$('sheetWorkspace').classList.toggle('has-legacy-ficha',!!expandedRead&&!!$('expandedFields').querySelector('.entry-title'));
  for(const k of ['relations','appearances','details'])$(k).replaceChildren();
  for(const r of relationsFor(doc,e.ref))row($('relations'),name(r.from)+' → '+name(r.to)+' · '+r.type+' · '+r.description+' ['+r.visibility+']',()=>doc.relations=doc.relations.filter(x=>x.id!==r.id));
@@ -514,13 +576,13 @@ function chooseCampaign(preferred,view){
  campaignItems=[...registry.values()].filter(e=>e.ref.campaignId===$('campaign').value);
  if(preferred&&registry.get(preferred)?.ref.campaignId===$('campaign').value){const target=registry.get(preferred);
  if(library==='notebook'&&target.ref.kind==='entries')libraryTab=target.data.type;
- if(library==='world'){if(target.ref.kind.startsWith('organisation.')){libraryTab='organisations';preferred=entityKey({campaignId:target.ref.campaignId,kind:'organisations',owner:'',id:target.ref.owner});}else if(['creatures','characters','organisations','creatureCategories'].includes(target.ref.kind)){libraryTab=target.ref.kind==='creatureCategories'?'creatures':target.ref.kind;if(target.ref.kind==='creatures'&&worldCategory!=='all')worldCategory=target.data.categoryId||'';if(target.ref.kind==='creatureCategories')worldCategory=target.ref.id;}}
+ if(library==='world'){if(!worldIndex&&(!snapshotInitialized||target.ref.kind==='creatureCategories'))bookFocus=target.ref.kind==='creatureCategories'?{category:target.ref.id}:target.ref;if(target.ref.kind.startsWith('organisation.')){libraryTab='organisations';preferred=entityKey({campaignId:target.ref.campaignId,kind:'organisations',owner:'',id:target.ref.owner});}else if(['creatures','characters','organisations','creatureCategories'].includes(target.ref.kind)){libraryTab=target.ref.kind==='creatureCategories'?'creatures':target.ref.kind;if(target.ref.kind==='creatures'&&worldCategory!=='all')worldCategory=target.data.categoryId||'';if(target.ref.kind==='creatureCategories')worldCategory=target.ref.id;}}
  if(library==='missions'&&['missions','milestones'].includes(target.ref.kind)&&libraryTab!=='all'){const mission=target.ref.kind==='missions'?target.data:campaignNow()?.diary?.missions?.find(m=>m.id===target.ref.owner);libraryTab=missionTypes.some(([v])=>v===mission?.type)?mission.type:'all';}
  $('kind').value='';$('search').value='';selected=preferred;}
  if(view)restoreLibraryView(view);
  if(library)setManualLibrary();
  else {manualOptions();renderStoryCreate($('storyCreate'),campaignNow(),storySave);}
- populate();renderTrash();
+ populate();renderTrash();snapshotInitialized=true;
 }
 async function load(campaignId,preferred,view){
  const fresh=library?await readLibraryCampaign(db,campaignId):await readCandidateProfile(db);

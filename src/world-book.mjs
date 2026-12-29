@@ -1,0 +1,219 @@
+const fold=v=>String(v||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const index=rows=>new Map((rows||[]).map(x=>[x.id,x]));
+const text=(...values)=>values.filter(v=>typeof v==='string'&&v.trim()).join(' · ');
+const moods={ally:'Aliada',neutral:'Neutral',enemy:'Enemiga'};
+const landscape=[
+ [/nieve|hielo|tundra|glaciar/,'snow','❄'],[/montan|sierra|cordillera/,'peak','△'],
+ [/sombr|maldit|oscur/,'shade','☾'],[/bosque|selva|arbo/,'forest','♧'],
+ [/desiert|arena|duna/,'sand','☼'],[/pantano|cienaga/,'marsh','≋'],
+ [/cueva|ruina|subterr/,'ruin','◇'],[/volcan|lava/,'ember','✧'],[/oceano|acuatic|mar|costa/,'sea','≈']
+];
+export function habitat(name){return landscape.find(([r])=>r.test(fold(name)))?.slice(1)||['plain','✦'];}
+function pages(rows,heading){
+ const out=[];
+ for(let i=0;i<rows.length;i+=2)out.push({heading,rows:rows.slice(i,i+2)});
+ return out;
+}
+function profile(x,kind){
+ const s=x.stats||{};
+ const stats=[['PG',s.maxhp??s.hp],['CA',s.ac],['VD',s.cr??x.challengeRating]].filter(([,n])=>n!=null&&n!=='').map(([k,n])=>k+' '+n).join('   ·   ');
+ return {id:x.id,kind,name:x.name,imageId:x.imageId,meta:text(x.type,({ally:'Aliado',enemy:'Hostil',neutral:'Neutral'})[x.disposition]),body:x.description||x.personality?.appearance||x.combatStyle||x.abilities||x.tags,stats};
+}
+function faction(o,people,items){
+ const mood=Object.hasOwn(moods,o.bookRelation)?o.bookRelation:'neutral';
+ const lead={...profile(o,'organisations'),meta:text(moods[mood],o.headquarters),body:o.description||o.goals||o.attitude,stats:'Editar organización  ↗'};
+ const sections=[{heading:'Fundación y propósito',rows:[lead]}];
+ const levels=[...(o.hierarchyLevels||[])].sort((a,b)=>a.order-b.order);
+ const groups=new Map(levels.map(l=>[l.id,[]])),other=[];
+ for(const m of o.members||[]){
+  const c=people.get(m.characterId);
+  (groups.get(m.levelId)||other).push(c?{...profile(c,'characters'),meta:m.role||c.type}:{name:m.role||'Miembro sin ficha'});
+ }
+ for(const level of [...levels,{name:'Sin rango'}]){
+  const members=groups.get(level.id)||other;
+  if(members.length)sections.push(...pages(members,'Jerarquía  ·  '+level.name));
+ }
+ if(sections.length===1)sections.push({heading:'Jerarquía',rows:[{name:'Sin miembros',body:'Abre la organización para añadir rangos y vincular personajes.',kind:'organisations',id:o.id}]});
+ const relics=(o.objects||[]).map(x=>{
+  const item=items.get(x.notebookEntryId);
+  return {name:item?.name||'Objeto',imageId:item?.imageId,meta:({symbol:'Símbolo',standard:'Estandarte',relic:'Reliquia',rank:'Rango',uniform:'Uniforme',document:'Documento',currency:'Moneda',secret:'Secreto'})[x.relationship]||'Patrimonio',body:x.purpose||x.notes||x.finding||item?.descriptionMarkdown,kind:'organisations',id:o.id};
+ });
+ sections.push(...pages(relics,'Objetos y patrimonio'));
+ const culture=[['Idiomas',o.bookLanguages],['Símbolos',o.bookSymbols]].filter(([,s])=>s).map(([name,body])=>({name,body,id:o.id,kind:'organisations'}));
+ sections.push(...pages(culture,'Lenguas y emblemas'));
+ return {id:o.id,name:o.name,tone:mood,sigil:'⚜',pages:sections};
+}
+export function volumes(c,kind,query=''){
+ const w=c.world||{},q=fold(query.trim()),people=index(w.characters),items=index(c.entries);
+ const matches=x=>!q||fold(text(x.name,x.type,x.tags,x.description,x.headquarters,x.bookLanguages,x.bookSymbols)).includes(q);
+ if(kind==='organisations')return (w.organisations||[]).filter(o=>matches(o)||(o.members||[]).some(m=>matches(people.get(m.characterId)||{})||fold(m.role).includes(q))).map(o=>faction(o,people,items));
+ const beasts=kind==='creatures',groups=new Map();
+ for(const x of (beasts?w.creatureCategories:c.history?.chapters)||[]){
+  const name=x.name||x.title||'Sin título',[tone,sigil]=beasts?habitat(name):['chronicle','✧'];
+  groups.set(x.id,{id:x.id,name,tone,sigil,entries:[]});
+ }
+ const loose={id:'',name:beasts?'Sin categoría':'Sin capítulo',tone:'plain',sigil:'✦',entries:[]};
+ for(const x of w[kind]||[]){
+  if(!matches(x))continue;
+  const key=beasts?x.categoryId:x.bookChapterId??x.chapterId;
+  (groups.get(key)||loose).entries.push(profile(x,kind));
+ }
+ if(loose.entries.length||!groups.size)groups.set('',loose);
+ return [...groups.values()].filter(g=>!q||g.entries.length).map(g=>({...g,pages:pages(g.entries.sort((a,b)=>a.name.localeCompare(b.name,'es')),beasts?'Bestiario':'Crónicas')}));
+}
+export function encounters(rows,types,states){
+ return Object.entries(types).map(([id,t])=>{
+  const entries=rows.filter(e=>e.oracleEncounter.type===id).map(e=>{
+   const m=e.oracleEncounter,h=m.character;
+   return {id:e.id,name:e.name,imageId:e.imageId,meta:states[m.state]||'Preparado',body:e.descriptionMarkdown||e.description,stats:h?text('Nivel '+h.level,h.className,h.hp+' PG'):(m.cards||[]).length+' cartas',entry:e};
+  });
+  return {id,name:t.label,tone:'stars',sigil:'✧',pages:pages(entries,'Libro del destino')};
+ }).filter(g=>g.pages.length);
+}
+// Small ink silhouettes along the lower margin. No user text enters SVG markup.
+const scenes={
+ peak:'M0 92 44 54 68 67 110 7 173 70 203 48 270 85 310 61 378 86 400 74V110H0Z M85 47 110 14 139 49 117 35 108 44 102 32Z',
+ sand:'M0 49Q58 20 149 73Q273 36 400 79V110H0ZM0 71Q70 46 132 77Q47 59 0 84Z',
+ sea:'M0 70Q40 48 80 70T160 70T240 70T320 70T400 70V110H0ZM0 82Q40 60 80 82T160 82T240 82T320 82T400 82V88Q360 110 320 88T240 88T160 88T80 88T0 88Z',
+ ruin:'M0 76 25 70V27H21V18H103V28H99V76H136V44H149V80L400 100V110H0ZM39 70V28H57V70ZM70 76V28H86V76Z',
+ ember:'M0 88 78 28H122L199 89 260 65 400 98V110H0ZM82 33H111L138 79 110 57 99 72Z',
+ marsh:'M0 89Q90 62 192 94T400 90V110H0ZM38 86 19 34 44 72 43 14 49 71 70 36 52 86ZM89 90 76 49 95 76 103 29 99 85Z'
+};
+scenes.snow=scenes.peak;
+scenes.forest=Array.from({length:14},(_,i)=>{
+ const x=12+i*30,h=Math.round(85*Math.exp(-i*.15)+9*Math.sin(i*3.4));
+ return 'M'+x+' '+(102-h)+'l-12 '+Math.round(h*.58)+'h6l-12 '+Math.ceil(h*.42)+'h36l-12 -'+Math.ceil(h*.42)+'h6Z';
+}).join('');
+scenes.shade=scenes.forest;
+function landscapeArt(page,tone){
+ if(!scenes[tone])return;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+ svg.setAttribute('class','cx-scene');svg.setAttribute('viewBox','0 0 400 110');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');
+ path.setAttribute('fill','currentColor');path.setAttribute('fill-rule','evenodd');path.setAttribute('d',scenes[tone]);svg.append(path);page.append(svg);
+}
+function atlas(campaignId,x){
+ const kind=x.entry?'entry':({creatures:'creature',characters:'character',organisations:'organisation'})[x.kind];
+ if(!kind)return;
+ const token=crypto.randomUUID(),here=new URL(location.href),target=new URL('./forja-session.html',here);
+ target.searchParams.set('campaign',campaignId);
+ target.searchParams.set('mode',here.searchParams.get('mode')==='partida'?'partida':'desarrollador');
+ if(here.searchParams.has('scene'))target.searchParams.set('scene',here.searchParams.get('scene'));
+ target.searchParams.set('bookMarker',token);
+ try{sessionStorage.setItem('forja-marker:'+token,JSON.stringify([kind,x.id]));}
+ catch{alert('El navegador no permite preparar el marcador.');return;}
+ location.assign(target);
+}
+function node(tag,cls,value){
+ const n=document.createElement(tag);n.className=cls;if(value!=null)n.textContent=value;return n;
+}
+function button(label,fn,cls=''){
+ const b=node('button',cls,label);b.type='button';b.onclick=fn;return b;
+}
+const books=new WeakMap();
+export function showBook(host,groups,{title,key,campaignId,art,open,onGroup,release,focus,empty='No hay fichas en esta sección.'}){
+ books.get(host)?.();
+ const mobile=matchMedia('(max-width:760px)');
+ const sheets=[],starts=[];
+ for(const g of groups){
+  starts.push(sheets.length);
+  const list=g.pages.length?[...g.pages]:[{rows:[],heading:title}];
+  if(list.length%2&&list.at(-1).rows.length===2){
+   const last=list.pop();
+   for(const row of last.rows)list.push({...last,rows:[row]});
+  }
+  for(const p of list)sheets.push({...p,group:g});
+  if(list.length%2)sheets.push({group:g,rows:[],end:true,heading:'✦'});
+ }
+ if(!sheets.length)sheets.push({group:{name:title,sigil:'✧'},rows:[]},{group:{name:title,sigil:'✧'},rows:[],end:true});
+ let pos=0;
+ try{const [id,i]=JSON.parse(localStorage.getItem('forja-book:'+key)||'[]'),start=starts[groups.findIndex(g=>g.id===id)];
+ if(start!=null&&sheets[start+i]?.group===sheets[start].group)pos=start+i;}catch{}
+ if(focus){
+  const found=sheets.findIndex(s=>s.rows.some(x=>x.kind===focus.kind&&x.id===focus.id)||s.group.id===focus.category);
+  if(found>=0)pos=found;
+ }
+ const root=node('div','codex'),spread=node('div','cx-spread'),tabs=node('nav','cx-tabs'),foot=node('div','cx-foot'),status=node('span','cx-position');
+ tabs.setAttribute('aria-label','Secciones de '+title);status.setAttribute('aria-live','polite');
+ const prev=button('‹  Anterior',()=>turn(-1)),next=button('Siguiente  ›',()=>turn(1));
+ const step=()=>mobile.matches?1:2;
+ function turn(direction){
+  let dest=pos+step()*direction;
+  if(mobile.matches&&sheets[dest]?.end)dest+=direction;
+  if(sheets[dest])paint(dest);
+ }
+ groups.forEach((g,i)=>{const b=button(g.sigil+'  '+g.name,()=>paint(starts[i]));b.title=g.name;tabs.append(b);});
+ const favKey='forja-stars:'+JSON.stringify([campaignId,title]);
+ let marked=new Set();
+ try{marked=new Set(JSON.parse(localStorage.getItem(favKey)||'[]'));}catch{}
+ const stars=node('select','cx-stars');stars.setAttribute('aria-label','Ir a una página favorita');
+ const pageKey=i=>JSON.stringify([sheets[i].group.id,i-starts[groups.indexOf(sheets[i].group)]]);
+ function favorites(){
+  const blank=node('option','','Favoritas');blank.value='';stars.replaceChildren(blank);
+  sheets.forEach((p,i)=>{
+   if(!marked.has(pageKey(i))||p.end)return;
+   const o=node('option','',(i+1)+' · '+p.group.name+' · '+(p.rows[0]?.name||p.heading));o.value=String(i);stars.append(o);
+  });
+  stars.disabled=stars.children.length===1;
+ }
+ stars.onchange=()=>{if(stars.value!=='')paint(Number(stars.value));stars.value='';};
+ favorites();
+ const expand=button('⛶',()=>{if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen?.();});
+ expand.title='Pantalla completa';expand.setAttribute('aria-label',expand.title);expand.hidden=!document.fullscreenEnabled;
+ foot.append(stars,prev,status,next,expand);root.append(spread,tabs,foot);host.replaceChildren(root);
+ function paint(request,animate=true){
+  const old=pos;pos=Math.max(0,Math.min(sheets.length-1,request));pos-=pos%step();if(mobile.matches&&sheets[pos].end)pos--;
+  const g=sheets[pos].group,gi=groups.indexOf(g);
+  if(gi>=0){
+   try{localStorage.setItem('forja-book:'+key,JSON.stringify([g.id,pos-starts[gi]]));}catch{}
+   onGroup?.(g);
+  }
+  release?.();spread.replaceChildren();root.dataset.tone=g.tone||'plain';
+  [...tabs.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===gi)));
+  const tab=tabs.children[gi];
+  if(tab){if(mobile.matches)tabs.scrollLeft=tab.offsetLeft-tabs.clientWidth/3;else tabs.scrollTop=tab.offsetTop-tabs.clientHeight/3;}
+  for(let i=pos;i<pos+step();i++){
+   const p=sheets[i],page=node('div','cx-paper'),header=node('header','cx-head'),list=node('div','cx-list');
+   header.append(node('small','',p.heading||title),node('strong','',g.name));
+   if(!p.end&&gi>=0){
+    const id=pageKey(i),pin=button(marked.has(id)?'★':'☆',()=>{
+     if(marked.has(id))marked.delete(id);else marked.add(id);
+     pin.textContent=marked.has(id)?'★':'☆';pin.setAttribute('aria-pressed',String(marked.has(id)));
+     try{localStorage.setItem(favKey,JSON.stringify([...marked]));}catch{}
+     favorites();
+    },'cx-pin');
+    pin.title='Marcar página como favorita';pin.setAttribute('aria-label',pin.title);pin.setAttribute('aria-pressed',String(marked.has(id)));page.append(pin);
+   }
+   landscapeArt(page,g.tone);page.append(header,list,node('div','cx-num','—   '+(i+1)+'   —'));spread.append(page);
+   if(!p.rows.length){
+    const fin=node('div','cx-fin',p.end?g.sigil:empty);
+    if(p.end){fin.classList.add('cx-medallion');fin.append(node('small','',title));}
+    list.append(fin);
+   }
+   for(const x of p.rows){
+    const row=x.id?button('',()=>{if(document.fullscreenElement===root)document.exitFullscreen();open(x);},'cx-row'):node('div','cx-row');
+    const pic=node('span','cx-art'),copy=node('span','cx-copy');
+    pic.append(node('span','cx-seal',g.sigil));
+    copy.append(node('strong','',x.name||'Sin nombre'));
+    for(const [cls,val] of [['cx-meta',x.meta],['cx-body',x.body],['cx-stats',x.stats]])if(val)copy.append(node('span',cls,val));
+    row.append(pic,copy);row.title=x.name||'Abrir ficha';
+    const wrap=node('div','cx-entry');wrap.append(row);
+    if(campaignId&&x.id&&(x.entry||x.kind!=='organisations'||x.stats)){
+     const place=button('⌖ Atlas',()=>atlas(campaignId,x),'cx-atlas');
+     place.title='Colocar en el Atlas · '+x.name;place.setAttribute('aria-label',place.title);wrap.append(place);
+    }
+    list.append(wrap);art(pic,x);
+   }
+  }
+  prev.disabled=pos===0;next.disabled=pos+step()>=sheets.length||(mobile.matches&&sheets[pos+1]?.end&&pos+2===sheets.length);
+  status.textContent=title+'   ·   '+(pos+1)+(step()===2?'–'+(pos+2):'')+' / '+sheets.length;
+  if(animate&&old!==pos&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const forward=pos>old,leaf=forward?spread.lastElementChild:spread.firstElementChild;
+   leaf.animate([{transform:'perspective(1100px) rotateY('+(forward?-79:79)+'deg)',filter:'brightness(.62)'},{transform:'none',filter:'brightness(1)'}],{duration:380,easing:'ease-out'});
+  }
+ }
+ const resize=()=>paint(pos,false);mobile.addEventListener('change',resize);
+ books.set(host,()=>mobile.removeEventListener('change',resize));
+ root.tabIndex=0;root.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();turn(e.key==='ArrowRight'?1:-1);}};
+ paint(pos,false);
+}
+export function closeBook(host){books.get(host)?.();books.delete(host);}

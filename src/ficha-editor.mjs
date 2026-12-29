@@ -50,7 +50,7 @@ export function renderExpanded(host,kind,data,changed,options={}){
   if(f.key.startsWith('secret.'))return 'secret';
   if(f.key.startsWith('mission.'))return 'mission';
   if(f.key.startsWith('container.'))return 'container';
-  return f.type==='rows'?f.key:['type','tags','disposition','headquarters','characterName','role','active','color','relationship'].includes(f.key)?'general':'other';
+  return f.type==='rows'?f.key:['type','tags','disposition','bookChapterId','bookRelation','headquarters','characterName','role','active','color','relationship'].includes(f.key)?'general':'other';
  }
  const titles={general:'Información general',description:'Descripción',personality:'🎭 Personalidad e interpretación',communication:'🗣 Cómo se comunica',stats:'Estadísticas',vendor:'Items para vender',obtainable:'Items que se pueden conseguir',loot:'Botín',secret:'Secreto',mission:'Misión',container:'Cofre y tesoro',consumables:'Items que lleva encima','thingDetails.location':'⌖ Ubicación','thingDetails.lore':'✧ Leyenda o qué se sabe','thingDetails.abilities':'✹ Habilidades que tiene',journal:'Journal',other:'Notas y detalles'};
  const rank=f=>{const key=sectionKey(f);return key==='name'?-1:keys.includes(key)?keys.indexOf(key):keys.length;};
@@ -69,7 +69,9 @@ export function renderExpanded(host,kind,data,changed,options={}){
   const key=sectionKey(f),original=getField(data,f.key),body=key==='name'?heading:group(key,titles[key]||f.label,['personality','communication','other'].includes(key)||(!keys.includes(key)&&f.type==='rows'));
   if(f.type==='richHtml'){let edited=false;const control=mountRichEditor(body,data,()=>{edited=true;changed();});const toolbar=body.querySelector('.f-row'),editor=body.querySelector('.f-rich-editor');if(toolbar&&editor){toolbar.classList.add('editor-toolbar');editor.classList.add('rich-editor');body.insertBefore(editor,toolbar);body.firstElementChild.hidden=true;const labels=['B','I','U','S','H1','H2','¶','• Lista','1. Lista','▌ Nota','Tx','↗'];[...toolbar.children].forEach((b,i)=>{b.title=b.textContent;b.setAttribute('aria-label',b.textContent);b.textContent=labels[i]||b.textContent;});}readers.push(patch=>{if(edited)patch[f.key]=control.read();});continue;}
   if(f.type!=='rows'){
-   let edited=false;const control=inputFor(f,original,()=>{edited=true;changed();});
+   let edited=false;
+   const chapter=f.key==='bookChapterId'&&options.chapters;
+   const control=inputFor(chapter?{...f,type:'select',options:[['','Sin capítulo'],...options.chapters.map(c=>[c.id,c.title||c.name||c.id])]}:f,chapter?(original??data.chapterId??''):original,()=>{edited=true;changed();});
    if(key==='name'){const input=control.label.querySelector('input');input.className='entry-title';heading.append(input);}
    else if(key==='stats'){
     const ability=['str','dex','con','int','wis','cha'].includes(f.key.split('.').at(-1));let grid=body.querySelector(ability?'.abilities':'.stats-primary');if(!grid){grid=element('div');grid.className=ability?'abilities':'stats-primary';body.append(grid);}

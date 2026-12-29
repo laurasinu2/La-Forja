@@ -997,3 +997,25 @@ projection=createProjection({showTool:setTool,getTool:()=>activeTool,loadPortrai
 const initialParams=new URLSearchParams(location.search);
 const restoringScene=performance.getEntriesByType('navigation')[0]?.type==='reload';
 setTool('');await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene'),null,restoringScene));
+
+// A book can prepare placement, but a map click is still required to save.
+const fromBook=initialParams.get('bookMarker');
+if(fromBook&&campaign&&scene&&campaign.id===initialParams.get('campaign')){
+ const clean=new URL(location.href);clean.searchParams.delete('bookMarker');
+ history.replaceState(history.state,'',clean);
+ try{
+  const [kind,id]=JSON.parse(sessionStorage.getItem('forja-marker:'+fromBook)||'[]');
+  sessionStorage.removeItem('forja-marker:'+fromBook);
+  if(['entry','creature','character','organisation'].includes(kind)&&typeof id==='string'){
+   setMarkerCreateMode('source');
+   $('newMarkerSource').value=JSON.stringify([kind,id]);
+   const source=markerSource();
+   if(source.row){
+    $('newMarkerSource').dispatchEvent(new Event('change'));
+    $('newMarkerVisibility').value='dm';
+    $('newMarkerEntry').value='';
+    $('markerCreate').requestSubmit();
+   }else status('No se encuentra la ficha elegida en esta campaña.');
+  }
+ }catch{status('No se pudo preparar el marcador del libro.');}
+}

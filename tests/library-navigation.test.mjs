@@ -52,6 +52,9 @@ test('library navigation reuses a campaign, protects edits and restores list sta
   prepend(...children){this.children.unshift(...children);}
   replaceChildren(...children){this.children=children;}
   remove(){ids.delete(this.key);}
+  get firstElementChild(){return this.children[0];}
+  get lastElementChild(){return this.children.at(-1);}
+  insertBefore(child,ref){this.children.splice(this.children.indexOf(ref),0,child);}
   after(){} before(){}
   querySelector(){return new Element();}
   querySelectorAll(s){return s==='[data-world-key]'?this.children.filter(c=>c.dataset?.worldKey):[];}
@@ -67,7 +70,7 @@ test('library navigation reuses a campaign, protects edits and restores list sta
   querySelector:s=>s==='.f-nav'?nav:s==='main'?main:s==='dialog[open]'?null:new Element(),querySelectorAll:()=>[]};
  const history={replaceState(...args){this.pushState(...args);},pushState(_state,_title,url){location.href=url;}};
  let profile,observer;
- const context=vm.createContext({...dbApi,...entities,...services,...manual,document,location,history,URL,URLSearchParams,window:new Element(),
+ const context=vm.createContext({matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}}),...dbApi,...entities,...services,...manual,document,location,history,URL,URLSearchParams,window:new Element(),
   openForjaDB:async()=>db,syncCampaignNavigation(){},worldColor:()=>'',renderWorldProfile:(_host,_c,e)=>profile=e?.label,
   renderStory(){},renderOrganisation(){},TRASH_KINDS:[],IMAGE_KINDS:[],STORY_KINDS:[],
   IntersectionObserver:class {constructor(){observer=this;this.targets=new Set();}observe(n){this.targets.add(n);}disconnect(){this.targets.clear();}}
@@ -75,7 +78,11 @@ test('library navigation reuses a campaign, protects edits and restores list sta
  const script=html.split('<script type="module">')[1].split('</script>')[0].replace(/^import .*$/gm,'');
  const run=code=>vm.runInContext(code,context);
  const idle=async()=>{for(let i=0;i<20&&main.inert;i++)await new Promise(r=>setImmediate(r));assert.equal(main.inert,false);assert.doesNotMatch(get('status').textContent,/^Error/);};
+ Object.assign(context,run('(()=>{'+source('src/world-book.mjs').replace(/^export /gm,'')+';return {showBook,closeBook,volumes}})()'));
  await run(script);await idle();
+ assert.equal(get('worldBook').children[0].className,'codex');
+ assert.equal(get('worldBook').children[0].children[0].children.length,2);
+ get('bookTools').lastElementChild.onclick();await idle();
  const visit=async(library,ctrlKey=false)=>{
   let stopped=false;
   events.click({button:0,ctrlKey,preventDefault(){stopped=true;},target:{closest:()=>({dataset:{library},href:new URL('?library='+library+'&campaign=a',location).href,hasAttribute:()=>false})}});
