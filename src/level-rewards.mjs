@@ -88,7 +88,7 @@ export function partyChanges(rows,prior,next){
  return changed;
 }
 const material=[
- [/lobo|fenrir|hiena|zorro|lince|jaguar|oso|fénec/i,['Mechón para un señuelo','Colmillo intacto','Piel para un manto']],
+ [/lobo|fenrir|hiena|zorro|lince|jaguar|\boso\b|fénec/i,['Mechón para un señuelo','Colmillo intacto','Piel para un manto']],
  [/serpiente|víbora|cobra|pitón|escorpión|araña|tarántula/i,['Muestra para antídoto','Frasco de toxina','Tejido resistente']],
  [/gólem|autómata|constructo|gárgola|titán/i,['Fragmento tallado','Engranaje rúnico','Núcleo mineral']],
  [/dragón|draco|dracón|guiverno/i,['Escama iridiscente','Colmillo de dragón','Placa para armadura']],
@@ -125,8 +125,8 @@ export function rewards(value){
  const s=value.forjaScale;
  if(!s)return [];
  const level=s.reference,hoard=s.treasure==='hoard',cr=numericCR(value.stats?.cr)??s.cr;
- const text=[value.type,value.name,value.tags,s.habitat].join(' ');
- const parts=value.oracleEncounter?['Mapa anotado','Sello de correspondencia','Diario con un secreto']:material.find(([re])=>re.test(text))?.[1]||['Rastro de la presa','Muestra para alquimia','Trofeo de caza'];
+ const text=[value.type,value.name].join(' ');
+ const parts=value.oracleEncounter?['Mapa anotado','Sello de correspondencia','Diario con un secreto']:(material.find(([re])=>re.test(value.type||''))||material.find(([re])=>re.test(text)))?.[1]||['Rastro de la presa','Muestra para alquimia','Trofeo de caza'];
  const place=hoard?'En el tesoro acumulado':/humanoide|bandido/i.test(text)||value.oracleEncounter?'Entre sus pertenencias':'Cerca de la guarida';
  let seed=0;for(const c of String(s.seed))seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
  const d100=s.wealth||1+seed%100;

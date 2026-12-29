@@ -90,3 +90,8 @@ test('manual gold with the same quantity as generated loot stays fixed',()=>{
  const fixed=configure(generated,party(2),{...config,enabled:false});
  assert.equal(rescale(fixed,party(6)),fixed);
 });
+
+test('descriptive adjectives and place names do not override the lineage',()=>{
+ const v=configure({...wolf,type:'Constructo · Gólem rocoso',name:'Guardián del Lobo'},party(2),config);
+ assert.equal(rewards(v)[2].name,'Núcleo mineral');
+});
