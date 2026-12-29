@@ -96,12 +96,48 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
    img.src=portraitURL=URL.createObjectURL(media.blob);
   }catch{/* Leave the initial visible if the portrait is offline. */}finally{db?.close()}
  }
+ function openPlayerSheet(link,id,playerId,title){
+  const modal=element('dialog',undefined,'dm-player-modal'),bar=element('div',undefined,'dm-player-bar');
+  const label=element('strong',title),back=element('button','‹ Volver a jugadores'),frame=element('iframe');
+  label.id='dmPlayerTitle';modal.setAttribute('aria-labelledby',label.id);
+  back.type='button';back.autofocus=true;
+  frame.title='Ficha privada del DM · '+title;frame.dataset.playerSheet='true';
+  frame.src=link.href;
+  bar.append(label,back);modal.append(bar,frame);document.body.append(modal);
+  function closeSheet(){
+   if(!modal.open)return;
+   try{if(frame.contentWindow?.forjaCanCloseSheet?.()===false)return}catch{/* A failed navigation must still be dismissible. */}
+   modal.close();
+  }
+  back.onclick=closeSheet;
+  modal.oncancel=e=>{e.preventDefault();closeSheet()};
+  frame.onload=()=>{
+   try{frame.contentDocument?.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.defaultPrevented||e.repeat||frame.contentDocument.querySelector('dialog[open]'))return;
+    e.preventDefault();closeSheet();
+   })}catch{/* The parent close button remains available. */}
+  };
+  modal.onclose=async()=>{
+   const changed=frame.dataset.changed==='true',scroll=body.scrollTop;
+   modal.remove();
+   if(!d.open||!link.isConnected)return;
+   if(!changed){link.focus({preventScroll:true});return}
+   window.dispatchEvent(new CustomEvent('forja-player-xp-changed',{detail:{campaignId:id,revision:Number(frame.dataset.revision)}}));
+   await refresh();
+   const row=[...list.querySelectorAll('.drawer-player')].find(item=>item.dataset.playerId===playerId);
+   if(row&&d.open){
+    row.click();body.scrollTop=scroll;
+    row.nextElementSibling.querySelector('a')?.focus({preventScroll:true});
+   }
+  };
+  modal.showModal();
+ }
  function drawPlayers(players,id){
   clearPortrait();list.replaceChildren();let total=0,opened;
   for(const p of players){
    if(typeof p.id!=='string'||!p.id)continue;
    const vm=playerSummary(p),a=element('button',undefined,'drawer-player'),panel=element('section',undefined,'party-card');
-   a.type='button';panel.hidden=true;panel.id='drawerProfile'+(++total);
+   a.type='button';a.dataset.playerId=p.id;panel.hidden=true;panel.id='drawerProfile'+(++total);
    a.setAttribute('aria-controls',panel.id);a.setAttribute('aria-expanded','false');
    const icon=element('span',vm.title.slice(0,1).toUpperCase(),'drawer-player-icon'),info=element('span',undefined,'drawer-player-info');
    icon.setAttribute('aria-hidden','true');
@@ -109,8 +145,13 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
    a.append(icon,info,element('span','Nv. '+vm.level,'party-level'),element('span','›','drawer-player-arrow'));
    const face=element('div',vm.title.slice(0,1).toUpperCase(),'party-face'),intro=element('div',undefined,'party-intro'),identity=element('div');
    identity.append(element('strong',p.characterName||'Personaje sin nombre'),element('small',p.active===false?'Fuera del grupo activo':'En el grupo activo'));
-   const link=element('a','Editar ficha completa ↗');
+   const link=element('a','Editar ficha completa');
    link.href=url('forja-entities.html',id,{sheet:'1',entity:entityKey({campaignId:id,kind:'players',owner:'',id:p.id}),...(session?{mode:'partida',...(scene?{scene}:{})}:{})});
+   link.setAttribute('aria-haspopup','dialog');
+   link.onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button>0)return;
+    e.preventDefault();openPlayerSheet(link,id,p.id,vm.title);
+   };
    identity.append(link);intro.append(face,identity);panel.append(intro);
    for(const rows of [vm.vitals,vm.attributes]){
     const grid=element('div',undefined,'party-stats');

@@ -76,3 +76,12 @@
 #campaignDrawer .party-card p{white-space:pre-wrap;line-height:1.45;font-size:.86rem;margin:.5em 0}
 #campaignDrawer .party-card .drawer-xp{margin-top:8px;padding:8px;min-width:0}
 @media(max-width:390px){#campaignDrawer .party-stats{grid-template-columns:repeat(2,1fr)}#campaignDrawer .party-stats+.party-stats{grid-template-columns:repeat(3,1fr)}}
+
+dialog.dm-player-modal[open]{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;width:min(1100px,96vw);height:min(930px,94dvh);max-width:100vw;max-height:100dvh;overflow:hidden;border:1px solid var(--gold);border-radius:12px;background:var(--bg);color:var(--text);box-shadow:0 20px 70px #0009}
+.dm-player-modal::backdrop{background:#050607aa}
+.dm-player-modal .dm-player-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;flex:none;border-bottom:1px solid var(--line);background:var(--surface)}
+.dm-player-bar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 1.15rem Georgia,serif;color:var(--gold)}
+.dm-player-bar button{flex:none;padding:9px 13px;border:1px solid var(--gold);border-radius:7px;background:var(--raised);color:var(--gold);cursor:pointer;font:600 .9rem system-ui}
+.dm-player-bar button:hover{background:var(--gold);color:var(--bg)}
+.dm-player-modal iframe{width:100%;border:0;flex:1;min-height:0;background:var(--bg)}
+@media(max-width:650px){dialog.dm-player-modal[open]{width:100vw;height:100dvh;border:0;border-radius:0}}

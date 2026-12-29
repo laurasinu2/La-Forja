@@ -633,6 +633,11 @@ async function load(campaignId,preferred,view){
  applySnapshot(fresh,campaignId,preferred,view);
 }
 function applySnapshot(fresh,campaignId,preferred,view){
+ if(sheetOnly&&window.frameElement?.dataset.playerSheet==='true'){
+  const state=window.frameElement.dataset;
+  if(state.revision&&state.revision!==String(fresh.revision))state.changed='true';
+  state.revision=String(fresh.revision);
+ }
  pendingWorldImages.clear();
  snapshot=fresh;$('campaign').replaceChildren();for(const c of snapshot.choices||snapshot.profile.campaigns)opt($('campaign'),c.id,c.campaignName||c.id);
  $('campaign').value=snapshot.profile.campaigns.some(c=>c.id===campaignId)?campaignId:snapshot.profile.activeCampaignId;
@@ -965,5 +970,17 @@ if(library){
  window.addEventListener('popstate',()=>navigateLibrary(new URL(location.href),true));
 }
 mountLibrary();
+if(sheetOnly&&window===window.top){
+ const back=document.createElement('button');
+ back.type='button';back.textContent='‹ Volver';back.style.flexShrink='0';
+ $('libraryHeading').before(back);
+ back.onclick=()=>{
+  if(!window.forjaCanCloseSheet())return;
+  if(history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin){history.back();return}
+  const query=new URLSearchParams();
+  for(const k of ['campaign','mode','scene'])if(params.has(k))query.set(k,params.get(k));
+  location.replace((params.get('mode')==='partida'?'./forja-session.html':'./index.html')+'?'+query);
+ };
+}
 action(async()=>{db=await openForjaDB();await load(params.get('campaign'),params.get('entity'));if(sheetOnly&&(!params.get('entity')||!registry.has(params.get('entity')))){selected=null;render();setStatus('La ficha vinculada no está disponible. Vuelve al marcador para revisar el vínculo.');}if(!library&&!sheetOnly&&params.get('create')==='players'){$('manualKind').value='players';manualOptions();$('manualPanel').open=true;$('manualName').focus();}if(params.get('trash')==='1'){$('trashPanel').open=true;}});
 </script></body></html>
