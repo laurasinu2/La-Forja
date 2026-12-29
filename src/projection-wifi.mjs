@@ -56,7 +56,7 @@ export function wifiPort(channel,role,onClose=()=>{}){
     return;
    }
    if(data.type==='clear'){epoch++;latest=null;direct({type:'clear'});return;}
-   if(data.type==='heartbeat'){direct({type:'heartbeat'});return;}
+   if(data.type==='heartbeat'){direct({type:'heartbeat',active:data.active===true});return;}
    if(data.type==='frame'&&data.image instanceof Blob&&data.image.type==='image/png'&&data.image.size<=MAX&&data.image.size>0){
     latest={blob:data.image,meta:{type:'frame',id:data.id,time:data.time||'',canMove:!!data.canMove}};
    }else if(data.type==='merchant'){
@@ -98,7 +98,7 @@ export function wifiPort(channel,role,onClose=()=>{}){
     if(msg.kind==='control'){
      if(role==='dm'){if(msg.data?.type==='move'||msg.data?.type==='party-action')emit(msg.data);return;}
      if(msg.data?.type==='clear'){receiving=null;emit({type:'clear'});}
-     else if(msg.data?.type==='heartbeat')emit({type:'heartbeat'});
+     else if(msg.data?.type==='heartbeat')emit({type:'heartbeat',active:msg.data.active===true});
      return;
     }
     if(role!=='player')return;

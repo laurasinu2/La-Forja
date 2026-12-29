@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-light-area-1-23122026";
+const CACHE = "forja-narrador-candidate-projection-live-1-23122026";
 const ASSETS = [
   "./src/atlas-book.mjs",
   "./src/atlas-book.css",
@@ -89,6 +89,7 @@ const ASSETS = [
   "./src/cloud-sync.css?v=campaign-manage-1",
   "./src/party-view.mjs",
   "./src/light-area.mjs",
+  "./src/projection-activity.mjs",
   "./src/session-preview.mjs?v=world-book-1",
   "./src/atlas-candidate.css?v=marker-panel-1",
   "./src/atlas-authoring.mjs?v=marker-panel-1",

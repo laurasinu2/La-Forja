@@ -1,3 +1,4 @@
+import {trackActivity} from './projection-activity.mjs';
 import {partyChannel} from './party-channel.mjs';
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
 import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light-visibility-1';
@@ -9,7 +10,9 @@ const $=id=>document.getElementById(id);
 export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  let popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,merchantKey=null,previewGeneration=0,previewURL=null;
  let wifiSession=null,wifiOpening=false,wifiAttempt=0;
- let tokenPreview=null,dragDirty=false,dragTimer=0,dragEpoch=0,lastDragFrame=-Infinity,retainMapFrame=false;
+ let tokenPreview=null,dragDirty=false,dragTimer=0,dragEpoch=0,lastDragFrame=-Infinity;
+ let interacted=true;
+ trackActivity(window,()=>{interacted=true});
  const key=s=>JSON.stringify([s.campaign?.id,s.scene?.id]);
  function resetTokenPreview(){
   tokenPreview=null;dragDirty=false;dragEpoch++;
@@ -46,7 +49,12 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  function syncWifiStatus(){const el=$('projectWifiStatus');el.hidden=!el.textContent||el.textContent==='Sin conexión Wi-Fi'||!!port;}
  function send(data){if(port)try{port.postMessage(data);}catch{const broken=port;port=null;broken.close();stop();}}
  function clearRequest(){request=null;$('projectRequests').replaceChildren();}
- function invalidate(){resetTokenPreview();retainMapFrame=false;generation++;frameId='';controlId=null;revision=null;clearRequest();send({type:'clear'});}
+ function invalidate(){resetTokenPreview();generation++;frameId='';controlId=null;revision=null;clearRequest();send({type:'clear'});}
+ // Keep only the previously authorised pixels until their replacement is ready.
+ // A stale frame must never authorise movement after an edit.
+ function refreshMap(){
+  resetTokenPreview();generation++;controlId=null;revision=null;clearRequest();
+ }
  function hide(){published=false;picture=null;merchantKey=null;invalidate();status(port?'Pantalla oculta':'Conecta una pantalla para comenzar.');}
  function clearPreview(){previewGeneration++;if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;$('projectPicturePreview').hidden=true;$('projectPicturePreview').removeAttribute('src');$('projectPicturePublish').disabled=true;}
  function choices(s){return presentationChoices(s.snapshot?.profile,s.campaign?.id);}
@@ -97,24 +105,24 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  function settings(){const s=getState();return {tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,portraits:$('projectPortraits').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:$('projectControl').value};}
  async function publish(refresh=false){
   if(!port||!published)return;
-  if(rendering){if(refresh)return;if(!retainMapFrame)invalidate();pending=true;return;}
+  if(rendering){if(refresh)return;if(published==='map')refreshMap();else invalidate();pending=true;return;}
   const s=getState();if(s.busy)return;const presenting=published==='image',selling=published==='merchant';
   if(scope!==key(s)||!s.snapshot||(!presenting&&!selling&&(!s.scene||!s.image||s.imageId!==s.scene.imageId||!s.image.complete||!s.image.naturalWidth))){hide();return;}
   if(presenting&&(!picture||picture.revision!==s.snapshot.revision||!choices(s).some(x=>x.key===picture.key&&x.imageId===picture.imageId))){hide();return;}
   if(selling){const catalogue=merchantPresentation(s.campaign,merchantKey);if(!catalogue){hide();return;}invalidate();revision=s.snapshot.revision;send({type:'merchant',catalogue});status('Tabla de venta presentada');return;}
   const continuous=refresh&&published==='map'&&revision===s.snapshot.revision&&!!frameId&&!request;if(refresh&&!continuous)return;
-  const g=++generation,rev=s.snapshot.revision,config=settings(),chosen=picture,dragSample=tokenPreview,dragStamp=dragEpoch;rendering=true;if(!continuous&&!retainMapFrame){clearRequest();frameId='';controlId=null;send({type:'clear'});}
+  const g=++generation,rev=s.snapshot.revision,config=settings(),chosen=picture,dragSample=tokenPreview,dragStamp=dragEpoch;rendering=true;if(!continuous){clearRequest();controlId=null;if(published!=='map'){frameId='';send({type:'clear'});}}
   try{
    let frame,visibleIds=[];
    if(presenting){const media=await readCandidateMedia(s.db,chosen.imageId);if(!media)throw Error('Imagen no disponible');frame=await makePresentation(media.blob);}
    else {const mapIds=new Set((s.snapshot.profile.campaigns||[]).flatMap(c=>(c.atlas?.scenes||[]).map(x=>x.imageId)));({frame,visibleIds}=await makeProjection(s.campaign,s.scene,s.image,config,performance.now(),id=>mapIds.has(id)?null:loadPortrait?.(id),dragSample));}
-   const now=getState();if(!published||now.busy||g!==generation||scope!==key(now)||rev!==now.snapshot?.revision){pending=published;return;}
+   const now=getState();if(!published||now.busy||g!==generation||scope!==key(now)||rev!==now.snapshot?.revision){pending=!!published;return;}
    // Ignore in-flight previews after cancellation; the next frame restores the saved position.
    if(continuous&&dragStamp!==dragEpoch){dragDirty=true;return;}
-   const nextControl=dragSample&&continuous?controlId:visibleIds.includes(config.control)?config.control:null;if(!continuous||nextControl!==controlId){clearRequest();frameId=crypto.randomUUID();}revision=rev;controlId=nextControl;retainMapFrame=false;
+   const nextControl=dragSample&&continuous?controlId:visibleIds.includes(config.control)?config.control:null;if(!continuous||nextControl!==controlId){clearRequest();frameId=crypto.randomUUID();}revision=rev;controlId=nextControl;
    send({type:'frame',id:frameId,image:frame,time:presenting?'':publicHeader(s.campaign,config.showTime),canMove:!presenting&&!dragSample&&!tokenPreview&&!!controlId});
    status(presenting?'Ilustración proyectada':'Escena proyectada');
-  }catch(e){hide();status('Proyección oculta: '+e.message);}
+  }catch(e){if(g!==generation)return;hide();status('Proyección oculta: '+e.message);}
   finally{rendering=false;if(pending){pending=false;if(published)publish();}else queueDragFrame();}
  }
  function incoming(data){
@@ -134,7 +142,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published)publish();
  });
  function openScreen(){if(port||wifiSession||wifiOpening||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=wifi-1#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
- function showScene(){const s=getState();if(s.busy||!s.scene||!s.snapshot)return false;if(!openScreen())return false;hide();published='map';scope=key(s);publish();return true;}
+ function showScene(){const s=getState();if(s.busy||!s.scene||!s.snapshot)return false;if(!openScreen())return false;if(published==='map'&&scope===key(s))refreshMap();else hide();published='map';scope=key(s);publish();return true;}
  function showImage(presentationKey){const s=getState(),choice=choices(s).find(x=>x.key===presentationKey);if(s.busy||!choice){status('Esta ficha no tiene una imagen autorizable.');return false;}if(!openScreen())return false;hide();picture={...choice,revision:s.snapshot.revision};published='image';scope=key(s);publish();return true;}
  function showMerchant(presentationKey){const s=getState();if(s.busy||!merchantPresentation(s.campaign,presentationKey))return false;if(!openScreen())return false;hide();merchantKey=presentationKey;published='merchant';scope=key(s);publish();return true;}
  async function openWifi(){
@@ -177,18 +185,15 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  $('projectHide').onclick=hide;$('projectStop').onclick=stop;
  $('projectOpen').onclick=()=>{if(showTool)showTool(getTool?.()==='projectPanel'?'':'projectPanel');else $('projectPanel').open=!$('projectPanel').open;};
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
- $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture'||e.target.closest('#projectTokens')||e.target.closest('#projectWifi'))return;if(published==='map'){invalidate();publish();}};
- setInterval(()=>{if(popup?.closed){stop();return;}if(port){party.exchange();send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
+ $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture'||e.target.closest('#projectTokens')||e.target.closest('#projectWifi'))return;if(published==='map'){refreshMap();publish();}};
+ setInterval(()=>{if(popup?.closed){stop();return;}if(port){party.exchange();send({type:'heartbeat',active:interacted});interacted=false;const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
  // Refresh only a published scene with active flickering lights; skip if an
  // encoder is busy or a player movement request awaits confirmation.
  setInterval(()=>{if(!port||published!=='map'||rendering||request||!frameId||tokenPreview||dragDirty)return;const s=getState();if(s.busy||scope!==key(s)||s.snapshot?.revision!==revision||!s.scene)return;if(resolvedLights(s.campaign,s.scene,lightingFor(s.scene)).some(l=>flickerLevel(l)!=='off'))publish(true);},320);
  window.addEventListener('pagehide',()=>{clearPreview();stop();});
- return {previewToken,update(){options();if(published)publish();},enableMarkers(){$('projectMarkers').checked=true;},afterWrite(){if(published==='map')publish();},beforeScene(){hide();clearPreview();},beforeWrite({tokenDrop=false}={}){
-  // Only an authorised token drag can keep its previous, already-masked
-  // image on screen while the final coordinate is saved. Movement requests
-  // are invalidated immediately; all unrelated edits still clear the map.
-  if(tokenDrop&&tokenPreview&&published==='map'&&frameId){resetTokenPreview();retainMapFrame=true;generation++;controlId=null;revision=null;clearRequest();}
-  else if(published==='image'||published==='merchant')hide();else if(published)invalidate();
+ return {previewToken,update(){options();if(published)publish();},enableMarkers(){$('projectMarkers').checked=true;},afterWrite(){if(published==='map')publish();},beforeScene(){hide();clearPreview();},beforeWrite(){
+  if(published==='map'&&scope===key(getState()))refreshMap();
+  else if(published)hide();
   clearPreview();
  },showScene,showImage,showMerchant,stop};
 }
