@@ -1,3 +1,6 @@
+import {dmChest,notifyParty} from './chest-dm.mjs';
+import {playerForMarker} from './session-battle-model.mjs';
+import {updateRecord as saveTreasure} from './forja-db.mjs';
 import {treasureSources,showTreasure} from './atlas-treasure.mjs';
 import {markerPortraitId,createPortraitCache} from './atlas-portraits.mjs?v=portrait-1';
 import {bindTreePicker,flattenNodes,sceneNodes,sourceNodes,notebookNodes,historyNodes,worldNodes,group,leaf,encodeRef,noRef} from './atlas-pickers.mjs?v=oracle-1';
@@ -919,11 +922,24 @@ function openMarkerMenu(m,x=null,y=null){
  function action(host,glyph,label,fn,extra=''){const b=el('button',null,'marker-menu-action '+extra);b.type='button';const mark=el('span',glyph,'marker-menu-action-icon');mark.setAttribute('aria-hidden','true');b.append(mark,el('span',label));b.onclick=()=>{if(busy)return;const current=latestMarker(m);closeMarkerMenu();if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>fn(current));else fn(current);};host.append(b);return b;}
  const actions=el('section',null,'marker-menu-actions');menu.append(actions);
  action(actions,'▤',m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
+ const owner=playerForMarker(campaign,m);
+ if(owner)action(actions,'▣','Objetos',()=>dmChest(campaign.id,owner.id));
+ const sourceCampaign=campaign,sourceRevision=snapshot.revision;
  const sources=treasureSources(campaign,m);
+ async function deliver(item,row,recipientId){
+  if(busy||sourceCampaign!==campaign||snapshot.revision!==sourceRevision)throw Error('Vuelve a abrir el marcador para actualizar los datos.');
+  const kind=campaign.world?.creatures?.includes(item)?'creatures':campaign.entries?.includes(item)?'entries':'markerSheets';
+  const player=campaign.players.find(p=>p.id===recipientId);
+  const saved=structuredClone(item);
+  saved.forjaScale.roll=row.face;
+  saved.forjaScale.claimed={...row,recipientId,recipientName:player.characterName||player.name};
+  const cid=campaign.id,revision=await saveTreasure(db,[cid,kind,'',item.id],sourceRevision,saved);
+  notifyParty(cid,revision);return saved;
+ }
  if(sources.length){
   const treasure=el('button',null,'marker-menu-action');treasure.type='button';
   treasure.append(el('span','⚄','marker-menu-action-icon'),el('span','Tesoro'));
-  treasure.onclick=()=>showTreasure(menu,header,sources,el,()=>openMarkerMenu(m,x,y),positionMenu);
+  treasure.onclick=()=>showTreasure(menu,header,sources,el,()=>openMarkerMenu(m,x,y),positionMenu,campaign.players||[],deliver);
   actions.append(treasure);
  }
  if(m.targetSceneId){const target=markerDestination(m);if(target){const b=action(actions,'↗','Ir a '+(target.name||'escena'),current=>navigate(current.targetSceneId));b.disabled=!!markerRequirements(campaign,m,scene.id).length;}}
@@ -1000,6 +1016,10 @@ if(!developerAtlas){
  const syncSceneRail=()=>{sceneButton.setAttribute('aria-expanded',String(!$('workspace').classList.contains('scenes-folded')));requestAnimationFrame(()=>resizeMap(true));};
  $('sceneRailToggle').addEventListener('click',syncSceneRail);sceneButton.onclick=()=>$('sceneRailToggle').click();$('sceneRailToggle').click();
  window.addEventListener('forja-drawer-open',()=>playDesk.pause());
+ if(typeof BroadcastChannel==='function'){
+  const channel=new BroadcastChannel('forja-party-change');
+  channel.onmessage=({data})=>{if(data?.campaignId===campaign?.id&&data.revision>snapshot?.revision)notifyParty(data.campaignId,data.revision)};
+ }
  window.addEventListener('forja-player-xp-changed',async e=>{if(e.detail.campaignId!==campaign?.id||!db)return;try{const next=await readCandidateProfile(db);if(next.revision>=snapshot.revision){snapshot=next;campaign=next.profile.campaigns.find(c=>c.id===campaign.id)||campaign;scene=chooseScene(campaign,scene?.id);playDesk.render();battleDesk.render();}}catch(e){status('Recarga el Atlas: '+e.message);}});
 }
 projection=createProjection({showTool:setTool,getTool:()=>activeTool,loadPortrait:id=>portraitCache.get(id),getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:operate});

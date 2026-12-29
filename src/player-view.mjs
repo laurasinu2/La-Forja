@@ -1,10 +1,25 @@
+import {mountHud} from './player-hud.mjs';
 import {acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
 let port=null,url=null,frameId='',moving=false,canMove=false,last=0,pendingURL=null,decodeGeneration=0;
 const nonce=location.hash.slice(1),wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
+let local=null;
+const hud=mountHud(data=>{if(port)port.postMessage(data);else local?.exchange(data)});
+const topbar=document.querySelector('header');
+new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-top',topbar.offsetHeight+'px')).observe(topbar);
+if(!nonce){
+ (async()=>{
+  const [{partyChannel},{openForjaDB}]=await Promise.all([import('./party-channel.mjs'),import('./forja-db.mjs')]);
+  const db=await openForjaDB();
+  local=partyChannel(()=>({db}),data=>{hud.receive(data);if(data.roster?.length)$('playerStatus').textContent='Consulta tu personaje o abre la invitación del DM para ver el mapa.'});
+  local.exchange();const timer=setInterval(()=>local.exchange(),2000);
+  window.addEventListener('pagehide',()=>{clearInterval(timer);db.close()});
+ })().catch(()=>{});
+}
 function clear(message='Esperando al Director de juego.'){decodeGeneration++;if(pendingURL){URL.revokeObjectURL(pendingURL);pendingURL=null;}$('playerMerchant').hidden=true;$('playerMerchant').replaceChildren();frameId='';moving=false;canMove=false;img.dataset.move='false';$('playerMove').textContent='Solicitar movimiento';img.hidden=true;img.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('publicTime').textContent='';$('playerMove').hidden=true;$('playerStatus').hidden=false;$('playerStatus').textContent=message;}
 function receive(data){
  last=performance.now();
+ if(data?.type==='party'){hud.receive(data);return}
  if(data?.type==='heartbeat')return;
  if(data?.type==='clear'){clear();return;}
  if(data?.type==='merchant'){const c=data.catalogue;if(!c||!Array.isArray(c.items))return;clear();const host=$('playerMerchant'),title=document.createElement('h1');title.textContent=String(c.title||'Comercio');host.append(title);const table=document.createElement('table'),head=document.createElement('thead'),tr=document.createElement('tr');for(const t of ['Artículo','Precio','Descripción']){const th=document.createElement('th');th.textContent=t;tr.append(th);}head.append(tr);table.append(head);const body=document.createElement('tbody');for(const item of c.items.slice(0,500)){const row=document.createElement('tr');for(const value of [item.name,item.amount+' '+item.currency,item.description]){const cell=document.createElement('td');cell.textContent=String(value??'');row.append(cell);}body.append(row);}table.append(body);host.append(table);host.hidden=false;$('playerStatus').hidden=true;return;}
@@ -29,12 +44,12 @@ if(wifiCode){
  copy.onclick=async()=>{info.textContent=await copyWifiText(answer)?'Código copiado. Envíalo al DM.':'Copia manualmente el código seleccionado.';};
  void acceptWifiOffer(wifiCode,{
   onOpen(remote){port=remote;port.onmessage=e=>receive(e.data);last=performance.now();panel.hidden=true;clear('Conectado por Wi-Fi. Esperando mapa autorizado.');},
-  onClose(reason){port=null;panel.hidden=true;clear(reason||'Conexión Wi-Fi cerrada. Solicita otra invitación al DM.');}
+  onClose(reason){port=null;hud.reset();panel.hidden=true;clear(reason||'Conexión Wi-Fi cerrada. Solicita otra invitación al DM.');}
  }).then(session=>{wifiSession=session;answer.value=session.code;copy.disabled=false;info.textContent='Envía este código al DM y espera a que confirme la conexión.';}).catch(e=>{panel.hidden=true;clear(e.message);});
 }else if(window.opener&&nonce)window.opener.postMessage({type:'forja-player-ready',nonce},location.origin);
 $('playerFit').onclick=()=>{img.dataset.full=String(img.dataset.full!=='true');};
 $('playerFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
 $('playerMove').onclick=()=>{if(canMove){moving=!moving;img.dataset.move=String(moving);$('playerMove').textContent=moving?'Pulsa destino en mapa':'Solicitar movimiento';}};
 img.onclick=e=>{if(!moving||!canMove||!port||!frameId)return;const r=img.getBoundingClientRect(),point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};port.postMessage({type:'move',id:frameId,point});moving=false;img.dataset.move='false';$('playerMove').textContent='Solicitud enviada';};
-setInterval(()=>{if(port&&performance.now()-last>10000){port.close();port=null;clear('Conexión perdida. El DM debe abrir una nueva pantalla.');}},1000);
+setInterval(()=>{if(port&&performance.now()-last>10000){port.close();port=null;hud.reset();clear('Conexión perdida. El DM debe abrir una nueva pantalla.');}},1000);
 window.addEventListener('pagehide',()=>{clear();port?.close();wifiSession?.close();});

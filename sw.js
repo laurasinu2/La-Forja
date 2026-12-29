@@ -1,6 +1,13 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-treasure-1-23122026";
+const CACHE = "forja-narrador-candidate-items-1-23122026";
 const ASSETS = [
+  "./src/party-items.mjs",
+  "./src/party-channel.mjs",
+  "./src/chest-ui.mjs",
+  "./src/chest-dm.mjs",
+  "./src/player-hud.mjs",
+  "./src/chest.css",
+
   "./src/atlas-treasure.mjs",
   "./src/level-rewards.mjs",
   "./src/reward-editor.mjs",

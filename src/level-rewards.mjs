@@ -166,6 +166,9 @@ export function configure(value,players,settings){
   v=rescale(v,players);
  }
  const s=v.forjaScale;
- if(settings.claim&&s.roll&&!s.claimed)s.claimed=rewards(v)[s.roll-1];
+ if(settings.claim&&s.roll&&!s.claimed){
+  s.claimed=rewards(v)[s.roll-1];
+  if(settings.recipientId)s.claimed.recipientId=settings.recipientId;
+ }
  return v;
 }

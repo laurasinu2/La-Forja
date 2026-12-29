@@ -1,3 +1,4 @@
+import {receiveReward,changePlayer,publicPlayer,playerName} from './party-items.mjs';
 import {partyChanges} from './level-rewards.mjs';
 import {validateLore} from './lore-model.mjs?v=notes-4';
 import {planTrash,planAtlasMarkerRemoval} from './trash-model.mjs';
@@ -240,6 +241,43 @@ async function addAttachedMedia(tx,media,values){
  const images=tx.objectStore('media');insist(!(await req(images.getKey(media.id))),'Duplicate image ID');
  const existing=await req(images.getAll());const order=existing.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;images.add({...media,order});
 }
+// Deposit and mark the source in the same revision, including newly generated records.
+async function deposit(records,cid,value,previous,priorRows){
+ const claim=value.forjaScale?.claimed;
+ if(previous?.forjaScale?.claimed||!claim?.recipientId)return;
+ const row=await req(records.get([cid,'players','',claim.recipientId]));
+ insist(row,'El destinatario ya no existe.');
+ const next=receiveReward(row.value,value,claim);
+ claim.recipientName=playerName(row.value);
+ priorRows.push(row);records.put({...row,value:next});
+}
+export async function partyAction(db,cid,id,op,dm=false){
+ return run(db,['meta','campaigns','records','revisions'],'readwrite',async tx=>{
+  const meta=tx.objectStore('meta'),records=tx.objectStore('records'),campaigns=tx.objectStore('campaigns');
+  const head=await req(meta.get('head')),before=await req(campaigns.get(cid));
+  const row=await req(records.get([cid,'players','',id]));
+  insist(before&&row&&(dm||row.value.active!==false),'Jugador no disponible.');
+  const campaign=copy(before),value=copy(row.value);
+  changePlayer(campaign.value,value,op,dm);
+  const revision=head.revision+1;
+  records.put({...row,value});
+  if(op.type==='hp')campaigns.put(campaign);
+  tx.objectStore('revisions').add({revision,kind:'partyItem',campaignId:cid,before,beforeRecords:[row],at:Date.now()});
+  meta.put({...head,revision});return {revision,player:publicPlayer(campaign.value,value)};
+ });
+}
+// The standalone screen receives just active names and the selected player's HUD.
+export async function partyScreen(db,cid,id){
+ return run(db,['profiles','campaigns','records','meta'],'readonly',async tx=>{
+  cid||=(await req(tx.objectStore('profiles').get('main')))?.root.activeCampaignId;
+  if(!cid)return null;
+  const campaign=await req(tx.objectStore('campaigns').get(cid));
+  if(!campaign)return null;
+  const rows=await req(tx.objectStore('records').index('byKind').getAll([cid,'players']));
+  const active=rows.map(r=>r.value).filter(p=>p.active!==false),p=active.find(p=>p.id===id);
+  return {cid,revision:(await req(tx.objectStore('meta').get('head'))).revision,roster:active.map(p=>({id:p.id,name:playerName(p)})),player:p?publicPlayer(campaign.value,p):null,portrait:p?.imageId||''};
+ });
+}
 export async function updateRecord(db,key,expectedRevision,value,media=null){
  await validateAttachedMedia(media);
  insist(object(value)&&Array.isArray(key)&&key.length===4&&value.id===key[3],'Record identity cannot change');
@@ -255,6 +293,7 @@ export async function updateRecord(db,key,expectedRevision,value,media=null){
   for(const id of imageRefs(next))insist(await req(tx.objectStore('media').getKey(id))!==undefined,'Missing referenced image');
   const revision=head.revision+1;
   const scaled=[];
+  if(['entries','creatures','markerSheets'].includes(before.kind))await deposit(records,before.campaignId,next,before.value,scaled);
   if(before.kind==='players'&&(before.value.stats?.level!==next.stats?.level||before.value.level!==next.level||before.value.active!==next.active)){
    const rows=await req(records.index('byCampaign').getAll(before.campaignId));
    for(const {row,value:updated} of partyChanges(rows,before.value,next)){
@@ -519,7 +558,9 @@ export async function appendGenerated(db,campaignId,expectedRevision,campaign,ne
   const old=await req(records.index('byCampaign').getAll(campaignId)),added=validateGeneratedAppend(before,old,next,parts.records,refs,mode);
   await addAttachedMedia(tx,media,added.map(r=>r.value));
   for(const r of added)for(const imageId of imageRefs(r.value))insist(await req(tx.objectStore('media').get(imageId)),'Missing image');
-  const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:mode,campaignId,before,addedKeys:added.map(r=>r.key),...(media?{addedMedia:[media.id]}:{}),at:Date.now()});meta.put({...head,revision});return revision;
+  const beforeRecords=[];
+  for(const r of added)if(['entries','creatures'].includes(r.kind))await deposit(records,campaignId,r.value,null,beforeRecords);
+  const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:mode,campaignId,before,beforeRecords,addedKeys:added.map(r=>r.key),...(media?{addedMedia:[media.id]}:{}),at:Date.now()});meta.put({...head,revision});return revision;
  });
 }
 export async function undoGenerated(db,campaignId,expectedRevision,mode='generated'){
@@ -528,6 +569,7 @@ export async function undoGenerated(db,campaignId,expectedRevision,mode='generat
   const meta=tx.objectStore('meta'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===expectedRevision,'Revision conflict');
   const last=await req(history.get(head.revision));insist(last?.kind===mode&&last.campaignId===campaignId,'No latest generated record for this campaign');
+  for(const row of last.beforeRecords||[])tx.objectStore('records').put(row);
   const revision=head.revision+1;for(const key of last.addedKeys??[last.addedKey])tx.objectStore('records').delete(key);
   tx.objectStore('campaigns').put(last.before);history.add({revision,kind:mode==='manualFicha'?'undoManualFicha':'undoGenerated',campaignId,undoes:last.revision,at:Date.now()});meta.put({...head,revision});return revision;
  });

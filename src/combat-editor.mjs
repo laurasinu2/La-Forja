@@ -38,8 +38,19 @@ async function locked(fn){if(busy)return;busy=true;$('form').inert=true;try{awai
 async function operate(op){if(!c)return;await locked(async()=>{const rev=await saveCombat(db,c.id,snapshot.revision,op);if(op.type==='start')draft=[];await load(c.id,$('scene').value);status('Guardado confirmado · revisión '+rev);});}
 $('campaign').onchange=()=>{if(draft.length&&!confirm('Descartar participantes sin guardar?')){$('campaign').value=c.id;return;}draft=[];locked(()=>load($('campaign').value));};
 $('scene').onfocus=()=>{$('scene').dataset.previous=$('scene').value;};$('scene').onchange=()=>{if(draft.length&&!confirm('¿Descartar participantes sin guardar?')){$('scene').value=$('scene').dataset.previous;return;}draft=[];$('scene').dataset.previous=$('scene').value;syncCampaignNavigation(c.id,c.campaignName,$('scene').value);render();};
-$('token').onchange=()=>{const t=tokens().find(t=>t.id===$('token').value);if(t)$('name').value=t.name;};
-$('form').onsubmit=e=>{e.preventDefault();if(!c||busy)return;const p={id:crypto.randomUUID(),name:$('name').value.trim(),initiative:Number($('initiative').value),maxHp:Number($('maxHp').value),hp:Number($('maxHp').value),tokenId:$('token').value||null,condition:''};if(!p.name)return;if(b.active)operate({type:'add',participant:p});else{draft.push(p);render();}$('name').value='';};
+$('token').onchange=()=>{const t=tokens().find(t=>t.id===$('token').value);if(t){
+ $('name').value=t.name;
+ const player=c.players?.find(p=>p.id===t.playerId);
+ if(player?.stats?.maxhp)$('maxHp').value=player.stats.maxhp;
+}};
+$('form').onsubmit=e=>{e.preventDefault();if(!c||busy)return;const p={id:crypto.randomUUID(),name:$('name').value.trim(),initiative:Number($('initiative').value),maxHp:Number($('maxHp').value),hp:Number($('maxHp').value),tokenId:$('token').value||null,condition:''};if(!p.name)return;
+const linked=tokens().find(t=>t.id===p.tokenId)?.playerId;
+const owner=c.players?.find(x=>x.id===linked);
+if(owner){
+ p.playerId=linked;p.side='player';
+ if(owner.stats?.hp!=null&&owner.stats.hp!=='')p.hp=Math.max(0,Math.min(p.maxHp,Number(owner.stats.hp)));
+}
+if(b.active)operate({type:'add',participant:p});else{draft.push(p);render();}$('name').value='';};
 $('start').onclick=()=>operate({type:'start',sceneId:$('scene').value,participants:draft});
 $('next').onclick=()=>operate({type:'next'});
 $('finish').onclick=()=>{if(confirm('Finalizar combate y liberar reloj?'))operate({type:'finish'});};
@@ -47,3 +58,12 @@ $('refresh').onclick=()=>locked(()=>load(c?.id,$('scene').value));
 $('undo').onclick=()=>{if(c&&confirm('Deshacer último guardado de combate?'))locked(async()=>{await undoCombat(db,c.id,snapshot.revision);await load(c.id,$('scene').value);});};
 window.addEventListener('beforeunload',e=>{if(draft.length||busy){e.preventDefault();e.returnValue='';}});
 await locked(async()=>{db=await openForjaDB();const p=new URLSearchParams(location.search);await load(p.get('campaign'),p.get('scene'));});
+
+function partyChanged(data){
+ if(c&&data?.campaignId===c.id&&data.revision>snapshot.revision&&!busy)locked(()=>load(c.id,$('scene').value));
+}
+window.addEventListener('forja-player-xp-changed',e=>partyChanged(e.detail));
+if(typeof BroadcastChannel==='function'){
+ const updates=new BroadcastChannel('forja-party-change');
+ updates.onmessage=e=>partyChanged(e.data);
+}

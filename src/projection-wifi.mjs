@@ -30,6 +30,7 @@ function waitIce(pc){
    limits. Only the newest unsent frame is queued; clear abandons partial
    frames. The receiver never gets the original map or the campaign. */
 export function wifiPort(channel,role,onClose=()=>{}){
+ let hud='';
  let closed=false,epoch=0,latest=null,pumping=false,receiving=null,waiter=null;
  channel.binaryType='arraybuffer';channel.bufferedAmountLowThreshold=LOW;
  const port={onmessage:null,postMessage,close};
@@ -48,7 +49,12 @@ export function wifiPort(channel,role,onClose=()=>{}){
  function postMessage(data){
   if(closed||channel.readyState!=='open'||!data)return;
   try{
-   if(role==='player'){if(data.type==='move')direct(data);return;}
+   if(role==='player'){if(data.type==='move'||data.type==='party-action')direct(data);return;}
+   if(data.type==='party'){
+    const text=JSON.stringify(data);
+    for(let i=0;i<text.length;i+=1000)json({kind:'hud',start:i===0,end:i+1000>=text.length,part:text.slice(i,i+1000)});
+    return;
+   }
    if(data.type==='clear'){epoch++;latest=null;direct({type:'clear'});return;}
    if(data.type==='heartbeat'){direct({type:'heartbeat'});return;}
    if(data.type==='frame'&&data.image instanceof Blob&&data.image.type==='image/png'&&data.image.size<=MAX&&data.image.size>0){
@@ -82,8 +88,15 @@ export function wifiPort(channel,role,onClose=()=>{}){
    if(typeof e.data==='string'){
     if(e.data.length>8192)return;
     const msg=JSON.parse(e.data);
+    if(role==='player'&&msg.kind==='hud'&&typeof msg.part==='string'){
+     if(msg.start)hud='';
+     hud+=msg.part;
+     if(hud.length>MAX){hud='';return}
+     if(msg.end){const data=JSON.parse(hud);hud='';if(data.type==='party')emit(data)}
+     return;
+    }
     if(msg.kind==='control'){
-     if(role==='dm'){if(msg.data?.type==='move')emit(msg.data);return;}
+     if(role==='dm'){if(msg.data?.type==='move'||msg.data?.type==='party-action')emit(msg.data);return;}
      if(msg.data?.type==='clear'){receiving=null;emit({type:'clear'});}
      else if(msg.data?.type==='heartbeat')emit({type:'heartbeat'});
      return;

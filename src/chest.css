@@ -1,0 +1,14 @@
+.chest-modal{color:var(--text);background:var(--surface);padding:0 16px 16px;border:1px solid var(--gold);border-radius:14px;width:min(460px,94vw);max-height:86dvh;overflow:auto;box-shadow:0 20px 60px #0008;box-sizing:border-box}
+.chest-modal::backdrop{background:#090705b8}
+.chest-bar,.chest-modal article{border-bottom:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.chest-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;background:var(--surface);z-index:2}
+.chest-bar strong,.chest-modal article strong{color:var(--gold);font:700 1.12rem Georgia,serif}
+.chest-modal p{font-size:.87rem;line-height:1.45;margin:8px 0}
+.chest-modal button{font-size:.83rem;margin:0 6px 0 0!important;white-space:nowrap}
+.chest-coins,.chest-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.chest-coins span{display:flex;gap:4px;align-items:center;font:600 .79rem system-ui;overflow-wrap:anywhere}
+.chest-coins i{display:grid;place-items:center;flex:none;width:17px;height:17px;color:#312516;background:linear-gradient(145deg,#fff9,var(--metal) 45%,#0004),var(--metal);border-radius:50%;box-shadow:inset 0 0 0 2px var(--metal),inset 0 0 0 3px #0003;font:700 10px Georgia}
+.chest-sale{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:12px;margin:9px 0 0}
+.chest-values{margin:12px 0}.chest-values label{font-size:.8rem;min-width:0}.chest-values input{width:100%;min-width:0;box-sizing:border-box}
+.chest-modal summary{padding:10px 0;color:var(--gold);cursor:pointer}
+.chest-modal .chest-sale>input,.chest-modal .chest-sale>textarea{width:100%;margin-bottom:8px;box-sizing:border-box}

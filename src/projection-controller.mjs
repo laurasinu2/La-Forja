@@ -1,3 +1,4 @@
+import {partyChannel} from './party-channel.mjs';
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
 import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light-visibility-1';
 import {makeProjection,makePresentation} from './projection-render.mjs?v=light-visibility-1';
@@ -59,7 +60,9 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
    $('projectPicturePublish').disabled=!port;
   }catch(e){if(g===previewGeneration)status('Imagen no disponible: '+e.message);}
  }
+ const party=partyChannel(getState,send);
  function stop(){
+  party.reset();
   wifiAttempt++;const session=wifiSession;wifiSession=null;wifiOpening=false;
   hide();if(port){port.close();port=null;}session?.close();if(popup&&!popup.closed)popup.close();popup=null;nonce='';
   $('projectWifiPair').hidden=true;$('projectWifiLink').value='';$('projectWifiAnswer').value='';$('projectWifiStatus').textContent='Sin conexión Wi-Fi';buttons();
@@ -115,6 +118,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
   finally{rendering=false;if(pending){pending=false;if(published)publish();}else queueDragFrame();}
  }
  function incoming(data){
+  if(data?.type==='party-action'&&port){party.exchange(data);return}
   if(data?.type!=='move'||!published||tokenPreview||dragDirty||!controlId||!frameId||request)return;
   const s=getState();if(revision!==s.snapshot?.revision||scope!==key(s))return;
   try{
@@ -126,7 +130,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  }
  window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==popup||e.data?.type!=='forja-player-ready'||e.data.nonce!==nonce||port)return;
-  const channel=new MessageChannel();port=channel.port1;port.onmessage=e=>incoming(e.data);
+  const channel=new MessageChannel();port=channel.port1;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange();}
   popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published)publish();
  });
  function openScreen(){if(port||wifiSession||wifiOpening||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=wifi-1#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}status('Conectando…');buttons();return true;}
@@ -140,7 +144,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
    const session=await createWifiOffer({
     onOpen(remote){
      if(attempt!==wifiAttempt){remote.close();return;}
-     port=remote;port.onmessage=e=>incoming(e.data);wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published)void publish();
+     port=remote;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange();}wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published)void publish();
     },
     onClose(reason){
      if(attempt!==wifiAttempt)return;
@@ -174,7 +178,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait}){
  $('projectOpen').onclick=()=>{if(showTool)showTool(getTool?.()==='projectPanel'?'':'projectPanel');else $('projectPanel').open=!$('projectPanel').open;};
  $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
  $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture'||e.target.closest('#projectTokens')||e.target.closest('#projectWifi'))return;if(published==='map'){invalidate();publish();}};
- setInterval(()=>{if(popup?.closed){stop();return;}if(port){send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
+ setInterval(()=>{if(popup?.closed){stop();return;}if(port){party.exchange();send({type:'heartbeat'});const s=getState();if(published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();}},2000);
  // Refresh only a published scene with active flickering lights; skip if an
  // encoder is busy or a player movement request awaits confirmation.
  setInterval(()=>{if(!port||published!=='map'||rendering||request||!frameId||tokenPreview||dragDirty)return;const s=getState();if(s.busy||scope!==key(s)||s.snapshot?.revision!==revision||!s.scene)return;if(resolvedLights(s.campaign,s.scene,lightingFor(s.scene)).some(l=>flickerLevel(l)!=='off'))publish(true);},320);

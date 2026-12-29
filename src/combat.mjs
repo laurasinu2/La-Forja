@@ -57,5 +57,11 @@ export function planCombat(campaign,op){
    }
   }else throw Error('Unknown combat operation');
  }
- c.forjaCombat=validate(c,b);return c;
+ c.forjaCombat=validate(c,b);
+ for(const unit of b.participants){
+  if(!unit.playerId||!(op.type==='finish'||op.type==='update'&&op.id===unit.id&&('hp' in op||'maxHp' in op)))continue;
+  const player=c.players?.find(p=>p.id===unit.playerId);
+  if(player)player.stats={...player.stats,hp:unit.hp,maxhp:unit.maxHp};
+ }
+ return c;
 }

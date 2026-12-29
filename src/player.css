@@ -8,3 +8,18 @@ body[data-page=player]>main{flex:1;min-height:0;display:grid;place-items:center;
 #playerMap[data-full=true]{max-width:none;max-height:none;place-self:start}#playerMap[data-move=true]{cursor:crosshair}
 #playerStatus{text-align:center;padding:24px;color:var(--muted)}
 @media(max-width:600px){.player-brand{flex-basis:100%}body[data-page=player] button{font-size:.85rem}}
+.player-hud{position:fixed;z-index:5;left:10px;top:calc(var(--hud-top,55px) + 10px);width:min(288px,calc(100vw - 20px));padding:10px;border-radius:12px;background:#100f12d9;color:#fff4d6;box-shadow:0 6px 25px #0005;border:1px solid #c9a36373;backdrop-filter:blur(8px);box-sizing:border-box}
+.player-hud select{color:#ecd7b5;background:#211e20;width:100%;padding:4px 7px;font-size:.8rem;margin:0;border-color:#ac8b5a66}
+.player-hud section:not([hidden]){display:grid;grid-template-columns:52px 1fr;gap:10px;margin-top:8px;align-items:center}
+.hud-face{position:relative;width:49px;height:49px;border:1px solid #d5ab62;border-radius:50%;display:grid;place-items:center}
+.hud-face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.hud-face b{position:absolute;bottom:-6px;background:#292021;color:#f8d689;padding:1px 5px;border-radius:5px;font:700 11px system-ui}
+.hud-info{min-width:0}.hud-info strong{display:block;font:700 17px Georgia;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hud-xp,.hud-life span{display:block;height:4px;background:#ffffff28;border-radius:8px;overflow:hidden;margin:6px 0}
+.hud-xp i,.hud-life i{display:block;height:100%;background:#c080ff;transition:width .25s,background .25s}
+.player-hud button.hud-life{display:flex;align-items:center;width:100%;gap:7px;min-height:24px;color:#fff;background:none;padding:0;border:none;font-size:12px}
+.hud-life span{flex:1;height:10px}
+.player-hud .chest-coins{grid-column:1/-1;opacity:.84;margin-top:4px}
+.player-hud .hud-items{grid-column:1/-1;background:#bc914420;border-color:#c49c5f78;color:#ffdfa1;font:600 13px system-ui;padding:5px;min-height:28px}
+.life-pop label{display:grid;gap:5px;margin:12px 0}.life-pop{padding:18px}
+.player-hud small:not(:empty){display:block;margin-top:6px}

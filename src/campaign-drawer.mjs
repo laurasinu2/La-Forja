@@ -1,3 +1,4 @@
+import {dmChest} from './chest-dm.mjs';
 import {xpProgress,nextLevelXP} from './dnd-encounter.mjs';
 /* Private campaign controls and shortcuts. No campaign writes. */
 import {openForjaDB,readCandidateProfile,candidateRevision,readCandidateMedia,listRecords,updateRecord} from './forja-db.mjs';
@@ -6,6 +7,7 @@ const element=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undef
 export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSelect=null}){
  let scope='',scene='',campaignLabel='',generation=0;
  const css=element('link');css.rel='stylesheet';css.href='./src/campaign-drawer.css?v=23122026';document.head.append(css);
+ const chestStyle=element('link');chestStyle.rel='stylesheet';chestStyle.href='./src/chest.css';document.head.append(chestStyle);
  const d=element('dialog',undefined,'campaign-drawer');d.id='campaignDrawer';d.setAttribute('aria-labelledby','drawerTitle');
  const header=element('header',undefined,'drawer-header'),brand=element('div',undefined,'drawer-heading'),crest=element('img');crest.src='./assets/icon.svg';crest.alt='';const title=element('h2','Panel del DM');title.id='drawerTitle';brand.append(crest,title);
  const close=element('button','×','drawer-close');close.type='button';close.setAttribute('aria-label','Cerrar panel lateral');close.onclick=()=>d.close();header.append(brand,close);d.append(header);
@@ -153,6 +155,7 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
     e.preventDefault();openPlayerSheet(link,id,p.id,vm.title);
    };
    identity.append(link);intro.append(face,identity);panel.append(intro);
+   const items=element('button','▣ Objetos');items.type='button';items.onclick=()=>dmChest(id,p.id);panel.append(items);
    for(const rows of [vm.vitals,vm.attributes]){
     const grid=element('div',undefined,'party-stats');
     for(const [label,value] of rows){
@@ -160,10 +163,10 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
     }
     panel.append(grid);
    }
-   if(session){
+   {
     const details=element('details');details.append(element('summary','Experiencia · '+vm.xp),xpPanel(p,id));panel.append(details);
     details.addEventListener('forja-xp-saved',e=>details.firstElementChild.textContent='Experiencia · '+e.detail);
-   }else panel.append(element('strong','Experiencia · '+vm.xp,'party-level'));
+   }
    for(const [label,value] of vm.text){
     const row=element('details');row.open=label==='Descripción'&&value.length<=240;
     row.append(element('summary',label),element('p',value));panel.append(row);
