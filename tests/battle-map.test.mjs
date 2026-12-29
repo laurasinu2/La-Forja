@@ -56,15 +56,19 @@ test('DM Partida inicia desde el mapa, cambia vida y turno y termina sin abrir e
  await click('Iniciar combate');
  assert.equal(state.campaign.forjaCombat.currentId,'marker:a');
  assert.equal(byClass('combat-tip').length,2);
- assert.match(byClass('combat-strike')[0].textContent,/Mordisco · Acierto \+4 · Daño 1d6\+2/);
- for(const [amount,action,hp,color] of [[10,'− Restar',10,'#f89528'],[8,'− Restar',2,'#e3423d'],[1,'Muerto',0,'#e3423d'],[1,'Vida máxima',20,'#26bf68']]){
+ assert.equal(byClass('combat-strike')[0].textContent,'Mordisco +4 · 1d6+2');
+ assert.match(byClass('combat-strike')[0].title,/Mordisco · Acierto \+4 · Daño 1d6\+2/);
+ for(const [amount,action,hp,color] of [[10,'− Restar',10,'#f89528'],[8,'− Restar',2,'#e3423d'],[1,'Vida máxima',20,'#26bf68']]){
   byClass('combat-health')[0].onclick();byClass('combat-life')[0].querySelectorAll('input')[0].value=amount;
   await click(action);
   assert.equal(state.campaign.forjaCombat.participants[0].hp,hp);
   assert.equal(byClass('combat-health')[0].children[0].children[0].style.backgroundColor,color);
  }
- await click('Siguiente turno →');assert.equal(state.campaign.forjaCombat.currentId,'marker:b');
+ const first=byClass('combat-tip')[0];assert.match(first.style.transform,/translate\(45px,/);
  byClass('combat-health')[0].onclick();await click('Muerto');
+ assert.equal(state.campaign.forjaCombat.currentId,'marker:b');
+ assert.equal(byClass('combat-tip').length,1);
+ assert.equal(byClass('combat-name')[0].title,'Turno actual');
  assert.equal(state.campaign.atlas.scenes[0].markers[0].visibility,'dm');
  assert.equal(state.campaign.players[0].forjaExperience,undefined);
  await click('Finalizar');

@@ -1,3 +1,4 @@
+import {defeated} from './combat.mjs?v=compact-turns-1';
 import {hpColor} from './party-items.mjs';
 import {rewardXP,isEnemy} from './dnd-encounter.mjs';
 
@@ -5,19 +6,18 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*
  Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
 
-// Prefer a short leader, but keep tokens and previously placed cards unobstructed.
+// Anchor beside the token. Only switch sides if the right edge would clip the label.
 export function locateCard(anchor,w,h,bounds,obstacles){
- const cx=anchor.x+anchor.w/2,cy=anchor.y+anchor.h/2;
+ const right=anchor.x+anchor.w+5;
+ const x=clamp(right+w<=bounds.w-4?right:anchor.x-w-5,4,bounds.w-w-4);
+ const center=anchor.y+(anchor.h-h)/2;
  let best,score=Infinity;
- for(const step of [0,-1,1,-2,2,-3,3]){
-  const y=cy-h/2+step*(h+6);
-  for(const [x0,y0] of [[anchor.x+anchor.w+10,y],[anchor.x-w-10,y],
-   [cx-w/2+step*(w+6),anchor.y-h-10],[cx-w/2+step*(w+6),anchor.y+anchor.h+10]]){
-   const x=clamp(x0,4,bounds.w-w-4),y=clamp(y0,bounds.top,bounds.h-h-4);
-   const area={x:x-3,y:y-3,w:w+6,h:h+6};
-   const cost=obstacles.reduce((n,r)=>n+overlap(area,r),0)*50+Math.hypot(x+w/2-cx,y+h/2-cy)+Math.abs(step)*12;
-   if(cost<score){score=cost;best={x,y,w,h}}
-  }
+ for(const shift of [0,-.25,.25,-.5,.5,-.75,.75,-1,1,-1.25,1.25,-1.5,1.5]){
+  const y=clamp(center+shift*(h+6),bounds.top,bounds.h-h-4);
+  const area={x:x-2,y:y-2,w:w+4,h:h+4};
+  const cost=obstacles.reduce((n,r)=>n+overlap(area,r),0)*30+Math.abs(y-center);
+  if(cost<score){score=cost;best={x,y,w,h}}
+  if(!score)break;
  }
  return best;
 }
@@ -49,17 +49,12 @@ export function createBattleMap({updateHp,choose,details}){
    }
   }
   const sizes=cards.map(({box})=>[box.offsetWidth,box.offsetHeight]);
-  cards.forEach(({box,line,key},i)=>{
+  cards.forEach(({box,key},i)=>{
    const a=anchors.get(key);
-   box.style.visibility=line.style.visibility=a&&!compact?'visible':'hidden';
+   box.style.visibility=a&&!compact?'visible':'hidden';
    if(!a||compact)return;
    const pos=locateCard(a,...sizes[i],bounds,used);used.push(pos);
    box.style.transform='translate('+pos.x+'px,'+pos.y+'px)';
-   const x=a.x+a.w/2,y=a.y+a.h/2;
-   const dx=clamp(x,pos.x,pos.x+pos.w)-x,dy=clamp(y,pos.y,pos.y+pos.h)-y;
-   const gap=Math.min(a.w,a.h)/2;
-   line.style.width=Math.max(0,Math.hypot(dx,dy)-gap)+'px';
-   line.style.transform='translate('+x+'px,'+y+'px) rotate('+Math.atan2(dy,dx)+'rad) translateX('+gap+'px)';
   });
  }
  const observer=new MutationObserver(schedule);
@@ -90,19 +85,19 @@ export function createBattleMap({updateHp,choose,details}){
   current=active;
   if(life){
    const row=active?.participants.find(p=>p.id===life.id);
-   if(!row)life.d.close();else life.title.textContent=row.name+' · '+row.hp+' / '+row.maxHp+' PG';
+   if(!row||defeated(row))life.d.close();else life.title.textContent=row.name+' · '+row.hp+' / '+row.maxHp+' PG';
   }
   const focus=deck.contains(document.activeElement)?document.activeElement.dataset.unit:null;
   cards=[];deck.replaceChildren();bar.replaceChildren();
   layer.hidden=!active&&!draft;
   if(layer.hidden){compact=false;return}
-  const rows=active?.participants||draft;
+  const rows=active?active.participants.filter(p=>!defeated(p)):draft;
   const turn=rows.find(p=>p.id===active?.currentId);
-  bar.append(el('strong','',active?'Ronda '+active.round+' · '+(turn?.name||'Turno'):'Iniciativa'));
+  bar.append(el('strong','',active?'Ronda '+active.round+' · '+(turn?.name||(rows.length?'Cambio de ronda':'Sin turnos pendientes')):'Iniciativa'));
   const action=(label,fn,cls,disabled=false)=>{const b=button(label,fn,cls);b.disabled=busy||disabled;bar.append(b)};
   if(active){
    if(controls.attack&&targetId&&targetId!==turn?.id)action('Atacar',controls.attack,'',controls.attackDisabled);
-   action('Siguiente turno →',controls.next,'combat-primary');action('Finalizar',controls.finish);
+   if(rows.length||active.remaining)action(active.remaining?'Continuar ronda':'Siguiente turno →',controls.next,'combat-primary');action('Finalizar',controls.finish);
   }else{
    compact=false;
    action('Iniciar combate',controls.begin,'combat-primary',!draft.length);action('Cancelar',controls.cancel);
@@ -117,7 +112,7 @@ export function createBattleMap({updateHp,choose,details}){
   for(const p of rows){
    const key=p.tokenId?'token:'+p.tokenId:p.markerId;
    if(!key){more.textContent='Detalles · sin marcador';continue}
-   const box=el('section','combat-tip'),line=el('i','combat-leader');
+   const box=el('section','combat-tip');
    box.dataset.turn=String(p===turn);box.dataset.target=String(p.id===targetId&&p!==turn);
    const name=el('strong','',p.name);name.title=p.name;
    if(!active){
@@ -145,10 +140,11 @@ export function createBattleMap({updateHp,choose,details}){
     box.append(head,hp,stats);
     for(const attack of [p,...(p.extraAttacks||[])]){
      const text=(attack.attackName||'Ataque')+' · Acierto '+signed(attack.hitBonus)+' · Daño '+damage(attack);
-     const row=el('div','combat-strike',text);row.title=text;box.append(row);
+     const compactText=(attack.attackName?attack.attackName+' ':'Atq. ')+signed(attack.hitBonus)+' · '+damage(attack);
+     const row=el('div','combat-strike',compactText);row.title=text;row.setAttribute('aria-label',text);box.append(row);
     }
    }
-   cards.push({key,box,line});deck.append(line,box);
+   cards.push({key,box});deck.append(box);
   }
   schedule();
   if(focus)requestAnimationFrame(()=>[...deck.querySelectorAll('input')].find(n=>n.dataset.unit===focus)?.focus({preventScroll:true}));

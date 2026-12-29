@@ -1,8 +1,8 @@
 import {alreadyRewarded} from './marker-life.mjs?v=combat-life-1';
-import {createBattleMap} from './battle-map.mjs?v=combat-map-1';
+import {createBattleMap} from './battle-map.mjs?v=compact-turns-1';
 import {participantFromMarker,participantFromPlayer,markerCombatKey,validateBattleDraft,attackResult,battleLevel,generateCombatStats,editGeneratedField} from './session-battle-model.mjs?v=combat-map-1';
-import {combatFor,ordered} from './combat.mjs?v=combat-life-1';
-import {saveCombat} from './combat-service.mjs?v=combat-life-1';
+import {combatFor,ordered,defeated} from './combat.mjs?v=compact-turns-1';
+import {saveCombat} from './combat-service.mjs?v=compact-turns-1';
 import {CR_VALUES,crLabel,crXP,rewardXP,isEnemy,partyFor,assignChallenge,encounterBudget} from './dnd-encounter.mjs';
 const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -72,7 +72,7 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
    if(e.ctrlKey||e.metaKey){const id=markerCombatKey(m);if(selected.has(id))selected.delete(id);else selected.set(id,m);refreshMarkers();}
    else{if(!selected.size)selected.set(markerCombatKey(m),m);confirmSelection();}return true;
   }
-  const b=here();if(b&&b.participants.some(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id)){const p=b.participants.find(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id);if(p.id!==b.currentId)targetId=p.id;if(!onMap)showTool('battlePanel');render();return true;}return false;
+  const b=here();if(b&&b.participants.some(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id)){const p=b.participants.find(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id);if(defeated(p))return false;if(p.id!==b.currentId)targetId=p.id;if(!onMap)showTool('battlePanel');render();return true;}return false;
  }
  async function run(op,okMessage=''){
   if(saving||getState().busy)return false;saving=true;feedback='';render();let ok=false;
@@ -84,7 +84,8 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
   $('playCombatOpen').setAttribute('aria-pressed',String(selecting||!!draft||!!active));
   bar.hidden=!selecting;$('battleCount').textContent=selected.size+' seleccionados';$('battleConfirm').disabled=!selected.size||busy;
   if(active){
-   const attacker=active.participants.find(p=>p.id===active.currentId);
+   if(!active.participants.some(p=>p.id===targetId&&!defeated(p)))targetId='';
+   const attacker=active.participants.find(p=>p.id===active.currentId&&!defeated(p));
    const target=active.participants.find(p=>p.id===targetId&&p!==attacker);
    controls.next=()=>{targetId='';run({type:'next'})};
    controls.finish=()=>finishEncounter(active);
@@ -102,7 +103,7 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
   else if(active){
    const order=ordered(active),attacker=order.find(p=>p.id===active.currentId);
    if(attacker){heading.append(node('p','Turno de '+attacker.name,'battle-turn-title'));}const possible=active.participants.filter(p=>!p.markerXpPaid).reduce((a,p)=>a+rewardXP(p),0),defeated=active.participants.filter(p=>p.hp===0&&!p.markerXpPaid).reduce((a,p)=>a+rewardXP(p),0);heading.append(node('small','XP neutralizados: '+defeated+' / '+possible,'battle-help'));
-   const tools=node('div',null,'battle-row');button(tools,'Siguiente turno →',controls.next,'battle-primary').disabled=busy||saving;button(tools,'Finalizar',controls.finish).disabled=busy||saving;host.append(tools);
+   const tools=node('div',null,'battle-row');button(tools,'Siguiente turno →',controls.next,'battle-primary').disabled=busy||saving||active.participants.every(defeated)&&!active.remaining;button(tools,'Finalizar',controls.finish).disabled=busy||saving;host.append(tools);
    const list=node('div',null,'battle-list');
    for(const p of order){const card=node('article',null,'battle-card');card.dataset.current=String(p.id===active.currentId);card.dataset.target=String(p.id===targetId);const name=node('div',null,'battle-name');name.append(node('strong',p.name),node('span','INI '+p.initiative));card.append(name);
     const stats=node('div',null,'battle-stats');stats.append(node('span','CA '+(p.ac??'—')),node('span','Acierto '+(p.hitBonus==null?'—':p.hitBonus>=0?'+'+p.hitBonus:p.hitBonus)),node('span','Daño '+(p.damageDice||'—')+(p.damageBonus==null?'':p.damageBonus>=0?' + '+p.damageBonus:' − '+Math.abs(p.damageBonus))));if(isEnemy(p))stats.append(node('span','VD '+crLabel(p.cr)+' · '+rewardXP(p)+' XP'));card.append(stats);
@@ -115,7 +116,7 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
     field(grid,'CA',p.ac,v=>patch.ac=v,{min:0});field(grid,'PG actuales',p.hp,v=>patch.hp=v,{min:0});field(grid,'PG máximos',p.maxHp,v=>patch.maxHp=v,{min:1});
     field(grid,'Bonif. acierto',p.hitBonus,v=>patch.hitBonus=v);field(grid,'Dados de daño',p.damageDice,v=>patch.damageDice=v,{text:true,placeholder:'1d8'});field(grid,'Bonif. daño',p.damageBonus,v=>patch.damageBonus=v);challengeControls(grid,patch,()=>{},true);
     const apply=node('button','Guardar estadísticas','battle-primary');apply.type='submit';apply.disabled=busy||saving;form.append(grid,apply);form.onsubmit=e=>{e.preventDefault();try{const v=validateBattleDraft([patch])[0];run({type:'update',id:p.id,hp:v.hp,maxHp:v.maxHp,ac:v.ac,hitBonus:v.hitBonus,damageDice:v.damageDice,damageBonus:v.damageBonus,cr:v.cr,xpOverride:v.xpOverride,crAuto:v.crAuto,autoZeroXP:v.autoZeroXP,rememberProfile:true},'Estadísticas actualizadas · '+p.name);}catch(err){feedback=err.message;const message=edit.querySelector('.battle-edit-error')||node('p',null,'battle-edit-error');message.textContent=err.message;if(!message.isConnected)edit.append(message);}};edit.append(form);card.append(edit);
-    if(p.id!==active.currentId)button(card,p.id===targetId?'Objetivo seleccionado':'Seleccionar objetivo',()=>{targetId=p.id;render();drawMarkers();}).setAttribute('aria-pressed',String(p.id===targetId));
+    if(!defeated(p)&&p.id!==active.currentId)button(card,p.id===targetId?'Objetivo seleccionado':'Seleccionar objetivo',()=>{targetId=p.id;render();drawMarkers();}).setAttribute('aria-pressed',String(p.id===targetId));
     list.append(card);
    }host.append(list);
    if(attacker){const target=order.find(p=>p.id===targetId&&p.id!==attacker.id);const attack=node('section',null,'battle-attack');attack.append(node('h4','Ataque'),node('p',attacker.name+' → '+(target?.name||'Selecciona objetivo')));button(attack,'Tirar d20 y daño',controls.attack,'battle-primary').disabled=controls.attackDisabled;host.append(attack);}
@@ -143,5 +144,5 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
 
  }
  $('playCombatOpen').onclick=start;$('battleCancel').onclick=cancel;$('battleConfirm').onclick=confirmSelection;
- return {render,finish(){const b=here();if(b&&!saving&&!getState().busy)finishEncounter(b)},selecting:()=>selecting,preparing:()=>!!draft,selected:m=>selected.has(markerCombatKey(m)),isTurn:m=>{const b=here();return !!b&&b.participants.some(p=>p.id===b.currentId&&(p.id===markerCombatKey(m)||m.token&&p.tokenId===m.token.id||!m.token&&p.markerId===m.id));},markerClick};
+ return {render,finish(){const b=here();if(b&&!saving&&!getState().busy)finishEncounter(b)},selecting:()=>selecting,preparing:()=>!!draft,selected:m=>selected.has(markerCombatKey(m)),isTurn:m=>{const b=here();return !!b&&b.participants.some(p=>!defeated(p)&&p.id===b.currentId&&(p.id===markerCombatKey(m)||m.token&&p.tokenId===m.token.id||!m.token&&p.markerId===m.id));},markerClick};
 }

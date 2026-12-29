@@ -61,3 +61,32 @@ test('Las fichas móviles y apariciones hostiles se ocultan, aliados y jugadores
   assert.equal(other.atlas.scenes[0].markers[0].visibility,'lit');
  }
 });
+
+test('Salta enemigos caídos al iniciar, en medio y al cruzar el final de una ronda',()=>{
+ const rows=[enemy,{...enemy,id:'b',markerId:null,initiative:10},{...enemy,id:'c',markerId:null,initiative:5}];
+ const initial=planCombat(base,{type:'start',sceneId:'s',participants:rows.map((p,i)=>i===0?{...p,hp:0}:p)});
+ assert.equal(initial.forjaCombat.currentId,'b');
+ const game=planCombat(base,{type:'start',sceneId:'s',participants:rows});
+ const middle=planCombat(game,{type:'update',id:'b',hp:0});
+ assert.equal(middle.forjaCombat.currentId,'e');
+ const last=planCombat(middle,{type:'next'});
+ assert.equal(last.forjaCombat.currentId,'c');
+ const wrap=planCombat(last,{type:'update',id:'c',hp:0});
+ assert.equal(wrap.forjaCombat.currentId,'e');assert.equal(wrap.forjaCombat.round,2);
+ const done=hp(wrap,0);
+ assert.equal(done.forjaCombat.currentId,null);
+ assert.equal(done.forjaCombat.round,2);
+ assert.equal(planCombat(done,finish).players[0].forjaExperience.current,200);
+ assert.equal(hp(done,7).forjaCombat.currentId,'e');
+});
+test('Los jugadores a cero conservan su turno y los enemigos curados vuelven a la iniciativa',()=>{
+ const player={...enemy,markerId:null,side:'player',playerId:'p',id:'gael',hp:0,initiative:1};
+ const game=planCombat(base,{type:'start',sceneId:'s',participants:[enemy,player]});
+ const dead=hp(game,0);
+ assert.equal(dead.forjaCombat.currentId,'gael');
+ const next=planCombat(dead,{type:'next'});
+ assert.equal(next.forjaCombat.currentId,'gael');
+ const healed=hp(next,5);
+ assert.equal(healed.forjaCombat.currentId,'gael');
+ assert.equal(planCombat(healed,{type:'next'}).forjaCombat.currentId,'e');
+});

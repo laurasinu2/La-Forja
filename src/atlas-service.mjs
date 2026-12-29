@@ -1,3 +1,4 @@
+import {skipDefeated} from './combat.mjs?v=compact-turns-1';
 import {readCandidateProfile,writeNarrativeCampaign,appendAtlasRecord,hashBlob,writeAtlasImage,removeAtlasMarker} from './forja-db.mjs';
 import {campaignDocument,validateCampaignDocument} from './entity-service.mjs';
 import {planAtlasCreate,renameAtlas,editMarker,editScene,replaceSceneImage} from './atlas-authoring.mjs?v=light-visibility-1';
@@ -11,8 +12,8 @@ export async function saveAtlas(db,campaignId,revision,operation){
  const {registry,document}=campaignDocument(snapshot.profile,campaignId);
  const life=operation.type==='markerLife'?operation:null;
  if(life)operation=lifeVisibility(campaign,life);
- const next=operation.type==='objects'?planObjects(campaign,operation.sceneId,operation):operation.type==='editMarker'?editMarker(campaign,operation):operation.type==='editScene'?editScene(campaign,operation):['renameScene','renameMarker'].includes(operation.type)?renameAtlas(campaign,operation):planAtlas(campaign,registry,document,operation);
- if(life)recordLife(campaign,next,life);
+ let next=operation.type==='objects'?planObjects(campaign,operation.sceneId,operation):operation.type==='editMarker'?editMarker(campaign,operation):operation.type==='editScene'?editScene(campaign,operation):['renameScene','renameMarker'].includes(operation.type)?renameAtlas(campaign,operation):planAtlas(campaign,registry,document,operation);
+ if(life)next=skipDefeated(recordLife(campaign,next,life));
  else if(['editMarker','appearanceVisibility','tokenVisibility','token'].includes(operation.type)){
   const target={kind:operation.type==='editMarker'?'marker':operation.type==='appearanceVisibility'?'appearance':'token',id:operation.markerId||operation.token?.id||operation.id};
   const sid=operation.sceneId,record=lifeRecord(campaign,sid,target);

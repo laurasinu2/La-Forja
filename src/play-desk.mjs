@@ -1,6 +1,6 @@
 import {clockForCampaign,clockDate,acknowledge} from './campaign-clock.mjs';
 import {saveClock} from './clock-service.mjs';
-import {saveCombat} from './combat-service.mjs?v=combat-life-1';
+import {saveCombat} from './combat-service.mjs?v=compact-turns-1';
 import {commitNarrative} from './narrative-service.mjs';
 import {entityRef} from './entities.mjs';
 import {entityLink} from './developer-model.mjs';
@@ -21,8 +21,8 @@ export function createPlayDesk({getState,status,transact,navigate,showTool,finis
   $('session-time').textContent='Día '+d.day+' · '+[d.hour,d.minute,d.second].map(v=>String(v).padStart(2,'0')).join(':')+(d.night?' ☾':' ☀');
   $('time-pointer').style.left=d.fraction*100+'%';$('playActivity').value=c.activity;
   $('playClockState').textContent=(combat?'Combate':blocked?'Aviso bloqueante':running?'En marcha':'Pausado')+' · ×'+c.settings.speeds[c.activity];
-  const summary=$('playTurnSummary'),b=sessionCombat(c,getState().scene?.id);summary.hidden=!combat;summary.textContent=combat?'Ronda '+b.round+' · '+(b.participants.find(p=>p.id===b.currentId)?.name||'Turno'):'';
-  $('playNextTurn').hidden=!combat;$('playNextTurn').disabled=!b.here||blocked||busy||saving;$('playNextTurn').textContent=b.remaining?'Continuar ronda':'Terminar turno';
+  const summary=$('playTurnSummary'),b=sessionCombat(c,getState().scene?.id);summary.hidden=!combat;summary.textContent=combat?'Ronda '+b.round+' · '+(b.participants.find(p=>p.id===b.currentId)?.name||'Sin turnos pendientes'):'';
+  $('playNextTurn').hidden=!combat;$('playNextTurn').disabled=!b.here||blocked||busy||saving||(!b.currentId&&!b.remaining&&b.participants.every(p=>(p.joinsRound??1)<=b.round));$('playNextTurn').textContent=b.remaining?'Continuar ronda':'Terminar turno';
   $('playStart').disabled=running||combat||blocked||busy||saving||document.hidden;$('playPause').disabled=!running;
   for(const id of ['play15','playHour','playFour','playRest','playDawn','playDusk','playActivity'])$(id).disabled=combat||busy||saving||(id!=='playActivity'&&blocked);
  }

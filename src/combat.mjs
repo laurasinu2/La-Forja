@@ -1,15 +1,17 @@
 /* Phase 10: turn order and campaign time, no separate wall clock. */
 import {clockForCampaign,clockDate,advanceClock} from './campaign-clock.mjs';
 import {planClockRules} from './narrative-engine.mjs';
-import {numericCR,awardEncounterXP} from './dnd-encounter.mjs';
+import {numericCR,awardEncounterXP,isEnemy} from './dnd-encounter.mjs';
 import {syncCombatMarkers,alreadyRewarded} from './marker-life.mjs?v=combat-life-1';
 const clone=v=>structuredClone(v),check=(v,m)=>{if(!v)throw Error(m);};
 const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 export function combatFor(c){return clone(c.forjaCombat??{version:1,active:false,sceneId:null,round:0,currentId:null,remaining:0,participants:[],history:[]});}
 export function ordered(b){return [...b.participants].sort((a,z)=>z.initiative-a.initiative||a.order-z.order||a.id.localeCompare(z.id));}
+export const defeated=p=>!!p&&!p.playerId&&isEnemy(p)&&p.hp===0;
+const eligible=(p,round)=>!defeated(p)&&(p.joinsRound??1)<=round;
 function validate(c,b){
  check(b.version===1&&typeof b.active==='boolean'&&int(b.round,0,100000000)&&int(b.remaining,0,600)&&Array.isArray(b.history)&&Array.isArray(b.participants)&&b.participants.length<=200,'Invalid combat');
- if(b.active)check(c.atlas?.scenes?.some(s=>s.id===b.sceneId)&&b.round>0&&b.participants.length&&b.participants.some(p=>p.id===b.currentId),'Invalid active combat');
+ if(b.active)check(c.atlas?.scenes?.some(s=>s.id===b.sceneId)&&b.round>0&&b.participants.length&&(b.participants.some(p=>p.id===b.currentId)||b.currentId===null&&!b.participants.some(p=>eligible(p,b.round))),'Invalid active combat');
  const ids=new Set(),tokens=new Set(),markers=new Set();
  for(const p of b.participants){
   check(typeof p.id==='string'&&p.id&&!ids.has(p.id)&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=100&&int(p.initiative,-1000,1000)&&int(p.order,0,100000000)&&int(p.maxHp,1,1000000)&&int(p.hp,0,p.maxHp)&&typeof p.condition==='string'&&p.condition.length<=500,'Invalid participant');ids.add(p.id);
@@ -23,6 +25,37 @@ function validate(c,b){
 }
 function log(b,c,kind,extra={}){b.history.push({kind,round:b.round,at:clockForCampaign(c).seconds,...extra});}
 function syncClock(c,clock){const n=planClockRules(c,clock).campaign;const d=clockDate(clock);n.gameCalendar={...n.gameCalendar,currentDay:d.day,daysPerMonth:clock.settings.daysPerMonth,startMonth:clock.settings.startMonth};return n;}
+// Keep defeated enemies in the encounter for the XP dialog, not in initiative.
+function advanceTurn(c,b,automatic=false){
+ const order=ordered(b),index=order.findIndex(p=>p.id===b.currentId);
+ const clock=clockForCampaign(c),blocked=clock.pending.some(p=>p.blocking);
+ if(!automatic)check(!blocked,'Resolve blocking clock notice first');
+ const next=order.slice(index+1).find(p=>eligible(p,b.round));
+ if(next&&!b.remaining){
+  log(b,c,'turnEnd',{id:b.currentId});b.currentId=next.id;
+ }else if(!b.remaining&&!order.some(p=>eligible(p,b.round+1))){
+  b.currentId=null;
+ }else if(!automatic||(!blocked&&!b.remaining)){
+  const r=advanceClock(clock,b.remaining||clock.settings.roundSeconds,'combatRound');
+  c=syncClock(c,r.clock);b.remaining=r.remaining;
+  if(r.remaining)log(b,c,'roundInterrupted',{remaining:r.remaining});
+  else{
+   log(b,c,'roundEnd');b.round++;
+   b.currentId=order.find(p=>eligible(p,b.round))?.id??null;
+  }
+ }
+ c.forjaCombat=b;
+ return c;
+}
+export function skipDefeated(c){
+ const b=c.forjaCombat;
+ if(!b?.active)return c;
+ if(b.currentId===null&&!b.remaining){
+  b.currentId=ordered(b).find(p=>eligible(p,b.round))?.id??null;
+  return c;
+ }
+ return defeated(b.participants.find(p=>p.id===b.currentId))?advanceTurn(c,b,true):c;
+}
 export function planCombat(campaign,op){
  let c=clone(campaign),b=combatFor(c);validate(c,b);
  if(op.type==='start'){
@@ -58,20 +91,13 @@ export function planCombat(campaign,op){
    check(!b.remaining,'Round interrupted');check(op.id!==b.currentId,'Finish this participant turn first');check(b.participants.some(p=>p.id===op.id),'Unknown participant');
    b.participants=b.participants.filter(p=>p.id!==op.id);log(b,c,'remove',{id:op.id});
   }else if(op.type==='next'){
-   const clock=clockForCampaign(c);check(!clock.pending.some(p=>p.blocking),'Resolve blocking clock notice first');
-   const order=ordered(b).filter(p=>(p.joinsRound??1)<=b.round),i=order.findIndex(p=>p.id===b.currentId);check(i>=0,'Current turn missing');
-   if(!b.remaining&&i<order.length-1){log(b,c,'turnEnd',{id:b.currentId});b.currentId=order[i+1].id;}
-   else{
-    const seconds=b.remaining||clock.settings.roundSeconds;
-    const r=advanceClock(clock,seconds,'combatRound');c=syncClock(c,r.clock);b.remaining=r.remaining;
-    if(r.remaining){log(b,c,'roundInterrupted',{remaining:r.remaining});}
-    else{log(b,c,'roundEnd');b.round++;b.currentId=ordered(b).filter(p=>(p.joinsRound??1)<=b.round)[0].id;}
-   }
+   c=advanceTurn(c,b);
   }else throw Error('Unknown combat operation');
  }
- validate(c,b);
  syncCombatMarkers(c,b,op);
  c.forjaCombat=b;
+ if(op.type!=='next')c=skipDefeated(c);
+ validate(c,b);
  for(const unit of b.participants){
   if(!unit.playerId||!(op.type==='finish'||op.type==='update'&&op.id===unit.id&&('hp' in op||'maxHp' in op)))continue;
   const player=c.players?.find(p=>p.id===unit.playerId);
