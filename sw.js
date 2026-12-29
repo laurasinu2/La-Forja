@@ -1,9 +1,9 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-world-books-1-23122026";
+const CACHE = "forja-narrador-candidate-world-books-2-23122026";
 const ASSETS = [
-  "./src/world-book.css?v=1",
-  "./src/world-book.mjs?v=1",
-  "./src/oracle-editor.mjs?v=book-1",
+  "./src/world-book.css?v=2",
+  "./src/world-book.mjs?v=2",
+  "./src/oracle-editor.mjs?v=book-2",
   "./src/forja-db.mjs?v=library-1",
   "./src/creature-variety.mjs?v=2",
   "./src/creature-art.mjs?v=1",

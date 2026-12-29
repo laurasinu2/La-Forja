@@ -135,3 +135,39 @@ test('offline worker serves static pages and modules locally, excluding private 
  online=true;assert.equal(await (await request('index.html','navigate','reload')).text(),'fresh');
  assert.equal(fetches,2);
 });
+
+test('page edges turn both ways, controls stay independent and interrupted turns settle',()=>{
+ const animations=[];
+ class Part{
+  constructor(){this.dataset={};this.style={};this.children=[];this.classList={add(){}};}
+  append(...nodes){for(const node of nodes){node.parent=this;this.children.push(node);}}
+  remove(){this.parent.children=this.parent.children.filter(x=>x!==this);}
+  replaceChildren(...rows){this.children=[];this.append(...rows);}
+  setAttribute(name,value){this[name]=value;}
+  animate(frames){const a={frames,cancel(){this.cancelled=true;}};animations.push(a);return a;}
+ }
+ const state={mobile:false,reduced:false};
+ const context=vm.createContext({document:{createElement:()=>new Part()},matchMedia:q=>({matches:q.includes('max-width')?state.mobile:state.reduced,addEventListener(){},removeEventListener(){}})});
+ const show=vm.runInContext('(()=>{'+source('src/world-book.mjs').replace(/^export /gm,'')+';return showBook})()',context);
+ const host=new Part(),groups=['A','B','C'].map(id=>({id,name:id,sigil:'*',pages:[{rows:[]},{rows:[]}]}));
+ show(host,groups,{title:'Test',key:'test'});
+ const [spread,tabs]=host.children[0].children;
+ const tap=(i,control=false)=>spread.children[i].onclick({target:{closest:()=>control}});
+ tap(1,true);assert.equal(animations.length,0);
+ tap(1);assert.equal(spread.children.length,4);assert.equal(tabs.children[1]['aria-pressed'],'true');
+ assert.match(animations.at(-1).frames[0].transform,/rotateY\(180deg\)/);
+ tabs.children[2].onclick();assert.equal(spread.children.length,4);
+ assert.ok(animations[0].cancelled);
+ animations.at(-1).onfinish();assert.equal(spread.children.length,2);
+ tap(0);assert.equal(tabs.children[1]['aria-pressed'],'true');
+ assert.match(animations.at(-1).frames[0].transform,/rotateY\(-180deg\)/);
+ animations.at(-1).onfinish();
+ state.reduced=true;tap(0);assert.equal(spread.children.length,2);
+ assert.equal(tabs.children[0]['aria-pressed'],'true');
+ state.mobile=true;
+ show(host,groups,{title:'Test',key:'test'});
+ const page=host.children[0].children[0].children[0];
+ assert.equal(page.dataset.side,'single');
+ page.children.find(c=>c.dataset.edge==='right').onclick();
+ assert.notEqual(page,host.children[0].children[0].children[0]);
+});
