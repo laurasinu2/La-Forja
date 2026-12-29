@@ -1,7 +1,7 @@
-import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs';
+import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=pin-lan-2';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs';
-import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=wifi-1';
+import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=pin-lan-2';
 const $=id=>document.getElementById(id),img=$('playerMap');
 let port=null,url=null,frameId='',moving=false,canMove=false,pendingURL=null,decodeGeneration=0;
 const nonce=location.hash.slice(1),pairKey=nonce.startsWith('pair=')?nonce.slice(5):'',wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
@@ -68,6 +68,7 @@ if(!nonce){
      number.textContent=pin;message.textContent='Dile estas seis cifras al DM. Se renovarán en 5 minutos.';
      refresh=setTimeout(start,295000);
     },
+    unavailable(){if(current===generation)message.textContent='Código confirmado. El equipo del DM no ha podido iniciar WebRTC. Puedes volver a usar estas cifras mientras sigan visibles.'},
     connecting(){if(current!==generation)return;clearTimeout(refresh);renew.disabled=true;message.textContent='DM encontrado. Conectando…'},
     onOpen(remote){
      if(current!==generation){remote.close();return}

@@ -168,7 +168,9 @@ export async function startPin(pin,createOffer,callbacks){
  let link,cancelled=false;
  const offer={
   async prepare(){
-   link=await createOffer({...callbacks,assisted:true});
+   link=await createOffer({...callbacks,assisted:true,onClose(reason){
+    if(link)callbacks.onClose(reason);
+   }});
    if(cancelled){link.close();return}
    offer.code=link.code;
   },
@@ -199,12 +201,17 @@ export async function connectPin(pin,offer,onStatus){
    if(kind==='ready'&&!selected){
     selected=peer;clearInterval(retry);clearTimeout(deadline);
     onStatus('Código confirmado · Preparando la conexión de red…');
-    try{await offer.prepare?.()}catch(e){fail(e.message);return}
+    try{await offer.prepare?.()}catch(e){
+     if(!done)await send({peer,data:{kind:'dm-unavailable'}}).catch(()=>{});
+     fail('Código confirmado · Equipo DM · '+e.message);return;
+    }
     if(done)return;
     onStatus('Jugador detectado · Esperando la respuesta de red…');
     retry=setInterval(()=>send({peer,data:{kind:'offer',code:offer.code}}),3000);
     clearTimeout(deadline);deadline=setTimeout(()=>fail('El jugador no ha respondido. Revisa el Wi-Fi.'),30000);
     await send({peer,data:{kind:'offer',code:offer.code}});
+   }else if(kind==='player-unavailable'&&selected&&hex(peer)===hex(selected)){
+    fail('Código confirmado · El navegador del jugador no pudo iniciar WebRTC. Revisa el aviso en su pantalla.');
    }else if(kind==='answer'&&selected&&hex(peer)===hex(selected)&&typeof code==='string'){
     finish();onStatus('Código confirmado · Abriendo el canal directo entre dispositivos…');
     try{await offer.answer(code)}catch(e){offer.close(e.message)}
@@ -226,17 +233,24 @@ export async function listenPin(pin,accept,callbacks){
     try{await send({peer,data:{kind:'ready'}})}catch{}
     return;
    }
+   if(kind==='dm-unavailable'&&!selected){
+    callbacks.unavailable?.();return;
+   }
    if(kind!=='offer'||typeof code!=='string'||(selected&&hex(selected)!==hex(peer)))return;
    if(!selected){
     selected=peer;callbacks.connecting();
     timeout=setTimeout(()=>fail('No se pudo abrir la conexión directa. Comprueba los permisos de red local.'),45000);
     try{
      session=await accept(code,{assisted:true,onOpen(remote){if(done){remote.close();return}connected=true;finish();callbacks.onOpen(remote)},onClose(reason){
+      if(!session&&!connected)return;
       if(done){if(connected)callbacks.onClose(reason);return}
       finish();callbacks.onClose(reason);
      }});
      if(done){if(!connected)session.close();return}
-    }catch(e){fail(e.message);return}
+    }catch(e){
+     if(!done)await send({peer,data:{kind:'player-unavailable'}}).catch(()=>{});
+     fail('Código confirmado · Equipo jugador · '+e.message);return;
+    }
    }
    if(session&&!done)await send({peer,data:{kind:'answer',code:session.code}});
   }
