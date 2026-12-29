@@ -2,6 +2,7 @@
 import {clockForCampaign,clockDate,advanceClock} from './campaign-clock.mjs';
 import {planClockRules} from './narrative-engine.mjs';
 import {numericCR,awardEncounterXP} from './dnd-encounter.mjs';
+import {syncCombatMarkers,alreadyRewarded} from './marker-life.mjs?v=combat-life-1';
 const clone=v=>structuredClone(v),check=(v,m)=>{if(!v)throw Error(m);};
 const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 export function combatFor(c){return clone(c.forjaCombat??{version:1,active:false,sceneId:null,round:0,currentId:null,remaining:0,participants:[],history:[]});}
@@ -32,7 +33,18 @@ export function planCombat(campaign,op){
   if(op.rememberProfiles){c.forjaCombatProfiles={...(c.forjaCombatProfiles||{})};for(const p of b.participants)if(p.markerId||p.tokenId){const key=p.tokenId?'token:'+p.tokenId:'marker:'+p.markerId,profile={...(c.forjaCombatProfiles[key]||{})};for(const field of ['maxHp','ac','hitBonus','damageDice','damageBonus']){if(!(p.generatedFields||[]).includes(field)&&p[field]!=null&&p[field]!=='')profile[field]=p[field];}if(!p.crAuto&&p.cr!=null)profile.cr=p.cr;if(p.xpOverride!=null)profile.xpOverride=p.xpOverride;else delete profile.xpOverride;if(Object.keys(profile).length)c.forjaCombatProfiles[key]=profile;}}
  }else{
   check(b.active,'No active combat');
-  if(op.type==='finish'){check(!b.remaining,'Finish interrupted round first');if(op.xpAward){check(Array.isArray(op.xpAward.enemyIds)&&Array.isArray(op.xpAward.recipientIds),'Selección de XP inválida');b.reward=awardEncounterXP(c,b.participants,op.xpAward.enemyIds,op.xpAward.recipientIds);log(b,c,'xpAward',b.reward);}b.active=false;b.currentId=null;log(b,c,'finish');}
+  if(op.type==='finish'){
+   check(!b.remaining,'Finish interrupted round first');
+   if(op.xpAward){
+    const {enemyIds,recipientIds}=op.xpAward;
+    check(Array.isArray(enemyIds)&&Array.isArray(recipientIds),'Selección de XP inválida');
+    check(!b.participants.some(p=>enemyIds.includes(p.id)&&alreadyRewarded(c,b,p)),'Este enemigo ya otorgó XP.');
+    b.reward=awardEncounterXP(c,b.participants,enemyIds,recipientIds);
+    check(b.reward.each>0,'No hay suficientes XP para repartir.');
+    log(b,c,'xpAward',b.reward);
+   }
+   b.active=false;b.currentId=null;log(b,c,'finish');
+  }
   else if(op.type==='update'){
    const p=b.participants.find(p=>p.id===op.id);check(p,'Unknown participant');
    const changed=[];for(const k of ['hp','maxHp','condition','ac','hitBonus','damageDice','damageBonus','cr','xpOverride','crAuto','autoZeroXP'])if(Object.hasOwn(op,k)&&p[k]!==op[k]){p[k]=op[k];changed.push(k);}
@@ -57,7 +69,9 @@ export function planCombat(campaign,op){
    }
   }else throw Error('Unknown combat operation');
  }
- c.forjaCombat=validate(c,b);
+ validate(c,b);
+ syncCombatMarkers(c,b,op);
+ c.forjaCombat=b;
  for(const unit of b.participants){
   if(!unit.playerId||!(op.type==='finish'||op.type==='update'&&op.id===unit.id&&('hp' in op||'maxHp' in op)))continue;
   const player=c.players?.find(p=>p.id===unit.playerId);

@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planCombat} from '../src/combat.mjs';
+import {lifeRecord,lifeVisibility,recordLife} from '../src/marker-life.mjs';
+import {publicMarkers,publicTokens} from '../src/projection-model.mjs';
+import {editMarker} from '../src/atlas-authoring.mjs';
+const m={id:'wolf',x:.3,y:.4,visibility:'lit',worldRefType:'creature',worldRefId:'w'};
+const scene={id:'s',markers:[m,{...m,id:'second'}]};
+const base={id:'c',players:[{id:'p',name:'Gael'}],atlas:{scenes:[scene]},world:{creatures:[{id:'w',stats:{hp:15,xp:200}}]}};
+const enemy={id:'e',name:'Lobo',markerId:m.id,tokenId:null,side:'enemy',hp:15,maxHp:15,initiative:12,condition:'',xpOverride:200};
+const start=(c=base,p=enemy)=>planCombat(c,{type:'start',sceneId:'s',participants:[p]});
+const hp=(c,n)=>planCombat(c,{type:'update',id:'e',hp:n});
+const target={kind:'marker',id:m.id};
+const record=c=>lifeRecord(c,'s',target);
+const finish={type:'finish',xpAward:{enemyIds:['e'],recipientIds:['p']}};
+test('A 0 PG solo muere la instancia, se oculta sin abonar XP y al sanar recupera su estado',()=>{
+ const fallen=hp(start(),0);
+ assert.equal(record(fallen).dead,true);
+ assert.equal(record(fallen).award,null);
+ assert.equal(fallen.players[0].forjaExperience,undefined);
+ assert.equal(fallen.world.creatures[0].stats.hp,15);
+ assert.equal(publicMarkers(fallen,fallen.atlas.scenes[0]).length,1);
+ const alive=hp(hp(fallen,0),4);
+ assert.equal(record(alive).dead,false);
+ assert.equal(alive.atlas.scenes[0].markers[0].visibility,'lit');
+ assert.equal(publicMarkers(alive,alive.atlas.scenes[0]).length,2);
+ const skipped=planCombat(hp(alive,0),{type:'finish'});
+ assert.ok(record(skipped).dead);assert.equal(record(skipped).award,null);
+ assert.equal(skipped.players[0].forjaExperience,undefined);
+});
+test('La recompensa se confirma una vez y queda registrada aunque cambie el combate',()=>{
+ const fallen=hp(start(),0);
+ const paid=planCombat(fallen,finish);
+ assert.equal(paid.players[0].forjaExperience.current,200);
+ assert.equal(record(paid).award.total,200);
+ assert.throws(()=>planCombat(paid,finish));
+ const other=planCombat(start(paid,{...enemy,markerId:'second'}),{type:'finish'});
+ assert.equal(record(other).award.total,200);
+ const repeated=start(other);
+ assert.equal(repeated.forjaCombat.participants[0].markerXpPaid,true);
+ assert.throws(()=>planCombat(repeated,finish),/ya otorgó/);
+ assert.equal(repeated.players[0].forjaExperience.current,200);
+ const manual={sceneId:'s',target,dead:true,xp:200,recipients:['p']};
+ const previous=recordLife(base,editMarker(base,lifeVisibility(base,manual)),manual);
+ assert.throws(()=>planCombat(start(previous),finish),/ya otorgó/);
+});
+test('Las fichas móviles y apariciones hostiles se ocultan, aliados y jugadores conservan visibilidad',()=>{
+ const c={...base,forjaAtlas:{tokens:[{id:'t',sceneId:'s',name:'Lobo',x:.2,y:.2,visibility:'visible'}]}};
+ const dead=hp(start(c,{...enemy,markerId:null,tokenId:'t'}),0);
+ assert.ok(lifeRecord(dead,'s',{kind:'token',id:'t'}).dead);
+ assert.equal(publicTokens(dead,'s').length,0);
+ assert.equal(publicTokens(hp(dead,1),'s').length,1);
+ const a={id:'a',scene:{id:'s'},projectionVisible:true,projectionVisibility:'lit'};
+ const ghost=hp(start({...base,forjaEntities:{appearances:[a]}},{...enemy,markerId:'appearance:a'}),0);
+ assert.ok(lifeRecord(ghost,'s',{kind:'appearance',id:'a'}).dead);
+ assert.equal(ghost.forjaEntities.appearances[0].projectionVisible,false);
+ assert.equal(hp(ghost,3).forjaEntities.appearances[0].projectionVisible,true);
+ for(const row of [{side:'ally'},{playerId:'p',side:'player'}]){
+  const other=hp(start(base,{...enemy,...row}),0);
+  assert.equal(record(other),undefined);
+  assert.equal(other.atlas.scenes[0].markers[0].visibility,'lit');
+ }
+});

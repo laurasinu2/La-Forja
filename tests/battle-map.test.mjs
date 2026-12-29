@@ -39,7 +39,7 @@ test('DM Partida inicia desde el mapa, cambia vida y turno y termina sin abrir e
  const env={document:{body,createElement:n=>new Element(n),getElementById:get},ResizeObserver:obs,MutationObserver:obs,requestAnimationFrame:f=>frames.push(f)};
  for(const [k,v] of Object.entries(env)){const old=globalThis[k];globalThis[k]=v;t.after(()=>{globalThis[k]=old})}
  const settle=async()=>{await new Promise(r=>setImmediate(r));while(frames.length)frames.shift()()};
- const scene={id:'s'},state={campaign:{id:'c',players:[],atlas:{scenes:[scene]}},scene};
+ const scene={id:'s',markers:[{id:'a',visibility:'visible'},{id:'b',visibility:'lit'}]},state={campaign:{id:'c',players:[{id:'pj',name:'Gael'}],atlas:{scenes:[scene]}},scene};
  const tools=[];
  const desk=createBattleDesk({getState:()=>state,showTool:id=>tools.push(id),drawMarkers(){},pause(){},
   transact:async fn=>{await fn(null,'c',1);return true},persist:(_,id,rev,op)=>{state.campaign=planCombat(state.campaign,op)}});
@@ -64,7 +64,15 @@ test('DM Partida inicia desde el mapa, cambia vida y turno y termina sin abrir e
   assert.equal(byClass('combat-health')[0].children[0].children[0].style.backgroundColor,color);
  }
  await click('Siguiente turno →');assert.equal(state.campaign.forjaCombat.currentId,'marker:b');
- await click('Finalizar');await click('Finalizar sin XP');
+ byClass('combat-health')[0].onclick();await click('Muerto');
+ assert.equal(state.campaign.atlas.scenes[0].markers[0].visibility,'dm');
+ assert.equal(state.campaign.players[0].forjaExperience,undefined);
+ await click('Finalizar');
+ const rows=byClass('battle-xp-option');
+ assert.deepEqual(rows.map(row=>row.children[0].checked),[true,false,true]);
+ assert.equal(state.campaign.players[0].forjaExperience,undefined);
+ await click('Finalizar y repartir XP');
+ assert.equal(state.campaign.players[0].forjaExperience.current,200);
  assert.equal(state.campaign.forjaCombat.active,false);assert.equal(byClass('combat-overlay')[0].hidden,true);
  assert.ok(!tools.includes('battlePanel'));
 });

@@ -1,6 +1,6 @@
 import {clockForCampaign,clockDate,acknowledge} from './campaign-clock.mjs';
 import {saveClock} from './clock-service.mjs';
-import {saveCombat} from './combat-service.mjs';
+import {saveCombat} from './combat-service.mjs?v=combat-life-1';
 import {commitNarrative} from './narrative-service.mjs';
 import {entityRef} from './entities.mjs';
 import {entityLink} from './developer-model.mjs';
@@ -11,7 +11,7 @@ function text(el,s,tag='p'){const n=document.createElement(tag);n.textContent=s;
 function button(el,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;el.append(b);return b;}
 function link(el,label,url){const a=document.createElement('a');a.textContent=label;a.href=url;el.append(a);}
 function randomDie(sides){const max=2**32-(2**32%sides),v=new Uint32Array(1);do{crypto.getRandomValues(v);}while(v[0]>=max);return v[0]%sides+1;}
-export function createPlayDesk({getState,status,transact,navigate,showTool}){
+export function createPlayDesk({getState,status,transact,navigate,showTool,finishBattle}){
  let running=false,last=0,fraction=0,saving=false,pendingClock=null,draft=[],draftKey='',noteScope='',noteBase='',noteDirty=false,deskTab='combat';
  function pause(){running=false;last=0;fraction=0;renderClock();}
  function renderClock(){
@@ -57,7 +57,7 @@ export function createPlayDesk({getState,status,transact,navigate,showTool}){
    if(!combat.here)button(host,'Ir a escena del combate',()=>navigate(combat.sceneId));
    button(host,combat.remaining?'Continuar ronda':'Terminar turno',()=>run((db,id,rev)=>saveCombat(db,id,rev,{type:'next'})),!combat.here||clock.pending.some(p=>p.blocking));
    button(host,'Añadir refuerzo',()=>addParticipant(c,scene,combat),!combat.here||!!combat.remaining);
-   button(host,'Finalizar',()=>{if(confirm('Finalizar combate?'))run((db,id,rev)=>saveCombat(db,id,rev,{type:'finish'}));},!combat.here||!!combat.remaining);
+   button(host,'Finalizar',()=>{if(finishBattle)return finishBattle();if(confirm('Finalizar combate?'))run((db,id,rev)=>saveCombat(db,id,rev,{type:'finish'}));},!combat.here||!!combat.remaining);
    for(const p of combat.participants){const row=document.createElement('article');if(p.id===combat.currentId)row.className='current';text(row,(p.id===combat.currentId?'▶ ':'')+p.name+' · '+p.initiative+' · PV '+p.hp+'/'+p.maxHp+(p.condition?' · '+p.condition:'')+(p.joinsRound>combat.round?' · Próxima ronda':''));
     button(row,'PV / estado',()=>{const hp=prompt('PV actuales',String(p.hp));if(hp===null||!hp.trim())return;const condition=prompt('Estado',p.condition);if(condition===null)return;run((db,id,rev)=>saveCombat(db,id,rev,{type:'update',id:p.id,hp:Number(hp),condition}));},!combat.here);button(row,'Retirar',()=>{if(confirm('Retirar participante?'))run((db,id,rev)=>saveCombat(db,id,rev,{type:'remove',id:p.id}));},!combat.here||p.id===combat.currentId||!!combat.remaining);host.append(row);
    }

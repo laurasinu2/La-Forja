@@ -1,6 +1,6 @@
 import {paintArea} from './light-area.mjs';
 import {partyFrame,outsideParty} from './party-view.mjs';
-import {lifeRecord,lifeTarget,worldSheet,sheetXP} from './marker-life.mjs';
+import {lifeRecord,lifeTarget,worldSheet,sheetXP,fightingEnemy} from './marker-life.mjs?v=combat-life-1';
 import {dmChest,notifyParty} from './chest-dm.mjs';
 import {playerForMarker} from './session-battle-model.mjs';
 import {updateRecord as saveTreasure} from './forja-db.mjs';
@@ -21,8 +21,8 @@ import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=live-drag-1';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {createBattleDesk} from './session-battle.mjs?v=combat-map-1';
-import {createPlayDesk} from './play-desk.mjs?v=world-clock-1';
+import {createBattleDesk} from './session-battle.mjs?v=combat-life-1';
+import {createPlayDesk} from './play-desk.mjs?v=combat-life-1';
 import {createProjection} from './projection-controller.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null;
@@ -1088,8 +1088,8 @@ function openMarkerMenu(m,x=null,y=null){
  const modeButtons=markerVisibilityOptions.map(([mode,label,symbol])=>{const b=el('button',symbol+' '+label);b.type='button';b.dataset.mode=mode;choices.append(b);b.onclick=async()=>{if(busy||markerVisibilityMode(latestMarker(m))===mode)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>changeMarkerVisibility(latestMarker(m),mode));return;}modeButtons.forEach(x=>x.disabled=true);try{await changeMarkerVisibility(latestMarker(m),mode);}finally{if(markerMenu===menu){paintVisibility();modeButtons.forEach(x=>x.disabled=false);}}};return b;});
  function paintVisibility(){m=latestMarker(m);const mode=markerVisibilityMode(m),effective=markerCanProject(m);modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));visibility.dataset.visible=String(mode!=='dm');hint.textContent=mode==='dm'?'Solo lo ve el DM':!effective?'Autorizado · pendiente de requisitos o presencia':mode==='lit'?'Con más del 40 % de oscuridad, solo aparece donde recibe luz.':'Se proyecta en zonas reveladas e iluminadas';}
  paintVisibility();
- const sheet=worldSheet(campaign,m);
- if(sheet){
+ const sheet=worldSheet(campaign,m),inBattle=fightingEnemy(campaign,scene.id,lifeTarget(m));
+ if(sheet||inBattle||markerIsDead(m)){
   const target=lifeTarget(m),record=lifeRecord(campaign,scene.id,target),dead=!!record?.dead;
   const section=el('section',null,'life-section'),toggle=el('button',null,'life-switch');
   toggle.type='button';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Muerto');
@@ -1105,11 +1105,11 @@ function openMarkerMenu(m,x=null,y=null){
    if(activeTool==='linkedSheetPanel'){await closeLinkedSheet(()=>openMarkerMenu(latestMarker(m),x,y));return}
    if(await operate({type:'markerLife',target,dead:!dead,xp,recipients})){
     if(xp)notifyParty(campaign.id,snapshot.revision);
-    status(dead?'Marcador vivo · Visibilidad restaurada':'Muerto · Solo DM'+(xp?' · '+Math.floor(xp/recipients.length)+' XP por jugador':' · Sin XP'));
+    status(dead?'Marcador vivo · Visibilidad restaurada':'Muerto · Solo DM'+(xp?' · '+Math.floor(xp/recipients.length)+' XP por jugador':inBattle?' · Reparto al finalizar el combate':' · Sin XP'));
    }
   }
   toggle.onclick=()=>{
-   if(dead){void commit();return}
+   if(dead||inBattle){void commit();return}
    const form=el('form',null,'life-award'),amount=el('input'),summary=el('small');
    const label=el('label','¿Cuántos XP quieres otorgar?');
    amount.type='number';amount.min='0';amount.max='1000000000';amount.step='1';amount.required=true;
@@ -1226,7 +1226,7 @@ const sessionTransact=async(fn,{auto=false}={})=>{
  });
  return ok;
 };
-playDesk=createPlayDesk({showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan:pan||draggingMapPoint}),status,transact:sessionTransact,navigate});
+playDesk=createPlayDesk({finishBattle:developerAtlas?null:()=>battleDesk?.finish(),showTool:setTool,getState:()=>({db,snapshot,campaign,scene,busy,placing,pan:pan||draggingMapPoint}),status,transact:sessionTransact,navigate});
 if(!developerAtlas){
  battleDesk=createBattleDesk({getState:()=>({campaign,scene,busy,visible,tokens}),showTool:setTool,drawMarkers,pause:()=>playDesk.pause(),transact:sessionTransact,navigate,status});
  const top=document.querySelector('.atlas-topline'),hud=$('playHud'),controls=$('playControls'),clock=document.querySelector('.atlas-clock-mini');

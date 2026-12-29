@@ -3,7 +3,7 @@ import {campaignDocument,validateCampaignDocument} from './entity-service.mjs';
 import {planAtlasCreate,renameAtlas,editMarker,editScene,replaceSceneImage} from './atlas-authoring.mjs?v=light-visibility-1';
 import {planObjects} from './atlas-objects.mjs';
 import {planAtlas} from './atlas-model.mjs?v=light-visibility-1';
-import {lifeVisibility,lifeRecord,recordLife,lifeMarker,worldSheet,lifeKey} from './marker-life.mjs';
+import {lifeVisibility,lifeRecord,recordLife,lifeMarker,worldSheet,lifeKey} from './marker-life.mjs?v=combat-life-1';
 export async function saveAtlas(db,campaignId,revision,operation){
  if(operation.type==='removeMarker')return removeAtlasMarker(db,campaignId,revision,operation);
  const snapshot=await readCandidateProfile(db);if(snapshot.revision!==revision)throw Error('Revision conflict');
@@ -19,7 +19,7 @@ export async function saveAtlas(db,campaignId,revision,operation){
   if(record){
    const prev=lifeMarker(campaign,sid,target),m=lifeMarker(next,sid,target);
    if(worldSheet(campaign,prev)?.id!==worldSheet(next,m)?.id||prev.worldRefType!==m.worldRefType){
-    next.forjaMarkerLives=next.forjaMarkerLives.filter(r=>r.key!==lifeKey(sid,target));
+    next.forjaMarkerLives=(next.forjaMarkerLives||[]).filter(r=>r.key!==lifeKey(sid,target));
    }else if(record.dead&&m.visibility!=='dm')throw Error('Marca como vivo el marcador antes de mostrarlo.');
   }
  }
