@@ -1,3 +1,4 @@
+import {partyFrame,outsideParty} from './party-view.mjs';
 import {dmChest,notifyParty} from './chest-dm.mjs';
 import {playerForMarker} from './session-battle-model.mjs';
 import {updateRecord as saveTreasure} from './forja-db.mjs';
@@ -376,7 +377,35 @@ function startDrawing(kind){
 }
 for(const b of document.querySelectorAll('[data-draw-kind]'))b.onclick=()=>startDrawing(b.dataset.drawKind);
 function queueFogPaint(){if(!fogFrame)fogFrame=requestAnimationFrame(()=>{fogFrame=0;paintLight();});}
+const locator=document.createElement('button');
+locator.type='button';locator.className='party-locator';locator.hidden=true;
+viewport.parentElement.append(locator);
+function partyPoints(){
+ const nodes=$('markers').querySelectorAll('[data-player-token="true"]');
+ return Array.from(nodes,b=>({x:parseFloat(b.style.left)/100,y:parseFloat(b.style.top)/100,
+  name:tokens.find(m=>m.id===b.dataset.markerId)?.name||'Jugador'}));
+}
+let locatorFrame=0;
+function queueLocator(){
+ if(!locatorFrame)locatorFrame=requestAnimationFrame(()=>{
+  locatorFrame=0;
+  const view=viewport.getBoundingClientRect();
+  const missing=stage.hidden||!view.width||!view.height?[]:outsideParty(partyPoints(),img.getBoundingClientRect(),view);
+  locator.hidden=!missing.length;if(!missing.length)return;
+  const first=missing[0],group=missing.length>1;
+  locator.textContent=group?'⌖ Ver grupo ('+missing.length+')':first.arrow+' '+first.name;
+  locator.title='Centrar la vista · '+missing.map(p=>p.name).join(', ');
+  const parent=viewport.parentElement.getBoundingClientRect();
+  locator.style.left=view.left-parent.left+view.width*(group ? .5 : .5+first.dx*.28)+'px';
+  locator.style.top=view.top-parent.top+view.height/2+(group?1:first.dy)*Math.max(0,view.height/2-46)+'px';
+ });
+}
+viewport.addEventListener('scroll',queueLocator,{passive:true});
+locator.onclick=()=>{
+ if(!busy&&!stage.hidden)resizeMap(false,null,partyPoints());
+};
 function drawMarkers(){
+ queueLocator();
  const host=$('markers');host.replaceChildren();$('lightingHandles').replaceChildren();if(stage.hidden)return;
  const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
  const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=all.filter(m=>m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m))),normal=all.filter(m=>!m.targetSceneId&&markerMovePreview?.id!==m.id&&!animationFor(scene,markerAnimationRef(m)));const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&campaign.forjaCombat?.active)?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
@@ -388,13 +417,16 @@ function drawMarkers(){
  for(const m of tokens)host.append(markerButton({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));applyMarkerMovePreview();drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
 }
 function centerRatio(){return {x:stage.offsetWidth<=viewport.clientWidth ? .5 :Math.min(1,Math.max(0,(viewport.scrollLeft+viewport.clientWidth/2)/stage.offsetWidth)),y:stage.offsetHeight<=viewport.clientHeight ? .5 :Math.min(1,Math.max(0,(viewport.scrollTop+viewport.clientHeight/2)/stage.offsetHeight))};}
-function resizeMap(preserve=false,center=null){
+function resizeMap(preserve=false,center=null,party=[]){
  if(stage.hidden||!img.naturalWidth)return;const p=center||(preserve?centerRatio():{x:.5,y:.5});
  const fit=Math.min(viewport.clientWidth-16,(viewport.clientHeight-16)*img.naturalWidth/img.naturalHeight,img.naturalWidth);
+ const frame=partyFrame(party,viewport.clientWidth,viewport.clientHeight,fit,fit*img.naturalHeight/img.naturalWidth,zoom);
+ if(frame)zoom=frame.zoom;
+ const focus=frame?.center||p;
  const width=Math.max(1,fit*zoom),height=width*img.naturalHeight/img.naturalWidth;
  // Lock the coordinate plane to the actual image; SVG/canvas never determine its height.
  stage.style.width=width+'px';stage.style.height=height+'px';img.style.width=width+'px';img.style.height=height+'px';$('zoomLabel').textContent=Math.round(zoom*100)+'%';
- viewport.scrollLeft=p.x*stage.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=p.y*stage.offsetHeight-viewport.clientHeight/2;drawMarkers();
+ viewport.scrollLeft=focus.x*stage.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=focus.y*stage.offsetHeight-viewport.clientHeight/2;drawMarkers();
 }
 function rememberView(){if(scene&&!stage.hidden)views.set(viewKey(),{zoom,center:centerRatio()});}
 // A following player travels with the active Atlas in either DM mode.
@@ -437,7 +469,8 @@ function sceneTools(){
  $('parent').disabled=path.length<2;$('sceneState').textContent=(scene.discovered?'Descubierta':'No descubierta')+' · '+(sceneRequirements(campaign,scene.id).length?'Bloqueada: '+sceneRequirements(campaign,scene.id).map(r=>r.title).join(', '):'Sin bloqueos pendientes');
  $('discover').textContent=scene.discovered?'Marcar no descubierta':'Descubrir escena';
 }
-async function renderScene(id,keepSelected=null){
+async function renderScene(id,keepSelected=null,entering=false){
+ locator.hidden=true;
  clearMarkerClick();const token=++request;const previousTool=activeTool;const oldScene=scene?.id;const cardsOpen=!$('cards').hidden;scene=chooseScene(campaign,id);rememberAtlasLocation(campaign,scene);resetAnimationScope();syncCampaignNavigation(campaign.id,campaign.campaignName,scene?.id);if(oldScene!==scene?.id){closeMarkerMenu();projection?.beforeScene();}const reuse=scene?.imageId&&loadedImageId===scene.imageId&&url&&img.complete&&img.naturalWidth;cancelPlace();close();if(!reuse)release();stage.hidden=true;$('map-empty').hidden=false;
  loadAuthor();loadObjects();
  for(const id of ['markers','marker-list','token-list','cluster-list'])$(id).replaceChildren();
@@ -453,7 +486,7 @@ async function renderScene(id,keepSelected=null){
  if(keepSelected){const m=[...all,...tokens].find(m=>m.id===keepSelected);if(m){if(previousTool==='sheet'){select(m);$('cards').hidden=!cardsOpen;}else selected=m.id;}}
  playDesk?.render();battleDesk?.render();
  if(!scene.imageId){projection?.update();$('map-empty').textContent='Esta escena no tiene imagen de fondo.';return;}
- if(reuse){stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();return;}
+ if(reuse){stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center,entering||oldScene!==scene.id?tokens.filter(m=>isPlayerToken(m.token)):[]);projection?.update();return;}
  try{
   const image=await readCandidateMedia(db,scene.imageId);if(token!==request)return;
   if(!image?.blob)throw Error('No se encontró la imagen de esta escena');
@@ -469,22 +502,36 @@ async function renderScene(id,keepSelected=null){
    img.src=url;await img.decode();
   }
   if(token!==request)return;
-  stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center);projection?.update();
+  stage.hidden=false;$('map-empty').hidden=true;resizeMap(false,view?.center,entering||oldScene!==scene.id?tokens.filter(m=>isPlayerToken(m.token)):[]);projection?.update();
  }catch(e){if(token===request){release();stage.hidden=true;$('map-empty').hidden=false;$('map-empty').textContent='No se pudo mostrar la imagen: '+e.message;throw e;}}
 }
-function selectCampaign(id,sceneId,keepSelected,restore=false){
+async function selectCampaign(id,sceneId,keepSelected,restore=false){
  const previousCampaign=campaign?.id;campaign=snapshot.profile.campaigns.find(c=>c.id===id)||snapshot.profile.campaigns[0];
- if(previousCampaign!==campaign.id){portraitCache.clear();projection?.beforeScene();}
+ const entering=previousCampaign!==campaign.id;
+ let warning='';
+ if(entering){
+  portraitCache.clear();projection?.beforeScene();
+  const target=sceneForOpen(campaign,sceneId,restore);
+  if(target&&(campaign.forjaAtlas?.tokens||[]).some(t=>isFollowingPlayer(t)&&t.sceneId!==target.id)){
+   try{
+    await saveAtlas(db,campaign.id,snapshot.revision,{type:'travelParty',sceneId:target.id,fromSceneId:campaign.atlas.currentSceneId});
+    snapshot=await readCandidateProfile(db);
+    campaign=snapshot.profile.campaigns.find(c=>c.id===campaign.id);
+   }catch(e){warning='No se pudo trasladar al grupo. '+e.message;}
+  }
+ }
  try{agendaState=campaignDocument(snapshot.profile,campaign.id);}catch(e){agendaState=null;console.warn('Appearance data invalid',e);}
  $('campaign').value=campaign.id;const scenes=campaign.atlas?.scenes||[];options($('scene'),scenes,sceneForOpen(campaign,sceneId,restore)?.id,s=>s.name||s.id);
  try{const d=clockDate(clockForCampaign(campaign));$('session-time').textContent='Día '+d.day+' · '+String(d.hour).padStart(2,'0')+':'+String(d.minute).padStart(2,'0');$('time-pointer').style.left=d.fraction*100+'%';}
  catch(e){$('session-time').textContent='Reloj no disponible';}
- return renderScene($('scene').value,keepSelected);
+ await renderScene($('scene').value,keepSelected,entering);
+ if(warning)status(warning);
+ return warning;
 }
 async function load(id,sceneId,keepSelected,restore=false){
  db??=await openForjaDB();snapshot=await readCandidateProfile(db);
  options($('campaign'),snapshot.profile.campaigns,id||snapshot.profile.activeCampaignId,c=>c.campaignName||c.id);
- await selectCampaign($('campaign').value,sceneId,keepSelected,restore);
+ if(await selectCampaign($('campaign').value,sceneId,keepSelected,restore))return;
  status('Revisión '+snapshot.revision+' · Atlas privado de DM.');
 }
 async function locked(fn,projectionOptions={}){

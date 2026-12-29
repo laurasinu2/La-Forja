@@ -555,3 +555,12 @@ body[data-page=session][data-immersive=true] #workspace[data-tool=linkedSheetPan
 .atlas-treasure .treasure-faces button:is(:hover,[aria-pressed=true]){border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--surface))}
 .treasure-faces span{flex:1}
 .atlas-treasure p{display:grid;gap:4px;margin:9px 0;font-size:.84rem;line-height:1.35}
+
+.atlas-map-column > .party-locator {
+ position:absolute;z-index:18;transform:translate(-50%,-50%);max-width:min(42%,12rem);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:20px;
+ padding:6px 12px;color:#ffe1a0;background:#191710ed;border:1px solid #d5aa62;
+ box-shadow:0 2px 9px #0009;cursor:pointer;font:bold 14px Georgia,serif;
+}
+.party-locator:is(:hover,:focus-visible){background:#503a21;color:white}
+.party-locator[hidden]{display:none}
