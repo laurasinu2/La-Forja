@@ -1,0 +1,38 @@
+.combat-overlay{position:absolute;overflow:hidden;pointer-events:none;z-index:5;isolation:isolate;color:#f9f4e8;font:12px/1.3 system-ui,sans-serif}
+.combat-overlay[hidden]{display:none}
+.combat-overlay :is(button,input),.combat-tip,.combat-strip{box-sizing:border-box}
+.combat-tip,.combat-strip,dialog.combat-life,dialog.combat-details{background:#16191df2;color:#fff8e9;box-shadow:0 3px 14px #0008;border:1px solid #aa956d99;border-radius:10px;pointer-events:auto}
+.combat-strip{position:absolute;top:7px;left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 88px);padding:5px 8px}
+.combat-strip strong{color:#f3cf92;max-width:24ch;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.combat-strip button,.combat-life button,.combat-details .combat-return{font:500 12px/1.3 system-ui,sans-serif;min-height:28px;padding:5px 8px;margin:0;border-radius:6px;cursor:pointer}
+.combat-strip .combat-primary{background:#e8bc78;color:#1b1710;font-weight:700}
+.combat-note{flex-basis:100%;text-align:center;font-size:11px;color:#ffdc9b}
+.combat-leader,.combat-tip{position:absolute;left:0;top:0}
+.combat-leader{height:1px;transform-origin:0 50%;background:#dfc59e;box-shadow:0 1px 2px #0009;pointer-events:none}
+.combat-tip{width:176px;padding:7px 9px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;z-index:1;font-size:11px;border-radius:8px}
+.combat-tip:has(input){width:142px}
+.combat-tip[data-turn=true]{border-color:#f5c377;box-shadow:0 0 0 1px #dca45365,0 3px 14px #0008}
+.combat-tip[data-target=true]{border-color:#80d2e6}
+.combat-tip:hover,.combat-tip:focus-within{z-index:2;background:#181b20}
+.combat-tip strong{font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left}
+.combat-tip label,.combat-tip .combat-name,.combat-tip .combat-health,.combat-values{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;font:inherit}
+.combat-tip input[type=number]{font-size:13px;width:62px;min-width:0;min-height:26px;height:26px;margin:0;padding:2px 4px;color:#fff}
+.combat-tip button.combat-name,.combat-tip button.combat-health{width:100%;min-height:0;padding:1px 0;margin:0;background:transparent;color:inherit;border:0;box-shadow:none;cursor:pointer}
+.combat-name small{font-size:10px;white-space:nowrap;color:#f4cd8a}
+.combat-health span{height:7px;flex:1;background:#42464c;border-radius:5px;overflow:hidden}
+.combat-health i{display:block;height:100%;border-radius:5px}
+.combat-health b{font-size:11px;font-variant-numeric:tabular-nums}
+.combat-tip .combat-health:hover,.combat-tip .combat-name:hover{color:#ffdc97}
+.combat-values{color:#f1d29e}
+.combat-strike{border-top:1px solid #ffffff20;padding-top:3px;overflow-wrap:anywhere;line-height:1.35;color:#e6e5e2}
+.combat-tip:has(.combat-strike:nth-child(6)){max-height:168px;overflow:auto}
+dialog.combat-life,dialog.combat-details{margin:auto;box-sizing:border-box;padding:16px;max-height:88dvh;overflow:auto;background:#1a1d21}
+dialog.combat-life{width:min(310px,92vw);font-size:14px}
+.combat-life label{display:grid;gap:5px;margin:12px 0}
+.combat-life-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.combat-life-buttons button:last-child{color:#ffaba0}
+.combat-life-buttons button:nth-child(3){color:#9fe0ae}
+dialog.combat-details{width:min(710px,94vw)}
+.combat-details .combat-return{position:sticky;top:0;z-index:2;display:block;margin-left:auto;background:#34383e}
+.combat-life::backdrop,.combat-details::backdrop{background:#0005}
+@media(max-width:620px){.combat-strip{max-width:calc(100% - 14px);gap:3px}.combat-strip button{padding:4px 6px;font-size:11px}.combat-tip{width:145px;padding:5px 6px}}

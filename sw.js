@@ -1,6 +1,11 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-dm-skull-1-23122026";
+const CACHE = "forja-narrador-candidate-combat-map-1-23122026";
 const ASSETS = [
+  "./src/battle-map.mjs?v=combat-map-1",
+  "./src/battle-map.css?v=combat-map-1",
+  "./src/session-battle.mjs?v=combat-map-1",
+  "./src/session-battle-model.mjs?v=combat-map-1",
+  "./src/session-preview.mjs?v=combat-map-1",
   "./src/atlas-book.mjs",
   "./src/atlas-book.css",
   "./src/party-items.mjs",
@@ -392,7 +397,7 @@ self.addEventListener('fetch',event=>{
  const art=/\/assets\/oracle-(?:cards-(?:[a-z]+-[a-z]+|expansion-\d+)|portraits-\d+)\.webp$/.test(clean.pathname);
  const versioned=paths.has(clean.href)&&/^\?v=[a-z0-9._-]+$/i.test(url.search);
  if(!known&&!nav&&!versioned&&!art)return;
- const pinned=['?v=pin-lan-2','?v=drag-resume-1','?v=marker-life-1','?v=dm-skull-1'].includes(url.search)&&known;
+ const pinned=['?v=pin-lan-2','?v=drag-resume-1','?v=marker-life-1','?v=dm-skull-1','?v=combat-map-1'].includes(url.search)&&known;
  const key=pinned?url.href:known||nav?clean.href:url.href;
  event.respondWith((async()=>{
   let cache,saved;

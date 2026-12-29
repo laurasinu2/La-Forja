@@ -21,7 +21,7 @@ import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=live-drag-1';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {createBattleDesk} from './session-battle.mjs?v=marker-life-1';
+import {createBattleDesk} from './session-battle.mjs?v=combat-map-1';
 import {createPlayDesk} from './play-desk.mjs?v=world-clock-1';
 import {createProjection} from './projection-controller.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id);
@@ -431,7 +431,7 @@ function drawMarkers(){
   const separate=markerIsDead(m)||m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m));
   (separate?individual:normal).push(m);
  }
- const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&campaign.forjaCombat?.active)?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
+ const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&(campaign.forjaCombat?.active||battleDesk?.preparing()))?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
  for(const g of groups){
   if(g.items.length===1){host.append(markerButton(g.items[0],true));continue;}
   const b=document.createElement('button');b.type='button';b.className='f-marker a-cluster';b.style.left=g.x*100+'%';b.style.top=g.y*100+'%';b.textContent=String(g.items.length);b.dataset.projectionVisible=g.items.every(markerCanProject)?'true':g.items.some(markerCanProject)?'mixed':'false';b.title=g.items.length+' marcadores cercanos · '+g.items.filter(markerCanProject).length+' visibles';b.setAttribute('aria-label',b.title);

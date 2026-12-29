@@ -1,4 +1,5 @@
-import {participantFromMarker,participantFromPlayer,markerCombatKey,validateBattleDraft,attackResult,battleLevel,generateCombatStats,editGeneratedField} from './session-battle-model.mjs?v=dnd-xp-1';
+import {createBattleMap} from './battle-map.mjs?v=combat-map-1';
+import {participantFromMarker,participantFromPlayer,markerCombatKey,validateBattleDraft,attackResult,battleLevel,generateCombatStats,editGeneratedField} from './session-battle-model.mjs?v=combat-map-1';
 import {combatFor,ordered} from './combat.mjs?v=dnd-xp-1';
 import {saveCombat} from './combat-service.mjs?v=dnd-xp-1';
 import {CR_VALUES,crLabel,crXP,rewardXP,isEnemy,partyFor,assignChallenge,encounterBudget} from './dnd-encounter.mjs';
@@ -7,8 +8,21 @@ const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.
 function button(host,label,fn,cls){const b=node('button',label,cls);b.type='button';b.onclick=fn;host.append(b);return b;}
 function field(host,label,value,fn,opts={}){const l=node('label',label),i=node('input');i.type=opts.text?'text':'number';if(!opts.text)i.step=1;i.value=value??'';if(opts.min!=null)i.min=opts.min;if(opts.max!=null)i.max=opts.max;if(opts.placeholder)i.placeholder=opts.placeholder;if(opts.generated){l.classList.add('battle-generated-field');const badge=node('small','Auto','battle-auto-badge');badge.title='Valor generado según el nivel';l.append(badge);}i.oninput=()=>{fn(i.value);l.classList.remove('battle-generated-field');l.querySelector('.battle-auto-badge')?.remove();};l.append(i);host.append(l);return i;}
 const roll=s=>Math.floor(Math.random()*s)+1;
-export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,navigate,status}){
- const host=$('battlePanel'),bar=$('battleSelectBar'),selected=new Map();let selecting=false,draft=null,scope='',feedback='',targetId='',saving=false,referenceLevel=1,levelOverride=false,difficulty='moderate';
+export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,navigate,status,persist=saveCombat}){
+ const onMap=document.body.dataset.atlasMode==='partida';
+ const dialog=onMap?node('dialog',null,'combat-details f-panel'):null;
+ const host=onMap?node('section',null,'battle-panel'):$('battlePanel'),bar=$('battleSelectBar'),selected=new Map();let selecting=false,draft=null,scope='',feedback='',targetId='',saving=false,referenceLevel=1,levelOverride=false,difficulty='moderate';
+ if(dialog){
+  dialog.setAttribute('aria-label','Detalles del combate');
+  button(dialog,'Volver al mapa ×',()=>dialog.close(),'combat-return');
+  dialog.append(host);document.body.append(dialog);
+  dialog.onclose=()=>render();
+ }
+ const overlay=onMap?createBattleMap({
+  updateHp:(id,hp)=>run({type:'update',id,hp}),
+  choose:id=>{if(id!==here()?.currentId){targetId=targetId===id?'':id;render()}},
+  details:()=>{dialog.showModal();render();dialog.scrollTop=0}
+ }):null;
  const current=()=>getState().campaign?combatFor(getState().campaign):null;
  const here=()=>{const b=current();return b?.active&&b.sceneId===getState().scene?.id?b:null;};
  const refreshMarkers=()=>{drawMarkers();render();};
@@ -16,7 +30,7 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
  function cancel(){reset();showTool('');refreshMarkers();}
  function confirmSelection(){
   if(!selected.size){feedback='Selecciona al menos un marcador con Ctrl + clic.';render();return;}
-  const {campaign}=getState();draft=[...selected.values()].map(m=>participantFromMarker(campaign,m));referenceLevel=battleLevel(campaign,draft);levelOverride=false;rebuildDraft();selecting=false;feedback='';showTool('battlePanel');refreshMarkers();
+  const {campaign}=getState();draft=[...selected.values()].map(m=>participantFromMarker(campaign,m));referenceLevel=battleLevel(campaign,draft);levelOverride=false;rebuildDraft();selecting=false;feedback='';showTool(onMap?'':'battlePanel');refreshMarkers();
  }
  function rebuildDraft(force=false){
  const oldCR=new Map(draft.map(p=>[p.id,p.cr]));assignChallenge(getState().campaign,draft,difficulty,levelOverride?referenceLevel:null);
@@ -48,8 +62,8 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
 
  function start(){
   const {scene,busy}=getState(),b=current();if(!scene||busy||saving)return;pause();
-  if(b?.active){if(b.sceneId!==scene.id)navigate(b.sceneId);showTool('battlePanel');render();return;}
-  if(draft){showTool('battlePanel');render();return;}
+  if(b?.active){if(b.sceneId!==scene.id)navigate(b.sceneId);showTool(onMap?'':'battlePanel');render();return;}
+  if(draft){showTool(onMap?'':'battlePanel');render();return;}
   if(selecting){confirmSelection();return;}reset();selecting=true;showTool('');refreshMarkers();
  }
  function markerClick(m,e){
@@ -57,23 +71,37 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
    if(e.ctrlKey||e.metaKey){const id=markerCombatKey(m);if(selected.has(id))selected.delete(id);else selected.set(id,m);refreshMarkers();}
    else{if(!selected.size)selected.set(markerCombatKey(m),m);confirmSelection();}return true;
   }
-  const b=here();if(b&&b.participants.some(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id)){const p=b.participants.find(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id);if(p.id!==b.currentId)targetId=p.id;showTool('battlePanel');render();return true;}return false;
+  const b=here();if(b&&b.participants.some(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id)){const p=b.participants.find(p=>p.id===markerCombatKey(m)||p.markerId===m.id||m.token&&p.tokenId===m.token.id);if(p.id!==b.currentId)targetId=p.id;if(!onMap)showTool('battlePanel');render();return true;}return false;
  }
  async function run(op,okMessage=''){
   if(saving||getState().busy)return false;saving=true;feedback='';render();let ok=false;
-  try{ok=await transact((db,id,rev)=>saveCombat(db,id,rev,op));if(ok)feedback=okMessage;else feedback='No se pudo guardar. Revisa el aviso del Atlas.';}catch(e){feedback=e.message;}finally{saving=false;render();}return ok;
+  try{ok=await transact((db,id,rev)=>persist(db,id,rev,op));if(ok)feedback=okMessage;else feedback='No se pudo guardar. Revisa el aviso del Atlas.';}catch(e){feedback=e.message;}finally{saving=false;render();}return ok;
  }
  function render(){
   const {campaign,scene,busy}=getState(),key=JSON.stringify([campaign?.id,scene?.id]);if(scope!==key){scope=key;reset();}
-  if(!campaign)return;const b=current(),active=here();$('playCombatOpen').textContent=b?.active?'⚔ Combate · '+b.round:selecting?'✓ Preparar combate':'⚔ Iniciar combate';
+  if(!campaign){overlay?.render({});if(dialog?.open)dialog.close();return}const controls={},b=current(),active=here();$('playCombatOpen').textContent=b?.active?'⚔ Combate · '+b.round:selecting?'✓ Preparar combate':'⚔ Iniciar combate';
   $('playCombatOpen').setAttribute('aria-pressed',String(selecting||!!draft||!!active));
   bar.hidden=!selecting;$('battleCount').textContent=selected.size+' seleccionados';$('battleConfirm').disabled=!selected.size||busy;
+  if(active){
+   const attacker=active.participants.find(p=>p.id===active.currentId);
+   const target=active.participants.find(p=>p.id===targetId&&p!==attacker);
+   controls.next=()=>{targetId='';run({type:'next'})};
+   controls.finish=()=>finishEncounter(active);
+   controls.attackDisabled=!target||busy||saving||attacker?.hitBonus==null||target?.ac==null;
+   controls.attack=async()=>{try{const r=attackResult(attacker,target,roll),msg='d20: '+r.roll+' · Total '+r.total+' · '+(r.hit?'Impacto'+(r.critical?' crítico (ajusta daño crítico manualmente)':''):'Fallo')+(r.damage==null?'':' · '+r.damage+' de daño');feedback=msg;render();if(r.hit&&r.damage!=null&&confirm(msg+' ¿Aplicar daño?'))await run({type:'update',id:target.id,hp:Math.max(0,target.hp-r.damage)},msg);}catch(e){feedback=e.message;render();}};
+  }else if(draft){
+   controls.cancel=cancel;
+   controls.begin=async()=>{try{const participants=validateBattleDraft(draft);if(await run({type:'start',sceneId:scene.id,participants,difficulty,encounterBudget:encounterBudget(campaign,draft,difficulty,levelOverride?referenceLevel:null),rememberProfiles:true})){draft=null;selected.clear();if(dialog?.open)dialog.close();refreshMarkers();}}catch(e){feedback=e.message;render();}};
+  }
+  if(!active&&!draft&&dialog?.open)dialog.close();
+  overlay?.render({active,draft,targetId,feedback,busy:busy||saving,controls});
+  if(onMap&&!dialog.open)return;
   host.replaceChildren();const heading=node('div',null,'battle-heading');heading.append(node('h3',active?'Ronda '+active.round:draft?'Preparar encuentro':'Combate'));host.append(heading);
   if(selecting)host.append(node('p','Ctrl + clic para seleccionar varios marcadores. Clic normal para continuar.'));
   else if(active){
    const order=ordered(active),attacker=order.find(p=>p.id===active.currentId);
    if(attacker){heading.append(node('p','Turno de '+attacker.name,'battle-turn-title'));}const possible=active.participants.reduce((a,p)=>a+rewardXP(p),0),defeated=active.participants.filter(p=>p.hp===0).reduce((a,p)=>a+rewardXP(p),0);heading.append(node('small','XP neutralizados: '+defeated+' / '+possible,'battle-help'));
-   const tools=node('div',null,'battle-row');button(tools,'Siguiente turno →',()=>run({type:'next'}),'battle-primary').disabled=busy||saving;button(tools,'Finalizar',()=>finishEncounter(active)).disabled=busy||saving;host.append(tools);
+   const tools=node('div',null,'battle-row');button(tools,'Siguiente turno →',controls.next,'battle-primary').disabled=busy||saving;button(tools,'Finalizar',controls.finish).disabled=busy||saving;host.append(tools);
    const list=node('div',null,'battle-list');
    for(const p of order){const card=node('article',null,'battle-card');card.dataset.current=String(p.id===active.currentId);card.dataset.target=String(p.id===targetId);const name=node('div',null,'battle-name');name.append(node('strong',p.name),node('span','INI '+p.initiative));card.append(name);
     const stats=node('div',null,'battle-stats');stats.append(node('span','CA '+(p.ac??'—')),node('span','Acierto '+(p.hitBonus==null?'—':p.hitBonus>=0?'+'+p.hitBonus:p.hitBonus)),node('span','Daño '+(p.damageDice||'—')+(p.damageBonus==null?'':p.damageBonus>=0?' + '+p.damageBonus:' − '+Math.abs(p.damageBonus))));if(isEnemy(p))stats.append(node('span','VD '+crLabel(p.cr)+' · '+rewardXP(p)+' XP'));card.append(stats);
@@ -89,7 +117,7 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
     if(p.id!==active.currentId)button(card,p.id===targetId?'Objetivo seleccionado':'Seleccionar objetivo',()=>{targetId=p.id;render();drawMarkers();}).setAttribute('aria-pressed',String(p.id===targetId));
     list.append(card);
    }host.append(list);
-   if(attacker){const target=order.find(p=>p.id===targetId&&p.id!==attacker.id);const attack=node('section',null,'battle-attack');attack.append(node('h4','Ataque'),node('p',attacker.name+' → '+(target?.name||'Selecciona objetivo')));button(attack,'Tirar d20 y daño',async()=>{try{const r=attackResult(attacker,target,roll),msg='d20: '+r.roll+' · Total '+r.total+' · '+(r.hit?'Impacto'+(r.critical?' crítico (ajusta daño crítico manualmente)':''):'Fallo')+(r.damage==null?'':' · '+r.damage+' de daño');feedback=msg;render();if(r.hit&&r.damage!=null&&confirm(msg+' ¿Aplicar daño?'))await run({type:'update',id:target.id,hp:Math.max(0,target.hp-r.damage)},msg);}catch(e){feedback=e.message;render();}} ,'battle-primary').disabled=!target||busy||saving||attacker.hitBonus==null||target?.ac==null;host.append(attack);}
+   if(attacker){const target=order.find(p=>p.id===targetId&&p.id!==attacker.id);const attack=node('section',null,'battle-attack');attack.append(node('h4','Ataque'),node('p',attacker.name+' → '+(target?.name||'Selecciona objetivo')));button(attack,'Tirar d20 y daño',controls.attack,'battle-primary').disabled=controls.attackDisabled;host.append(attack);}
   }else if(draft){
    host.append(node('p','D&D 2024 · presupuesto oficial de XP. Las estadísticas vacías se sugieren según el VD; puedes editarlas.','battle-help'));
    const levelCard=node('div',null,'battle-level-card'),levelRow=node('div',null,'battle-row'),lab=node('label','Nivel de referencia'),input=node('input');input.type='number';input.min=1;input.max=20;input.step=1;input.value=Math.min(20,referenceLevel);input.setAttribute('aria-label','Nivel de referencia del encuentro');lab.append(input);levelRow.append(lab);
@@ -107,11 +135,12 @@ export function createBattleDesk({getState,showTool,drawMarkers,pause,transact,n
     if(p.generatedFields?.length){const controls=node('div',null,'battle-row');button(controls,'↻ Regenerar valores automáticos',()=>{const i=draft.indexOf(p);if(i>=0){draft[i]=generateCombatStats(p,p.level||referenceLevel,Math.random,{reroll:true});render();}}).disabled=saving;card.append(controls);}
     host.append(card);
    }
-   const actions=node('div',null,'battle-row');button(actions,'Iniciar combate',async()=>{try{const participants=validateBattleDraft(draft);if(await run({type:'start',sceneId:scene.id,participants,difficulty,encounterBudget:encounterBudget(campaign,draft,difficulty,levelOverride?referenceLevel:null),rememberProfiles:true})){draft=null;selected.clear();refreshMarkers();}}catch(e){feedback=e.message;render();}},'battle-primary').disabled=busy||saving||!draft.length;button(actions,'Cancelar',cancel).disabled=saving;host.append(actions);
+   const actions=node('div',null,'battle-row');button(actions,'Iniciar combate',controls.begin,'battle-primary').disabled=busy||saving||!draft.length;button(actions,'Cancelar',cancel).disabled=saving;host.append(actions);
   }else if(b?.active){host.append(node('p','Hay un encuentro activo en otra escena.'));button(host,'Ir al combate',()=>navigate(b.sceneId));}
   else {host.append(node('p','Selecciona los participantes directamente en el mapa.'));button(host,'Seleccionar marcadores',start,'battle-primary');}
   if(feedback)host.append(node('p',feedback,'battle-feedback'));
+
  }
  $('playCombatOpen').onclick=start;$('battleCancel').onclick=cancel;$('battleConfirm').onclick=confirmSelection;
- return {render,selecting:()=>selecting,selected:m=>selected.has(markerCombatKey(m)),isTurn:m=>{const b=here();return !!b&&b.participants.some(p=>p.id===b.currentId&&(p.id===markerCombatKey(m)||m.token&&p.tokenId===m.token.id||!m.token&&p.markerId===m.id));},markerClick};
+ return {render,selecting:()=>selecting,preparing:()=>!!draft,selected:m=>selected.has(markerCombatKey(m)),isTurn:m=>{const b=here();return !!b&&b.participants.some(p=>p.id===b.currentId&&(p.id===markerCombatKey(m)||m.token&&p.tokenId===m.token.id||!m.token&&p.markerId===m.id));},markerClick};
 }

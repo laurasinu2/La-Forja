@@ -13,23 +13,48 @@ export function playerForMarker(c,m){
 }
 function refData(c,ref){if(!ref)return null;return find(({players:c.players,characters:c.world?.characters,creatures:c.world?.creatures,entries:c.entries,markerSheets:c.atlas?.markerSheets})[ref.kind],ref.id)||null;}
 function attackData(data){
- const s=data?.stats||{},a=Array.isArray(data?.attacks)?data.attacks[0]:data?.attack||{};
+ const s=data?.stats||{},a=data?.attacks?.[0]||data?.attack||{};
  let hit=int(a?.hitBonus??a?.toHit??a?.attackBonus??s.hitBonus??s.attackBonus??data?.hitBonus??data?.attackBonus,-1000,1000);
  let dice=String(a?.damageDice??s.damageDice??data?.damageDice??''),bonus=int(a?.damageBonus??s.damageBonus??data?.damageBonus,-1000,1000);
  const text=[data?.actions,data?.combatStyle,data?.modifiers].filter(v=>typeof v==='string').join('\n');
  if(hit===null){const m=text.match(/([+-]\s*\d+)\s*(?:al\s+(?:ataque|impactar|acierto)|to hit|a golpear)/i)||text.match(/(?:bonificador de (?:ataque|acierto)|ataque|impacto)\s*[:=]?\s*([+-]\s*\d+)/i);if(m)hit=int(m[1].replace(/\s/g,''),-1000,1000);}
  if(!dice){const m=text.match(/\b(\d+d\d+)\s*([+-]\s*\d+)?\b/i);if(m){dice=m[1];if(bonus===null&&m[2])bonus=int(m[2].replace(/\s/g,''),-1000,1000);}}
  if(dice){try{const terms=parseDiceFormula(dice);if(bonus===null&&terms.some(t=>t.kind==='number'))bonus=0;}catch{dice='';}}
- return {hitBonus:hit,damageDice:dice,damageBonus:bonus};
+ const attackName=String(a?.name||data.attackName||text.match(/^([^:\n]{1,60}):\s*[+-]\s*\d+/)?.[1]||'').trim();
+ return {attackName,hitBonus:hit,damageDice:dice,damageBonus:bonus};
+}
+// Legacy sheets also store one weapon per line and sometimes one shared damage line.
+function markerAttacks(data){
+ if(data.attacks?.length&&Array.isArray(data.attacks)){
+  const rows=data.attacks.filter(Boolean);
+  if(!rows.length)return [attackData({...data,attacks:null})];
+  return rows.map((attack,i)=>attackData(i?{attack}:{...data,attack,attacks:null}));
+ }
+ const base=attackData(data);
+ if(data.attack||typeof data.actions!=='string')return [base];
+ const lines=data.actions.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ const shared=lines.find(line=>/^daño\s*:?\s*\d+d\d+/i.test(line));
+ const list=[];
+ for(const line of lines){
+  const m=line.match(/^([^:+\d]{1,60}?)\s*:?\s+([+-]\s*\d+)\b/i);
+  if(!m||/^(daño|acierto|impacto|bonificador)$/i.test(m[1].trim()))continue;
+  const row=attackData({actions:line+' '+(shared||''),attackName:m[1],hitBonus:m[2].replace(/\s/g,'')});
+  if(!list.length){
+   row.hitBonus=base.hitBonus??row.hitBonus;
+   if(!row.damageDice){row.damageDice=base.damageDice;row.damageBonus=base.damageBonus}
+  }
+  list.push(row);
+ }
+ return list.length?list:[base];
 }
 export function participantFromMarker(c,m){
  const player=playerForMarker(c,m),ref=m.appearanceRef||m.token?.entityRef||m.entityRef,world= m.worldRefType==='character'?find(c.world?.characters,m.worldRefId):m.worldRefType==='creature'?find(c.world?.creatures,m.worldRefId):null;
  const internal=find(c.atlas?.markerSheets,m.internalSheetId),entry=find(c.entries,m.primaryEntryId)||((m.relatedEntryIds||[]).length===1?find(c.entries,m.relatedEntryIds[0]):null);
  const name=String(m.name||m.alias||'').trim().toLowerCase(),named=m.token&&name&&!ref&&!player?[...(c.world?.characters||[]),...(c.world?.creatures||[]),...(c.atlas?.markerSheets||[])].filter(x=>String(x.name||'').trim().toLowerCase()===name):[];
  const primary=player||refData(c,ref)|| (m.sheetMode==='internal'?internal:m.sheetMode==='notebook'?entry:null)||world||internal||entry||(named.length===1?named[0]:null);
- const data={...primary,...m.worldCreatureOverrides,...m.token,...m,stats:{...(primary?.stats||{}),...(m.worldCreatureOverrides?.stats||{}),...(m.token?.stats||{}),...(m.stats||{})}},s=data.stats,prev=c.forjaCombatProfiles?.[markerCombatKey(m)]||{},attack=attackData(data);
+ const data={...primary,...m.worldCreatureOverrides,...m.token,...m,stats:{...(primary?.stats||{}),...(m.worldCreatureOverrides?.stats||{}),...(m.token?.stats||{}),...(m.stats||{})}},s=data.stats,prev=c.forjaCombatProfiles?.[markerCombatKey(m)]||{},[attack,...extraAttacks]=markerAttacks(data);
  const hp=int(s.hp,0,1000000),max=int(s.maxhp??s.maxHp,1,1000000)??(hp>0?hp:null)??int(prev.maxHp,1,1000000);
- return {id:markerCombatKey(m),name:String(m.name||player?.characterName||primary?.name||'Participante').slice(0,100),markerId:m.token?null:m.id,tokenId:m.token?.id||null,playerId:player?.id||null,side:player||m.token?.tokenType==='player'?'player':data.disposition==='ally'?'ally':'enemy',level:player?playerLevel(player):null,cr:[s.cr,s.challengeRating,data.cr,data.challengeRating,data.challenge,prev.cr].map(numericCR).find(v=>v!==null)??null,crAuto:false,xpOverride:[s.xp,data.xp,data.experiencePoints,prev.xpOverride].map(v=>int(v,0,1000000000)).find(v=>v!==null)??null,initiative:null,initiativeModifier:int(s.initiative,-1000,1000),maxHp:max,hp:hp===null?max:Math.min(hp,max??hp),ac:int(s.ac,0,1000)??int(prev.ac,0,1000),hitBonus:attack.hitBonus??int(prev.hitBonus,-1000,1000),damageDice:attack.damageDice||prev.damageDice||'',damageBonus:attack.damageBonus??int(prev.damageBonus,-1000,1000),condition:'',source:primary?'Ficha: '+(primary.name||primary.characterName||m.name):'Sin ficha de estadísticas'};
+ return {id:markerCombatKey(m),name:String(m.name||player?.characterName||primary?.name||'Participante').slice(0,100),markerId:m.token?null:m.id,tokenId:m.token?.id||null,playerId:player?.id||null,side:player||m.token?.tokenType==='player'?'player':data.disposition==='ally'?'ally':'enemy',level:player?playerLevel(player):null,cr:[s.cr,s.challengeRating,data.cr,data.challengeRating,data.challenge,prev.cr].map(numericCR).find(v=>v!==null)??null,crAuto:false,xpOverride:[s.xp,data.xp,data.experiencePoints,prev.xpOverride].map(v=>int(v,0,1000000000)).find(v=>v!==null)??null,initiative:null,initiativeModifier:int(s.initiative,-1000,1000),maxHp:max,hp:hp===null?max:Math.min(hp,max??hp),ac:int(s.ac,0,1000)??int(prev.ac,0,1000),attackName:attack.attackName,extraAttacks,hitBonus:attack.hitBonus??int(prev.hitBonus,-1000,1000),damageDice:attack.damageDice||prev.damageDice||'',damageBonus:attack.damageBonus??int(prev.damageBonus,-1000,1000),condition:'',source:primary?'Ficha: '+(primary.name||primary.characterName||m.name):'Sin ficha de estadísticas'};
 }
 export function participantFromPlayer(c,p){return {...participantFromMarker(c,{id:'player:'+p.id,name:p.characterName||p.name,playerId:p.id,stats:p.stats}),id:'player:'+p.id,markerId:null};}
 
