@@ -68,7 +68,7 @@ async function changeMarkerVisibility(m,value=nextMarkerVisibility(m)){
  return operate(m.token?{type:'tokenVisibility',id:m.token.id,visibility:value}:m.appearanceId?{type:'appearanceVisibility',id:m.appearanceId,visibility:value}:{type:'editMarker',markerId:m.id,patch:{visibility:value}});
 }
 function markerDestination(m){return m?.targetSceneId?(campaign?.atlas?.scenes||[]).find(s=>s.id===m.targetSceneId)||null:null;}
-const pointCategories={world:'Mundo',city:'Ciudades',shop:'Tiendas',tavern:'Tabernas',castle:'Castillos',tower:'Torres',ruins:'Ruinas',dungeon:'Mazmorras',road:'Caminos',port:'Puertos',temple:'Templos',camp:'Campamentos',treasure:'Tesoros',danger:'Peligros',combat:'Combates',creature:'Criaturas',npc:'Personajes',merchant:'Comerciantes',secret:'Secretos',mission:'Misiones',chest:'Cofres',portal:'Portales',poi:'Puntos de interés',place:'Lugares'};
+const pointCategories={note:'Notas',world:'Mundo',city:'Ciudades',shop:'Tiendas',tavern:'Tabernas',castle:'Castillos',tower:'Torres',ruins:'Ruinas',dungeon:'Mazmorras',road:'Caminos',port:'Puertos',temple:'Templos',camp:'Campamentos',treasure:'Tesoros',danger:'Peligros',combat:'Combates',creature:'Criaturas',npc:'Personajes',merchant:'Comerciantes',secret:'Secretos',mission:'Misiones',chest:'Cofres',portal:'Portales',poi:'Puntos de interés',place:'Lugares'};
 function pointRow(m){
  const row=document.createElement('div');row.className='atlas-point-row';row.dataset.public=String(markerIsPublic(m));row.dataset.visibilityMode=markerVisibilityMode(m);
  const destination=markerDestination(m),name=m.name||m.alias||'Marcador';
@@ -266,6 +266,7 @@ function openMarkerCard(m){
   if(linkedMarkerId===m.id)return;
   closeLinkedSheet(()=>openMarkerCard(m));return;
  }
+ if(m.category==='note'){openMapNote(m);return;}
  if(m.worldCreatureOverrides?.temporary){variantCard(m);return;}
  const player=m.token?.playerId&&(campaign.players||[]).find(p=>p.id===m.token.playerId);
  if(player){selected=m.id;openLinkedSheet(fichaUrl('players',player.id),player.characterName||player.name||m.name);return;}
@@ -336,7 +337,7 @@ function markerIsDead(m){
  return lifeRecord(campaign,scene.id,lifeTarget(m))?.dead===true;
 }
 function markerButton(m,positioned){
- const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;b.dataset.projectionVisible=String(!!markerCanProject(m));b.dataset.visibilityMode=markerVisibilityMode(m);b.dataset.contextOpen=String(contextMarkerId===m.id);const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
+ const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;if(m.category==='note')b.dataset.note='true';b.dataset.projectionVisible=String(!!markerCanProject(m));b.dataset.visibilityMode=markerVisibilityMode(m);b.dataset.contextOpen=String(contextMarkerId===m.id);const animationRef=markerAnimationRef(m),route=animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
  const destination=markerDestination(m),isAccess=!!m.targetSceneId,canMovePoint=positioned&&!m.token&&!route;
  const dead=markerIsDead(m);
@@ -362,6 +363,7 @@ function markerButton(m,positioned){
   if(moved){moved=false;return;}if(busy||placing||performance.now()<markerClickBlockedUntil)return;if(positioned&&battleDesk?.markerClick(m,e))return;
   if(animationSelecting){chooseAnimationTarget(animationRef,!!(e.ctrlKey||e.metaKey));return;}
   if(route&&activeTool==='animationPanel'&&developerAtlas){editAnimationRoute(route);return;}
+  if(positioned&&m.category==='note'){clearMarkerClick();openMapNote(m,b);return;}
   if(canMovePoint&&e.detail>0&&!e.ctrlKey&&!e.metaKey){
    if(e.detail>=2||markerClickPending?.id===m.id){clearMarkerClick();startMarkerMove(m);return;}
    clearMarkerClick();const cid=campaign.id,sid=scene.id;
@@ -370,7 +372,7 @@ function markerButton(m,positioned){
   }
   clearMarkerClick();activate();
  };
- if(canMovePoint)b.ondblclick=e=>{e.preventDefault();e.stopPropagation();if(!busy&&!placing&&!animationSelecting&&!battleDesk?.selecting()){clearMarkerClick();startMarkerMove(m);}};
+ if(canMovePoint&&m.category!=='note')b.ondblclick=e=>{e.preventDefault();e.stopPropagation();if(!busy&&!placing&&!animationSelecting&&!battleDesk?.selecting()){clearMarkerClick();startMarkerMove(m);}};
  b.oncontextmenu=e=>{e.preventDefault();clearMarkerClick();if(!busy&&!placing)openMarkerMenu(m,e.clientX,e.clientY);};return b;
 }
 function paintLight(){
@@ -483,7 +485,7 @@ function drawMarkers(){
  const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
  const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=[],normal=[];
  for(const m of all){
-  const separate=markerIsDead(m)||m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m));
+  const separate=m.category==='note'||markerIsDead(m)||m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m));
   (separate?individual:normal).push(m);
  }
  const groups=$('groupMarkers').checked&&!animationSelecting&&!battleDesk?.selecting()&&!(!developerAtlas&&(campaign.forjaCombat?.active||battleDesk?.preparing()))?[...groupMarkers(normal,rect.width,rect.height),...individual.map(m=>({x:m.x,y:m.y,items:[m]}))]:all.map(m=>({x:m.x,y:m.y,items:[m]}));
@@ -708,7 +710,12 @@ function markerEditForm(host,m){
  }
  function textField(key,label,max,required=false){const wrap=document.createElement('label'),input=document.createElement('input'),initial=String(m[key]??'');wrap.textContent=label;input.type='text';input.value=initial;input.maxLength=max;input.required=required;wrap.append(input);pane.append(wrap);fields.push({key,input,initial});}
  textField('name','Nombre',100,true);textField('alias','Alias (opcional)',60);
- selectField('category','Categoría',Object.entries(MARKER_TYPES).map(([v,i])=>[v,i+' '+(markerLabels[v]||v)]),'poi');
+ const categoryInput=selectField('category','Categoría',Object.entries(MARKER_TYPES).map(([v,i])=>[v,i+' '+(markerLabels[v]||v)]),'poi');
+ const noteLabel=document.createElement('label'),noteInput=document.createElement('textarea');
+ noteLabel.textContent='Texto de la nota · Solo DM';noteInput.rows=5;noteInput.maxLength=4000;noteInput.value=m.noteText||'';
+ noteLabel.append(noteInput);pane.append(noteLabel);
+ const syncNote=()=>{noteLabel.hidden=categoryInput.value!=='note';};
+ categoryInput.onchange=syncNote;syncNote();
  const visibility=selectField('visibility','Visibilidad en proyección',[['dm','Solo DM'],['visible','Visible'],['lit','Visible con luz']],'dm');
  const visibilityWrap=visibility.parentElement;visibilityWrap.className='atlas-inspector-visibility';visibility.hidden=true;
  const modes=document.createElement('div');modes.className='atlas-inspector-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Visibilidad en proyección');visibilityWrap.after(modes);
@@ -746,9 +753,12 @@ function markerEditForm(host,m){
  text(pane,'Los vínculos no modifican ni eliminan las fichas originales.');
 
  const save=document.createElement('button');save.className='f-primary atlas-inspector-save';save.textContent='Guardar cambios';save.type='submit';form.append(save);
- form.noValidate=true;form.onsubmit=e=>{e.preventDefault();if(!fields.find(f=>f.key==='name').input.value.trim()){showPane(general);fields.find(f=>f.key==='name').input.focus();status('Introduce un nombre para el marcador.');return;}const patch={};for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(sizeChanged)patch.mapSize=size.valueAsNumber;if(sheet.value!==sheetInitial){const [mode,id]=JSON.parse(sheet.value);patch.sheetLink={mode,id};}if(!related.disabled&&JSON.stringify(relatedSelection())!==relatedInitial)patch.relatedEntryIds=relatedSelection();if(world.value!==worldInitial){const [type,id]=JSON.parse(world.value);const resetOverrides=hasLocalCreatureData(m);if(resetOverrides&&!confirm('¿Cambiar referencia de Mundo y reiniciar los datos locales de la criatura? Puedes deshacer este guardado.'))return;patch.worldLink={type,id,resetOverrides};}if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
+ form.noValidate=true;form.onsubmit=e=>{e.preventDefault();if(!fields.find(f=>f.key==='name').input.value.trim()){showPane(general);fields.find(f=>f.key==='name').input.focus();status('Introduce un nombre para el marcador.');return;}const patch={};if(categoryInput.value==='note'){
+ if(!noteInput.value.trim()){showPane(general);noteInput.focus();status('Escribe la nota.');return;}
+ if(noteInput.value!==m.noteText)patch.noteText=noteInput.value;
+ }for(const f of fields)if(f.input.value!==f.initial)patch[f.key]=f.input.value;if(sizeChanged)patch.mapSize=size.valueAsNumber;if(sheet.value!==sheetInitial){const [mode,id]=JSON.parse(sheet.value);patch.sheetLink={mode,id};}if(!related.disabled&&JSON.stringify(relatedSelection())!==relatedInitial)patch.relatedEntryIds=relatedSelection();if(world.value!==worldInitial){const [type,id]=JSON.parse(world.value);const resetOverrides=hasLocalCreatureData(m);if(resetOverrides&&!confirm('¿Cambiar referencia de Mundo y reiniciar los datos locales de la criatura? Puedes deshacer este guardado.'))return;patch.worldLink={type,id,resetOverrides};}if(Object.keys(patch).length)operate({type:'editMarker',markerId:m.id,patch});};
 }
-const markerLabels={world:'Mundo',city:'Ciudad',shop:'Tienda',tavern:'Taberna',castle:'Castillo',tower:'Torre',ruins:'Ruinas',dungeon:'Mazmorra',road:'Camino',port:'Puerto',temple:'Templo',camp:'Campamento',treasure:'Tesoro',danger:'Peligro',combat:'Combate',creature:'Criatura',npc:'PNJ',merchant:'Comerciante',secret:'Secreto',mission:'Misión',chest:'Cofre',portal:'Acceso a escena',poi:'Punto de interés',place:'Lugar'};
+const markerLabels={note:'Nota',world:'Mundo',city:'Ciudad',shop:'Tienda',tavern:'Taberna',castle:'Castillo',tower:'Torre',ruins:'Ruinas',dungeon:'Mazmorra',road:'Camino',port:'Puerto',temple:'Templo',camp:'Campamento',treasure:'Tesoro',danger:'Peligro',combat:'Combate',creature:'Criatura',npc:'PNJ',merchant:'Comerciante',secret:'Secreto',mission:'Misión',chest:'Cofre',portal:'Acceso a escena',poi:'Punto de interés',place:'Lugar'};
 let markerCreateMode='source',markerDraftCampaign='';
 function markerSource(){
  const [kind,id]=JSON.parse($('newMarkerSource').value||noRef);
@@ -763,15 +773,17 @@ function sourceCategory(src){
 function syncMarkerDraft(resetCategory=false){
  const mode=markerCreateMode,source=markerSource(),destination=(campaign?.atlas?.scenes||[]).find(s=>s.id===$('newMarkerTarget').value),linked=mode==='source'?source.row:mode==='portal'?destination:null;
  for(const b of document.querySelectorAll('[data-create-marker-mode]'))b.setAttribute('aria-pressed',String(b.dataset.createMarkerMode===mode));
- $('markerBook').hidden=$('markerSourceRow').hidden=mode!=='source';$('markerTargetRow').hidden=mode==='source';$('markerTargetLabel').textContent=mode==='portal'?'Escena de destino':'Escena vinculada (opcional)';
+ $('markerBook').hidden=$('markerSourceRow').hidden=mode!=='source';$('markerNoteDraft').hidden=mode!=='note';$('markerAdvanced').hidden=mode==='note';
+ $('atlasNoteBody').required=mode==='note';
+ $('markerTargetRow').hidden=mode==='source'||mode==='note';$('markerTargetLabel').textContent=mode==='portal'?'Escena de destino':'Escena vinculada (opcional)';
  $('markerEntryRow').hidden=mode==='portal'||mode==='source'&&source.kind==='entry';
  $('newMarkerName').required=false;$('newMarkerName').placeholder=linked?(linked.name||linked.title||'Nombre de la ficha'):'Nombre del marcador';
  $('markerNameLabel').textContent=mode==='custom'?'Nombre':'Nombre personalizado (opcional)';
  if(resetCategory)$('newMarkerCategory').value=mode==='portal'?'portal':mode==='source'?sourceCategory(source):'poi';
  $('markerCreatePlace').disabled=mode==='source'&&!source.row||mode==='portal'&&!destination;
- $('markerCreatePlace').textContent=linked?'⌖ Colocar '+String(linked.name||linked.title||'marcador').slice(0,55):'⌖ Colocar en mapa';
+ $('markerCreatePlace').textContent=mode==='note'?'⌖ Colocar nota':linked?'⌖ Colocar '+String(linked.name||linked.title||'marcador').slice(0,55):'⌖ Colocar en mapa';
 }
-function setMarkerCreateMode(mode){if(markerCreateMode===mode)return;markerCreateMode=mode;$('newMarkerName').value='';$('newMarkerEntry').value='';$('newMarkerEntry').dispatchEvent(new Event('change'));$('newMarkerTarget').value='';$('newMarkerTarget').dispatchEvent(new Event('change'));$('markerAdvanced').open=mode==='custom';syncMarkerDraft(true);}
+function setMarkerCreateMode(mode){if(markerCreateMode===mode)return;markerCreateMode=mode;if(mode==='note')$('newMarkerVisibility').value='dm';$('newMarkerName').value='';$('newMarkerEntry').value='';$('newMarkerEntry').dispatchEvent(new Event('change'));$('newMarkerTarget').value='';$('newMarkerTarget').dispatchEvent(new Event('change'));$('markerAdvanced').open=mode==='custom';syncMarkerDraft(true);}
 for(const b of document.querySelectorAll('[data-create-marker-mode]'))b.onclick=()=>setMarkerCreateMode(b.dataset.createMarkerMode);
 async function chooseMarkerBook(closePicker){
  if(!campaign||!scene||busy||placing)return;
@@ -815,13 +827,14 @@ function loadAuthor(){
  $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('openDungeon').disabled=!scene||(!scene.mapProject&&scene.sourceType!=='dungeon'&&!!scene.imageId)||!!scene.rotationQuarterTurns;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
  for(const id of ['newSceneParent','newMarkerTarget','newMarkerEntry','newMarkerSource'])$(id).disabled=false;
  bindTreePicker($('newSceneParent'),sceneNodes(campaign),{title:'Elegir escena superior'});bindTreePicker($('editSceneParent'),sceneNodes(campaign),{title:'Mover escena dentro del árbol'});bindTreePicker($('editSceneRequirement'),historyNodes(campaign),{title:'Elegir requisito de Historia'});
- bindTreePicker($('newMarkerTarget'),sceneNodes(campaign),{title:'Elegir escena de destino'});bindTreePicker($('newMarkerEntry'),notebookNodes(campaign),{title:'Elegir ficha del Cuaderno'});bindTreePicker($('newMarkerSource'),sources,{title:'Elegir ficha existente',openBook:chooseMarkerBook});if(!sameCampaign)$('newMarkerName').value='';syncMarkerDraft(true);
+ bindTreePicker($('newMarkerTarget'),sceneNodes(campaign),{title:'Elegir escena de destino'});bindTreePicker($('newMarkerEntry'),notebookNodes(campaign),{title:'Elegir ficha del Cuaderno'});bindTreePicker($('newMarkerSource'),sources,{title:'Elegir ficha existente',openBook:chooseMarkerBook});if(!sameCampaign){$('newMarkerName').value='';$('atlasNoteBody').value='';$('atlasNoteTitle').value='';}syncMarkerDraft(true);
 }
 async function createRecord(op,file=null){
  if(!campaign||busy)return;playDesk?.pause();const id=campaign.id,sid=scene?.id;rememberView();
  await locked(async()=>{
   const result=await createAtlasRecord(db,id,snapshot.revision,op,file);
   await load(id,result.ref.kind==='scenes'?result.ref.id:sid,result.ref.kind==='markers'?result.ref.id:result.ref.kind==='markerSheets'?op.markerId:null);
+  if(op.category==='note'){$('atlasNoteBody').value='';$('atlasNoteTitle').value='';}
   $('newSceneName').value='';$('newSceneFile').value='';$('newMarkerName').value='';if(result.ref.kind==='scenes')$('newScenePanel').open=false;
   status('Guardado confirmado · revisión '+result.revision);
  });
@@ -855,7 +868,14 @@ $('sceneSettings').onsubmit=e=>{
  lightDialog('Guardar organización',[],()=>operate({type:'editScene',patch}),{description:'Puede cambiar el acceso a la escena y a sus descendientes. No se modificarán sus mapas ni su descubrimiento.',saveLabel:'Guardar cambios'});
 };
 $('renameScene').onclick=()=>{if(!scene||busy)return;lightDialog('Renombrar escena',[{key:'name',label:'Nombre',value:scene.name||'',maxlength:100}],({name})=>operate({type:'renameScene',name:name.trim()}),{saveLabel:'Guardar nombre'});};
-$('markerCreate').onsubmit=e=>{e.preventDefault();if(!scene||busy)return;const mode=markerCreateMode,src=markerSource(),targetId=mode==='source'?'':$('newMarkerTarget').value;if(mode==='source'&&!src.row||mode==='portal'&&!targetId)return;
+$('markerCreate').onsubmit=e=>{e.preventDefault();if(!scene||busy)return;
+ if(markerCreateMode==='note'){
+  const noteText=$('atlasNoteBody').value.trim();
+  if(!noteText){$('atlasNoteBody').focus();status('Escribe una nota antes de colocarla.');return;}
+  const name=$('atlasNoteTitle').value.trim()||'Nota';
+  beginPlace({type:'createMarker',id:crypto.randomUUID(),sceneId:scene.id,name,category:'note',noteText,visibility:$('newMarkerVisibility').value},name);return;
+ }
+ const mode=markerCreateMode,src=markerSource(),targetId=mode==='source'?'':$('newMarkerTarget').value;if(mode==='source'&&!src.row||mode==='portal'&&!targetId)return;
  const entryId=mode==='source'&&src.kind==='entry'?src.id:mode==='portal'?'':$('newMarkerEntry').value,worldType=mode==='source'&&src.kind!=='entry'?src.kind:'',worldId=worldType?src.id:'',dest=(campaign.atlas?.scenes||[]).find(s=>s.id===targetId);
  const markerName=$('newMarkerName').value.trim()||String((mode==='source'?src.row?.name||src.row?.title:mode==='portal'?dest?.name:'')||'').slice(0,100);
  if(!markerName){$('markerAdvanced').open=true;$('newMarkerName').focus();status('Introduce el nombre del marcador.');return;}
@@ -1130,6 +1150,22 @@ function editLight(old=null,token=null,mode='any'){
  {key:'flickerLevel',label:'Parpadeo',options:Object.entries(FLICKER_LEVELS).map(([key,v])=>[key,v.label]),value:flickerLevel(old)}
  ],v=>{const light={...old,id:old?.id||crypto.randomUUID(),name:v.name.trim(),radius:v.radius/100,falloff:v.falloff/100,intensity:v.intensity/100,color:v.color,when:v.when,enabled:old?.enabled??true,flicker:v.flickerLevel!=='off',flickerLevel:v.flickerLevel,tokenId:v.tokenId||null,x:old?.x??token?.x??.5,y:old?.y??token?.y??.5};if(!light.name)return;if(light.tokenId||old&&!old.tokenId){changeLighting(d=>{d.enabled=true;d.lights=d.lights.filter(l=>l.id!==light.id);d.lights.push(light);});}else beginPlace({type:'lightPoint',light},light.name);},{preview:true,old,saveLabel:old?'Guardar luz':mode==='fixed'?'Colocar en mapa':'Continuar'});
 }
+function openMapNote(m,anchor){
+ closeMarkerMenu();
+ const pin=anchor||[...$('markers').querySelectorAll('[data-marker-id]')].find(n=>n.dataset.markerId===m.id);
+ const r=(pin||viewport).getBoundingClientRect();
+ const box=document.createElement('aside'),title=document.createElement('strong'),body=document.createElement('div'),dismiss=document.createElement('button');
+ markerMenu=box;contextMarkerId=m.id;box.className='map-note';box.tabIndex=-1;
+ box.setAttribute('role','dialog');box.setAttribute('aria-label',m.name||'Nota');
+ title.textContent='✎  '+(m.name||'Nota');body.textContent=m.noteText||'Sin texto';
+ dismiss.type='button';dismiss.textContent='×';dismiss.setAttribute('aria-label','Cerrar nota');dismiss.onclick=closeMarkerMenu;
+ box.append(title,dismiss,body);document.body.append(box);
+ const x=r.right+box.offsetWidth+20<=innerWidth?r.right+10:r.left-box.offsetWidth-10;
+ box.style.left=Math.max(8,Math.min(x,innerWidth-box.offsetWidth-8))+'px';
+ box.style.top=Math.max(8,Math.min(r.top+(r.height-box.offsetHeight)/2,innerHeight-box.offsetHeight-8))+'px';
+ box.focus({preventScroll:true});
+}
+viewport.addEventListener('scroll',()=>{if(markerMenu?.classList.contains('map-note'))closeMarkerMenu();});
 function closeMarkerMenu(){if(!markerMenu)return;markerMenu.remove();markerMenu=null;contextMarkerId=null;for(const b of document.querySelectorAll('[data-context-open=true]'))b.dataset.contextOpen='false';}
 function latestMarker(m){const current=[...visible,...tokens].find(x=>x.id===m.id)||scene?.markers?.find(x=>x.id===m.id);if(current)return current;if(m.appearanceId&&agendaState){const a=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).find(x=>x.id===m.id);if(a)return {...a,name:m.name};}return m;}
 function openMarkerMenu(m,x=null,y=null){
@@ -1224,7 +1260,7 @@ function openMarkerMenu(m,x=null,y=null){
    if(slots){option.title=slots;option.lastElementChild.append(el('small',slots,'ah-preview'));}
   }
  }
- action(actions,'▤',m.worldCreatureOverrides?.temporary?'Ficha temporal':m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
+ action(actions,'▤',m.category==='note'?'Leer nota':m.worldCreatureOverrides?.temporary?'Ficha temporal':m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
  if(variantSource(campaign,m))action(actions,'✦','Duplicar con variante',placeVariant);
  const owner=playerForMarker(campaign,m);
  if(owner)action(actions,'▣','Objetos',()=>dmChest(campaign.id,owner.id));

@@ -1,0 +1,11 @@
+#markerCreate .marker-create-modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#atlasRightBody #markerCreate .marker-create-modes button{min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px}
+#markerNoteDraft label{display:grid;gap:5px;margin:9px 0}
+#markerNoteDraft small{display:block;color:var(--muted);font-size:12px;line-height:1.45}
+#markerNoteDraft textarea,.atlas-inspector-fields textarea{resize:vertical;min-height:90px;box-sizing:border-box;width:100%;font:14px/1.45 system-ui}
+#markers .f-marker[data-note=true]{color:#432e1a;background:linear-gradient(135deg,#fff1c8,#e6bb76);border:1px solid #fff3d4;border-radius:6px 6px 12px 6px;box-shadow:0 2px 6px #0009;text-shadow:none}
+.map-note{position:fixed;z-index:1010;box-sizing:border-box;width:fit-content;min-width:min(165px,90vw);max-width:min(310px,calc(100vw - 16px));max-height:min(350px,calc(100dvh - 16px));overflow:auto;overscroll-behavior:contain;color:#f8eedb;background:linear-gradient(130deg,#302922fa,#171b1efa 75%);border:1px solid #be965e;border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px #0006;overflow-wrap:anywhere;outline:none}
+.map-note strong{display:block;color:#f0d093;font:600 16px Georgia,serif;padding-right:25px;min-height:20px}
+.map-note div{margin-top:7px;white-space:pre-wrap;user-select:text;font:14px/1.5 system-ui}
+.map-note button{position:absolute;right:6px;top:6px;min-height:25px;width:25px;margin:0;padding:0;border:0;background:transparent;color:#ebd5af;font:18px system-ui}
+.map-note button:hover{background:#ffffff15}

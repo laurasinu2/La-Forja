@@ -1,4 +1,4 @@
-import {blockingWalls,lightPolygon,lightReach} from './lighting.mjs?v=live-drag-1';
+import {REFERENCE_DARKNESS,blockingWalls,lightPolygon,lightReach} from './lighting.mjs?v=live-drag-1';
 import {renderLighting} from './lighting-render.mjs?v=light7';
 
 // Keep the scale fixed while the radius changes. Crop only in detail mode.
@@ -15,8 +15,8 @@ export function paintArea(canvas,mask,image,campaign,scene,doc,light,detail){
   canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
  }
  const box=previewFrame(w,h,image.naturalWidth,image.naturalHeight,light,detail);
- // Isolate this light against constant darkness, even in a daylight scene.
- const sample={...doc,enabled:true,mode:'night',nightDarkness:.72,applyFog:false,darkvision:[],lights:[light]};
+ // Isolate this light against the scene’s night setting, even in a daylight scene.
+ const sample={...doc,enabled:true,mode:'night',nightDarkness:doc.nightDarkness??REFERENCE_DARKNESS,applyFog:false,darkvision:[],lights:[light]};
  renderLighting(mask,campaign,scene,sample,true,performance.now(),null,{width:box.width*ratio,height:box.height*ratio},false);
  const ctx=canvas.getContext('2d');
  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);

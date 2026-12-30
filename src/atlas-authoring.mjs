@@ -6,10 +6,14 @@ import {legacyExtensions,validateCampaignDocument} from './entity-service.mjs';
 const check=(v,m)=>{if(!v)throw Error(m);};
 const find=(a,id)=>(a||[]).find(x=>x.id===id);
 const name=v=>{check(typeof v==='string'&&v.trim()&&v.trim().length<=100,'Nombre inválido');return v.trim();};
-export const MARKER_TYPES=Object.freeze({world:'◉',city:'♜',shop:'⚖',tavern:'♨',castle:'♖',tower:'♝',ruins:'⚿',dungeon:'⌘',road:'⤳',port:'⚓',temple:'☩',camp:'⌂',treasure:'▣',danger:'⚠',combat:'⚔',creature:'◆',npc:'●',merchant:'⚖',secret:'✦',mission:'⚑',chest:'▤',portal:'◈',poi:'✦',place:'⌖'});
+export const MARKER_TYPES=Object.freeze({note:'✎',world:'◉',city:'♜',shop:'⚖',tavern:'♨',castle:'♖',tower:'♝',ruins:'⚿',dungeon:'⌘',road:'⤳',port:'⚓',temple:'☩',camp:'⌂',treasure:'▣',danger:'⚠',combat:'⚔',creature:'◆',npc:'●',merchant:'⚖',secret:'✦',mission:'⚑',chest:'▤',portal:'◈',poi:'✦',place:'⌖'});
 export const MARKER_SHEET_KINDS=Object.freeze({npc:'creature',merchant:'creature',creature:'creature',enemy:'creature',ally:'creature',secret:'secret',mission:'mission',treasure:'container',chest:'container'});
 export function canCreateMarkerSheet(marker){
  return !!marker&&Object.hasOwn(MARKER_SHEET_KINDS,marker.category)&&!marker.sheetMode&&!marker.primaryEntryId&&!marker.internalSheetId;
+}
+function noteText(value){
+ check(typeof value==='string'&&value.trim()&&value.length<=4000,'Escribe una nota de hasta 4000 caracteres.');
+ return value.trim();
 }
 function newMarkerSheet(id,category,label,now){
  return {id,markerId:'',category,kind:MARKER_SHEET_KINDS[category],name:name(label),imageId:'',description:'',communication:'',personality:{traits:[],fullEnabled:false},
@@ -89,6 +93,7 @@ export function planAtlasCreate(profile,campaignId,op,now){
   const markerName=typeof op.name==='string'&&op.name.trim()?op.name:name(String(linked?.name||linked?.title||'').slice(0,100));
   const disposition=['neutral','ally','enemy'].includes(world?.disposition)?world.disposition:'neutral';
   s.markers??=[];s.markers.push({id:op.id,name:name(markerName),alias:'',x:op.position.x,y:op.position.y,category:op.category,icon:MARKER_TYPES[op.category],visibility:op.visibility,unlockEventId:'',targetSceneId:op.targetSceneId||'',relatedEntryIds:op.entryId?[op.entryId]:[],disposition,mapSize:1,size:42,autoOpenDmSheet:false,worldRefType:worldType,worldRefId:worldId,diaryRefs:[],sheetMode:op.entryId?'notebook':'',primaryEntryId:op.entryId||'',internalSheetId:'',worldCreatureOverrides:{}});
+  if(op.category==='note')s.markers.at(-1).noteText=noteText(op.noteText);
   if(op.variant){
    const marker=s.markers.at(-1);
    if(op.internalSheetId){
@@ -132,10 +137,11 @@ export function hasLocalCreatureData(marker){
 export function editMarker(campaign,op){
  const c=structuredClone(campaign),s=find(c.atlas?.scenes,op.sceneId),m=find(s?.markers,op.markerId);check(m,'Unknown marker');
  const p=op.patch||{};
- check(Object.keys(p).every(k=>['name','alias','category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds','worldLink'].includes(k)),'Unsupported marker field');
+ check(Object.keys(p).every(k=>['name','alias','noteText','category','visibility','disposition','mapSize','unlockEventId','targetSceneId','sheetLink','relatedEntryIds','worldLink'].includes(k)),'Unsupported marker field');
  if(Object.hasOwn(p,'name'))m.name=name(p.name);
  if(Object.hasOwn(p,'alias')){check(typeof p.alias==='string'&&p.alias.length<=60,'Alias inválido');m.alias=p.alias;}
  if(Object.hasOwn(p,'category')){check(Object.hasOwn(MARKER_TYPES,p.category),'Invalid category');if(p.category!==m.category){m.category=p.category;m.icon=MARKER_TYPES[p.category];}}
+ if(Object.hasOwn(p,'noteText')||p.category==='note')m.noteText=noteText(p.noteText??m.noteText);
  if(Object.hasOwn(p,'visibility')){check(['dm','visible','discovered','lit'].includes(p.visibility),'Invalid visibility');m.visibility=p.visibility;}
  if(Object.hasOwn(p,'disposition')){check(['neutral','ally','enemy'].includes(p.disposition),'Invalid disposition');m.disposition=p.disposition;}
  if(Object.hasOwn(p,'mapSize')){check(Number.isFinite(p.mapSize)&&p.mapSize>=.25&&p.mapSize<=8,'Invalid size');m.mapSize=p.mapSize;}

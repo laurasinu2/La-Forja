@@ -80,7 +80,7 @@ test('library navigation reuses a campaign, protects edits and restores list sta
  context.groupedCategories=groupedCategories;
  const run=code=>vm.runInContext(code,context);
  const idle=async()=>{for(let i=0;i<20&&main.inert;i++)await new Promise(r=>setImmediate(r));assert.equal(main.inert,false);assert.doesNotMatch(get('status').textContent,/^Error/);};
- Object.assign(context,run('(()=>{'+source('src/world-book.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')+';return {showBook,closeBook,volumes}})()'));
+ Object.assign(context,run('(()=>{'+source('src/world-book.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')+';return {showBook,closeBook,volumes,beastRank,beastLabel}})()'));
  await run(script);await idle();
  assert.equal(get('worldBook').children[0].className,'codex');
  assert.equal(get('worldBook').children[0].children[0].children.length,2);

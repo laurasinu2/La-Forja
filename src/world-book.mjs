@@ -15,10 +15,18 @@ function pages(rows,heading){
  for(let i=0;i<rows.length;i+=2)out.push({heading,rows:rows.slice(i,i+2)});
  return out;
 }
+const tiers=['low','moderate','high','challenge'];
+const tierNames=['Fácil','Medio','Alto','Desafío'];
+export function beastRank(x){
+ const key=fold(x.forjaScale?.difficulty||x.difficulty||'moderate');
+ const index=tiers.indexOf(key);
+ return index<0?({facil:0,alto:2,desafio:3}[key]??1):index;
+}
+export function beastLabel(x){return tierNames[beastRank(x)];}
 function profile(x,kind){
  const s=x.stats||{};
  const stats=[['PG',s.maxhp??s.hp],['CA',s.ac],['VD',s.cr??x.challengeRating]].filter(([,n])=>n!=null&&n!=='').map(([k,n])=>k+' '+n).join('   ·   ');
- return {id:x.id,kind,name:x.name,imageId:x.imageId,meta:text(x.type,({ally:'Aliado',enemy:'Hostil',neutral:'Neutral'})[x.disposition]),body:x.description||x.personality?.appearance||x.combatStyle||x.abilities||x.tags,stats};
+ return {id:x.id,kind,name:x.name,imageId:x.imageId,...(kind==='creatures'?{rank:beastRank(x)}:{}),meta:text(kind==='creatures'?beastLabel(x):null,x.type,({ally:'Aliado',enemy:'Hostil',neutral:'Neutral'})[x.disposition]),body:x.description||x.personality?.appearance||x.combatStyle||x.abilities||x.tags,stats};
 }
 function faction(o,people,items,picking){
  const mood=Object.hasOwn(moods,o.bookRelation)?o.bookRelation:'neutral';
@@ -69,7 +77,7 @@ export function volumes(c,kind,query='',picking=false){
   (groups.get(key)||loose).entries.push(profile(x,kind));
  }
  if(loose.entries.length||!groups.size)groups.set('',loose);
- return [...new Set(groups.values())].filter(g=>!q||g.entries.length).map(g=>({...g,pages:pages(g.entries.sort((a,b)=>a.name.localeCompare(b.name,'es')),beasts?'Bestiario':'Crónicas')}));
+ return [...new Set(groups.values())].filter(g=>!q||g.entries.length).map(g=>({...g,pages:pages(g.entries.sort((a,b)=>(beasts?a.rank-b.rank:0)||a.name.localeCompare(b.name,'es')),beasts?'Bestiario':'Crónicas')}));
 }
 export function encounters(rows,types,states){
  return Object.entries(types).map(([id,t])=>{

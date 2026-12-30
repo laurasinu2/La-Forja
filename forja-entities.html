@@ -47,7 +47,7 @@ import {writeNarrativeCampaign} from './src/forja-db.mjs';
 import {target as scaleTarget} from './src/level-rewards.mjs';
 import {rewardEditor} from './src/reward-editor.mjs';
 import {renderTome} from './src/world-tome.mjs?v=2';
-import {showBook,closeBook,volumes} from './src/world-book.mjs?v=4';
+import {showBook,closeBook,volumes,beastRank,beastLabel} from './src/world-book.mjs?v=4';
 import {syncCampaignNavigation} from "./src/forja-theme.mjs?v=atlas-sheet-10";
 
 import {openForjaDB,candidateRevision,readLibraryCampaign,readCandidateProfile,readCandidate,readCandidateMedia,undoEntityExtensions} from './src/forja-db.mjs?v=library-1';
@@ -226,11 +226,11 @@ function renderWorldBook(){
 function renderWorldLibrary(){
  if(!worldIndex){renderWorldBook();return;}
  const c=campaignNow(),host=$('libraryTree');if(!c)return;clearWorldImages('list');host.replaceChildren();host.className='world-card-list '+(libraryTab==='organisations'?'world-org-list':'world-creature-list');drawWorldToolbar();
- const q=normalize($('search').value.trim()),items=worldRootItems().filter(e=>!q||normalize([e.label,e.data.type,e.data.tags,e.data.headquarters,e.data.description].join(' ')).includes(q)).sort((a,b)=>a.label.localeCompare(b.label,'es'));
+ const q=normalize($('search').value.trim()),items=worldRootItems().filter(e=>!q||normalize([e.label,e.data.type,e.data.tags,e.data.headquarters,e.data.description].join(' ')).includes(q)).sort((a,b)=>(libraryTab==='creatures'?beastRank(a.data)-beastRank(b.data):0)||a.label.localeCompare(b.label,'es'));
  for(const e of items.slice(0,libraryLimit)){
   const b=document.createElement('button');b.type='button';b.className='world-library-card'+(libraryTab==='organisations'?'':' world-library-card--creature');b.dataset.worldKey=entityKey(e.ref);const current=b.dataset.worldKey===selected;b.classList.toggle('is-active',current);b.setAttribute('aria-current',String(current));b.onclick=()=>pickLibraryItem(entityKey(e.ref));
   const category=(c.world?.creatureCategories||[]).find(x=>x.id===e.data.categoryId);b.style.setProperty('--world-category-color',worldColor(category?.color));const thumb=document.createElement('span');thumb.className='world-library-card__thumb';thumb.textContent=libraryTab==='organisations'?'⚑':libraryTab==='characters'?'♟':'🐉';
-  const copy=document.createElement('span');copy.className='world-library-card__text';const title=document.createElement('strong');title.textContent=e.label;const meta=document.createElement('small');meta.textContent=libraryTab==='organisations'?(e.data.headquarters||((e.data.members||[]).length+' miembros')):(e.data.type||e.data.tags||category?.name||(libraryTab==='characters'?'Personaje':'Criatura'));copy.append(title,meta);b.append(thumb,copy);host.append(b);
+  const copy=document.createElement('span');copy.className='world-library-card__text';const title=document.createElement('strong');title.textContent=e.label;const meta=document.createElement('small');meta.textContent=libraryTab==='organisations'?(e.data.headquarters||((e.data.members||[]).length+' miembros')):(e.data.type||e.data.tags||category?.name||(libraryTab==='characters'?'Personaje':'Criatura'));if(libraryTab==='creatures')meta.textContent=beastLabel(e.data)+' · '+meta.textContent;copy.append(title,meta);b.append(thumb,copy);host.append(b);
   if(e.data.imageId){
    if(visibleThumbs){thumb.dataset.imageId=e.data.imageId;visibleThumbs.observe(thumb);}
    else worldImage(thumb,e.data.imageId,'','list');
