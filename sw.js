@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-scene-lamps-1-23122026";
+const CACHE = "forja-narrador-candidate-clock-dashboard-1-23122026";
 const ASSETS = [
   "./src/session-preview.mjs?v=twilight-1",
   "./src/projection-controller.mjs?v=twilight-1",
@@ -19,6 +19,7 @@ const ASSETS = [
   "./src/atlas-schedule.css?v=hours-panel-1",
   "./src/marker-hours.mjs",
   "./src/time-ledger.css",
+  "./src/clock-dashboard.css",
   "./src/agenda-editor.mjs?v=ledger-1",
   "./src/mission-tracker.mjs?v=mission-track-1",
   "./src/mission-tracker.css?v=mission-style-1",
