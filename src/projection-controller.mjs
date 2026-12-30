@@ -1,3 +1,4 @@
+import {cycle} from './world-cycle.mjs';
 import {AUTO_PLAYER,linkedPiece} from './player-movement.mjs';
 import {startPin,newInvitation} from './wifi-pair.mjs?v=drag-resume-1';
 import {trackActivity} from './projection-activity.mjs';
@@ -127,7 +128,7 @@ export function createProjection({liveSeconds=()=>undefined,getState,move,showTo
  function settings(){
   const s=getState(),mode=$('projectControl').value;
   const piece=mode===AUTO_PLAYER&&playerCampaign===s.campaign?.id?linkedPiece(s.campaign,s.scene,selectedPlayer):null;
-  return {liveSeconds:liveSeconds(),piece,tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,portraits:$('projectPortraits').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:mode===AUTO_PLAYER?piece?.id:mode};}
+  return {routeTime:s.routeTime,liveSeconds:liveSeconds(),piece,tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,portraits:$('projectPortraits').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:mode===AUTO_PLAYER?piece?.id:mode};}
  async function publish(refresh=false){
   if(!port||!published)return;
   if(rendering){if(refresh)return;if(published==='map')refreshMap();else invalidate();pending=true;return;}
@@ -147,7 +148,7 @@ export function createProjection({liveSeconds=()=>undefined,getState,move,showTo
    const nextControl=dragSample&&continuous?controlId:visibleIds.includes(config.control)?config.control:null;if(!continuous||nextControl!==controlId){clearRequest();frameId=crypto.randomUUID();}revision=rev;controlId=nextControl;
    canTravel=path;
    const piece=config.piece&&nextControl===config.piece.id&&!dragSample&&!tokenPreview?{x:config.piece.x,y:config.piece.y,playerId:config.piece.playerId}:null;
-   send({type:'frame',id:frameId,image:frame,piece,time:presenting?'':publicHeader(s.campaign,config.showTime),canMove:!presenting&&!dragSample&&!tokenPreview&&!!controlId});
+   send({type:'frame',id:frameId,image:frame,piece,weather:presenting?0:cycle(s.campaign,s.scene.forjaLighting||{}).weather,time:presenting?'':publicHeader(s.campaign,config.showTime),canMove:!presenting&&!dragSample&&!tokenPreview&&!!controlId});
    status(presenting?'Ilustración proyectada':'Escena proyectada');
   }catch(e){if(g!==generation)return;hide();status('Proyección oculta: '+e.message);}
   finally{rendering=false;if(pending){pending=false;if(published)publish();}else queueDragFrame();}

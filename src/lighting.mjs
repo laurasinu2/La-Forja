@@ -1,5 +1,6 @@
 /* Per-scene lighting, independent of stored map pixels and legacy fog. */
 
+import {cycle} from './world-cycle.mjs';
 import {clockForCampaign,daySeconds} from './campaign-clock.mjs';
 import {evaluateCondition,narrativeFor} from './narrative-engine.mjs';
 const copy=v=>structuredClone(v),check=(v,m)=>{if(!v)throw Error(m);};
@@ -52,7 +53,8 @@ export function ambient(c,doc){
  if(doc.mode==='clock'){
   const clock=c.forjaTime||clockForCampaign(c),s=clock.settings;
   const t=(Number.isFinite(doc.liveSeconds)?doc.liveSeconds:clock.seconds)%daySeconds(s);
-  const dawn=s.dawnHour*3600,dusk=s.duskHour*3600;
+  const solar=doc.worldCycle?.seasonal?cycle(c,doc,doc.liveSeconds):null;
+  const dawn=(solar?.dawn??s.dawnHour)*3600,dusk=(solar?.dusk??s.duskHour)*3600;
   night=t<dawn||t>=dusk;
   const span=Math.min(3600,(dusk-dawn)/2);
   daylight=Math.max(0,Math.min(1,(t-dawn)/span,(dusk-t)/span));

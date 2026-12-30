@@ -33,7 +33,7 @@ function el(tag,txt='',cls=''){
 function btn(label,run,cls=''){
  const b=el('button',label,cls);b.type='button';b.onclick=run;return b;
 }
-export function openSchedule({marker,ref,rect,getState,transact,onClose}){
+export function openSchedule({marker,ref,rect,getState,transact,onClose,onRoutine}){
  const {campaign:c,scene}=getState(),key=entityKey(ref),clock=clockForCampaign(c),d=clockDate(clock),limit=clock.settings.hoursPerDay*60;
  const box=el('dialog','','atlas-hours'),head=el('div','','ah-head'),title=el('div'),body=el('div','','ah-body'),msg=el('div','','ah-msg');
  let saving=false,dirty=false,plansOpen=false;
@@ -70,6 +70,7 @@ export function openSchedule({marker,ref,rect,getState,transact,onClose}){
  function overview(){
   dirty=false;body.replaceChildren();msg.textContent='';
   const {campaign,agendaState}=getState();
+  if(onRoutine)body.append(btn('◷ Rutina diaria · Elegir destinos',()=>{box.onclose=()=>{observer.disconnect();window.removeEventListener('resize',position);box.remove();onRoutine()};box.close()},'ah-add'));
   const rows=scheduleRows(campaign,agendaState.document.appearances,ref,scene.id,marker.appearanceId);
   for(const {active,reason,appearance:a} of rows){
    const w=a.routine?.window,row=el('div','','ah-row'),summary=el('div');

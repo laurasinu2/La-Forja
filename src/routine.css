@@ -1,0 +1,44 @@
+dialog.daily-dialog{position:fixed;inset:0;margin:auto;padding:0;width:min(760px,96vw);max-width:96vw;max-height:94dvh;color:#f5ebd8;border:1px solid #aa8555;border-radius:14px;background:linear-gradient(140deg,#21312e,#14191d 65%);box-shadow:0 16px 75px #000b;font:14px/1.4 system-ui;overflow:auto}
+dialog.daily-dialog::backdrop{background:#05080788}
+dialog.daily-dialog.picking{width:min(1020px,96vw)}
+.daily-dialog header,.daily-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.daily-dialog header{margin:0;padding:12px 18px;justify-content:space-between;border-bottom:1px solid #a68b524f;background:#10151677}
+.daily-dialog header strong{font:600 21px Georgia;color:#f5d399}
+.daily-dialog header div,.daily-row>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.daily-dialog small{display:block;color:#b8c5c1;font-size:12px;white-space:pre-wrap}
+.daily-body{display:grid;gap:10px;padding:14px 18px 0}
+.daily-body>*{min-width:0}
+.daily-dialog :is(button,input,select,textarea),.map-note .daily-link{margin:0;padding:7px 10px;font-size:13px;border-radius:7px;border:1px solid #ffffff25;background:#111719;color:#f6e2bf;min-height:32px}
+.daily-dialog button:hover{border-color:#e4bf79}
+.daily-dialog button.gold{background:linear-gradient(#f7d999,#d5a763);color:#23180b;font-weight:bold}
+.daily-dialog label{margin:0;min-width:0;font-size:12px;color:#c9d4cd}
+.daily-dialog :is(select,input,textarea){width:100%;margin-top:4px;box-sizing:border-box}
+.daily-dialog textarea{min-height:48px;resize:vertical}
+.daily-times{display:grid;grid-template-columns:88px 88px minmax(0,1fr);gap:10px}
+.daily-scale{position:relative;height:14px;color:#c4c8c0;font:11px system-ui}
+.daily-scale span{position:absolute;transform:translateX(-50%)}
+.daily-scale span:first-child{transform:none}
+.daily-scale span:last-child{right:0;transform:none}
+.daily-track{position:relative;height:55px;cursor:crosshair;touch-action:none;user-select:none;background:linear-gradient(90deg,#222941,#3b4754 24%,#685637 48%,#674536 77%,#21263b);border-radius:7px;overflow:hidden}
+.daily-track i{position:absolute;inset-block:0;box-sizing:border-box}
+.daily-hour{border-left:1px solid #fff3}
+.daily-block,.daily-draft{background:#1b625ce8;border:1px solid #91c6aa;overflow:hidden;white-space:nowrap;line-height:55px;text-align:center;font-size:12px;cursor:pointer}
+.daily-draft{background:#e2af5780;border-color:#ffe8b7}
+.daily-now{border-left:2px solid #ffdc8a;pointer-events:none}
+.daily-slot{padding:9px 10px;border:1px solid #ffffff1a;border-radius:8px;background:#ffffff05}
+.daily-slot[data-current=true]{border-color:#d4ad67;background:#bc8e3915}
+.daily-msg{padding:8px 18px 12px;color:#ebc488;font-size:13px}
+.daily-port{height:clamp(170px,48dvh,580px);display:flex;overflow:auto;background:#080e10;border-radius:9px}
+.daily-map{position:relative;flex:none;margin:auto;cursor:crosshair}
+.daily-map img{width:100%;height:100%;max-width:none;display:block;user-select:none;-webkit-user-drag:none}
+.daily-map :is(.daily-dot,.daily-pin){position:absolute;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;min-height:0;width:23px;height:23px;padding:0;background:#171d1cd9;border:1px solid #edd5ab;color:#fff4d1}
+.daily-map span{pointer-events:none}
+.daily-map .daily-pin{background:#ffc96f;color:#28180e;width:29px;height:29px;box-shadow:0 0 0 5px #ffe2af55}
+.map-note .daily-link{position:static;width:auto;height:auto;display:inline-block;margin-top:8px}
+#markers button[data-away=true]{filter:grayscale(1);opacity:.64;border:2px dashed #ddd;cursor:help}
+#markers button[data-away=true]:hover{opacity:1}
+@media(max-width:560px){.daily-times{grid-template-columns:1fr 1fr}.daily-times label:last-child{grid-column:1/-1}.daily-body{padding:10px 10px 0}.daily-row>:first-child{flex-basis:100%}.daily-port{height:34dvh}.daily-scale span:nth-child(even):not(:last-child){display:none}}
+.cycle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;padding-block:8px}
+.daily-dialog details{border-top:1px solid #ffffff20;padding:8px 0}
+.daily-dialog summary{cursor:pointer;color:#f2cc8b}
+#worldCycle{width:100%;margin:6px 0;color:var(--gold)}

@@ -1,9 +1,11 @@
+import {weatherLayer} from './world-weather.mjs';
 import {mountPiece} from './player-piece.mjs?v=drag-resume-1';
 import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=drag-resume-1';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs?v=marker-life-1';
 import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
+const weather=weatherLayer(img);
 let port=null,url=null,frameId='',pendingURL=null,decodeGeneration=0;
 const nonce=location.hash.slice(1),pairKey=nonce.startsWith('pair=')?nonce.slice(5):'',wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
 let local=null;
@@ -21,7 +23,7 @@ if(!nonce){
   window.addEventListener('pagehide',()=>{clearInterval(timer);db.close()});
  })().catch(()=>{});
 }
-function clear(message='Esperando al Director de juego.'){decodeGeneration++;if(pendingURL){URL.revokeObjectURL(pendingURL);pendingURL=null;}$('playerMerchant').hidden=true;$('playerMerchant').replaceChildren();frameId='';piece.reset();img.hidden=true;img.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('publicTime').textContent='';$('playerMove').hidden=true;$('playerStatus').hidden=false;$('playerStatus').textContent=message;}
+function clear(message='Esperando al Director de juego.'){weather(0);decodeGeneration++;if(pendingURL){URL.revokeObjectURL(pendingURL);pendingURL=null;}$('playerMerchant').hidden=true;$('playerMerchant').replaceChildren();frameId='';piece.reset();img.hidden=true;img.removeAttribute('src');if(url)URL.revokeObjectURL(url);url=null;$('publicTime').textContent='';$('playerMove').hidden=true;$('playerStatus').hidden=false;$('playerStatus').textContent=message;}
 const curtain=document.createElement('div');
 curtain.hidden=true;curtain.textContent='Proyección en pausa · Mueve el ratón o toca la pantalla para volver';
 curtain.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#090909;color:#e0c18c;text-align:center;padding:45vh 1rem 0';
@@ -40,11 +42,11 @@ function receive(data){
   // still hides it immediately (scene changes, private edits, disconnects).
   if(data.id!==frameId){piece.reset();}
   const g=++decodeGeneration;if(pendingURL)URL.revokeObjectURL(pendingURL);const next=URL.createObjectURL(data.image);pendingURL=next;const preloader=new Image();
-  preloader.onload=()=>{if(g!==decodeGeneration||pendingURL!==next)return;pendingURL=null;const old=url;url=next;frameId=data.id;img.src=next;if(old)URL.revokeObjectURL(old);piece.update(data);$('publicTime').textContent=typeof data.time==='string'?data.time:'';};
+  preloader.onload=()=>{if(g!==decodeGeneration||pendingURL!==next)return;pendingURL=null;const old=url;url=next;frameId=data.id;img.src=next;if(old)URL.revokeObjectURL(old);weather(data.weather);piece.update(data);$('publicTime').textContent=typeof data.time==='string'?data.time:'';};
   preloader.onerror=()=>{if(pendingURL===next){pendingURL=null;URL.revokeObjectURL(next);}};preloader.src=next;
   if(data.canMove!==true){piece.reset();}return;
  }
- clear();frameId=data.id;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';piece.update(data);
+ clear();frameId=data.id;url=URL.createObjectURL(data.image);img.src=url;img.hidden=false;$('playerStatus').hidden=true;$('publicTime').textContent=typeof data.time==='string'?data.time:'';weather(data.weather);piece.update(data);
 }
 window.addEventListener('message',e=>{
  if(!nonce||pairKey||wifiCode||port||e.origin!==location.origin||(window.opener&&e.source!==window.opener)||e.data?.type!=='forja-player-connect'||e.data.nonce!==nonce||!e.ports[0])return;

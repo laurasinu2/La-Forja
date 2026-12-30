@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultClock} from '../src/campaign-clock.mjs';
+import {ambient,defaultLighting} from '../src/lighting.mjs';
+import {cycle,allowedByCycle,mapVersion} from '../src/world-cycle.mjs';
+import {publicMarkers} from '../src/projection-model.mjs';
+const m={id:'a',visibility:'visible',x:.3,y:.1,category:'npc'};
+const clock=day=>({...defaultClock({}),seconds:(day-1)*86400+5.5*3600});
+test('seasonal daylight is optional and caves do not follow the sun',()=>{
+ const c={forjaTime:clock(91)},d=defaultLighting();
+ assert.equal(ambient(c,d).darkness,.53);
+ d.worldCycle={seasonal:true,weather:'auto'};
+ assert.equal(ambient(c,d).darkness,.265);
+ assert.equal(ambient(c,{...d,mode:'cave'}).darkness,.53);
+ assert.equal(cycle(c,{...d,mode:'cave'}).weather,0);
+ assert.equal(cycle({forjaTime:clock(271)},d).dawn,7);
+});
+test('seasonal maps, story priority and lunar gating',()=>{
+ const worldCycle={eventId:'battle',after:'ash',maps:['spring'],rules:[{id:'a',moon:4,season:0}]};
+ const s={id:'a',imageId:'base',markers:[m],forjaLighting:{worldCycle}};
+ const c={forjaTime:clock(1),atlas:{scenes:[s,{id:'spring',imageId:'flowers'},{id:'ash',imageId:'smoke'}]}};
+ assert.equal(mapVersion(c,s),'flowers');
+ assert.equal(allowedByCycle(c,s,m),false);
+ assert.deepEqual(publicMarkers(c,s),[]);
+ c.forjaTime=clock(15);
+ assert.equal(publicMarkers(c,s).length,1);
+ c.history={events:[{id:'battle',status:'occurred'}]};
+ assert.equal(mapVersion(c,s),'smoke');
+ assert.equal(s.imageId,'base');
+});

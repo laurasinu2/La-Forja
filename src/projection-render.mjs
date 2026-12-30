@@ -27,7 +27,7 @@ export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=
  const coords=m=>{const x=Math.min(w-1,Math.round(m.x*w)),y=Math.min(h-1,Math.round(m.y*h));return {x,y,i:(y*w+x)*4};};
  const {darkness}=ambient(c,lighting);
  const revealed=m=>{const {i}=coords(m);return markerVisiblePixel(m,l[i+3],f[i+3],darkness);};
- const markers=settings.markers===false?[]:publicMarkers(c,scene,settings.portraits===true).filter(revealed),tokens=settings.markers===false?[]:publicTokens(c,scene.id,settings.tokens,settings.portraits===true).filter(revealed);
+ const markers=settings.markers===false?[]:publicMarkers(c,scene,settings.portraits===true,settings.routeTime).filter(revealed),tokens=settings.markers===false?[]:publicTokens(c,scene.id,settings.tokens,settings.portraits===true).filter(revealed);
  const lamps=publicLights(resolvedLights(c,scene,lighting),tokens,revealed);
  const sheet=lamps.length?await loadIcons():null;
  for(const lamp of lamps){

@@ -71,7 +71,7 @@ export function wifiPort(channel,role,onClose=()=>{}){
    if(data.type==='move-error'){direct({type:'move-error',id:data.id,message:data.message});return}
    if(data.type==='heartbeat'){direct({type:'heartbeat',active:data.active===true});return;}
    if(data.type==='frame'&&data.image instanceof Blob&&data.image.type==='image/png'&&data.image.size<=MAX&&data.image.size>0){
-    latest={blob:data.image,meta:{type:'frame',id:data.id,time:data.time||'',canMove:!!data.canMove,piece:data.piece||null}};
+    latest={blob:data.image,meta:{type:'frame',id:data.id,time:data.time||'',canMove:!!data.canMove,piece:data.piece||null,...(Number.isInteger(data.weather)?{weather:data.weather}:{})}};
    }else if(data.type==='merchant'){
     const blob=new Blob([JSON.stringify(data.catalogue)],{type:'application/json'});if(blob.size>MAX)throw Error('Catálogo demasiado grande.');
     latest={blob,meta:{type:'merchant'}};
