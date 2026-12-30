@@ -1,7 +1,8 @@
 import {clearPath} from './player-movement.mjs';
 import {animationWorld} from './atlas-animations.mjs';
 import {drawObjects} from './atlas-objects.mjs';
-import {lightingFor,ambient} from './lighting.mjs?v=light7';
+import {loadIcons,drawLightIcon,publicLights} from './light-icons.mjs';
+import {lightingFor,ambient,resolvedLights} from './lighting.mjs?v=light7';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
 import {publicTokens,publicMarkers,visiblePixel,markerVisiblePixel,redactPixels,projectionTokenPreview} from './projection-model.mjs?v=light-visibility-1';
 function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
@@ -27,6 +28,13 @@ export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=
  const {darkness}=ambient(c,lighting);
  const revealed=m=>{const {i}=coords(m);return markerVisiblePixel(m,l[i+3],f[i+3],darkness);};
  const markers=settings.markers===false?[]:publicMarkers(c,scene,settings.portraits===true).filter(revealed),tokens=settings.markers===false?[]:publicTokens(c,scene.id,settings.tokens,settings.portraits===true).filter(revealed);
+ const lamps=publicLights(resolvedLights(c,scene,lighting),tokens,revealed);
+ const sheet=lamps.length?await loadIcons():null;
+ for(const lamp of lamps){
+  if(lamp.tokenId)continue;
+  const {x,y}=coords(lamp);
+  drawLightIcon(ctx,sheet,lamp,x,y,Math.max(6,Math.min(w,h)*.014));
+ }
  const portraits=new Map();if(settings.portraits===true&&loadPortrait){const ids=new Set([...markers,...tokens].map(m=>m.portraitId).filter(Boolean));await Promise.all([...ids].map(async id=>{try{const p=await loadPortrait(id);if(p?.canvas)portraits.set(id,p.canvas);}catch{}}));}
  function drawPortrait(marker,x,y,radius,stroke){const picture=portraits.get(marker.portraitId);if(!picture)return false;ctx.save();ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.clip();ctx.drawImage(picture,x-radius,y-radius,radius*2,radius*2);ctx.restore();ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.strokeStyle=stroke;ctx.lineWidth=Math.max(1.5,radius*.1);ctx.stroke();return true;}
  for(const m of markers){
@@ -42,6 +50,11 @@ export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=
   const x=Math.min(w-1,Math.round(t.x*w)),y=Math.min(h-1,Math.round(t.y*h)),i=(y*w+x)*4;
   if(!visiblePixel(l[i+3],f[i+3]))continue;visibleIds.push(t.id);
   const radius=Math.max(5,Math.min(w,h)*(portraits.has(t.portraitId) ? .021 : .014));ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=t.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();drawPortrait(t,x,y,radius,'#fff');
+  const carried=lamps.filter(l=>l.tokenId===t.id);
+  carried.forEach((lamp,i)=>{
+   const a=-Math.PI/4+i*2*Math.PI/carried.length;
+   drawLightIcon(ctx,sheet,lamp,x+radius*Math.cos(a),y+radius*Math.sin(a),Math.max(4,radius*.48));
+  });
   if(settings.names){ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(t.name,x,y-radius-4);ctx.fillStyle='#fff';ctx.fillText(t.name,x,y-radius-4);}
  }
  // Reapply redaction after labels/tokens so nothing spills into a covered region.

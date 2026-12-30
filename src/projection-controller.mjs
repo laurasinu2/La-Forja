@@ -4,7 +4,7 @@ import {trackActivity} from './projection-activity.mjs';
 import {partyChannel} from './party-channel.mjs';
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light-visibility-1';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=drag-resume-1';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=light-icons-1';
 import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=live-drag-1';
 import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
 import {readCandidateMedia} from './forja-db.mjs';

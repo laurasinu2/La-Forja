@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-library-wrap-1-23122026";
+const CACHE = "forja-narrador-candidate-light-icons-1-23122026";
 const ASSETS = [
   "./src/atlas-service.mjs?v=compact-turns-1",
   "./src/combat.mjs?v=compact-turns-1",
@@ -56,6 +56,12 @@ const ASSETS = [
   "./src/world-tome.css?v=2",
   "./src/habitats.mjs",
   "./src/creature-ecology.mjs",
+  "./assets/creature-lights-wilds.webp",
+  "./src/light-icons.mjs",
+  "./src/projection-render.mjs?v=light-icons-1",
+  "./src/projection-controller.mjs?v=light-icons-1",
+  "./src/atlas-candidate.css?v=light-icons-1",
+  "./src/session-preview.mjs?v=light-icons-1",
   "./assets/creature-people.webp",
   "./assets/creature-giants.webp",
   "./assets/creature-locals.webp",
@@ -420,7 +426,7 @@ self.addEventListener('fetch',event=>{
  const art=/\/assets\/oracle-(?:cards-(?:[a-z]+-[a-z]+|expansion-\d+)|portraits-\d+)\.webp$/.test(clean.pathname);
  const versioned=paths.has(clean.href)&&/^\?v=[a-z0-9._-]+$/i.test(url.search);
  if(!known&&!nav&&!versioned&&!art)return;
- const pinned=['?v=pin-lan-2','?v=drag-resume-1','?v=marker-life-1','?v=dm-skull-1','?v=combat-map-1','?v=combat-life-1','?v=compact-turns-1','?v=tip-spacing-1','?v=mission-track-1','?v=mission-style-1','?v=ledger-1','?v=hours-panel-1','?v=variants-1','?v=pack-1','?v=map-note-1','?v=difficulty-1','?v=wrap-1'].includes(url.search)&&known;
+ const pinned=['?v=pin-lan-2','?v=drag-resume-1','?v=marker-life-1','?v=dm-skull-1','?v=combat-map-1','?v=combat-life-1','?v=compact-turns-1','?v=tip-spacing-1','?v=mission-track-1','?v=mission-style-1','?v=ledger-1','?v=hours-panel-1','?v=variants-1','?v=pack-1','?v=map-note-1','?v=difficulty-1','?v=wrap-1','?v=light-icons-1'].includes(url.search)&&known;
  const key=pinned?url.href:known||nav?clean.href:url.href;
  event.respondWith((async()=>{
   let cache,saved;

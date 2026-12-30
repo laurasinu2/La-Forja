@@ -586,6 +586,17 @@ dialog.atlas-edit-dialog.light-area-dialog[open]{
 .atlas-marker-menu.atlas-light-menu{width:min(222px,calc(100vw - 20px));padding:6px;border-radius:11px}
 .atlas-light-menu header{display:flex;align-items:center;gap:9px;color:var(--gold);padding:7px 10px 9px;border-bottom:1px solid var(--line);margin-bottom:3px;overflow-wrap:anywhere}
 .atlas-light-menu .marker-menu-light-swatch{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #fff4}
-#lightingHandles .atlas-map-light[data-compact=true]{width:22px;height:22px;border-width:1px;font-size:14px;cursor:pointer;opacity:.65}
+#lightingHandles .atlas-map-light[data-compact=true]{width:14px;height:14px;border-width:1px;font-size:0;cursor:pointer;opacity:.94}
 #lightingHandles .atlas-map-light[data-compact=true]:is(:hover,:focus-visible){opacity:1;outline:2px solid var(--gold);outline-offset:2px}
 #lightingHandles[data-compact=true]{z-index:2}
+[data-lamp=fire],[data-quick-light=fire]{--lamp-x:33.333%}
+[data-lamp=lantern],[data-quick-light=lantern]{--lamp-x:66.667%}
+[data-lamp=magic],[data-quick-light=magic]{--lamp-x:100%}
+#lightingHandles .atlas-map-light[data-lamp],#markers .a-token[data-has-light=true]::after,.atlas-light-presets-grid [data-quick-light] span{
+ background-image:url('../assets/creature-lights-wilds.webp');background-size:400% 400%;background-position:var(--lamp-x,0%) 0%;background-repeat:no-repeat;color:transparent;font-size:0;border-radius:50%;box-sizing:border-box
+}
+#lightingHandles .atlas-map-light[data-enabled=false]{filter:grayscale(1);opacity:.6;box-shadow:none}
+#markers .a-token[data-has-light=true]::after{content:'';pointer-events:none}
+#lightingHandles[data-compact=true] ~ #markers .a-token[data-has-light=true]::after,
+#stage:has(#lightingHandles[data-compact=true]) #markers .a-token[data-has-light=true]::after{width:13px;height:13px;top:-4px;right:-4px}
+#markers .a-token[data-lamp-on=false]::after{filter:grayscale(1);opacity:.65;border-style:dashed}

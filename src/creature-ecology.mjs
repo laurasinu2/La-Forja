@@ -19,6 +19,7 @@ Del firmamento|manto bordado de constelaciones|Anticipa los cambios de luz|3 Bú
 export const lineages=new Map();
 export const illustrations=new Map();
 const tile=(sheet,index)=>({url:new URL('../assets/creature-'+sheet+'.webp',import.meta.url).href,index,size:4});
+const newPortraits=['Lobo del bosque','Lobo sombrío','Lobo de las nieves','Lobo de pradera','Oso de las cavernas','Murciélago cavernario','Salamandra ciega','Escorpión de cobre','Caimán de cieno','Rana de musgo','Búho de robledal','Pulpo de marea'];
 const wolves={0:0,1:1,2:2,7:3};
 const bosses=[28,14,14,13,6,7,20,36,5,11,9,30,13,14,14];
 function portrait(h,i,boss){
@@ -42,7 +43,8 @@ regions.forEach((row,h)=>{
  const habitat=habitats[h];
  groups.forEach((group,j)=>group.split(',').forEach(item=>{
   const i=Number(item.split(' ')[0]),name=item.slice(item.indexOf(' ')+1),elite=j>=2,magic=j%2===1;
-  const art=portrait(h,i,elite);
+  const slot=newPortraits.indexOf(name);
+  const art=slot<0?portrait(h,i,elite):tile('lights-wilds',slot+4);
   const local=(elite?'Gran ':'')+baseMoves[i].toLowerCase()+' '+suffix[h];
   const move=magic?({14:'Aliento',13:'Puño',31:'Lamento',28:'Raíz',15:'Filo',9:'Tentáculo',6:'Aguijón',4:'Red',25:'Ala',5:'Espiral',30:'Garra',27:'Ola',29:'Ráfaga',24:'Látigo',26:'Cornada',40:'Pulso',20:'Eco',0:'Aullido',35:'Zarpazo',36:'Carga',7:'Mandíbula',11:'Tenaza',10:'Anillo'}[i]+' de '+power[h]):local[0].toUpperCase()+local.slice(1);
   illustrations.set(nature,tile('giants',h));illustrations.set(move,art);
