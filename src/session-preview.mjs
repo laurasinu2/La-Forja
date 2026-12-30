@@ -29,7 +29,7 @@ import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
 import {createBattleDesk} from './session-battle.mjs?v=tip-spacing-1';
 import {createPlayDesk} from './play-desk.mjs?v=mission-style-1';
 import {lightIcon,icons} from './light-icons.mjs';
-import {createProjection} from './projection-controller.mjs?v=light-icons-1';
+import {createProjection} from './projection-controller.mjs?v=twilight-1';
 const $=id=>document.getElementById(id);
 let battleDesk=null,missionTracker=null;
 let lighting=null,db,snapshot,campaign,scene,agendaState,url=null,request=0,selected=null,busy=false,placing=null,pan=null,zoom=1,visible=[],tokens=[];
@@ -382,7 +382,7 @@ function paintLight(){
  const lightToken=dragToken||remoteDrag;
  const renderCampaign=lightToken?{...world.campaign,forjaAtlas:{...world.campaign.forjaAtlas,tokens:(world.campaign.forjaAtlas?.tokens||[]).map(t=>t.id===lightToken.id?{...t,...lightToken.position}:t)}}:world.campaign;
  const sourceLights=lightPlacementPreview?[...doc.lights.filter(l=>l.id!==lightPlacementPreview.id),lightPlacementPreview]:doc.lights;
- const renderDoc={...doc,enabled:doc.enabled||!!lightPlacementPreview,lights:sourceLights.map(l=>({...l,...(!developerAtlas?world.positions?.get(animationKey({kind:'light',id:l.id})):null),...(dragLight?.id===l.id?dragLight.position:null)}))};
+ const renderDoc={...doc,liveSeconds:doc.mode==='clock'?currentAnimationTime():undefined,enabled:doc.enabled||!!lightPlacementPreview,lights:sourceLights.map(l=>({...l,...(!developerAtlas?world.positions?.get(animationKey({kind:'light',id:l.id})):null),...(dragLight?.id===l.id?dragLight.position:null)}))};
  renderLighting($('lightingCanvas'),renderCampaign,scene,{...renderDoc,applyFog:false},preview,performance.now(),$('observer').value||null,null,activeTool==='lightingPanel'&&lightTab==='walls');
  const canvas=$('fogCanvas'),w=$('lightingCanvas').width,h=$('lightingCanvas').height;
  if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -995,7 +995,33 @@ function scheduleAnimationFrame(){
 function syncAmbientControls(){
  if(!lighting)return;const d=lightDraft||lighting;$('lightEnabled').checked=d.enabled;$('lightMode').value=d.mode;$('dayDark').value=Math.round(d.dayDarkness*100);$('nightDark').value=Math.round(d.nightDarkness*100);$('dmDark').value=Math.round(d.dmDarkness*100);$('lightFog').checked=d.applyFog;refreshAmbientLabels(d);$('ambientDraftStatus').textContent=lightDraft?'Vista previa · pendiente de guardar':'';
 }
-function refreshAmbientLabels(d){for(const b of document.querySelectorAll('[data-light-preset]'))b.setAttribute('aria-pressed',String(b.dataset.lightPreset===d.mode));$('dayDarkGroup').hidden=d.mode==='night'||d.mode==='cave';$('nightDarkGroup').hidden=d.mode==='day';for(const id of ['dayDark','nightDark','dmDark']){$(id+'Value').textContent=$(id).value+'%';$(id).style.setProperty('--range-value',$(id).value+'%');}let night=false;try{night=ambient(campaign,d).night;}catch{}$('lightActiveState').textContent=d.enabled?(night?'Noche / oscuro':'Día / claro'):'Desactivada';$('lightingStatus').textContent=d.enabled?'Iluminación activa · '+d.lights.length+' luces.':'Iluminación desactivada. Añadir una luz la activa.';$('visionHint').textContent=$('visionPreview').checked?(d.applyFog?'La niebla puede tapar por completo la iluminación. Desmarca «Respetar niebla» para revisar las luces.':'Vista previa sin la máscara de niebla antigua.'):'Activa la vista de jugador para comprobar el resultado real.';}
+function showAmbientLevel(d){
+ const level=ambient(campaign,{...d,liveSeconds:d.mode==='clock'?currentAnimationTime():undefined});
+ const percent=(Math.round(level.darkness*1000)/10).toLocaleString('es-ES');
+ const label=d.enabled?level.phase+' · '+percent+' % de oscuridad':'Desactivada';
+ if($('lightActiveState').textContent!==label)$('lightActiveState').textContent=label;
+ if(d.mode==='clock'&&d.enabled){
+  const s=(campaign.forjaTime||clockForCampaign(campaign)).settings;
+  const hour=h=>String(Math.floor(h)).padStart(2,'0')+(h%1?':30':':00');
+  const duration=Math.min(1,(s.duskHour-s.dawnHour)/2);
+  const times='Amanecer '+hour(s.dawnHour)+'–'+hour(s.dawnHour+duration)+' · Anochecer '+hour(s.duskHour-duration)+'–'+hour(s.duskHour);
+  if($('clockLightHours').textContent!==times)$('clockLightHours').textContent=times;
+ }
+ $('clockLightHours').hidden=!d.enabled||d.mode!=='clock';
+ return level;
+}
+let lastLightStep;
+setInterval(()=>{
+ const d=lightDraft||lighting;
+ if(developerAtlas||!campaign||!scene||document.hidden||busy||!d?.enabled||d.mode!=='clock')return;
+ const level=showAmbientLevel(d);
+ const step=Math.round(level.darkness*255)+':'+level.night;
+ if(step===lastLightStep)return;
+ lastLightStep=step;
+ queueFogPaint();
+ if(!lightDraft)projection?.refreshLighting?.();
+},320);
+function refreshAmbientLabels(d){for(const b of document.querySelectorAll('[data-light-preset]'))b.setAttribute('aria-pressed',String(b.dataset.lightPreset===d.mode));$('dayDarkGroup').hidden=d.mode==='night'||d.mode==='cave';$('nightDarkGroup').hidden=d.mode==='day';for(const id of ['dayDark','nightDark','dmDark']){$(id+'Value').textContent=$(id).value+'%';$(id).style.setProperty('--range-value',$(id).value+'%');}showAmbientLevel(d);$('lightingStatus').textContent=d.enabled?'Iluminación activa · '+d.lights.length+' luces.':'Iluminación desactivada. Añadir una luz la activa.';$('visionHint').textContent=$('visionPreview').checked?(d.applyFog?'La niebla puede tapar por completo la iluminación. Desmarca «Respetar niebla» para revisar las luces.':'Vista previa sin la máscara de niebla antigua.'):'Activa la vista de jugador para comprobar el resultado real.';}
 function previewAmbient(){if(!lighting||busy)return;lightDraft={...lighting,enabled:$('lightEnabled').checked,mode:$('lightMode').value,dayDarkness:Number($('dayDark').value)/100,nightDarkness:Number($('nightDark').value)/100,dmDarkness:Number($('dmDark').value)/100,applyFog:$('lightFog').checked};refreshAmbientLabels(lightDraft);$('ambientDraftStatus').textContent='Vista previa · pendiente de guardar';paintLight();}
 function commitAmbient(){if(!lighting||busy)return;previewAmbient();return changeLighting(()=>{});}
 function resizeLightOnMap(light){
@@ -1337,7 +1363,7 @@ const sessionTransact=async(fn,{auto=false}={})=>{
    const next=await readCandidateProfile(db),c=next.profile.campaigns.find(x=>x.id===id);
    let doc=null;try{doc=campaignDocument(next.profile,id);}catch{}
    if(c&&clockMapSignature(before)===clockMapSignature(c)&&clockAppearances(before,oldAgenda,sid)===clockAppearances(c,doc,sid)){
-    snapshot=next;campaign=c;scene=chooseScene(c,sid);agendaState=doc;animationPositionTime=null;paintLight();scheduleAnimationFrame();
+    snapshot=next;campaign=c;scene=chooseScene(c,sid);agendaState=doc;animationPositionTime=null;if(lighting)showAmbientLevel(lightDraft||lighting);paintLight();scheduleAnimationFrame();
    }else await load(id,sid,selection);
   }else await load(id,sid,selection);
   ok=true;
@@ -1377,7 +1403,7 @@ async function applyProjectedMove(op){
  try{return await operate(op,{tokenDrop:true})}
  finally{if(remoteDrag===draft)paintPlayerDrag(null)}
 }
-projection=createProjection({paintPlayerDrag,showTool:setTool,getTool:()=>activeTool,loadPortrait:id=>portraitCache.get(id),getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:applyProjectedMove});
+projection=createProjection({liveSeconds:currentAnimationTime,paintPlayerDrag,showTool:setTool,getTool:()=>activeTool,loadPortrait:id=>portraitCache.get(id),getState:()=>({db,campaign,scene,snapshot,image:img,imageId:loadedImageId,busy}),move:applyProjectedMove});
 const initialParams=new URLSearchParams(location.search);
 const restoringScene=performance.getEntriesByType('navigation')[0]?.type==='reload';
 setTool('');await locked(()=>load(initialParams.get('campaign'),initialParams.get('scene'),null,restoringScene));

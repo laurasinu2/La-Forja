@@ -14,7 +14,7 @@ export async function makeProjection(c,scene,image,settings,time=0,loadPortrait=
  if(!image.complete||!image.naturalWidth||!image.naturalHeight)throw Error('Mapa no disponible');
  const scale=Math.min(1,1400/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale));
  const output=canvas(w,h),ctx=output.getContext('2d',{alpha:false});
- const overlay=canvas(w,h),lighting={...lightingFor(scene),applyFog:false};
+ const overlay=canvas(w,h),lighting={...lightingFor(scene),liveSeconds:settings.liveSeconds,applyFog:false};
  renderLighting(overlay,c,scene,lighting,true,time,settings.observer||null,{width:w,height:h});
  const fog=fogMask(scene,w,h),f=fog.getContext('2d').getImageData(0,0,w,h).data,l=overlay.getContext('2d').getImageData(0,0,w,h).data;
  ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);if(settings.objects===true)drawObjects(ctx,scene,w,h,true);ctx.drawImage(overlay,0,0);

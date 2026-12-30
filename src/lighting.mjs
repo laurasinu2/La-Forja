@@ -1,6 +1,6 @@
 /* Per-scene lighting, independent of stored map pixels and legacy fog. */
 
-import {clockForCampaign,clockDate} from './campaign-clock.mjs';
+import {clockForCampaign,daySeconds} from './campaign-clock.mjs';
 import {evaluateCondition,narrativeFor} from './narrative-engine.mjs';
 const copy=v=>structuredClone(v),check=(v,m)=>{if(!v)throw Error(m);};
 const range=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
@@ -29,7 +29,7 @@ export function lightFalloff(light){return range(light?.falloff,.1,2)?light.fall
 export function lightReach(light){return light.radius*(1+lightFalloff(light));}
 // Full intensity within the configured radius; smoothstep to zero outside it.
 export function lightWeight(distance,radius,falloff=DEFAULT_LIGHT_FALLOFF){if(radius<=0)return 0;const t=Math.max(0,Math.min(1,(distance-radius)/(radius*falloff)));return 1-t*t*(3-2*t);}
-export function defaultLighting(){return {version:1,enabled:false,mode:'clock',dayDarkness:0,nightDarkness:REFERENCE_DARKNESS,dmDarkness:.45,applyFog:true,lights:[],walls:[],darkvision:[]};}
+export function defaultLighting(){return {version:1,enabled:true,mode:'clock',dayDarkness:0,nightDarkness:REFERENCE_DARKNESS,dmDarkness:.45,applyFog:true,lights:[],walls:[],darkvision:[]};}
 export function lightingFor(scene){const base=defaultLighting(),saved=scene?.forjaLighting;if(!saved)return base;const result={...base,...copy(saved)};for(const k of ['lights','walls','darkvision'])if(!Array.isArray(result[k]))result[k]=[];return result;}
 export function validateLighting(c,scene,doc){
  check(doc?.version===1&&typeof doc.enabled==='boolean'&&['clock','day','night','cave'].includes(doc.mode)&&[doc.dayDarkness,doc.nightDarkness,doc.dmDarkness].every(v=>range(v,0,1))&&typeof doc.applyFog==='boolean','Invalid lighting settings');
@@ -47,8 +47,21 @@ export function validateLighting(c,scene,doc){
  return copy(doc);
 }
 export function ambient(c,doc){
- const night=doc.mode==='cave'||doc.mode==='night'||doc.mode==='clock'&&clockDate(clockForCampaign(c)).night;
- const value=night?doc.nightDarkness:doc.dayDarkness;return {night,darkness:doc.enabled&&Number.isFinite(value)?Math.min(1,Math.max(0,value)):0};
+ let night=doc.mode==='cave'||doc.mode==='night';
+ let daylight=night?0:1,phase=doc.mode==='cave'?'Cueva':night?'Noche':'Día';
+ if(doc.mode==='clock'){
+  const clock=c.forjaTime||clockForCampaign(c),s=clock.settings;
+  const t=(Number.isFinite(doc.liveSeconds)?doc.liveSeconds:clock.seconds)%daySeconds(s);
+  const dawn=s.dawnHour*3600,dusk=s.duskHour*3600;
+  // Preserve clock-based lamp schedules. Only ambient brightness fades.
+  night=t<dawn||t>=dusk;
+  const span=Math.min(3600,(dusk-dawn)/2);
+  daylight=Math.max(0,Math.min(1,(t-dawn)/span,(dusk-t)/span));
+  phase=night?'Noche':t<dawn+span?'Amanecer':t>=dusk-span?'Anochecer':'Día';
+ }
+ const value=daylight===1?doc.dayDarkness:daylight===0?doc.nightDarkness:
+  doc.nightDarkness*(1-daylight)+doc.dayDarkness*daylight;
+ return {night,phase,darkness:doc.enabled&&Number.isFinite(value)?Math.min(1,Math.max(0,value)):0};
 }
 export function lightPosition(c,scene,light){if(!light.tokenId)return validPosition(light)?{x:light.x,y:light.y}:null;const t=c.forjaAtlas?.tokens?.find(t=>t.id===light.tokenId&&t.sceneId===scene.id);return validPosition(t)?{x:t.x,y:t.y}:null;}
 export function resolvedLights(c,scene,doc){

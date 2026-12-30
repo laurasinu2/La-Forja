@@ -4,12 +4,12 @@ import {trackActivity} from './projection-activity.mjs';
 import {partyChannel} from './party-channel.mjs';
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 import {publicHeader,movementRequest,presentationChoices,merchantPresentation} from './projection-model.mjs?v=light-visibility-1';
-import {makeProjection,makePresentation} from './projection-render.mjs?v=light-icons-1';
+import {makeProjection,makePresentation} from './projection-render.mjs?v=twilight-1';
 import {lightingFor,resolvedLights,flickerLevel} from './lighting.mjs?v=live-drag-1';
 import {validPosition,tokenIsPublic} from './atlas-model.mjs?v=light-visibility-1';
 import {readCandidateMedia} from './forja-db.mjs';
 const $=id=>document.getElementById(id);
-export function createProjection({getState,move,showTool,getTool,loadPortrait,paintPlayerDrag=()=>{}}){
+export function createProjection({liveSeconds=()=>undefined,getState,move,showTool,getTool,loadPortrait,paintPlayerDrag=()=>{}}){
  let wakeChannel=null,popup=null,port=null,nonce='',scope='',generation=0,frameId='',revision=null,published=false,rendering=false,pending=false,request=null,controlId=null,picture=null,merchantKey=null,previewGeneration=0,previewURL=null;
  let wifiSession=null,wifiOpening=false,wifiAttempt=0;
  let tokenPreview=null,dragDirty=false,dragTimer=0,dragEpoch=0,lastDragFrame=-Infinity;
@@ -127,7 +127,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait,pa
  function settings(){
   const s=getState(),mode=$('projectControl').value;
   const piece=mode===AUTO_PLAYER&&playerCampaign===s.campaign?.id?linkedPiece(s.campaign,s.scene,selectedPlayer):null;
-  return {piece,tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,portraits:$('projectPortraits').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:mode===AUTO_PLAYER?piece?.id:mode};}
+  return {liveSeconds:liveSeconds(),piece,tokens:(s.campaign?.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===s.scene?.id&&tokenIsPublic(t)).map(t=>t.id),observer:$('projectObserver').value,names:$('projectNames').checked,portraits:$('projectPortraits').checked,objects:$('projectObjects').checked,markers:$('projectMarkers').checked,showTime:$('projectTime').checked,control:mode===AUTO_PLAYER?piece?.id:mode};}
  async function publish(refresh=false){
   if(!port||!published)return;
   if(rendering){if(refresh)return;if(published==='map')refreshMap();else invalidate();pending=true;return;}
@@ -285,7 +285,7 @@ export function createProjection({getState,move,showTool,getTool,loadPortrait,pa
  // encoder is busy or a player movement request awaits confirmation.
  setInterval(()=>{if(!port||published!=='map'||rendering||request||!frameId||tokenPreview||dragDirty)return;const s=getState();if(s.busy||scope!==key(s)||s.snapshot?.revision!==revision||!s.scene)return;if(resolvedLights(s.campaign,s.scene,lightingFor(s.scene)).some(l=>flickerLevel(l)!=='off'))publish(true);},320);
  window.addEventListener('pagehide',()=>{clearPreview();stop();});
- return {previewToken,update(){options();if(published)publish();},enableMarkers(){$('projectMarkers').checked=true;},afterWrite(){if(published==='map')publish();},beforeScene(){hide();clearPreview();},beforeWrite(){
+ return {previewToken,refreshLighting(){if(published==='map'&&!tokenPreview&&!dragDirty)void publish(true);},update(){options();if(published)publish();},enableMarkers(){$('projectMarkers').checked=true;},afterWrite(){if(published==='map')publish();},beforeScene(){hide();clearPreview();},beforeWrite(){
   if(published==='map'&&scope===key(getState()))refreshMap();
   else if(published)hide();
   clearPreview();
