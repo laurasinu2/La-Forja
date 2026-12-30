@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-map-note-1-23122026";
+const CACHE = "forja-narrador-candidate-library-wrap-1-23122026";
 const ASSETS = [
   "./src/atlas-service.mjs?v=compact-turns-1",
   "./src/combat.mjs?v=compact-turns-1",
@@ -23,6 +23,7 @@ const ASSETS = [
 
   "./src/battle-map.mjs?v=tip-spacing-1",
   "./src/battle-map.css?v=compact-turns-1",
+  "./src/battle-map.css?v=wrap-1",
   "./src/session-battle.mjs?v=combat-map-1",
   "./src/session-battle-model.mjs?v=combat-map-1",
   "./src/session-preview.mjs?v=combat-map-1",
@@ -77,6 +78,7 @@ const ASSETS = [
   "./src/world-book.css?v=3",
   "./src/world-book.mjs?v=3",
   "./src/world-book.mjs?v=4",
+  "./src/world-book.mjs?v=difficulty-1",
   "./src/oracle-editor.mjs?v=book-3",
   "./src/forja-db.mjs?v=library-1",
   "./src/creature-variety.mjs?v=3",
@@ -394,6 +396,7 @@ async function installRelease(){
  // A missing optional asset must not break installation. Cap concurrency
  // so filling the offline cache doesn't crowd out interactive requests.
  const queue=[...paths].filter(url=>!core.includes(url)).sort((a,b)=>Number(isArt(a))-Number(isArt(b)));
+ queue.unshift(absolute('./src/world-book.mjs?v=difficulty-1'),absolute('./src/battle-map.css?v=wrap-1'));
  for(let i=1;i<=9;i++)queue.push(absolute('./assets/oracle-portraits-'+String(i).padStart(2,'0')+'.webp'));
  async function download(){
   while(queue.length){
@@ -417,7 +420,7 @@ self.addEventListener('fetch',event=>{
  const art=/\/assets\/oracle-(?:cards-(?:[a-z]+-[a-z]+|expansion-\d+)|portraits-\d+)\.webp$/.test(clean.pathname);
  const versioned=paths.has(clean.href)&&/^\?v=[a-z0-9._-]+$/i.test(url.search);
  if(!known&&!nav&&!versioned&&!art)return;
- const pinned=['?v=pin-lan-2','?v=drag-resume-1','?v=marker-life-1','?v=dm-skull-1','?v=combat-map-1','?v=combat-life-1','?v=compact-turns-1','?v=tip-spacing-1','?v=mission-track-1','?v=mission-style-1','?v=ledger-1','?v=hours-panel-1','?v=variants-1','?v=pack-1','?v=map-note-1'].includes(url.search)&&known;
+ const pinned=['?v=pin-lan-2','?v=drag-resume-1','?v=marker-life-1','?v=dm-skull-1','?v=combat-map-1','?v=combat-life-1','?v=compact-turns-1','?v=tip-spacing-1','?v=mission-track-1','?v=mission-style-1','?v=ledger-1','?v=hours-panel-1','?v=variants-1','?v=pack-1','?v=map-note-1','?v=difficulty-1','?v=wrap-1'].includes(url.search)&&known;
  const key=pinned?url.href:known||nav?clean.href:url.href;
  event.respondWith((async()=>{
   let cache,saved;

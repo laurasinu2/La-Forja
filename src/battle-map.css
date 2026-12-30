@@ -12,7 +12,7 @@
 .combat-tip[data-turn=true] strong{color:#ffda8b}
 .combat-tip[data-target=true] strong{color:#85ebff}
 .combat-tip:hover,.combat-tip:focus-within{z-index:2}
-.combat-tip strong,.combat-strike{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:1px 0}
+.combat-tip strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:1px 0}
 .combat-tip strong{font-size:11.5px}
 .combat-tip label,.combat-tip .combat-name,.combat-tip .combat-health,.combat-values{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0;font:inherit}
 .combat-tip input[type=number]{pointer-events:auto;font-size:12px;width:55px;min-width:0;min-height:24px;height:24px;margin:0;padding:2px 4px;color:#fff;background:#15151570}
@@ -23,7 +23,7 @@
 .combat-health b{font-size:10px;font-variant-numeric:tabular-nums}
 .combat-tip .combat-health:hover,.combat-tip .combat-name:hover{color:#ffdc97}
 .combat-values{color:#ffe2af}
-.combat-strike{pointer-events:auto;color:#fff}
+.combat-strike{pointer-events:auto;color:#fff;white-space:normal;overflow-wrap:anywhere;text-wrap:pretty;text-align:left;padding:1px 0}
 .combat-tip:has(.combat-strike:nth-child(6)){max-height:104px;overflow:auto;pointer-events:auto}
 dialog.combat-life,dialog.combat-details{margin:auto;box-sizing:border-box;padding:16px;max-height:88dvh;overflow:auto;background:#1a1d21}
 dialog.combat-life{width:min(310px,92vw);font-size:14px}

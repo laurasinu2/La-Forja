@@ -41,13 +41,22 @@ body[data-atlas-embed=true] #atlasSheetPresentation button{font-size:.76rem;min-
 <h2>Apariciones</h2><div id="appearances"></div><form id="appearanceForm"><label>Escena<select id="scene" required></select></label><label>Modo<select id="mode"><option value="manual">Manual</option><option value="always">Permanente</option><option value="scheduled">Programada</option><option value="conditional">Condicionada</option><option value="random">Aleatoria</option></select></label><label>Visibilidad<select id="appearanceVisibility"><option value="dm">DM</option><option value="public">Pública propuesta</option><option value="discovered">Descubierta</option></select></label><div class="fields"><label>X (0–1, opcional)<input id="x" type="number" step="any" min="0" max="1"></label><label>Y (0–1, opcional)<input id="y" type="number" step="any" min="0" max="1"></label></div><button>Añadir aparición</button></form>
 <h2>Detalles ampliados</h2><div id="details"></div><form id="detailForm"><label>Sección<select id="field"><option value="motivations">Motivaciones</option><option value="secrets">Secretos</option><option value="knowledge">Conocimientos</option><option value="family">Familia</option><option value="inventory">Inventario</option></select></label><label>Descripción<textarea id="detailText" required></textarea></label><label>Ficha vinculada (opcional)<select id="detailTarget"></select></label><button>Añadir detalle privado</button></form>
 </div></section></main>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ if(document.body.dataset.libraryReady)return;
+ document.getElementById('status').textContent='No se pudo iniciar la biblioteca. Comprueba la conexión y vuelve a intentarlo.';
+ const retry=document.getElementById('reload');
+ retry.textContent='Reintentar';
+ retry.onclick=()=>location.reload();
+},{once:true});
+</script>
 <script type="module">
 import {completeBeast} from './src/bestiary-variants.mjs';
 import {writeNarrativeCampaign} from './src/forja-db.mjs';
 import {target as scaleTarget} from './src/level-rewards.mjs';
 import {rewardEditor} from './src/reward-editor.mjs';
 import {renderTome} from './src/world-tome.mjs?v=2';
-import {showBook,closeBook,volumes,beastRank,beastLabel} from './src/world-book.mjs?v=4';
+import {showBook,closeBook,volumes,beastRank,beastLabel} from './src/world-book.mjs?v=difficulty-1';
 import {syncCampaignNavigation} from "./src/forja-theme.mjs?v=atlas-sheet-10";
 
 import {openForjaDB,candidateRevision,readLibraryCampaign,readCandidateProfile,readCandidate,readCandidateMedia,undoEntityExtensions} from './src/forja-db.mjs?v=library-1';
@@ -1001,6 +1010,7 @@ if(library){
  window.addEventListener('popstate',()=>navigateLibrary(new URL(location.href),true));
 }
 mountLibrary();
+document.body.dataset.libraryReady="true";
 if(sheetOnly&&window===window.top){
  const back=document.createElement('button');
  back.type='button';back.textContent='‹ Volver';back.style.flexShrink='0';
