@@ -23,7 +23,7 @@ export function loadIcons(){
  return sheet;
 }
 export function drawLightIcon(ctx,img,l,x,y,r){
- ctx.save();if(l.when==="night")ctx.globalAlpha=l.nightFade??1;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+ ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
  ctx.fillStyle=l.color;ctx.fill();ctx.strokeStyle='#ffedbd';ctx.lineWidth=1.5;ctx.stroke();
  if(img){
   const w=img.naturalWidth/4,h=img.naturalHeight/4;

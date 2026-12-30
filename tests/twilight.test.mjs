@@ -1,4 +1,4 @@
-import {publicLights,drawLightIcon} from '../src/light-icons.mjs';
+import {publicLights} from '../src/light-icons.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ambient,lightingFor,resolvedLights} from '../src/lighting.mjs';
@@ -28,29 +28,30 @@ test('manual modes and explicitly disabled scenes survive clock changes',()=>{
  assert.equal(ambient(clock(),lightingFor({forjaLighting:{enabled:false,mode:'night'}})).darkness,0);
 });
 const lamp={x:.4,y:.4,enabled:true,color:'#ffffff',radius:.1,intensity:.8,when:'night'};
-test('night lamps and player icons follow both fades without changing the saved intensity',()=>{
+test('fixed and carried lights switch instantly for all legacy schedules',()=>{
  const c=clock(),scene={id:'s'};
  c.forjaAtlas={tokens:[{id:'p',sceneId:'s',x:.1,y:.3}]};
- const d={...lightingFor(scene),lights:[lamp,{...lamp,tokenId:'p'}]};
- for(const [h,f] of [[5,1],[6,1],[6.25,.75],[6.5,.5],[6.75,.25],[7,0],[12,0],[19,0],[19.25,.25],[19.5,.5],[19.75,.75],[20,1],[23,1]]){
-  const doc={...d,liveSeconds:h*3600};
-  const lights=resolvedLights(c,scene,doc);
-  assert.equal(ambient(c,doc).darkness,.53*f);
-  const icons=publicLights(lights,c.forjaAtlas.tokens,()=>true);
-  assert.equal(icons.length,f?2:0);
-  for(const l of icons){
-   assert.equal(l.intensity,.8*f);
-   const ctx=new Proxy({},{get:(target,k)=>target[k]??(()=>{})});
-   drawLightIcon(ctx,null,l,5,5,2);
-   assert.equal(ctx.globalAlpha,f);
-  }
-  assert.equal(lamp.intensity,.8);
+ const lights=[lamp,{...lamp,when:'always',tokenId:'p'},{...lamp,when:'day'}];
+ for(const [t,count] of [[6*3600,3],[6.5*3600,3],[7*3600-1,3],[7*3600,0],[19*3600-1,0],[19*3600,3],[19.5*3600,3],[20*3600,3]]){
+  const doc={...lightingFor(scene),lights,liveSeconds:t};
+  const active=resolvedLights(c,scene,doc);
+  assert.equal(active.length,count);
+  assert.equal(publicLights(active,c.forjaAtlas.tokens,()=>true).length,count);
+  for(const l of active)assert.equal(l.intensity,.8);
  }
 });
-test('custom clock, stable ambient, manual modes and switched-off lamps',()=>{
+test('ambient overrides, custom dusk, manual power and zero darkness',()=>{
  const c=clock();Object.assign(c.forjaTime.settings,{dawnHour:8,duskHour:22});
- const d={...lightingFor({}),dayDarkness:.2,nightDarkness:.2,lights:[lamp,{...lamp,enabled:false},{...lamp,when:'always'}]};
- for(const h of [8.5,21.5])assert.deepEqual(resolvedLights(c,{},{...d,liveSeconds:h*3600}).map(l=>l.intensity),[.4,.8]);
- for(const mode of ['night','cave','day'])assert.deepEqual(resolvedLights(c,{},{...d,mode}).map(l=>l.intensity),mode==='day'?[.8]:[.8,.8]);
- assert.deepEqual(resolvedLights(c,{},{...d,enabled:false}),[]);
+ const d={...lightingFor({}),lights:[lamp,{...lamp,enabled:false},{...lamp,intensity:0},{...lamp,when:'always'}]};
+ const count=overrides=>resolvedLights(c,{},{...d,...overrides}).length;
+ for(const h of [0,8,12,21.5]){
+  for(const mode of ['cave','night'])assert.equal(count({mode,liveSeconds:h*3600}),2);
+  assert.equal(count({mode:'day',liveSeconds:h*3600}),0);
+ }
+ assert.equal(count({liveSeconds:21*3600-1}),0);
+ assert.equal(count({liveSeconds:21*3600}),2);
+ assert.equal(count({liveSeconds:21*3600,nightDarkness:0}),0);
+ assert.equal(count({liveSeconds:9*3600}),0);
+ assert.equal(count({liveSeconds:9*3600,dayDarkness:.25}),2);
+ assert.equal(count({enabled:false,mode:'cave'}),0);
 });

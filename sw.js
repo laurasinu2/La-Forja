@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-night-lamps-1-23122026";
+const CACHE = "forja-narrador-candidate-scene-lamps-1-23122026";
 const ASSETS = [
   "./src/session-preview.mjs?v=twilight-1",
   "./src/projection-controller.mjs?v=twilight-1",

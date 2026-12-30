@@ -998,7 +998,7 @@ function syncAmbientControls(){
 function showAmbientLevel(d){
  const level=ambient(campaign,{...d,liveSeconds:d.mode==='clock'?currentAnimationTime():undefined});
  const percent=(Math.round(level.darkness*1000)/10).toLocaleString('es-ES');
- const label=d.enabled?level.phase+' · '+percent+' % de oscuridad':'Desactivada';
+ const label=d.enabled?level.phase+' · '+percent+' % de oscuridad'+(level.lampsOn?'':' · Luces en espera'):'Desactivada';
  if($('lightActiveState').textContent!==label)$('lightActiveState').textContent=label;
  if(d.mode==='clock'&&d.enabled){
   const s=(campaign.forjaTime||clockForCampaign(campaign)).settings;
@@ -1016,7 +1016,7 @@ setInterval(()=>{
  if(developerAtlas||!campaign||!scene||document.hidden||busy||!d?.enabled||d.mode!=='clock')return;
  const level=showAmbientLevel(d);
  // Distinguish the last dim frame from zero, even when both round to the same pixel value.
- const step=Math.round(level.darkness*255)+':'+level.night+':'+Math.ceil(level.nightFraction*255);
+ const step=Math.round(level.darkness*255)+':'+level.lampsOn;
  if(step===lastLightStep)return;
  lastLightStep=step;
  queueFogPaint();
@@ -1102,7 +1102,7 @@ function loadLighting(){
  const observers=$('observer'),previous=observers.value;observers.replaceChildren(new Option('Sin visión especial',''));
  const ts=(campaign.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===scene.id);
  for(const t of ts)observers.add(new Option(t.name,t.id));if(ts.some(t=>t.id===previous))observers.value=previous;
- $('lightingStatus').textContent=lighting.enabled?'Iluminación activa en esta escena. Radios en porcentaje del lado menor del mapa.':'Iluminación desactivada. Actívala y guarda el ambiente.';
+ $('lightingStatus').textContent=lighting.enabled?'Las luces activadas siguen la oscuridad de la escena. Se encienden al anochecer y se apagan al quedar a plena luz.':'Iluminación desactivada. Actívala y guarda el ambiente.';
  for(const id of ['lightList','wallList','visionList'])$(id).replaceChildren();
  for(const l of lighting.lights){
   const row=document.createElement('article');row.className='atlas-light-item';row.oncontextmenu=e=>openLightMenu(e,l);row.dataset.enabled=String(l.enabled);row.dataset.kind=l.tokenId?'mobile':'fixed';
@@ -1172,10 +1172,9 @@ function editLight(old=null,token=null,mode='any'){
  {key:'intensity',label:'Intensidad',type:'range',min:0,max:100,step:1,value:Math.round((old?.intensity??1)*100)},
  {key:'color',label:'Color',type:'color',value:old?.color||'#ffc66d'},
  {key:'falloff',label:'Degradado extra sobre el radio',type:'range',min:10,max:200,step:5,value:Math.round(lightFalloff(old)*100)},
- {key:'when',label:'Horario',advanced:true,options:[['always','Siempre'],['night','Noche'],['day','Día']],value:old?.when||'always'},
  {key:'tokenId',label:'Tipo de iluminación',options:[...(mode==='mobile'?[]:[['','Estática (posición en mapa)']]),...(mode==='fixed'?[]:ts.map(t=>[t.id,'Móvil · '+t.name]))],value:token?.id||old?.tokenId||(mode==='mobile'?ts[0]?.id:'')},
  {key:'flickerLevel',label:'Parpadeo',options:Object.entries(FLICKER_LEVELS).map(([key,v])=>[key,v.label]),value:flickerLevel(old)}
- ],v=>{const light={...old,id:old?.id||crypto.randomUUID(),name:v.name.trim(),iconType:v.iconType,radius:v.radius/100,falloff:v.falloff/100,intensity:v.intensity/100,color:v.color,when:v.when,enabled:old?.enabled??true,flicker:v.flickerLevel!=='off',flickerLevel:v.flickerLevel,tokenId:v.tokenId||null,x:old?.x??token?.x??.5,y:old?.y??token?.y??.5};if(!light.name)return;if(light.tokenId||old&&!old.tokenId){changeLighting(d=>{d.enabled=true;d.lights=d.lights.filter(l=>l.id!==light.id);d.lights.push(light);});}else beginPlace({type:'lightPoint',light},light.name);},{preview:true,old,saveLabel:old?'Guardar luz':mode==='fixed'?'Colocar en mapa':'Continuar'});
+ ],v=>{const light={...old,id:old?.id||crypto.randomUUID(),name:v.name.trim(),iconType:v.iconType,radius:v.radius/100,falloff:v.falloff/100,intensity:v.intensity/100,color:v.color,when:old?.when||'always',enabled:old?.enabled??true,flicker:v.flickerLevel!=='off',flickerLevel:v.flickerLevel,tokenId:v.tokenId||null,x:old?.x??token?.x??.5,y:old?.y??token?.y??.5};if(!light.name)return;if(light.tokenId||old&&!old.tokenId){changeLighting(d=>{d.enabled=true;d.lights=d.lights.filter(l=>l.id!==light.id);d.lights.push(light);});}else beginPlace({type:'lightPoint',light},light.name);},{preview:true,old,saveLabel:old?'Guardar luz':mode==='fixed'?'Colocar en mapa':'Continuar'});
 }
 function openMapNote(m,anchor){
  closeMarkerMenu();
