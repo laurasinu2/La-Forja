@@ -1015,7 +1015,8 @@ setInterval(()=>{
  const d=lightDraft||lighting;
  if(developerAtlas||!campaign||!scene||document.hidden||busy||!d?.enabled||d.mode!=='clock')return;
  const level=showAmbientLevel(d);
- const step=Math.round(level.darkness*255)+':'+level.night;
+ // Distinguish the last dim frame from zero, even when both round to the same pixel value.
+ const step=Math.round(level.darkness*255)+':'+level.night+':'+Math.ceil(level.nightFraction*255);
  if(step===lastLightStep)return;
  lastLightStep=step;
  queueFogPaint();

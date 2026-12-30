@@ -53,7 +53,7 @@ export function ambient(c,doc){
   const clock=c.forjaTime||clockForCampaign(c),s=clock.settings;
   const t=(Number.isFinite(doc.liveSeconds)?doc.liveSeconds:clock.seconds)%daySeconds(s);
   const dawn=s.dawnHour*3600,dusk=s.duskHour*3600;
-  // Preserve clock-based lamp schedules. Only ambient brightness fades.
+  // The night fraction follows the clock even with custom darkness limits.
   night=t<dawn||t>=dusk;
   const span=Math.min(3600,(dusk-dawn)/2);
   daylight=Math.max(0,Math.min(1,(t-dawn)/span,(dusk-t)/span));
@@ -61,16 +61,19 @@ export function ambient(c,doc){
  }
  const value=daylight===1?doc.dayDarkness:daylight===0?doc.nightDarkness:
   doc.nightDarkness*(1-daylight)+doc.dayDarkness*daylight;
- return {night,phase,darkness:doc.enabled&&Number.isFinite(value)?Math.min(1,Math.max(0,value)):0};
+ return {night,phase,nightFraction:1-daylight,darkness:doc.enabled&&Number.isFinite(value)?Math.min(1,Math.max(0,value)):0};
 }
 export function lightPosition(c,scene,light){if(!light.tokenId)return validPosition(light)?{x:light.x,y:light.y}:null;const t=c.forjaAtlas?.tokens?.find(t=>t.id===light.tokenId&&t.sceneId===scene.id);return validPosition(t)?{x:t.x,y:t.y}:null;}
 export function resolvedLights(c,scene,doc){
- const {night}=ambient(c,doc);
+ const {night,nightFraction}=ambient(c,doc);
  if(!doc.enabled)return [];
  return doc.lights.flatMap(l=>{
-  if(!l.enabled||!range(l.radius,.005,2)||!range(l.intensity,0,1)||!/^#[0-9a-f]{6}$/i.test(l.color)||l.when==='night'&&!night||l.when==='day'&&night)return [];
+  if(!l.enabled||!range(l.radius,.005,2)||!range(l.intensity,0,1)||!/^#[0-9a-f]{6}$/i.test(l.color)||l.when==='night'&&nightFraction===0||l.when==='day'&&night)return [];
   try{if(l.condition&&!evaluateCondition(c,narrativeFor(c),l.condition))return [];}catch{return [];}
-  const p=lightPosition(c,scene,l);return p?[{...l,...p}]:[];
+  const p=lightPosition(c,scene,l);
+  if(!p)return [];
+  if(l.when!=='night')return [{...l,...p}];
+  return [{...l,...p,intensity:l.intensity*nightFraction,nightFade:nightFraction}];
  });
 }
 export function blockingWalls(doc){return doc.walls.filter(w=>validPosition(w?.a)&&validPosition(w?.b)&&(w.kind==='wall'||w.kind!=='window'&&!w.open));}
