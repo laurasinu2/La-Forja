@@ -71,10 +71,19 @@ export function variantSource(c,m){
  if(m.primaryEntryId||m.internalSheetId||m.worldRefId)return null;
  return ['npc','merchant','enemy','ally','creature'].includes(m.category)?m:null;
 }
-export function variant(c,m,id,sceneId){
+export function variant(c,m,id,sceneId,difficulty){
  const source=variantSource(c,m);if(!source)throw Error('Elige un marcador de PNJ o criatura.');
- const r=randomFor(id),p=participantFromMarker(c,m),scale=source.forjaScale||{difficulty:'moderate'},t=target(c.players||[],scale);
+ const r=randomFor(id),p=participantFromMarker(c,m),scale=difficulty?{difficulty}:source.forjaScale||{difficulty:'moderate'},t=target(c.players||[],scale);
  const base=generateCombatStats({...p,cr:p.cr??t.cr},t.reference,r);
+ if(difficulty){
+  if(!Object.hasOwn(difficulties,difficulty))throw Error('Dificultad no válida');
+  const tier=Object.keys(difficulties).indexOf(difficulty);
+  const cr=t.cr,expected=cr<1?({0:3,.125:7,.25:13,.5:22})[cr]:35+19*(cr-1);
+  const sides=cr<.25?4:cr<1?6:8;
+  Object.assign(base,{cr,maxHp:Math.max(2,Math.round(expected*[.85,1,1.15,1.65][tier]*(.96+r()*.08))),
+   ac:11+Math.floor(cr/3)+tier,hitBonus:2+Math.floor(cr/2)+tier,
+   damageDice:Math.max(1,Math.round((cr<1?3:6+cr*3.2)/(sides/2+.5)))+'d'+sides,damageBonus:Math.floor(cr/3)+tier+1});
+ }
  const npc=m.worldRefType==='character'||['npc','merchant','ally'].includes(m.category);
  const [,type,moves]=anatomy(source,npc);
  const profiles=[['Veloz',-.09,1,1,-1],['Robusto',.16,1,-1,1],['Feroz',.08,-1,1,2],['Ágil',-.06,1,2,-1]];
@@ -90,8 +99,8 @@ export function variant(c,m,id,sceneId){
  const fresh=options.filter(x=>!related.some(y=>y.worldCreatureOverrides.attack?.name===x));
  const name=custom?base.attackName.split(' · ')[0].slice(0,44)+' · '+profile[0]:pick(fresh.length?fresh:options,r);
  const attack={name,hitBonus,damageDice:base.damageDice,damageBonus};
- return {temporary:true,profile:profile[0],type:source.type||type,difficulty:difficulties[scale.difficulty]||'Medio',
-  stats:{...source.stats,maxhp,hp:maxhp,ac:clamp(base.ac+profile[2],1,1000),cr:String(base.cr),xp:p.xpOverride??crXP(base.cr)},
+ return {temporary:true,difficultyKey:scale.difficulty,profile:profile[0],type:source.type||type,difficulty:difficulties[scale.difficulty]||'Medio',
+  stats:{...source.stats,maxhp,hp:maxhp,ac:clamp(base.ac+profile[2],1,1000),cr:String(base.cr),xp:difficulty?t.xp:p.xpOverride??crXP(base.cr)},
   attack,attacks:[attack],actions:name+': '+sign(hitBonus)+' al ataque. Daño '+attack.damageDice+sign(damageBonus)+'.'};
 }
 

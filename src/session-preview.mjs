@@ -1,3 +1,4 @@
+import {packDialog,packMembers,layoutPack,radius as packRadius} from './variant-pack.mjs';
 import {variantSource,portableLink} from './bestiary-variants.mjs';
 import {openSchedule} from './atlas-schedule.mjs?v=hours-panel-1';
 import {markerMissions,createMissionTracker} from './mission-tracker.mjs?v=mission-track-1';
@@ -212,12 +213,38 @@ function updateMarkerMovePreview(e){
 function cancelPlace(){clearMarkerMovePreview();const previousLight=lightGesture;lightGesture=null;if(previousLight&&viewport.hasPointerCapture(previousLight.pointerId))viewport.releasePointerCapture(previousLight.pointerId);if(lightPlacementPreview){lightPlacementPreview=null;drawLightPlacementGuide();queueFogPaint();}if(placing?.type==='animationPath')$('animationFinish').hidden=true;const previous=fogGesture;fogGesture=null;if(previous&&viewport.hasPointerCapture(previous.pointerId))viewport.releasePointerCapture(previous.pointerId);if(previous)queueFogPaint();placing=null;viewport.dataset.place='false';$('cancelPlace').hidden=true;$('placeHint').textContent='';syncPanelPlacement();drawLightingHandles();drawAnimationRoutes();}
 function beginPlace(op,label){if(op.type==='lightPoint'&&!label.includes('arrastra'))label+=' · clic para colocar o arrastra para ajustar el radio';playDesk?.pause();if($('visionPreview').checked){$('visionPreview').checked=false;stage.dataset.visionPreview='false';}cancelPlace();if(stage.hidden){status('La escena necesita una imagen de fondo para colocar fichas.');return;}placing=op;viewport.dataset.place='true';syncPanelPlacement();drawLightingHandles();$('cancelPlace').hidden=false;$('placeHint').textContent='Pulsa sobre el mapa: '+label;}
 function placeVariant(m){
- const base=(m.name||m.alias||'Criatura').replace(/ · \d+$/,'').slice(0,89);
- let n=2;const names=new Set(scene.markers.map(x=>x.name));
- while(names.has(base+' · '+n))n++;
+ if(stage.hidden||!Number.isFinite(m.x)||!Number.isFinite(m.y)){status('Coloca primero el original en el mapa.');return;}
+ const source=variantSource(campaign,m);if(!source)return;
+ const resume=!developerAtlas&&!$('playPause').disabled;
+ playDesk?.pause();
+ const sid=scene.id,cid=campaign.id,name=m.name||m.alias||source.name||'Criatura';
  const link=portableLink(campaign,m);
  const op=link?{type:'createMarker',category:link.category,entryId:link.primaryEntryId,internalSheetId:link.internalSheetId,worldRefType:link.worldRefType,worldRefId:link.worldRefId,visibility:'dm'}:{type:'duplicateMarker',sourceId:m.id};
- beginPlace({...op,variant:true,id:crypto.randomUUID(),sceneId:scene.id,name:base+' · '+n},'colocar variante · solo DM');
+ function plan(count){
+  const rect=img.getBoundingClientRect(),positions=currentAnimationPositions();
+  const actual=new Map();
+  for(const node of $('markers').querySelectorAll('[data-marker-id]')){
+   const b=node.getBoundingClientRect();
+   if(b.width&&b.height)actual.set(node.dataset.markerId,{x:(b.left+b.width/2-rect.left)/rect.width,y:(b.top+b.height/2-rect.top)/rect.height,r:Math.max(b.width,b.height)/2});
+  }
+  const point=item=>{
+   const pos=actual.get(item.id)||positions.get(animationKey(markerAnimationRef(item)))||item;
+   return {x:pos.x,y:pos.y,r:Math.max(packRadius(item),pos.r||0)};
+  };
+  const origin=point(m),size=link?21:origin.r;
+  const occupied=[...(scene.markers||[]),...visible,...tokens].filter(x=>x.id!==m.id).map(point);
+  return {spots:layoutPack(origin,count,rect.width,rect.height,occupied,size),size,side:rect.left+origin.x*rect.width>innerWidth/2?'left':'right'};
+ }
+ packDialog({name,initial:m.worldCreatureOverrides?.difficultyKey||source.forjaScale?.difficulty,players:campaign.players||[],stage,plan,
+  async save(spots,difficulty){
+   if(busy||scene.id!==sid||campaign.id!==cid)throw Error('El Atlas ha cambiado. Vuelve a abrir el marcador.');
+   const pack=packMembers((scene.markers||[]).map(x=>x.name),name,spots);
+   const ok=await sessionTransact((db,id,rev)=>createAtlasRecord(db,id,rev,{...op,variant:true,id:pack[0].id,sceneId:sid,difficulty,pack}));
+   if(!ok)throw Error('No se pudo confirmar el grupo. Comprueba el Atlas.');
+   status('Variantes creadas · '+pack.length+' · Solo DM');
+  },
+  finish(){if(resume&&!document.hidden&&!$('playStart').disabled)$('playStart').click();}
+ });
 }
 function variantCard(m){
  const local=m.worldCreatureOverrides,base=variantSource(campaign,m),s=local.stats;

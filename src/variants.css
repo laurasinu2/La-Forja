@@ -24,3 +24,16 @@ dialog.variant-card{width:min(350px,92vw);box-sizing:border-box;max-height:80dvh
 .variant-card small{display:block;font-size:11px;color:#c5c6bf}
 .variant-card strong{display:block;color:#ffdfa6;padding:10px 0;border-block:1px solid #b59c6944}
 .variant-card button{display:block;margin:14px 0 0 auto}
+dialog.pack-form{position:fixed;inset:50% 16px auto auto;transform:translateY(-50%);margin:0;width:min(304px,calc(100vw - 32px));padding:16px}
+dialog.pack-form[data-side=left]{left:16px;right:auto}
+dialog.pack-form::backdrop{background:transparent;backdrop-filter:none}
+.pack-form .pack-fields{display:grid;grid-template-columns:1fr 1.65fr;gap:10px;margin:12px 0}
+.pack-form label{display:grid;gap:5px;color:#ddd5c5;font-size:12px;min-width:0}
+.pack-form :is(input,select){min-width:0;width:100%;margin:0;box-sizing:border-box;font:14px system-ui}
+.pack-form p{font-size:13px;color:#efcf95;margin:7px 0}
+.pack-form footer{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.pack-form footer button{margin:0;padding:7px 12px}
+.pack-form button[type=submit]{background:#e1ba7d;color:#20190e;font-weight:650}
+.pack-ghosts{position:absolute;inset:0;pointer-events:none;z-index:6}
+.pack-ghosts i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px dashed #ffde93;box-sizing:border-box;background:#efb05645;box-shadow:0 0 0 2px #24190688,0 0 12px #fbc57150}
+@media(max-width:680px){dialog.pack-form{top:auto;bottom:10px;transform:none}}

@@ -601,10 +601,13 @@ export async function restoreEmptyMedia(db,expectedRevision,repairs){
 export function validateAtlasAppend(before,old,next,all,ref){
  insist(before.id===next.id&&ref.campaignId===before.id&&['scenes','markers','markerSheets'].includes(ref.kind),'Invalid Atlas append');
  const key=JSON.stringify([ref.campaignId,ref.kind,ref.owner||'',ref.id]),map=new Map(all.map(r=>[JSON.stringify(r.key),r])),added=map.get(key);
- const childIds=ref.kind==='scenes'?(added?.children?.markers||[]):[],extraKeys=new Set([key,...childIds.map(id=>JSON.stringify([ref.campaignId,'markers',ref.id,id]))]);
+ const pack=ref.packIds;
+ if(pack)insist(ref.kind==='markers'&&Array.isArray(pack)&&pack.length>=1&&pack.length<=50&&pack[0]===ref.id&&pack.every(id=>typeof id==='string'&&id),'Invalid variant group');
+ const childIds=pack?pack.slice(1):ref.kind==='scenes'?(added?.children?.markers||[]):[],extraKeys=new Set([key,...childIds.map(id=>JSON.stringify([ref.campaignId,'markers',pack?ref.owner:ref.id,id]))]);
  insist(added&&childIds.length<=500&&extraKeys.size===1+childIds.length&&all.length===old.length+extraKeys.size&&map.size===all.length&&!old.some(r=>extraKeys.has(JSON.stringify(r.key))),'Unexpected new records');
  const addedRecords=all.filter(r=>extraKeys.has(JSON.stringify(r.key)));
- insist(addedRecords.length===extraKeys.size&&addedRecords.every(r=>r===added||(r.kind==='markers'&&r.owner===ref.id&&r.campaignId===ref.campaignId&&Object.keys(r.children).length===0)),'Invalid duplicate scene children');
+ insist(addedRecords.length===extraKeys.size&&addedRecords.every(r=>r===added||(r.kind==='markers'&&r.owner===(pack?ref.owner:ref.id)&&r.campaignId===ref.campaignId&&Object.keys(r.children).length===0)),'Invalid duplicate scene children');
+ if(pack)insist(addedRecords.every(r=>r.value.worldCreatureOverrides?.temporary===true&&r.value.visibility==='dm'),'Expected private temporary variants');
  const collections=copy(before.collections),changed=[];
  if(ref.kind==='scenes'){insist(!ref.owner&&Object.keys(added.children).every(k=>k==='markers'),'Invalid scene record');collections['atlas.scenes']??=[];collections['atlas.scenes'].push(ref.id);}
  else if(ref.kind==='markerSheets'){
@@ -613,7 +616,7 @@ export function validateAtlasAppend(before,old,next,all,ref){
  }else insist(ref.owner&&Object.keys(added.children).length===0,'Invalid marker record');
  for(const r of old){
   const expected=copy(r);
-  if(ref.kind==='markers'&&r.kind==='scenes'&&r.id===ref.owner){expected.children.markers??=[];expected.children.markers.push(ref.id);changed.push(r);}
+  if(ref.kind==='markers'&&r.kind==='scenes'&&r.id===ref.owner){expected.children.markers??=[];expected.children.markers.push(...(pack||[ref.id]));changed.push(r);}
   if(ref.kind==='markerSheets'&&r.kind==='markers'&&r.owner===ref.linkMarker.sceneId&&r.id===ref.linkMarker.markerId){
    insist(!r.value.sheetMode&&!r.value.primaryEntryId&&!r.value.internalSheetId&&added.value.category===r.value.category,'Existing sheet link or category mismatch');
    Object.assign(expected.value,{sheetMode:'internal',primaryEntryId:'',internalSheetId:ref.id});changed.push(r);

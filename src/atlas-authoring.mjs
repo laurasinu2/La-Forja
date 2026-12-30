@@ -25,6 +25,16 @@ export function planAtlasCreate(profile,campaignId,op,now){
  c.atlas??={scenes:[]};c.atlas.scenes??=[];
  check(typeof op.id==='string'&&op.id&&typeof now==='string','Invalid ID/date');
  let ref;
+ if(op.pack){
+  check(['duplicateMarker','createMarker'].includes(op.type)&&op.variant&&Array.isArray(op.pack)&&op.pack.length>0&&op.pack.length<=50&&op.pack[0].id===op.id,'Grupo de variantes no válido');
+  const ids=[];
+  for(const {id,name,position} of op.pack){
+   check(typeof id==='string'&&id,'Falta el identificador de la copia');
+   appendOne({...op,id,name,position});ids.push(id);
+  }
+  ref={...ref,id:ids[0],packIds:ids};
+ }else appendOne(op);
+ function appendOne(op){
  if(op.type==='createMarkerSheet'){
   const s=find(c.atlas.scenes,op.sceneId),m=find(s?.markers,op.markerId);
   check(canCreateMarkerSheet(m),'El marcador debe admitir una ficha interna y no tener ficha principal. Desvincula la anterior explícitamente.');
@@ -55,7 +65,7 @@ export function planAtlasCreate(profile,campaignId,op,now){
   const copy=structuredClone(m);
   Object.assign(copy,{id:op.id,name:name(op.name),x:op.position.x,y:op.position.y,visibility:'dm',autoOpenDmSheet:false,diaryRefs:[],worldCreatureOverrides:{}});
   if(op.variant){
-   copy.worldCreatureOverrides=variant(c,m,copy.id,s.id);
+   copy.worldCreatureOverrides=variant(c,m,copy.id,s.id,op.difficulty);
    // Direct combat fields on older map pins otherwise outrank the local sheet.
    for(const k of ['stats','attack','attacks','actions','playerId'])delete copy[k];
   }
@@ -85,14 +95,16 @@ export function planAtlasCreate(profile,campaignId,op,now){
     check(find(c.atlas.markerSheets,op.internalSheetId)?.kind==='creature','Ficha interna no disponible');
     marker.internalSheetId=op.internalSheetId;marker.sheetMode='internal';
    }
-   marker.worldCreatureOverrides=variant(c,marker,op.id,s.id);
+   marker.worldCreatureOverrides=variant(c,marker,op.id,s.id,op.difficulty);
   }
   ref={campaignId,kind:'markers',owner:s.id,id:op.id};
  }else throw Error('Unknown creation operation');
+ }
  // If the extensions have already been persisted, append only the newly derived links.
  if(c.forjaEntities){
   const registry=buildRegistry(next),derived=legacyExtensions(next,campaignId,registry).document;
   const keys=new Set([entityKey(ref)]),ids=new Set(c.forjaEntities.relations.map(r=>r.id));
+  for(const id of ref.packIds||[])keys.add(entityKey({...ref,id}));
   if(ref.kind==='scenes')for(const m of find(c.atlas.scenes,ref.id).markers||[])keys.add(entityKey({campaignId,kind:'markers',owner:ref.id,id:m.id}));
   if(ref.kind==='markerSheets')keys.add(entityKey({campaignId,kind:'markers',owner:ref.linkMarker.sceneId,id:ref.linkMarker.markerId}));
   for(const r of derived.relations)if(keys.has(entityKey(r.from))&&!ids.has(r.id)&&(ref.kind!=='markerSheets'||r.type==='ficha interna'&&r.to.id===ref.id)){c.forjaEntities.relations.push(r);ids.add(r.id);}
