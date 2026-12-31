@@ -362,7 +362,7 @@ function markerButton(m,positioned){
  if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(isPlayerToken(m.token));b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);const carried=lighting?.lights.filter(l=>l.tokenId===m.token.id)||[],lamp=carried.find(l=>l.enabled)||carried[0];b.dataset.hasLight=String(!!lamp);if(lamp){b.dataset.lamp=lightIcon(lamp);b.dataset.lampOn=String(lamp.enabled);}const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));applyMarkerPortrait(b,m,locked);}
  else b.textContent=(dead?'☠ ':'')+(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
  const key=positioned&&markerReputationKey(m);
- if(key)reputationRing(b,reputation(campaign,key));
+ if(key)reputationRing(b,reputation(campaign,key),campaign.forjaReputationLog?.[key]?.at(-1));
  if(m.daily){
   b.dataset.away=String(m.daily.away);
   const info=()=>openMapNote({...m,noteText:routineText(campaign,m)},b);

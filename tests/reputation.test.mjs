@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reputationColor,changeReputation,reputation,reputationKey} from '../src/reputation.mjs';
+import {lastChangeText,reputationColor,changeReputation,reputation,reputationKey} from '../src/reputation.mjs';
 import {splitProfile,joinProfile} from '../src/forja-db.mjs';
 import {publicTokens} from '../src/projection-model.mjs';
 
@@ -33,4 +33,14 @@ test('reputation dot fades through white and clamps at each end',()=>{
   'rgb(255,48,48)','rgb(255,152,152)','rgb(255,255,255)','rgb(128,230,170)','rgb(0,205,85)'
  ]);
  for(const n of [-100,100])assert.equal(reputationColor(2*n),reputationColor(n));
+});
+
+test('dot shows actual last change and never attributes an earlier reason',()=>{
+ const key='player:p';
+ let c=changeReputation({},key,95,'Rescate',1);
+ c=changeReputation(c,key,10,'Pacto',2);
+ assert.equal(lastChangeText(c.forjaReputationLog[key].at(-1)),'+5 · Pacto');
+ c=changeReputation(c,key,-10,'',3);
+ assert.equal(lastChangeText(c.forjaReputationLog[key].at(-1)),'-10 · Sin motivo indicado');
+ assert.equal(lastChangeText(),'Sin cambios registrados');
 });

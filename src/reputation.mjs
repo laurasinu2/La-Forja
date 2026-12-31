@@ -22,7 +22,44 @@ export function reputationColor(n){
  return 'rgb('+end.map(channel=>Math.round(255+(channel-255)*amount)).join(',')+')';
 }
 
-export function reputationRing(button,n){
+export function lastChangeText(entry){
+ if(!entry)return 'Sin cambios registrados';
+ return signedReputation(entry.delta)+' · '+(entry.reason?.trim()||'Sin motivo indicado');
+}
+
+function bindReputationTip(dot,button,n,last){
+ let tip,frame,title;
+ function hide(){
+  if(!tip)return;
+  cancelAnimationFrame(frame);
+  tip.remove();tip=null;
+  button.title=title;
+ }
+ dot.addEventListener('pointerenter',e=>{
+  if(tip||e.buttons||e.pointerType==='touch'||button.dataset.contextOpen==='true')return;
+  title=button.title;button.title='';
+  tip=document.createElement('div');
+  tip.className='dm-reputation-tip';
+  tip.setAttribute('role','tooltip');
+  const head=document.createElement('strong');
+  head.textContent='Reputación '+signedReputation(n);
+  head.style.color=reputationColor(n);
+  tip.append(head,document.createTextNode(lastChangeText(last)));
+  document.body.append(tip);
+  function place(){
+   if(!dot.isConnected||!dot.matches(':hover')||button.dataset.contextOpen==='true')return hide();
+   const r=dot.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+   const left=Math.max(6,Math.min(innerWidth-w-6,(r.left+r.right-w)/2));
+   const top=r.top>=h+14?r.top-h-8:Math.max(6,Math.min(innerHeight-h-6,r.bottom+8));
+   tip.style.left=left+'px';tip.style.top=top+'px';
+   frame=requestAnimationFrame(place);
+  }
+  place();
+ });
+ for(const event of ['pointerleave','pointerdown','pointercancel'])dot.addEventListener(event,hide);
+}
+
+export function reputationRing(button,n,last){
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
  svg.setAttribute('viewBox','0 0 100 100');
  svg.setAttribute('class','dm-reputation');
@@ -46,6 +83,7 @@ export function reputationRing(button,n){
  dot.setAttribute('cx','50');dot.setAttribute('cy','50');dot.setAttribute('r','36');
  dot.setAttribute('fill',reputationColor(n));dot.setAttribute('stroke','#101317');
  dot.setAttribute('stroke-width','12');svg.append(dot);
+ bindReputationTip(dot,button,n,last);
  button.append(svg);
  const label=button.title+' · Reputación '+signedReputation(n);
  button.title=label;button.setAttribute('aria-label',label);

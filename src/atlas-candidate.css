@@ -619,6 +619,10 @@ dialog.atlas-edit-dialog.light-area-dialog[open]{
 #markers .f-marker:not([data-context-open=true]) > .dm-reputation path,
 #markers .f-marker[data-context-open=true] > .dm-reputation circle{display:none}
 
+#markers .f-marker:not([data-context-open=true]) > .dm-reputation{pointer-events:inherit}
+.dm-reputation-tip{position:fixed;z-index:1011;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(238px,calc(100vw - 12px));overflow-wrap:anywhere;padding:6px 9px;border:1px solid #cba86d99;border-radius:7px;background:#17191df5;box-shadow:0 3px 12px #0008;color:#f5e8d2;font:12px/1.35 system-ui}
+.dm-reputation-tip strong{display:block;margin-bottom:2px;font-weight:650}
+
 .dm-wheel{position:fixed;inset:0;pointer-events:none;z-index:1010;outline:0;font:500 12px system-ui;color:#fff4db}
 .dm-wheel button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;width:var(--diameter);height:var(--diameter);min-width:0;min-height:0;padding:0;margin:0;display:grid;place-items:center;cursor:pointer;border:1px solid #ac9062;background:radial-gradient(circle at 35% 20%,#3b3b39,#18191b 82%);border-radius:50%;box-shadow:0 2px 6px #000b,inset 0 0 0 2px #151514,inset 0 0 0 3px #ffd79922;color:#ffe4ad;font:600 calc(var(--diameter)*.39) system-ui;transition:background .12s,box-shadow .12s}
 .dm-wheel button svg{width:53%;height:53%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
