@@ -37,7 +37,7 @@ test('reputation controls and hints avoid the token and both arcs',()=>{
  for(const [w,h] of [[1440,900],[390,740],[740,390]]){
   for(const x of [18,w/2,w-18])for(const y of [18,h/2,h-18]){
    const g=geometry(x,y,w,h,5),center=box(x,y,30);
-   assert.ok(g.repRadius>g.outer);
+   assert.equal(g.repRadius,g.outer);
    const buttons=(radius,n,t)=>Array.from({length:n},(_,i)=>{
     const p=g.point(radius,i,n,t);return box(p.x,p.y,g.size/2);
    });

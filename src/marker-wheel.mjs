@@ -16,7 +16,7 @@ export function geometry(x,y,width,height,count){
   const span=step*(total-1),theta=clamp(around-span/2,edge,Math.PI/2-edge-span)+step*i;
   return {x:x+sx*radius*Math.cos(theta),y:y+sy*radius*Math.sin(theta),theta};
  }
- const repRadius=Math.min(room-18,outer+18);
+ const repRadius=outer;
  return {inner,outer,repRadius,point,size,
   inside(px,py,radius=outer){const dx=(px-x)*sx,dy=(py-y)*sy;
    return dx>=-30&&dy>=-30&&Math.hypot(dx,dy)<=radius+24;
