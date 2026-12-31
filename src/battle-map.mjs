@@ -75,7 +75,8 @@ export function createBattleMap({updateHp,choose,details}){
   const anchors=new Map(),used=[];
   if(!markers.parentElement.hidden&&markers.parentElement.dataset.visionPreview!=='true'){
    for(const marker of markers.querySelectorAll('[data-marker-id]')){
-    const b=marker.getBoundingClientRect(),x=b.left-r.left,y=b.top-r.top;
+    const ring=marker.querySelector('.dm-reputation');
+    const b=(ring||marker).getBoundingClientRect(),x=b.left-r.left,y=b.top-r.top;
     if(!b.width||x+b.width<0||y+b.height<0||x>bounds.w||y>bounds.h)continue;
     const rect={x,y,w:b.width,h:b.height};anchors.set(marker.dataset.markerId,rect);used.push(rect);
    }

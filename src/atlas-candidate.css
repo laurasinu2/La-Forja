@@ -604,7 +604,15 @@ dialog.atlas-edit-dialog.light-area-dialog[open]{
 /* Private DM reputation meter. The arc does not change the token hitbox. */
 #markers .f-marker:has(> .dm-reputation){overflow:visible;border-radius:50%}
 #markers .a-token:not([data-portrait=true]):has(> .dm-reputation){width:34px;height:34px;padding:0}
-#markers .f-marker > .dm-reputation{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(111.111% + 12px);height:calc(111.111% + 12px);pointer-events:none;overflow:visible;fill:none;stroke-linecap:round}
+/* Keep both badges on the portrait rim, inside the reputation track.
+   The track radius is 45% of the SVG, leaving 16.2px beyond the padding box. */
+#markers .a-token[data-player-token=true]:has(> .dm-reputation):not([data-dead=true])::before{
+ left:14.645%;bottom:14.645%;transform:translate(-50%,50%);z-index:1
+}
+#stage #lightingHandles ~ #markers .f-marker.a-token[data-has-light=true]:has(> .dm-reputation)::after{
+ right:14.645%;top:14.645%;transform:translate(50%,-50%);z-index:1
+}
+#markers .f-marker > .dm-reputation{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(111.111% + 36px);height:calc(111.111% + 36px);pointer-events:none;overflow:visible;fill:none;stroke-linecap:round}
 
 .dm-wheel{position:fixed;inset:0;pointer-events:none;z-index:1010;outline:0;font:500 12px system-ui;color:#fff4db}
 .dm-wheel button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;width:var(--diameter);height:var(--diameter);min-width:0;min-height:0;padding:0;margin:0;display:grid;place-items:center;cursor:pointer;border:1px solid #ac9062;background:radial-gradient(circle at 35% 20%,#3b3b39,#18191b 82%);border-radius:50%;box-shadow:0 2px 6px #000b,inset 0 0 0 2px #151514,inset 0 0 0 3px #ffd79922;color:#ffe4ad;font:600 calc(var(--diameter)*.39) system-ui;transition:background .12s,box-shadow .12s}
