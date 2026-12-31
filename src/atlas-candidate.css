@@ -626,3 +626,6 @@ dialog.atlas-edit-dialog.light-area-dialog[open]{
 .dm-wheel .wheel-caption div{max-height:54px;overflow:auto;scrollbar-width:thin;pointer-events:auto}
 .dm-wheel .wheel-caption{z-index:1}
 .dm-wheel button{z-index:2}
+
+.dm-wheel .wheel-caption[hidden],.dm-wheel .wheel-tip[hidden]{display:none}
+.dm-wheel .wheel-tip{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(178px,90vw);border:1px solid #d5b17091;background:#131618f5;color:#ffedc8;box-shadow:0 2px 7px #0009;border-radius:6px;padding:4px 7px;font:500 11px/1.3 system-ui;overflow-wrap:anywhere}

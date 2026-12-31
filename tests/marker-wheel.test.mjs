@@ -29,3 +29,29 @@ test('the five player actions sit close to the marker and the second arc',()=>{
  assert.ok(g.outer<=130);
  assert.ok(g.outer-g.inner-g.size>=5);
 });
+
+import {floatingBox} from '../src/marker-wheel.mjs';
+test('reputation controls and hints avoid the token and both arcs',()=>{
+ const box=(x,y,r)=>({left:x-r,top:y-r,right:x+r,bottom:y+r});
+ const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+ for(const [w,h] of [[1440,900],[390,740],[740,390]]){
+  for(const x of [18,w/2,w-18])for(const y of [18,h/2,h-18]){
+   const g=geometry(x,y,w,h,5),center=box(x,y,30);
+   assert.ok(g.repRadius>g.outer);
+   const buttons=(radius,n,t)=>Array.from({length:n},(_,i)=>{
+    const p=g.point(radius,i,n,t);return box(p.x,p.y,g.size/2);
+   });
+   const arcs=[...buttons(g.inner,5),...buttons(g.repRadius,4,g.point(g.inner,1,5).theta)];
+   const panel=floatingBox(center,186,61,w,h,arcs,26);
+   const safe=(p,others)=>{
+    assert.ok(p.left>=5&&p.top>=5&&p.right<=w-5&&p.bottom<=h-5);
+    assert.ok(!others.some(r=>overlaps(r,p)),JSON.stringify({x,y,w,h,p}));
+   };
+   safe(panel,[center,...arcs]);
+   for(const anchor of arcs){
+    const others=[center,...arcs,panel];
+    safe(floatingBox(anchor,136,24,w,h,others,6),others);
+   }
+  }
+ }
+});

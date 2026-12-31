@@ -16,16 +16,42 @@ export function geometry(x,y,width,height,count){
   const span=step*(total-1),theta=clamp(around-span/2,edge,Math.PI/2-edge-span)+step*i;
   return {x:x+sx*radius*Math.cos(theta),y:y+sy*radius*Math.sin(theta),theta};
  }
- const labelWidth=Math.min(186,width-16);
- const left=clamp(x-labelWidth/2,8,width-labelWidth-8);
- const opposite=sy>0?y:height-y;
- const top=opposite>=102?(sy>0?y-98:y+32):sy>0?y+outer+26:y-outer-94;
- return {inner,outer,point,size,left,top:clamp(top,5,height-73),labelWidth,
-  inside(px,py){const dx=(px-x)*sx,dy=(py-y)*sy;
-   return dx>=-30&&dy>=-30&&Math.hypot(dx,dy)<=outer+24||
-    px>=left-12&&px<=left+labelWidth+12&&py>=Math.min(y,top)-12&&py<=Math.max(y,top+68)+12;
+ const repRadius=Math.min(room-18,outer+18);
+ return {inner,outer,repRadius,point,size,
+  inside(px,py,radius=outer){const dx=(px-x)*sx,dy=(py-y)*sy;
+   return dx>=-30&&dy>=-30&&Math.hypot(dx,dy)<=radius+24;
   }};
 }
+
+// Try adjacent sides first, then move just far enough to clear other controls.
+export function floatingBox(anchor,w,h,width,height,avoid,gap=6){
+ const cx=(anchor.left+anchor.right)/2,cy=(anchor.top+anchor.bottom)/2;
+ let best,score=Infinity;
+ for(const extra of [0,12,28,48,76,108,144]){
+  const d=gap+extra;
+  for(const shift of [0,-.45,.45]){
+   const x=cx-w/2+w*shift,y=cy-h/2+h*shift;
+   for(const [a,b] of [[anchor.right+d,y],[anchor.left-d-w,y],[x,anchor.top-d-h],[x,anchor.bottom+d]]){
+    const left=clamp(a,5,width-w-5),top=clamp(b,5,height-h-5);
+    const box={left,top,right:left+w,bottom:top+h};
+    const overlap=r=>Math.max(0,Math.min(box.right,r.right+3)-Math.max(left,r.left-3))*
+     Math.max(0,Math.min(box.bottom,r.bottom+3)-Math.max(top,r.top-3));
+    if(overlap(anchor))continue;
+    const cost=extra+Math.abs(shift)*10+Math.abs(left-a)+Math.abs(top-b)+
+     avoid.reduce((sum,r)=>sum+overlap(r)*(r.soft?1:100),0);
+    if(cost<score){score=cost;best=box}
+    if(!score)return best;
+   }
+  }
+ }
+ return best||{left:5,top:5,right:w+5,bottom:h+5};
+}
+const tips={
+ marker:'Visibilidad y opciones del marcador',reputation:'Cambiar reputación',bag:'Abrir opciones de mochila',
+ sheet:'Ver opciones de ficha',light:'Gestionar iluminación',time:'Horarios y recorridos',
+ 'Solo DM':'Ocultar a los jugadores',Visible:'Mostrar a los jugadores','Con luz':'Mostrar solo si recibe luz',
+ Monedas:'Editar monedas',Pertenencias:'Ver pertenencias',Tesoro:'Consultar recompensas'
+};
 const paths={
  marker:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  reputation:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5ZM8 11l3 3 5-6',
@@ -54,9 +80,27 @@ export function markerWheel(menu,x,y,groups,close){
  menu.dispose=()=>abort.abort();
  menu.className='dm-wheel';menu.replaceChildren();
  menu.style.setProperty('--diameter',g.size+'px');
- caption.className='wheel-caption';caption.style.cssText='left:'+g.left+'px;top:'+g.top+'px;width:'+g.labelWidth+'px';
- caption.append(label);menu.append(caption);
- let current=null,leaveTimer,main=[];
+ const tip=document.createElement('span');
+ tip.className='wheel-tip';tip.setAttribute('role','tooltip');tip.hidden=true;
+ caption.className='wheel-caption';caption.style.width=Math.min(186,innerWidth-16)+'px';
+ caption.hidden=true;menu.append(caption,tip);
+ let current=null,leaveTimer,main=[],options=[],panel=null,hovered=null,radius=g.outer;
+ const around=(p,r)=>({left:p.x-r,right:p.x+r,top:p.y-r,bottom:p.y+r});
+ const center=around({x,y},30);
+ const nearby=[...document.querySelectorAll('#markers .f-marker,.combat-tip')].map(n=>n.getBoundingClientRect())
+  .filter(r=>r.width&&r.height&&r.right>x-400&&r.left<x+400&&r.bottom>y-400&&r.top<y+400)
+  .map(({left,right,top,bottom})=>({left,right,top,bottom,soft:true}));
+ function locate(node,anchor,gap){
+  const avoid=[center,...main.map(b=>b.bounds),...options.map(b=>b.bounds),...nearby];
+  if(panel)avoid.push(panel);
+  const box=floatingBox(anchor,node.offsetWidth,node.offsetHeight,innerWidth,innerHeight,avoid,gap);
+  node.style.left=box.left+'px';node.style.top=box.top+'px';return box;
+ }
+ function hint(b){
+  hovered=b;tip.textContent=b.help;tip.hidden=false;
+  locate(tip,b.bounds,6);
+ }
+ function hide(b){if(hovered===b){hovered=null;tip.hidden=true}}
  function arc(host,radius,start,end){
   if(end<=start)return;
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -69,6 +113,9 @@ export function markerWheel(menu,x,y,groups,close){
  function button(item,pos,primary){
   const b=document.createElement('button');b.type='button';b.className=primary?'wheel-main':'wheel-option';
   b.style.left=pos.x+'px';b.style.top=pos.y+'px';icon(b,item.icon);
+  b.bounds=around(pos,g.size/2);
+  b.help=primary?tips[item.icon]||item.label:tips[item.label]||item.label;
+  b.onpointerleave=b.onblur=()=>hide(b);
   b.setAttribute('aria-label',item.label);b.disabled=!!item.disabled;
   if(item.active)b.setAttribute('aria-pressed','true');
   if(item.tone)b.dataset.tone=item.tone;
@@ -77,42 +124,46 @@ export function markerWheel(menu,x,y,groups,close){
  function show(i,page=0){
   const group=groups[i],selected=main[i];
   current=i;main.forEach((b,k)=>b.setAttribute('aria-expanded',String(k===i)));
-  outer.replaceChildren();caption.replaceChildren(label);
-  const describe=item=>{label.textContent=group.summary?group.summary():item?.label||group.label};
+  hide(hovered);panel=null;options=[];radius=group.control?g.repRadius:g.outer;
+  outer.replaceChildren();caption.replaceChildren(label);caption.hidden=!group.control;
+  const describe=()=>{label.textContent=group.summary?.()||group.label};
   label.setAttribute('aria-live','polite');
   describe();if(group.control)caption.append(group.control);
   const items=group.items.length>7?group.items.slice(page*6,page*6+6):group.items.slice();
   if(group.items.length>7)items.push({label:'Más opciones',icon:'…',run:()=>show(i,(page+1)%Math.ceil(group.items.length/6))});
   const update=()=>{if(current!==i||signal.aborted)return;describe();for(const b of outer.children)if(b.available)b.disabled=!b.available()};
-  arc(outer,g.outer,g.point(g.outer,0,items.length,selected.theta).theta,g.point(g.outer,items.length-1,items.length,selected.theta).theta);
+  arc(outer,radius,g.point(radius,0,items.length,selected.theta).theta,g.point(radius,items.length-1,items.length,selected.theta).theta);
   items.forEach((item,j)=>{
-   const b=button(item,g.point(g.outer,j,items.length,selected.theta),false);
+   const b=button(item,g.point(radius,j,items.length,selected.theta),false);
    b.available=item.available;
-   b.onpointerenter=b.onfocus=()=>describe(item);b.onpointerleave=()=>describe();
+   b.onpointerenter=b.onfocus=()=>hint(b);options.push(b);
    b.onclick=()=>item.run(update);
    outer.append(b);
   });
   update();
+  if(group.control)panel=locate(caption,center,26);
  }
  arc(menu,g.inner,g.point(g.inner,0,groups.length).theta,g.point(g.inner,groups.length-1,groups.length).theta);
  main=groups.map((group,i)=>{
   const pos=g.point(g.inner,i,groups.length),b=button(group,pos,true);
   b.theta=pos.theta;b.setAttribute('aria-expanded','false');
-  b.onpointerenter=e=>{if(e.pointerType==='mouse'&&current!==i)show(i)};
+  b.onpointerenter=e=>{if(e.pointerType==='mouse'){if(current!==i)show(i);hint(b)}};
   b.onclick=()=>{if(current!==i)show(i)};
-  b.onfocus=()=>{if(current!==i)show(i)};
+  b.onfocus=()=>{if(current!==i)show(i);hint(b)};
   b.onkeydown=e=>{if(['Enter','ArrowRight'].includes(e.key)){e.preventDefault();show(i);outer.querySelector('button:enabled')?.focus()}};
   menu.append(b);return b;
  });
  menu.append(outer);
- label.textContent=menu.getAttribute('aria-label');
+
  document.body.append(menu);menu.focus({preventScroll:true});
  function leave(){
   if(!leaveTimer)leaveTimer=setTimeout(()=>{if(!signal.aborted)close()},190);
  }
  document.addEventListener('pointermove',e=>{
   if(e.pointerType!=='mouse')return;
-  if(menu.contains(e.target)||g.inside(e.clientX,e.clientY)){clearTimeout(leaveTimer);leaveTimer=null}
+  const toPanel=panel&&e.clientX>=Math.min(x,panel.left)-10&&e.clientX<=Math.max(x,panel.right)+10&&
+    e.clientY>=Math.min(y,panel.top)-10&&e.clientY<=Math.max(y,panel.bottom)+10;
+  if(menu.contains(e.target)||toPanel||g.inside(e.clientX,e.clientY,radius)){clearTimeout(leaveTimer);leaveTimer=null}
   else leave();
  },{signal,capture:true});
  document.documentElement.addEventListener('pointerleave',leave,{signal});
