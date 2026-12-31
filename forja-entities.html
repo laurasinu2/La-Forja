@@ -199,7 +199,10 @@ function drawWorldToolbar(){
  const newLabel=libraryTab==='creatures'?'+ Criatura':libraryTab==='characters'?'+ Personaje':'+ Organización';
  actions.append(btn(newLabel,()=>openWorldCreate(libraryTab),'world-primary'));
  if(libraryTab!=='creatures')return;
- actions.prepend(btn('✦ Completar fichas',completeBestiary));
+ actions.prepend(btn('↓ PDF',async()=>{
+  try{const {exportBooks}=await import('./src/book-pdf.mjs');exportBooks(db,c.id,'creatures')}
+  catch(e){setStatus(e.message)}
+ }),btn('✦ Completar fichas',completeBestiary));
  const cats=groupedCategories(c.world?.creatureCategories),creatures=c.world?.creatures||[];worldAliases=new Map(cats.flatMap(g=>g.ids.map(id=>[id,g.id])));worldCategory=worldAliases.get(worldCategory)??worldCategory;if(worldCategory!=='all'&&worldCategory!==''&&!cats.some(x=>x.id===worldCategory))worldCategory='all';
  const values=[{id:'all',name:'Todos'},...cats,...(creatures.some(x=>!x.categoryId)?[{id:'',name:'Sin categoría'}]:[])];
  for(const cat of values){const b=btn('',()=>{if(!canOrganize())return;worldCategory=cat.id;selected=null;libraryLimit=150;populate();},'world-category-chip');b.classList.toggle('is-active',worldCategory===cat.id);b.setAttribute('aria-pressed',String(worldCategory===cat.id));b.style.setProperty('--world-category-color',worldColor(cat.color));const dot=document.createElement('span');dot.className='world-category-chip__swatch';const label=document.createElement('span');label.textContent=cat.name;const count=document.createElement('small');count.textContent=String(cat.id==='all'?creatures.length:creatures.filter(x=>(worldAliases.get(x.categoryId)||x.categoryId||'')===cat.id).length);b.append(dot,label,count);host.append(b);}

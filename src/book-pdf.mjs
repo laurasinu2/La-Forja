@@ -1,0 +1,207 @@
+import {readCandidateMedia,readLibraryCampaign} from './forja-db.mjs';
+import {volumes} from './world-book.mjs?v=difficulty-1';
+import {fichaFields,getField} from './ficha-model.mjs';
+import {rewards} from './level-rewards.mjs';
+
+// Each A4 leaf is painted with local fonts. A searchable Latin text layer sits behind it.
+function bind(pages){
+ const chunks=[],offsets=[0],encoder=new TextEncoder();
+ let length=0;
+ function put(value){
+  const bytes=typeof value==='string'?encoder.encode(value):value;
+  chunks.push(bytes);length+=bytes.size??bytes.length;
+ }
+ function obj(n,body){offsets[n]=length;put(n+' 0 obj\n'+body+'\nendobj\n')}
+ put('%PDF-1.4\n');
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(4+i*3)+' 0 R').join(' ')+'] >>');
+ obj(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>');
+ pages.forEach(({image,text},i)=>{
+  const n=4+i*3,stream='q 595 0 0 842 0 0 cm /Leaf Do Q\nBT 3 Tr\n'+text+'ET\n';
+  obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F 3 0 R >> /XObject << /Leaf '+(n+2)+' 0 R >> >> /Contents '+(n+1)+' 0 R >>');
+  obj(n+1,'<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');
+  offsets[n+2]=length;
+  put((n+2)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width 1190 /Height 1684 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.size+' >>\nstream\n');
+  put(image);put('\nendstream\nendobj\n');
+ });
+ const xref=length;
+ put('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+ for(const k of offsets.slice(1))put(String(k).padStart(10,'0')+' 00000 n \n');
+ put('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+ return new Blob(chunks,{type:'application/pdf'});
+}
+const tones={snow:'#315a80',forest:'#355842',shade:'#27484c',sand:'#95451e',ember:'#8c3224',peak:'#725443',ruin:'#573d72',marsh:'#50572c',prairie:'#875418',sea:'#13556d'};
+const ink='#27211f',gold='#ad773c',cream='#f8edd3',center=297.5;
+export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{}){
+ const canvas=document.createElement('canvas');canvas.width=1190;canvas.height=1684;
+ const g=canvas.getContext('2d',{alpha:false});g.scale(2,2);
+ const pages=[],index=[],chapters=kind==='creatures'?[]:c.forjaLore?.chapters||[];
+ const groups=kind==='lore'?[]:volumes(c,'creatures').filter(a=>a.entries.length);
+ const creatures=new Map((c.world?.creatures||[]).map(x=>[x.id,x]));
+ if(!chapters.length&&!groups.length)throw Error('El libro seleccionado está vacío.');
+ let y,accent,header,text,missing=0;
+ function font(size,bold){g.font=(bold?'bold ':'')+size+'px Georgia, "Times New Roman", serif'}
+ function print(str,x,base,size,color,bold=false,align='left',max=479){
+  font(size,bold);g.fillStyle=color;g.textAlign=align;
+  let value=String(str);
+  const width=Math.min(max,g.measureText(value).width);
+  g.fillText(value,x,base,max);
+  const left=x-(align==='center'?width/2:align==='right'?width:0);
+  const hex=Array.from(value.replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/’/g,"'"),ch=>Math.min(255,ch.codePointAt(0)>255?32:ch.codePointAt(0)).toString(16).padStart(2,'0')).join('');
+  text+='/F '+size+' Tf 1 0 0 1 '+left.toFixed(2)+' '+(842-base).toFixed(2)+' Tm <'+hex+'> Tj\n';
+ }
+ function rule(top){
+  g.fillStyle=gold;g.fillRect(56,top,483,.65);
+  g.save();g.translate(center,top);g.rotate(Math.PI/4);g.fillRect(-3,-3,6,6);g.restore();
+ }
+ function leaf(cover=false){
+  text='';y=111;
+  const wash=g.createLinearGradient(0,0,595,842);
+  wash.addColorStop(0,cover?'#183d40':'#f6ead1');wash.addColorStop(.52,cover?'#102f33':'#fffaf0');wash.addColorStop(1,cover?'#091b23':'#eee1c5');
+  g.fillStyle=wash;g.fillRect(0,0,595,842);
+  g.strokeStyle=gold;
+  for(const pad of [22,26])g.strokeRect(pad,pad,595-pad*2,842-pad*2);
+  for(const x of [26,569])for(const yy of [26,816]){
+   g.save();g.translate(x,yy);g.rotate(Math.PI/4);g.fillStyle=gold;g.fillRect(-6,-6,12,12);g.restore();
+  }
+  if(cover)return;
+  print(header.toUpperCase(),center,58,12,accent,true,'center');rule(74);rule(773);
+  print(c.campaignName||'La Forja del Narrador',56,798,11,accent,false,'left',390);
+  print(pages.length+1,539,798,12,accent,true,'right');
+ }
+ async function finish(){
+  const image=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.92));
+  if(!image)throw Error('No se pudo preparar la página.');
+  pages.push({image,text});progress(pages.length);
+ }
+ async function room(space){if(y+space>763){await finish();leaf()}}
+ function wrap(value,size,bold,width=479){
+  font(size,bold);
+  const lines=[];
+  for(const p of String(value).split(/\r?\n/)){
+   let row='';
+   for(const word of p.trim().split(/\s+/)){
+    const candidate=row?row+' '+word:word;
+    if(g.measureText(candidate).width<=width){row=candidate;continue}
+    if(row)lines.push(row);
+    row='';
+    for(const ch of word){
+     if(g.measureText(row+ch).width>width){lines.push(row);row=''}
+     row+=ch;
+    }
+   }
+   lines.push(row);
+  }
+  return lines;
+ }
+ async function paragraph(value,size=13,bold=false,color=ink){
+  const step=Math.ceil(size*1.43);
+  for(const line of wrap(value,size,bold)){
+   await room(5);print(line,58,y,size,color,bold);y+=line?step:step*.6;
+  }
+  y+=6;
+ }
+ async function section(label,value){
+  if(!String(value??'').trim())return;
+  await room(36);print(label.toUpperCase(),58,y,10,accent,true);y+=19;await paragraph(value);
+ }
+ const title=kind==='both'?'Libro del mundo':kind==='lore'?'Lore':'Bestiario';
+ leaf(true);
+ print('L A   F O R J A   D E L   N A R R A D O R',center,106,12,'#e1bf80',true,'center');
+ g.save();g.translate(center,279);g.strokeStyle='#d5b275';
+ for(const r of [62,70,94]){g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()}
+ for(let i=0;i<16;i++){
+  g.beginPath();g.moveTo(-7,0);g.lineTo(0,i%4?i%2?54:81:112);g.lineTo(7,0);
+  g.fillStyle=i%2?'#97723d':'#ebcf91';g.fill();g.stroke();g.rotate(Math.PI/8);
+ }
+ g.restore();rule(427);print(title,center,498,46,cream,true,'center');rule(536);
+ const name=wrap(c.campaignName||'Campaña',22,false);
+ name.forEach((v,i)=>print(v,center,594+i*Math.min(30,120/name.length),22,cream,false,'center'));
+ print(privateNotes?'EDICIÓN DEL NARRADOR   ·   NOTAS PRIVADAS':'CRÓNICAS DE CAMPAÑA',center,768,11,'#e1bf80',true,'center');
+ await finish();
+ const sections=[...chapters.map(a=>a.title||'Sin título'),...groups.map(a=>'Bestiario · '+a.name)];
+ const count=Math.ceil(sections.length/20);
+ for(let i=0;i<count;i++)pages.push(null);
+ accent='#71382e';
+ for(const [i,ch] of chapters.entries()){
+  index.push(pages.length+1);header='Lore   /   Capítulo '+(i+1);leaf();
+  await paragraph(ch.title||'Sin título',28,true,accent);
+  await paragraph(ch.body||'',15);await finish();
+ }
+ for(const group of groups){
+  index.push(pages.length+1);header='Bestiario   /   '+group.name;accent=tones[group.tone]||'#684022';
+  for(const entry of group.entries){
+   const x=creatures.get(entry.id);
+   leaf();await paragraph(entry.name,26,true,accent);await paragraph(entry.meta,13,true);
+   if(entry.imageId){
+    let img;
+    try{
+     img=await portrait(entry.imageId);
+     await room(166);
+     const k=Math.min(475/img.width,150/img.height),w=img.width*k,h=img.height*k;
+     g.drawImage(img,center-w/2,y,w,h);g.strokeStyle=gold;g.strokeRect(center-w/2-3,y-3,w+6,h+6);y+=h+24;
+    }catch{missing++}finally{img?.close?.()}
+   }
+   if(x.description)await paragraph(x.description,14);
+   const fields=fichaFields('creatures',x).filter(f=>!['name','type','description','disposition','loot','personality.fullEnabled'].includes(f.key));
+   const stats=[];
+   for(const f of fields.filter(f=>f.key.startsWith('stats.'))){
+    const val=getField(x,f.key);if(val!=null&&val!=='')stats.push(f.label+' '+val);
+   }
+   if(stats.length)await paragraph(stats.join('   ·   '),12,true,accent);
+   for(const f of fields){
+    if(f.key.startsWith('stats.')||f.key==='notes'&&!privateNotes)continue;
+    const value=getField(x,f.key);
+    await section(f.label,Array.isArray(value)?value.join(', '):f.options?.find(a=>a[0]===value)?.[1]||value);
+   }
+   await section('Botín',(x.loot||[]).map(a=>[a.quantity,a.name,privateNotes?a.notes:''].filter(Boolean).join(' ')).join('\n'));
+   await section('Recompensas · 1d6',rewards(x).map(a=>a.face+' · '+a.name+' — '+a.detail+' ('+a.gold+' po)').join('\n'));
+   await finish();
+  }
+ }
+ const body=pages.splice(1+count);pages.length=1;
+ accent='#234a47';header='Índice   /   '+title;
+ for(let i=0;i<count;i++){
+  leaf();await paragraph('Contenido',27,true,accent);
+  sections.slice(i*20,i*20+20).forEach((label,j)=>{
+   print(label,58,y,15,ink,false,'left',418);print(index[i*20+j],537,y,14,accent,true,'right');
+   g.fillStyle='#ab844954';g.fillRect(58,y+10,479,.6);y+=30;
+  });
+  await finish();
+ }
+ return {blob:bind(pages.concat(body)),missing};
+}
+
+export function exportBooks(db,id,initial,draft){
+ const dialog=document.createElement('dialog');
+ dialog.style.cssText='position:fixed;inset:0;margin:auto;padding:24px;width:min(410px,92vw);box-sizing:border-box;border:1px solid #aa8555;border-radius:14px;background:linear-gradient(145deg,#203235,#141719);color:#f5ebd8;box-shadow:0 12px 64px #0009';
+ dialog.innerHTML='<h2 style="font: bold 23px Georgia;color:#f5d399;margin:0 0 16px">Exportar a PDF</h2><label>Contenido <select style="width:100%;margin:6px 0 14px;padding:8px"><option value="lore">Lore · Todos los capítulos</option><option value="creatures">Bestiario · Todos los hábitats</option><option value="both">Libro del mundo · Lore y Bestiario</option></select></label><label><input style="width:auto" type="checkbox"> Incluir notas del DM de criaturas y botín</label><p role="status" style="font-size:13px;color:#d9d4c6">El cuaderno de notas de Lore queda fuera del PDF.</p><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button">Cerrar</button><button type="button" style="background:#e8c486;color:#1c1710;padding:8px 14px;border-radius:6px">Descargar PDF</button></div>';
+ const [close,save]=dialog.querySelectorAll('button'),select=dialog.querySelector('select'),notes=dialog.querySelector('input'),status=dialog.querySelector('p');
+ select.value=initial;
+ select.onchange=()=>{notes.parentElement.hidden=select.value==='lore'};select.onchange();
+ close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+ dialog.onkeydown=e=>e.stopPropagation();
+ document.body.append(dialog);dialog.showModal();
+ save.onclick=async()=>{
+  save.disabled=select.disabled=notes.disabled=true;
+  status.textContent='Preparando el libro…';
+  try{
+   const {profile}=await readLibraryCampaign(db,id);
+   const c=profile.campaigns.find(a=>a.id===id);
+   if(!c)throw Error('La campaña ya no está disponible.');
+   if(draft)c.forjaLore=structuredClone(draft);
+   let done=0;
+   const result=await makeBook(c,select.value,notes.checked&&!notes.parentElement.hidden,async key=>{
+    const media=await readCandidateMedia(db,key);
+    return createImageBitmap(media.blob);
+   },()=>{if(!dialog.open)throw Error('Cancelado');status.textContent='Componiendo página '+(++done)+'…'});
+   if(!dialog.open)return;
+   const a=document.createElement('a');a.href=URL.createObjectURL(result.blob);
+   a.download=({both:'Libro del mundo',lore:'Lore',creatures:'Bestiario'})[select.value]+' - '+(c.campaignName||'Campaña')+'.pdf';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+   if(result.missing)status.textContent='PDF generado. Retratos no disponibles en esta copia · '+result.missing;
+   else dialog.close();
+  }catch(e){status.textContent=e.message}
+  finally{save.disabled=select.disabled=notes.disabled=false}
+ };
+}

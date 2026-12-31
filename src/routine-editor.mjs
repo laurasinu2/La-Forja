@@ -1,3 +1,4 @@
+import {beforeSlot} from './walk-path.mjs';
 import {mapVersion} from './world-cycle.mjs';
 import {dayLength,minuteNow,stamp,parts,slotText,setRoute,routeFor,contains} from './daily-routes.mjs';
 import {scenePath} from './atlas-model.mjs';
@@ -99,7 +100,7 @@ export function openRoutine({campaign:c,scene,marker,db,save,onClose}){
   body.append(el('small','Fuera de las franjas vuelve a '+home.name+'. Puedes ajustar los minutos y cruzar medianoche al editar.'));
   slots.forEach((s,i)=>{
    const row=el('div','','daily-row daily-slot'),copy=el('div');
-   copy.append(el('strong',slotText(s)+' · '+(scenes.find(x=>x.id===s.sceneId)?.name||'Escena eliminada')),el('small',s.note||'Sin notas'));
+   copy.append(el('strong',slotText(s)+' · '+(scenes.find(x=>x.id===s.sceneId)?.name||'Escena eliminada')),el('small',(s.walk?'A pie · '+s.walk.minutes+' min · ':'')+(s.note||'Sin notas')));
    if(contains(s,now))row.dataset.current='true';
    row.append(copy,button('Editar',()=>edit(s,i)),button('Eliminar',()=>{if(confirm('¿Eliminar esta franja?'))persist(slots.filter((_,k)=>k!==i))}));
    body.append(row);
@@ -114,25 +115,58 @@ export function openRoutine({campaign:c,scene,marker,db,save,onClose}){
   top.append(field('Desde',from),field('Hasta',to),field('Escena del Atlas',select));
   const port=el('div','','daily-port'),map=el('div','','daily-map'),img=el('img'),pin=el('span','✦','daily-pin'),nav=el('div','','daily-row');
   let point=index>=0?{x:s.x,y:s.y}:null,zoom=1;
+  const controls=el('div','','walk-controls'),enabled=el('input'),minutes=el('input'),back=el('input'),hint=el('small');
+  enabled.type=back.type='checkbox';enabled.checked=!!s.walk;back.checked=s.walk?.returnHome??true;
+  minutes.type='number';minutes.min=1;minutes.value=s.walk?.minutes??Math.min(5,(s.end-s.start+limit)%limit||limit);
+  const base={...source,sceneId:owner},others=slots.filter((_,i)=>i!==index);
+  let via=s.walk?.via.slice()||[],drawing=!!s.walk;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 1000 1000');svg.setAttribute('preserveAspectRatio','none');
+  const mode=button('',()=>{drawing=!drawing;mark()}),undo=button('Deshacer punto',()=>{via.pop();mark()});
+  const timeField=field('Minutos',minutes),returnField=field('Regresar a pie',back);
+  controls.append(field('A pie',enabled),timeField,mode,undo,returnField,hint);
+  function origin(){
+   return beforeSlot(others,{...point,sceneId:select.value,start:parse(from.value),end:parse(to.value)||limit},base,limit);
+  }
+  function trace(){
+   const start=origin(),active=start&&enabled.checked;
+   enabled.disabled=!start;mode.hidden=undo.hidden=timeField.hidden=!active;undo.disabled=!via.length;
+   returnField.hidden=!active||start!==base||others.some(a=>a.start===parse(to.value)%limit);
+   mode.textContent=drawing?'Mover destino':'Trazar ruta';
+   hint.textContent=!point?'Marca primero el destino.':!start?'Solo se puede caminar dentro de la misma escena.':!active?'Activa «A pie» para dibujar el recorrido.':drawing?'Pulsa en el mapa para añadir puntos desde el origen.':'Pulsa para mover el destino.';
+   svg.replaceChildren();
+   if(!active)return;
+   const line=document.createElementNS(svg.namespaceURI,'polyline');
+   line.setAttribute('points',[start,...via,point].map(p=>[p.x*1000,p.y*1000].join(',')).join(' '));
+   line.setAttribute('vector-effect','non-scaling-stroke');svg.append(line);
+   for(const p of [start,...via]){
+    const dot=document.createElementNS(svg.namespaceURI,'circle');
+    dot.setAttribute('cx',p.x*1000);dot.setAttribute('cy',p.y*1000);dot.setAttribute('r',6);svg.append(dot);
+   }
+  }
+  enabled.onchange=()=>{drawing=enabled.checked;mark()};from.oninput=to.oninput=trace;
   function fit(){
    if(!img.naturalWidth)return;
    const ratio=Math.min(port.clientWidth/img.naturalWidth,port.clientHeight/img.naturalHeight)*zoom;
    map.style.width=img.naturalWidth*ratio+'px';map.style.height=img.naturalHeight*ratio+'px';
   }
   function mark(){
-   pin.hidden=!point;
+   trace();pin.hidden=!point;
    if(point){pin.style.left=point.x*100+'%';pin.style.top=point.y*100+'%'}
   }
   function magnify(k){zoom=k===0?1:Math.max(1,Math.min(6,zoom*k));fit();port.scrollLeft=(point?.x??.5)*map.offsetWidth-port.clientWidth/2;port.scrollTop=(point?.y??.5)*map.offsetHeight-port.clientHeight/2}
   const submit=button('Guardar franja',()=>{
    if(!point)return msg.textContent='Pulsa el mapa para elegir una posición.';
-   const rows=slots.slice();rows.splice(index<0?rows.length:index,index<0?0:1,{...point,sceneId:select.value,start:parse(from.value),end:parse(to.value),note:note.value});persist(rows);
+   const rows=slots.slice();rows.splice(index<0?rows.length:index,index<0?0:1,{...point,sceneId:select.value,start:parse(from.value),end:parse(to.value),note:note.value,
+    walk:origin()&&enabled.checked?{minutes:Number(minutes.value),aspect:img.naturalWidth/img.naturalHeight,via,returnHome:!returnField.hidden&&back.checked}:null});persist(rows);
   },'gold');
   nav.append(button('‹ Volver',overview),button('−',()=>magnify(.75)),button('Ajustar',()=>magnify(0)),button('+',()=>magnify(1.5)),submit);
-  body.append(top,port,field('Notas privadas',note),nav);
+  body.append(top,controls,port,field('Notas privadas',note),nav);
   observer=new ResizeObserver(fit);observer.observe(port);
   map.onclick=e=>{
-   const r=map.getBoundingClientRect();point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};mark();msg.textContent='Posición elegida';
+   const r=map.getBoundingClientRect();const next={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+   if(drawing&&enabled.checked&&origin()){if(via.length>=198)return msg.textContent='Límite de puntos alcanzado.';via.push(next)}else point=next;
+   mark();msg.textContent=hint.textContent;
   };
   async function load(){
    const token=++seq,a=scenes.find(a=>a.id===select.value);zoom=1;submit.disabled=true;
@@ -151,10 +185,10 @@ export function openRoutine({campaign:c,scene,marker,db,save,onClose}){
      if(m.targetSceneId)dot.onclick=e=>{e.stopPropagation();select.value=m.targetSceneId;select.onchange()};
      map.append(dot);
     }
-    map.append(pin);mark();port.replaceChildren(map);fit();submit.disabled=false;msg.textContent='Pulsa para colocar el marcador. Los accesos ↗ abren otras escenas.';
+    map.append(svg,pin);mark();port.replaceChildren(map);fit();submit.disabled=false;msg.textContent='Pulsa para colocar el marcador. Los accesos ↗ abren otras escenas.';
    }catch(e){if(token===seq)port.textContent=e.message}
   }
-  select.onchange=()=>{point=null;load()};load();
+  select.onchange=()=>{point=null;via=[];drawing=enabled.checked=false;load()};load();
  }
  overview();box.showModal();
 }

@@ -3,7 +3,8 @@ import {variantSource,portableLink} from './bestiary-variants.mjs';
 import {cycle,cycleKey,mapVersion,allowedByCycle,moons,seasons,skies} from './world-cycle.mjs';
 import {editCycle} from './world-cycle-editor.mjs';
 import {weatherLayer} from './world-weather.mjs';
-import {routePoints,routineSignature} from './daily-routes.mjs';
+import {walkPosition} from './walk-path.mjs';
+import {dayLength,routePoints,routineSignature} from './daily-routes.mjs';
 import {openRoutine,routineText} from './routine-editor.mjs';
 import {openSchedule} from './atlas-schedule.mjs?v=routines-1';
 import {markerMissions,createMissionTracker} from './mission-tracker.mjs?v=mission-track-1';
@@ -351,6 +352,7 @@ function markerIsDead(m){
 function markerButton(m,positioned){
  const b=document.createElement('button');b.type='button';b.dataset.markerId=m.id;if(m.category==='note')b.dataset.note='true';b.dataset.projectionVisible=String(!!markerCanProject(m));b.dataset.visibilityMode=markerVisibilityMode(m);b.dataset.contextOpen=String(contextMarkerId===m.id);const animationRef=markerAnimationRef(m),route=m.daily?null:animationFor(scene,animationRef);if(positioned){b.dataset.battleSelected=String(!!battleDesk?.selected(m));b.dataset.battleTurn=String(!!battleDesk?.isTurn(m));b.dataset.animationKey=animationKey(animationRef);b.dataset.animated=String(!!route);b.dataset.animationSelected=String(animationSelection.has(animationKey(animationRef)));if(route)b.dataset.routePaused=String(route.paused);}
  const locked=!m.token&&!m.appearanceId&&markerRequirements(campaign,m,scene.id).length>0,name=m.name||m.alias||'Marcador';
+ if(positioned&&m.daily?.walk&&!m.daily.away){b.dataset.walk='1';b._dailyWalk=m.daily.walk}
  const destination=markerDestination(m),isAccess=!!m.targetSceneId,canMovePoint=positioned&&!m.token&&!route;
  const dead=markerIsDead(m);
  if(dead)b.dataset.dead='true';
@@ -506,7 +508,14 @@ function drawMarkers(){
  queueLocator();
  const host=$('markers');host.replaceChildren();$('lightingHandles').replaceChildren();if(stage.hidden)return;
  const rect=img.getBoundingClientRect();if(!rect.width||!rect.height)return;paintLight();
- const positions=currentAnimationPositions(),all=visible.map(m=>({...m,...(!developerAtlas&&!m.daily?positions.get(animationKey(markerAnimationRef(m))):null)})),individual=[],normal=[];
+ const positions=currentAnimationPositions(),now=currentAnimationTime();
+ const all=visible.map(m=>{
+  if(!developerAtlas&&m.daily?.walk&&!m.daily.away){
+   const w=m.daily.walk;
+   return {...m,...(walkPosition(w,now,dayLength(campaign))||w.path.at(-1))};
+  }
+  return {...m,...(!developerAtlas&&!m.daily?positions.get(animationKey(markerAnimationRef(m))):null)};
+ }),individual=[],normal=[];
  for(const m of all){
   const separate=m.daily||m.category==='note'||markerIsDead(m)||m.targetSceneId||markerMovePreview?.id===m.id||animationFor(scene,markerAnimationRef(m));
   (separate?individual:normal).push(m);
@@ -588,7 +597,7 @@ function refreshPoints(live){
 // estimated time into the campaign or expose a future event to the player.
 function routineClock(){
  if(developerAtlas||!campaign?.forjaDailyRoutes?.length||!campaign.forjaTime)return campaign;
- const seconds=Math.floor(currentAnimationTime());
+ const seconds=currentAnimationTime();
  if(!Number.isFinite(seconds)||seconds===campaign.forjaTime.seconds)return campaign;
  return {...campaign,forjaTime:{...campaign.forjaTime,seconds}};
 }
@@ -1030,10 +1039,25 @@ async function toggleAnimatedRoute(a){
  const ok=await locked(async()=>{await saveAtlas(db,cid,snapshot.revision,{type:'animation',sceneId:sid,action,id:a.id,at});snapshot=await readCandidateProfile(db);campaign=snapshot.profile.campaigns.find(c=>c.id===cid);scene=campaign.atlas.scenes.find(s=>s.id===sid);lighting=lightingFor(scene);animationPositionTime=null;renderAnimationPanel();drawMarkers();projection?.update();status((action==='pause'?'Recorrido pausado':'Recorrido reanudado')+' · '+a.name);});
  if(!ok)drawMarkers();
 }
+let walkSentAt=-Infinity,walkSentTime;
 function scheduleAnimationFrame(){
- if(animationRaf||developerAtlas||!scene||!animationsFor(scene).length||document.hidden)return;
+ if(animationRaf||developerAtlas||!scene||(!animationsFor(scene).length&&!stage.querySelector("[data-walk]"))||document.hidden)return;
  animationRaf=requestAnimationFrame(t=>{animationRaf=0;if(!scene||stage.hidden||document.hidden||developerAtlas)return;if(busy){scheduleAnimationFrame();return;}const positions=currentAnimationPositions();
  for(const b of stage.querySelectorAll('[data-animation-key][data-animated=true]')){const p=positions.get(b.dataset.animationKey);if(p){b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';}}
+ const walkers=stage.querySelectorAll('[data-walk]');
+ if(walkers.length){
+  const seconds=currentAnimationTime(),limit=dayLength(campaign);
+  let arrived=false;
+  for(const b of walkers){
+   const w=b._dailyWalk,p=walkPosition(w,seconds,limit);
+   if(!p){delete b.dataset.walk;arrived=true}
+   const at=p||w.path.at(-1);
+   b.style.left=at.x*100+'%';b.style.top=at.y*100+'%';
+  }
+  if(arrived||seconds!==walkSentTime&&t-walkSentAt>=125){
+   walkSentTime=seconds;walkSentAt=t;projection?.refreshLighting?.();
+  }
+ }
  if(t-animationPaintAt>=100){animationPaintAt=t;const needsLight=lighting?.enabled&&(lighting.lights.some(l=>positions.has(animationKey({kind:l.tokenId?'token':'light',id:l.tokenId||l.id})))||lighting.darkvision.some(v=>positions.has(animationKey({kind:'token',id:v.tokenId}))));if(needsLight)paintLight();}
  scheduleAnimationFrame();});
 }
