@@ -22,3 +22,10 @@ test('quarter wheel fits each corner, keeps the token clear and leaves a passage
   }
  }
 });
+
+test('the five player actions sit close to the marker and the second arc',()=>{
+ const g=geometry(640,360,1280,720,5);
+ assert.ok(g.inner<=90);
+ assert.ok(g.outer<=130);
+ assert.ok(g.outer-g.inner-g.size>=5);
+});

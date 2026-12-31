@@ -3,11 +3,16 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export function geometry(x,y,width,height,count){
  const sx=x>width/2?-1:1,sy=y>height/2?-1:1;
  const room=Math.min(Math.max(x,width-x),Math.max(y,height-y));
- const scale=Math.min(1,room/225),outer=198*scale,inner=(count>5?151:130)*scale;
- const size=36*scale;
+ // Use the full quadrant except when a button would cross the viewport edge.
+ const tight=Math.min(x,y,width-x,height-y)<18;
+ const edge=tight ? .18 : .015;
+ const base=(count>=6?108:count===5?86:68)+(tight?22:0);
+ const extent=Math.max(base+40,tight?154:128);
+ const scale=Math.min(1,room/(extent+20)),outer=extent*scale,inner=base*scale;
+ const size=30*scale;
  function point(radius,i,total,around=Math.PI/4){
-  const edge=.15,range=Math.PI/2-2*edge;
-  const step=Math.min(range/Math.max(1,total-1),radius===inner ? .53 : .29);
+  const range=Math.PI/2-2*edge;
+  const step=Math.min(range/Math.max(1,total-1),radius===inner ? .6 : .33);
   const span=step*(total-1),theta=clamp(around-span/2,edge,Math.PI/2-edge-span)+step*i;
   return {x:x+sx*radius*Math.cos(theta),y:y+sy*radius*Math.sin(theta),theta};
  }
@@ -17,7 +22,7 @@ export function geometry(x,y,width,height,count){
  const top=opposite>=102?(sy>0?y-98:y+32):sy>0?y+outer+26:y-outer-94;
  return {inner,outer,point,size,left,top:clamp(top,5,height-73),labelWidth,
   inside(px,py){const dx=(px-x)*sx,dy=(py-y)*sy;
-   return dx>=-30&&dy>=-30&&Math.hypot(dx,dy)<=outer+32||
+   return dx>=-30&&dy>=-30&&Math.hypot(dx,dy)<=outer+24||
     px>=left-12&&px<=left+labelWidth+12&&py>=Math.min(y,top)-12&&py<=Math.max(y,top+68)+12;
   }};
 }
