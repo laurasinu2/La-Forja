@@ -368,6 +368,11 @@ window.addEventListener('pagehide',event=>{if(!event.persisted)portraitURLs.disp
 for(const [k,d] of Object.entries(DECKS))addOption($('deckSelect'),k,d.icon+' '+d.label);
 for(const [k,t] of Object.entries(TYPES))addOption($('libraryFilter'),k,t.label);
 for(const [k,label] of Object.entries(NAME_STYLES))addOption($('nameStyle'),k,label);
+$('tableTab').after(btn('↓ PDF',async()=>{
+ if(!campaign||busy)return;
+ try{const {exportBooks}=await import('./book-pdf.mjs');exportBooks(db,campaign.id,'oracle')}
+ catch(e){status(e.message,true)}
+},'Exportar la Mesa del Oráculo a PDF'));
 $('libraryTab').onclick=()=>{persist();setView('library');};$('tableTab').onclick=()=>setView('table');$('newEncounter').onclick=newDraft;
 for(const id of ['encounterSearch','libraryFilter','stateFilter'])$(id).addEventListener(id==='encounterSearch'?'input':'change',renderLibrary);
 $('deckSelect').onchange=()=>{activeDeck=$('deckSelect').value;fanKey='';renderDeck();};

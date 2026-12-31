@@ -1,5 +1,5 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-walk-books-2-23122026";
+const CACHE = "forja-narrador-candidate-campaign-books-3-23122026";
 const ASSETS = [
   "./src/walk-path.mjs",
   "./src/atlas-animations.mjs",

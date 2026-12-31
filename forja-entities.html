@@ -133,6 +133,9 @@ function setManualLibrary(){
 function renderMissionControls(){
  const host=$('storyCreate'),c=campaignNow();host.replaceChildren();if(!c)return;
  const add=document.createElement('button');add.type='button';add.className='mission-primary';add.textContent='+ Nueva misión';add.onclick=()=>{if(canOrganize())openClassicMissionEditor(c,null,storySave,{chapterId:missionChapter==='all'?'':missionChapter});};host.append(add);
+ const pdf=document.createElement('button');pdf.type='button';pdf.textContent='↓ PDF';
+ pdf.onclick=async()=>{try{const {exportBooks}=await import('./src/book-pdf.mjs');exportBooks(db,c.id,'missions')}catch(e){setStatus(e.message)}};
+ host.append(pdf);
  const filters=document.createElement('div');filters.className='mission-filters';host.append(filters);
  function filter(label,choices,value,fn){const l=document.createElement('label'),s=document.createElement('select');l.textContent=label;s.setAttribute('aria-label',label);for(const [v,t] of choices)opt(s,v,t);s.value=value;s.onchange=()=>{fn(s.value);renderLibraryTree();};l.append(s);filters.append(l);}
  const chapters=c.history?.chapters||[];if(missionChapter!=='all'&&missionChapter!==''&&!chapters.some(ch=>ch.id===missionChapter))missionChapter='all';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeBook} from '../src/book-pdf.mjs';
+import {makeBook,oracleRows} from '../src/book-pdf.mjs';
 
 test('world book pagination, private notes, portrait fit and PDF offsets',async t=>{
  const lines=[],images=[];
@@ -24,4 +24,26 @@ test('world book pagination, private notes, portrait fit and PDF offsets',async 
  lines.length=0;
  const missing=await makeBook(c,'creatures',true,async()=>{throw Error()});
  assert.equal(missing.missing,1);assert.ok(lines.includes('Secreto')&&!lines.includes('La torre'));
+
+ c.diary={missions:[{title:'La señal',status:'active',notes:'Privado',milestones:[
+  {title:'Llegar',status:'completed'},{title:'Investigar',status:'pending'},{title:'Oculto',secret:true,status:'pending'}
+ ]}]};
+ c.entries=[{name:'Faro',oracleEncounter:{type:'location',state:'archived',cards:[{title:'Luz',interpretation:'Alerta'}]}}];
+ lines.length=0;
+ await makeBook(c,'missions',false);
+ assert.ok(lines.includes('En curso')&&lines.includes('Hitos visibles completados   1 / 2'));
+ assert.doesNotMatch(lines.join(' '),/Privado|Oculto|Faro|Lince/);
+ lines.length=0;
+ await makeBook(c,'all',true);
+ for(const value of ['La torre','Lince','Privado','Oculto','Archivado','Alerta','Faro'])assert.ok(lines.join(' ').includes(value));
+});
+
+test('oracle preserves every type, archived results and distinct drafts',()=>{
+ const types=['npc','encounter','mission','story','location','organisation','relic','oracle','free'];
+ const c={entries:types.map(type=>({id:type,name:type,oracleEncounter:{version:1,type,question:'',state:'archived',cards:[]}}))};
+ const drafts={npc:{draft:{id:'npc',type:'npc',name:'npc',state:'archived',cards:[]}}};
+ assert.equal(oracleRows(c,drafts).length,9);
+ drafts.npc.draft.story='Cambio';
+ assert.equal(oracleRows(c,drafts).length,10);
+ assert.equal(oracleRows(c).length,9);
 });

@@ -1,3 +1,4 @@
+import {TYPES,encounterMeta} from './oracle-model.mjs?v=portrait-10';
 import {readCandidateMedia,readLibraryCampaign} from './forja-db.mjs';
 import {volumes} from './world-book.mjs?v=difficulty-1';
 import {fichaFields,getField} from './ficha-model.mjs';
@@ -32,13 +33,32 @@ function bind(pages){
 }
 const tones={snow:'#315a80',forest:'#355842',shade:'#27484c',sand:'#95451e',ember:'#8c3224',peak:'#725443',ruin:'#573d72',marsh:'#50572c',prairie:'#875418',sea:'#13556d'};
 const ink='#27211f',gold='#ad773c',cream='#f8edd3',center=297.5;
-export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{}){
+const titles={lore:'Lore',creatures:'Bestiario',both:'Libro del mundo',missions:'Diario de misiones',oracle:'Mesa del Oráculo',all:'Libro de campaña'};
+const states={active:'En curso',available:'Disponible',info:'Falta información',undiscovered:'Sin descubrir',completed:'Completada',failed:'Fallida',pending:'Pendiente',locked:'Bloqueado',prepared:'Preparado',used:'Utilizado',archived:'Archivado',draft:'Borrador local'};
+const stepStates={...states,completed:'Completado',failed:'Fallido'};
+const typeName=e=>TYPES[e.oracleEncounter.type]?.label||'Oráculo';
+export function oracleRows(c,drafts={}){
+ const rows=(c.entries||[]).filter(e=>e.oracleEncounter);
+ for(const type of Object.keys(TYPES)){
+  const d=drafts[type]?.draft;
+  if(!d||d.type!==type||!Array.isArray(d.cards)||!(d.cards.length||d.name||d.story||d.question||d.character))continue;
+  const old=rows.find(e=>e.id===d.id),meta=encounterMeta(d);
+  if(old&&old.name===(d.name||'').trim()&&(old.descriptionMarkdown||'')===(d.story||'')&&
+   JSON.stringify({...old.oracleEncounter,portrait:null})===JSON.stringify({...meta,portrait:null})&&
+   (!d.portrait||d.portrait.imageId===old.imageId||meta.portrait?.catalogId&&meta.portrait.catalogId===old.oracleEncounter.portrait?.catalogId))continue;
+  rows.push({name:d.name||'Tirada sin título',descriptionMarkdown:d.story,imageId:d.portrait?.imageId,oracleEncounter:{...meta,state:'draft'}});
+ }
+ return rows.sort((a,b)=>typeName(a).localeCompare(typeName(b),'es'));
+}
+export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{},drafts={}){
  const canvas=document.createElement('canvas');canvas.width=1190;canvas.height=1684;
  const g=canvas.getContext('2d',{alpha:false});g.scale(2,2);
- const pages=[],index=[],chapters=kind==='creatures'?[]:c.forjaLore?.chapters||[];
- const groups=kind==='lore'?[]:volumes(c,'creatures').filter(a=>a.entries.length);
+ const pages=[],index=[],chapters=['both','lore','all'].includes(kind)?c.forjaLore?.chapters||[]:[];
+ const groups=['both','creatures','all'].includes(kind)?volumes(c,'creatures').filter(a=>a.entries.length):[];
+ const missions=['missions','all'].includes(kind)?[...(c.diary?.missions||[])].sort((a,b)=>(a.order??Infinity)-(b.order??Infinity)):[];
+ const oracle=['oracle','all'].includes(kind)?oracleRows(c,drafts):[];
  const creatures=new Map((c.world?.creatures||[]).map(x=>[x.id,x]));
- if(!chapters.length&&!groups.length)throw Error('El libro seleccionado está vacío.');
+ if(!chapters.length&&!groups.length&&!missions.length&&!oracle.length)throw Error('El libro seleccionado está vacío.');
  let y,accent,header,text,missing=0;
  function font(size,bold){g.font=(bold?'bold ':'')+size+'px Georgia, "Times New Roman", serif'}
  function print(str,x,base,size,color,bold=false,align='left',max=479){
@@ -105,7 +125,19 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{}){
   if(!String(value??'').trim())return;
   await room(36);print(label.toUpperCase(),58,y,10,accent,true);y+=19;await paragraph(value);
  }
- const title=kind==='both'?'Libro del mundo':kind==='lore'?'Lore':'Bestiario';
+ async function picture(id){
+  if(id)await room(166);
+   if(id){
+    let img;
+    try{
+     img=await portrait(id);
+
+     const k=Math.min(475/img.width,150/img.height),w=img.width*k,h=img.height*k;
+     g.drawImage(img,center-w/2,y,w,h);g.strokeStyle=gold;g.strokeRect(center-w/2-3,y-3,w+6,h+6);y+=h+24;
+    }catch{missing++}finally{img?.close?.()}
+   }
+ }
+ const title=titles[kind];
  leaf(true);
  print('L A   F O R J A   D E L   N A R R A D O R',center,106,12,'#e1bf80',true,'center');
  g.save();g.translate(center,279);g.strokeStyle='#d5b275';
@@ -119,7 +151,9 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{}){
  name.forEach((v,i)=>print(v,center,594+i*Math.min(30,120/name.length),22,cream,false,'center'));
  print(privateNotes?'EDICIÓN DEL NARRADOR   ·   NOTAS PRIVADAS':'CRÓNICAS DE CAMPAÑA',center,768,11,'#e1bf80',true,'center');
  await finish();
- const sections=[...chapters.map(a=>a.title||'Sin título'),...groups.map(a=>'Bestiario · '+a.name)];
+ const sections=[...chapters.map(a=>a.title||'Sin título'),...groups.map(a=>'Bestiario · '+a.name),
+  ...missions.map(m=>(states[m.status]||'Sin estado')+' · '+m.title),
+  ...oracle.map(e=>typeName(e)+' · '+(states[e.oracleEncounter.state]||'Preparado')+' · '+e.name)];
  const count=Math.ceil(sections.length/20);
  for(let i=0;i<count;i++)pages.push(null);
  accent='#71382e';
@@ -133,15 +167,7 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{}){
   for(const entry of group.entries){
    const x=creatures.get(entry.id);
    leaf();await paragraph(entry.name,26,true,accent);await paragraph(entry.meta,13,true);
-   if(entry.imageId){
-    let img;
-    try{
-     img=await portrait(entry.imageId);
-     await room(166);
-     const k=Math.min(475/img.width,150/img.height),w=img.width*k,h=img.height*k;
-     g.drawImage(img,center-w/2,y,w,h);g.strokeStyle=gold;g.strokeRect(center-w/2-3,y-3,w+6,h+6);y+=h+24;
-    }catch{missing++}finally{img?.close?.()}
-   }
+   await picture(entry.imageId);
    if(x.description)await paragraph(x.description,14);
    const fields=fichaFields('creatures',x).filter(f=>!['name','type','description','disposition','loot','personality.fullEnabled'].includes(f.key));
    const stats=[];
@@ -159,6 +185,54 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{}){
    await finish();
   }
  }
+ for(const m of missions){
+  const steps=(m.milestones||[]).filter(h=>privateNotes||!h.secret),done=steps.filter(h=>h.status==='completed').length;
+  const chapter=c.history?.chapters?.find(ch=>ch.id===m.chapterId)?.title;
+  accent=({failed:'#89362c',completed:'#225849',active:'#82481a'})[m.status]||'#454563';
+  index.push(pages.length+1);header='Misiones   /   '+(chapter||'Sin capítulo');leaf();
+  await paragraph(m.title||'Sin título',26,true,accent);
+  await paragraph([({main:'Principal',secondary:'Secundaria',task:'Tarea'})[m.type],states[m.status]||'Sin estado',c.session?.pinnedMissionIds?.includes(m.id)?'Fijada':''].filter(Boolean).join('   ·   '),14,true,accent);
+  if(steps.length){
+   await room(40);print((steps.length===m.milestones.length?'Hitos completados   ':'Hitos visibles completados   ')+done+' / '+steps.length,58,y,12,accent,true);
+   g.fillStyle='#ded1ba';g.fillRect(58,y+10,479,5);g.fillStyle=accent;g.fillRect(58,y+10,479*done/steps.length,5);y+=40;
+  }
+  await section('Descripción',m.description);
+  await section('Texto para jugadores',m.playerText);
+  if(m.status==='info')await section('Información parcial',m.infoText);
+  for(const [i,h] of steps.entries()){
+   await room(48);
+   await paragraph((i+1)+'. '+(h.title||'Hito'),15,true,accent);
+   await paragraph([stepStates[h.status]||'Pendiente',h.optional?'Opcional':'',h.secret?'Secreto':''].filter(Boolean).join(' · '),11,true,accent);
+   if(h.description)await paragraph(h.description);
+   if(h.status==='info')await section('Información parcial',h.infoText);
+  }
+  await section('Recompensa',m.reward);
+  if(privateNotes)await section('Notas del DM',m.notes);
+  await finish();
+ }
+ for(const e of oracle){
+  const m=e.oracleEncounter,pc=m.character,stats=e.stats||{},a=e.attack||{};
+  accent='#533b67';header='Mesa del Oráculo   /   '+typeName(e);
+  index.push(pages.length+1);leaf();
+  await paragraph(e.name||'Tirada sin título',26,true,accent);
+  await paragraph((states[m.state]||'Preparado')+'   ·   '+(m.cards||[]).length+(m.cards?.length===1?' carta':' cartas'),13,true,accent);
+  await picture(e.imageId);
+  await section('Pregunta',m.question);
+  await section('Relato',e.descriptionMarkdown||e.description);
+  if(pc){
+   const signed=n=>n>=0?'+'+n:String(n);
+   await section('Personaje',[pc.className,pc.vocation,'Nivel '+(stats.level??pc.level),({low:'Fácil',moderate:'Medio',high:'Alto',challenge:'Desafío'})[pc.difficulty]].filter(Boolean).join(' · '));
+   await paragraph('PG '+(stats.hp??pc.hp)+' / '+(stats.maxhp??pc.hp)+'   ·   CA '+(stats.ac??pc.ac)+'   ·   VD '+(stats.cr??pc.cr)+'   ·   XP '+(stats.xp??pc.xp),13,true,accent);
+   await section(a.name||pc.attackName||'Ataque','Acierto '+signed(a.hitBonus??pc.hitBonus)+' · Daño '+(a.damageDice||pc.damageDice)+signed(a.damageBonus??pc.damageBonus));
+  }
+  for(const [i,card] of (m.cards||[]).entries()){
+   await room(50);await paragraph((i+1)+'. '+(card.context||'Carta')+' · '+(card.title||''),15,true,accent);
+   if(card.meaning)await paragraph(card.meaning);
+   if(card.interpretation)await section('Interpretación',card.interpretation);
+  }
+  await section('Recompensas · 1d6',rewards(e).map(a=>a.face+' · '+a.name+' — '+a.detail+' ('+a.gold+' po)').join('\n'));
+  await finish();
+ }
  const body=pages.splice(1+count);pages.length=1;
  accent='#234a47';header='Índice   /   '+title;
  for(let i=0;i<count;i++){
@@ -175,15 +249,20 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{}){
 export function exportBooks(db,id,initial,draft){
  const dialog=document.createElement('dialog');
  dialog.style.cssText='position:fixed;inset:0;margin:auto;padding:24px;width:min(410px,92vw);box-sizing:border-box;border:1px solid #aa8555;border-radius:14px;background:linear-gradient(145deg,#203235,#141719);color:#f5ebd8;box-shadow:0 12px 64px #0009';
- dialog.innerHTML='<h2 style="font: bold 23px Georgia;color:#f5d399;margin:0 0 16px">Exportar a PDF</h2><label>Contenido <select style="width:100%;margin:6px 0 14px;padding:8px"><option value="lore">Lore · Todos los capítulos</option><option value="creatures">Bestiario · Todos los hábitats</option><option value="both">Libro del mundo · Lore y Bestiario</option></select></label><label><input style="width:auto" type="checkbox"> Incluir notas del DM de criaturas y botín</label><p role="status" style="font-size:13px;color:#d9d4c6">El cuaderno de notas de Lore queda fuera del PDF.</p><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button">Cerrar</button><button type="button" style="background:#e8c486;color:#1c1710;padding:8px 14px;border-radius:6px">Descargar PDF</button></div>';
+ dialog.innerHTML='<h2 style="font: bold 23px Georgia;color:#f5d399;margin:0 0 16px">Exportar a PDF</h2><label>Contenido <select style="width:100%;margin:6px 0 14px;padding:8px"><option value="lore">Lore · Todos los capítulos</option><option value="creatures">Bestiario · Todos los hábitats</option><option value="both">Libro del mundo · Lore y Bestiario</option><option value="missions">Misiones · Todos los estados</option><option value="oracle">Mesa del Oráculo · Todos los tipos</option><option value="all">Campaña · Los cuatro libros</option></select></label><label><input style="width:auto" type="checkbox"> Incluir notas del DM e hitos secretos</label><label style="display:block;margin-top:8px"><input type="checkbox" style="width:auto"> Añadir borradores locales del Oráculo</label><p role="status" style="font-size:13px;color:#d9d4c6">El cuaderno de notas de Lore queda fuera del PDF.</p><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button">Cerrar</button><button type="button" style="background:#e8c486;color:#1c1710;padding:8px 14px;border-radius:6px">Descargar PDF</button></div>';
  const [close,save]=dialog.querySelectorAll('button'),select=dialog.querySelector('select'),notes=dialog.querySelector('input'),status=dialog.querySelector('p');
  select.value=initial;
- select.onchange=()=>{notes.parentElement.hidden=select.value==='lore'};select.onchange();
+ const local=dialog.querySelectorAll('input')[1];
+ select.onchange=()=>{
+  notes.parentElement.hidden=['lore','oracle'].includes(select.value);
+  local.parentElement.style.display=['all','oracle'].includes(select.value)?'block':'none';
+  status.textContent=['all','missions','oracle'].includes(select.value)?'Para el DM. Incluye todos los estados, incluso misiones sin descubrir o tiradas archivadas según el libro elegido.':'El cuaderno de notas de Lore queda fuera del PDF.';
+ };select.onchange();
  close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
  dialog.onkeydown=e=>e.stopPropagation();
  document.body.append(dialog);dialog.showModal();
  save.onclick=async()=>{
-  save.disabled=select.disabled=notes.disabled=true;
+  save.disabled=select.disabled=local.disabled=notes.disabled=true;
   status.textContent='Preparando el libro…';
   try{
    const {profile}=await readLibraryCampaign(db,id);
@@ -191,17 +270,18 @@ export function exportBooks(db,id,initial,draft){
    if(!c)throw Error('La campaña ya no está disponible.');
    if(draft)c.forjaLore=structuredClone(draft);
    let done=0;
+   const drafts=local.checked&&local.parentElement.style.display==='block'?JSON.parse(localStorage.getItem('forja-oracle-drafts-v1:'+id)||'{}')||{}:{};
    const result=await makeBook(c,select.value,notes.checked&&!notes.parentElement.hidden,async key=>{
     const media=await readCandidateMedia(db,key);
     return createImageBitmap(media.blob);
-   },()=>{if(!dialog.open)throw Error('Cancelado');status.textContent='Componiendo página '+(++done)+'…'});
+   },()=>{if(!dialog.open)throw Error('Cancelado');status.textContent='Componiendo página '+(++done)+'…'},drafts);
    if(!dialog.open)return;
    const a=document.createElement('a');a.href=URL.createObjectURL(result.blob);
-   a.download=({both:'Libro del mundo',lore:'Lore',creatures:'Bestiario'})[select.value]+' - '+(c.campaignName||'Campaña')+'.pdf';
+   a.download=titles[select.value]+' - '+(c.campaignName||'Campaña')+'.pdf';
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
    if(result.missing)status.textContent='PDF generado. Retratos no disponibles en esta copia · '+result.missing;
    else dialog.close();
   }catch(e){status.textContent=e.message}
-  finally{save.disabled=select.disabled=notes.disabled=false}
+  finally{save.disabled=select.disabled=local.disabled=notes.disabled=false}
  };
 }
