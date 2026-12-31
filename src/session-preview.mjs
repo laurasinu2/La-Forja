@@ -13,7 +13,8 @@ import {partyFrame,outsideParty} from './party-view.mjs';
 import {lifeRecord,lifeTarget,worldSheet,sheetXP,fightingEnemy} from './marker-life.mjs?v=combat-life-1';
 import {dmChest,notifyParty} from './chest-dm.mjs';
 import {playerForMarker} from './session-battle-model.mjs';
-import {updateRecord as saveTreasure} from './forja-db.mjs';
+import {reputationKey,reputation,changeReputation,reputationRing,signedReputation} from './reputation.mjs';
+import {writeNarrativeCampaign,updateRecord as saveTreasure} from './forja-db.mjs';
 import {treasureSources,showTreasure} from './atlas-treasure.mjs';
 import {markerPortraitId,createPortraitCache} from './atlas-portraits.mjs?v=portrait-1';
 import {bindTreePicker,flattenNodes,sceneNodes,sourceNodes,notebookNodes,historyNodes,worldNodes,group,leaf,encodeRef,noRef} from './atlas-pickers.mjs?v=oracle-1';
@@ -342,7 +343,7 @@ async function removeMapMarker(m){
 }
 function applyMarkerPortrait(b,m,locked){
  const imageId=markerPortraitId(campaign,m);if(!imageId)return;
- function paint(portrait){if(!portrait)return;b.dataset.portrait='true';b.style.setProperty('--portrait-size',Math.max(28,Math.min(104,42*(Number.isFinite(m.mapSize)?Math.max(.25,m.mapSize):1)))+'px');b.style.backgroundImage='url("'+portrait.src+'")';b.textContent=locked?'🔒':'';}
+ function paint(portrait){if(!portrait)return;b.dataset.portrait='true';b.style.setProperty('--portrait-size',Math.max(28,Math.min(104,42*(Number.isFinite(m.mapSize)?Math.max(.25,m.mapSize):1)))+'px');b.style.backgroundImage='url("'+portrait.src+'")';const ring=b.querySelector('.dm-reputation');b.textContent=locked?'🔒':'';if(ring)b.append(ring);}
  const cached=portraitCache.peek(imageId);if(cached)paint(cached);
  else portraitCache.get(imageId).then(portrait=>{if(b.isConnected)paint(portrait);});
 }
@@ -359,6 +360,8 @@ function markerButton(m,positioned){
  b.title=name+(dead?' · Muerto':'')+(destination?' · Abrir '+(destination.name||'escena'):isAccess?' · Destino no encontrado':'')+(locked?' · Bloqueado':'')+(markerCanProject(m)?(markerVisibilityMode(m)==='lit'?' · Visible con luz':' · Visible para jugadores'):' · Oculto para jugadores')+(isPlayerToken(m.token)?(isFollowingPlayer(m.token)?' · Jugador, sigue al grupo':' · Jugador'):'')+(positioned?(m.token?' · Clic derecho: opciones de ficha':' · Clic derecho: opciones'):'')+(canMovePoint?' · Doble clic o arrastrar: mover':'');b.setAttribute('aria-label',b.title);
  if(positioned){b.className='f-marker'+(m.token?' a-token':'')+(isAccess?' a-scene-access':'');b.dataset.sceneAccess=destination?'linked':isAccess?'missing':'none';b.dataset.locked=String(locked);b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';if(m.token){b.dataset.playerToken=String(isPlayerToken(m.token));b.dataset.followParty=String(isFollowingPlayer(m.token));b.style.setProperty('--token-color',m.token.color);const carried=lighting?.lights.filter(l=>l.tokenId===m.token.id)||[],lamp=carried.find(l=>l.enabled)||carried[0];b.dataset.hasLight=String(!!lamp);if(lamp){b.dataset.lamp=lightIcon(lamp);b.dataset.lampOn=String(lamp.enabled);}const combat=campaign.forjaCombat;b.dataset.turn=String(!!combat?.active&&combat.sceneId===scene.id&&combat.participants.some(p=>p.id===combat.currentId&&p.tokenId===m.token.id));}if(!m.token&&Number.isFinite(m.mapSize)){const scale=Math.min(8,Math.max(.25,m.mapSize));b.style.fontSize=Math.max(12,Math.min(96,18*scale))+'px';}b.textContent=locked?'🔒':String(m.icon||(isAccess?'↗':'●')).slice(0,8);b.setAttribute('aria-pressed',String(selected===m.id||linkedMarkerId===m.id));applyMarkerPortrait(b,m,locked);}
  else b.textContent=(dead?'☠ ':'')+(locked?'🔒 ':'')+name+(m.appearanceState?' · '+(m.appearanceActive?'Presente':'Ausente')+' · '+m.appearanceState:'');
+ const key=positioned&&markerReputationKey(m);
+ if(key)reputationRing(b,reputation(campaign,key));
  if(m.daily){
   b.dataset.away=String(m.daily.away);
   const info=()=>openMapNote({...m,noteText:routineText(campaign,m)},b);
@@ -1280,6 +1283,11 @@ function openMapNote(m,anchor){
 viewport.addEventListener('scroll',()=>{if(markerMenu?.classList.contains('map-note'))closeMarkerMenu();});
 function closeMarkerMenu(){if(!markerMenu)return;markerMenu.remove();markerMenu=null;contextMarkerId=null;for(const b of document.querySelectorAll('[data-context-open=true]'))b.dataset.contextOpen='false';}
 function latestMarker(m){const current=[...visible,...tokens].find(x=>x.id===m.id)||scene?.markers?.find(x=>x.id===m.id);if(current)return current;if(m.appearanceId&&agendaState){const a=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).find(x=>x.id===m.id);if(a)return {...a,name:m.name};}return m;}
+function markerReputationKey(m){
+ const player=playerForMarker(campaign,m);
+ if(!isPlayerToken(m.token)&&!m.playerId&&m.entityRef?.kind!=='players'&&m.token?.entityRef?.kind!=='players'&&m.appearanceRef?.kind!=='players')return null;
+ return reputationKey(m.token||m,player);
+}
 function openMarkerMenu(m,x=null,y=null){
  if(!m||busy||placing)return;closeMarkerMenu();m=latestMarker(m);contextMarkerId=m.id;
  const anchor=[...$('markers').querySelectorAll('[data-marker-id]')].find(b=>b.dataset.markerId===m.id);if(anchor){anchor.dataset.contextOpen='true';const r=anchor.getBoundingClientRect();x??=r.right+8;y??=r.top;}
@@ -1377,6 +1385,33 @@ function openMarkerMenu(m,x=null,y=null){
  if(variantSource(campaign,m))action(actions,'✦','Duplicar con variante',placeVariant);
  const owner=playerForMarker(campaign,m);
  if(owner)action(actions,'▣','Objetos',()=>dmChest(campaign.id,owner.id));
+ const repKey=markerReputationKey(m);
+ if(repKey){
+  const cid=campaign.id,score=reputation(campaign,repKey);
+  const row=el('div',null,'dm-rep-edit'),label=el('label','Reputación '+signedReputation(score)),amount=el('input');
+  amount.id='dmRepPoints';label.htmlFor=amount.id;amount.type='number';amount.min='1';amount.max='200';amount.step='1';amount.required=true;amount.value='10';
+  amount.setAttribute('aria-label','Puntos de reputación');amount.onfocus=()=>amount.select();
+  row.title='Solo DM · De −100 a +100';row.append(label,amount);
+  for(const sign of [-1,1]){
+   const control=el('button',sign<0?'−':'+');
+   control.type='button';control.dataset.sign=String(sign);
+   control.title=sign<0?'Añadir mala reputación':'Añadir buena reputación';
+   control.setAttribute('aria-label',control.title);control.disabled=score===sign*100;
+   control.onclick=async()=>{
+    if(busy||!amount.reportValidity())return;
+    const delta=amount.valueAsNumber*sign;
+    closeMarkerMenu();
+    const apply=async()=>{
+     if(busy||campaign.id!==cid||markerReputationKey(latestMarker(m))!==repKey)return;
+     const ok=await sessionTransact((database,id,rev)=>writeNarrativeCampaign(database,id,rev,changeReputation(campaign,repKey,delta),'atlas'));
+     if(ok)status('Reputación · '+(m.name||'Jugador')+' · '+signedReputation(reputation(campaign,repKey)));
+    };
+    if(activeTool==='linkedSheetPanel')await closeLinkedSheet(apply);else await apply();
+   };
+   row.append(control);
+  }
+  actions.prepend(row);
+ }
  const sourceCampaign=campaign,sourceRevision=snapshot.revision;
  const sources=m.worldCreatureOverrides?.temporary?[]:treasureSources(campaign,m);
  async function deliver(item,row,recipientId){
