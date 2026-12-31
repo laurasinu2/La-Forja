@@ -390,6 +390,12 @@ export async function readLibraryCampaign(db,preferred){
   return {revision:head.revision,profile,choices};
  });
 }
+export async function readDMReputation(db,id){
+ return run(db,['campaigns'],'readonly',async tx=>{
+  const c=(await req(tx.objectStore('campaigns').get(id)))?.value;
+  return {forjaReputation:c?.forjaReputation,forjaReputationLog:c?.forjaReputationLog};
+ });
+}
 export async function readCandidateProfile(db){
  return run(db,['meta','profiles','campaigns','records'],'readonly',async tx=>{
   const [head,p,campaigns,records]=await Promise.all([req(tx.objectStore('meta').get('head')),req(tx.objectStore('profiles').get('main')),req(tx.objectStore('campaigns').getAll()),req(tx.objectStore('records').getAll())]);
@@ -597,18 +603,33 @@ export async function restoreEmptyMedia(db,expectedRevision,repairs){
  });
 }
 
-/* Narrow structural writer: one new scene or marker, optionally one new image. */
+/* Atlas append, including a reciprocal portal and optional new destination. */
 export function validateAtlasAppend(before,old,next,all,ref){
  insist(before.id===next.id&&ref.campaignId===before.id&&['scenes','markers','markerSheets'].includes(ref.kind),'Invalid Atlas append');
  const key=JSON.stringify([ref.campaignId,ref.kind,ref.owner||'',ref.id]),map=new Map(all.map(r=>[JSON.stringify(r.key),r])),added=map.get(key);
  const pack=ref.packIds;
  if(pack)insist(ref.kind==='markers'&&Array.isArray(pack)&&pack.length>=1&&pack.length<=50&&pack[0]===ref.id&&pack.every(id=>typeof id==='string'&&id),'Invalid variant group');
  const childIds=pack?pack.slice(1):ref.kind==='scenes'?(added?.children?.markers||[]):[],extraKeys=new Set([key,...childIds.map(id=>JSON.stringify([ref.campaignId,'markers',pack?ref.owner:ref.id,id]))]);
- insist(added&&childIds.length<=500&&extraKeys.size===1+childIds.length&&all.length===old.length+extraKeys.size&&map.size===all.length&&!old.some(r=>extraKeys.has(JSON.stringify(r.key))),'Unexpected new records');
+ let back,destination;
+ if(ref.returnId){
+  insist(!pack&&ref.kind==='markers'&&ref.destination&&ref.destination!==ref.owner&&added?.value.targetSceneId===ref.destination,'Invalid portal');
+  const backKey=JSON.stringify([ref.campaignId,'markers',ref.destination,ref.returnId]);
+  back=map.get(backKey);
+  insist(back?.value.targetSceneId===ref.owner&&back.value.category==='portal'&&back.value.visibility===added.value.visibility&&Object.keys(back.children).length===0,'Invalid return marker');
+  extraKeys.add(backKey);
+  if(ref.newDestination){
+   const destKey=JSON.stringify([ref.campaignId,'scenes','',ref.destination]);
+   destination=map.get(destKey);
+   insist(destination&&equal(destination.children,{markers:[ref.returnId]}),'Invalid new destination');
+   extraKeys.add(destKey);
+  }
+ }
+ insist(added&&childIds.length<=500&&extraKeys.size===1+childIds.length+Number(!!back)+Number(!!destination)&&all.length===old.length+extraKeys.size&&map.size===all.length&&!old.some(r=>extraKeys.has(JSON.stringify(r.key))),'Unexpected new records');
  const addedRecords=all.filter(r=>extraKeys.has(JSON.stringify(r.key)));
- insist(addedRecords.length===extraKeys.size&&addedRecords.every(r=>r===added||(r.kind==='markers'&&r.owner===(pack?ref.owner:ref.id)&&r.campaignId===ref.campaignId&&Object.keys(r.children).length===0)),'Invalid duplicate scene children');
+ insist(addedRecords.length===extraKeys.size&&addedRecords.every(r=>r===added||r===back||r===destination||(r.kind==='markers'&&r.owner===(pack?ref.owner:ref.id)&&r.campaignId===ref.campaignId&&Object.keys(r.children).length===0)),'Invalid duplicate scene children');
  if(pack)insist(addedRecords.every(r=>r.value.worldCreatureOverrides?.temporary===true&&r.value.visibility==='dm'),'Expected private temporary variants');
  const collections=copy(before.collections),changed=[];
+ if(destination)collections['atlas.scenes'].push(ref.destination);
  if(ref.kind==='scenes'){insist(!ref.owner&&Object.keys(added.children).every(k=>k==='markers'),'Invalid scene record');collections['atlas.scenes']??=[];collections['atlas.scenes'].push(ref.id);}
  else if(ref.kind==='markerSheets'){
   insist(!ref.owner&&Object.keys(added.children).length===0&&typeof ref.linkMarker?.sceneId==='string'&&typeof ref.linkMarker?.markerId==='string','Invalid sheet record');
@@ -616,6 +637,7 @@ export function validateAtlasAppend(before,old,next,all,ref){
  }else insist(ref.owner&&Object.keys(added.children).length===0,'Invalid marker record');
  for(const r of old){
   const expected=copy(r);
+  if(back&&r.kind==='scenes'&&r.id===ref.destination){expected.children.markers??=[];expected.children.markers.push(ref.returnId);changed.push(r);}
   if(ref.kind==='markers'&&r.kind==='scenes'&&r.id===ref.owner){expected.children.markers??=[];expected.children.markers.push(...(pack||[ref.id]));changed.push(r);}
   if(ref.kind==='markerSheets'&&r.kind==='markers'&&r.owner===ref.linkMarker.sceneId&&r.id===ref.linkMarker.markerId){
    insist(!r.value.sheetMode&&!r.value.primaryEntryId&&!r.value.internalSheetId&&added.value.category===r.value.category,'Existing sheet link or category mismatch');
@@ -623,7 +645,7 @@ export function validateAtlasAppend(before,old,next,all,ref){
   }
   insist(equal(expected,map.get(JSON.stringify(r.key))),'Existing record modified');
  }
- insist(!['markers','markerSheets'].includes(ref.kind)||changed.length===1,'Missing marker owner');
+ insist(!['markers','markerSheets'].includes(ref.kind)||changed.length===(back&&!destination?2:1),'Missing marker owner');
  insist(equal(collections,next.collections)&&equal(before.preferences,next.preferences)&&equal(before.playState,next.playState),'Unexpected campaign change');
  const a=copy(before.value),b=copy(next.value);delete a.forjaEntities;delete b.forjaEntities;if(!own(a,'atlas')&&equal(b.atlas,{}))delete b.atlas;
  insist(equal(a,b),'Unexpected campaign fields');
@@ -631,13 +653,13 @@ export function validateAtlasAppend(before,old,next,all,ref){
 }
 export async function appendAtlasRecord(db,campaignId,revision,campaign,ref,media=null){
  const parts=splitProfile({activeCampaignId:campaignId,campaigns:[campaign]}),next=parts.campaigns[0];
- if(media){insist(ref.kind==='scenes'&&media.blob instanceof Blob&&media.blob.size>0&&media.sha256===await hashBlob(media.blob)&&media.index?.id===media.id&&media.index.path==='media/'+media.id,'Invalid new media');}
+ if(media){insist((ref.kind==='scenes'||ref.newDestination&&ref.returnId)&&media.blob instanceof Blob&&media.blob.size>0&&media.sha256===await hashBlob(media.blob)&&media.index?.id===media.id&&media.index.path==='media/'+media.id,'Invalid new media');}
  return run(db,['meta','campaigns','records','media','revisions'],'readwrite',async tx=>{
   const meta=tx.objectStore('meta'),campaigns=tx.objectStore('campaigns'),records=tx.objectStore('records'),images=tx.objectStore('media'),history=tx.objectStore('revisions');
   const head=await req(meta.get('head'));insist(head&&head.revision===revision,'Revision conflict');
   const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
   const old=await req(records.index('byCampaign').getAll(campaignId)),{added,changed,addedRecords}=validateAtlasAppend(before,old,next,parts.records,ref);
-  if(media){insist(added.value.imageId===media.id&&!(await req(images.getKey(media.id))),'Invalid image identity');const existing=await req(images.getAll());const order=existing.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;images.add({...media,order});}
+  if(media){const scene=ref.newDestination?addedRecords.find(r=>r.kind==='scenes'&&r.id===ref.destination):added;insist(scene?.value.imageId===media.id&&!(await req(images.getKey(media.id))),'Invalid image identity');const existing=await req(images.getAll());const order=existing.reduce((n,m)=>Math.max(n,Number.isFinite(m.order)?m.order:-1),-1)+1;images.add({...media,order});}
   for(const r of addedRecords)for(const id of imageRefs(r.value))insist(await req(images.getKey(id))!==undefined,'Missing image');
   for(const r of changed)records.put(parts.records.find(x=>equal(x.key,r.key)));
   for(const r of addedRecords)records.add(r);campaigns.put(next);const nextRevision=revision+1;

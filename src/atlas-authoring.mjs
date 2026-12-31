@@ -29,6 +29,10 @@ export function planAtlasCreate(profile,campaignId,op,now){
  c.atlas??={scenes:[]};c.atlas.scenes??=[];
  check(typeof op.id==='string'&&op.id&&typeof now==='string','Invalid ID/date');
  let ref;
+ if(op.newScene){
+  check(op.type==='createMarker'&&!op.pack&&op.targetSceneId===op.newScene.id&&typeof op.newScene.id==='string'&&op.newScene.id,'Destino nuevo inválido');
+  appendOne({...op.newScene,type:'createScene'});
+ }
  if(op.pack){
   check(['duplicateMarker','createMarker'].includes(op.type)&&op.variant&&Array.isArray(op.pack)&&op.pack.length>0&&op.pack.length<=50&&op.pack[0].id===op.id,'Grupo de variantes no válido');
   const ids=[];
@@ -38,6 +42,23 @@ export function planAtlasCreate(profile,campaignId,op,now){
   }
   ref={...ref,id:ids[0],packIds:ids};
  }else appendOne(op);
+ if(op.type==='createMarker'&&op.targetSceneId&&!op.pack&&op.targetSceneId!==op.sceneId){
+  const origin=find(c.atlas.scenes,op.sceneId),dest=find(c.atlas.scenes,op.targetSceneId);
+  if(!(dest.markers||[]).some(m=>m.targetSceneId===origin.id&&validPosition(m))){
+   const forward=ref;
+   const occupied=[...(dest.markers||[]),...(c.forjaAtlas?.tokens||[]).filter(t=>t.sceneId===dest.id)].filter(validPosition);
+   let position={x:.5,y:.88},best=-1;
+   for(let i=0;i<99;i++){
+    const x=.5+(i%11%2?1:-1)*Math.ceil(i%11/2)*.08,y=.88-Math.floor(i/11)*.095;
+    const distance=occupied.reduce((min,m)=>Math.min(min,Math.hypot((x-m.x)*(dest.imageWidth||1600),(y-m.y)*(dest.imageHeight||900))),Infinity);
+    if(distance>best){position={x,y};best=distance}
+    if(distance>=62)break;
+   }
+   appendOne({type:'createMarker',id:'back-'+op.id,sceneId:dest.id,targetSceneId:origin.id,category:'portal',
+    visibility:op.visibility,position,name:('Volver a '+(origin.name||'la escena anterior')).slice(0,100)});
+   ref={...forward,returnId:ref.id,destination:dest.id,newDestination:!!op.newScene};
+  }
+ }
  function appendOne(op){
  if(op.type==='createMarkerSheet'){
   const s=find(c.atlas.scenes,op.sceneId),m=find(s?.markers,op.markerId);
@@ -109,6 +130,10 @@ export function planAtlasCreate(profile,campaignId,op,now){
  if(c.forjaEntities){
   const registry=buildRegistry(next),derived=legacyExtensions(next,campaignId,registry).document;
   const keys=new Set([entityKey(ref)]),ids=new Set(c.forjaEntities.relations.map(r=>r.id));
+  if(ref.returnId){
+   keys.add(entityKey({campaignId,kind:'markers',owner:ref.destination,id:ref.returnId}));
+   if(ref.newDestination)keys.add(entityKey({campaignId,kind:'scenes',owner:'',id:ref.destination}));
+  }
   for(const id of ref.packIds||[])keys.add(entityKey({...ref,id}));
   if(ref.kind==='scenes')for(const m of find(c.atlas.scenes,ref.id).markers||[])keys.add(entityKey({campaignId,kind:'markers',owner:ref.id,id:m.id}));
   if(ref.kind==='markerSheets')keys.add(entityKey({campaignId,kind:'markers',owner:ref.linkMarker.sceneId,id:ref.linkMarker.markerId}));

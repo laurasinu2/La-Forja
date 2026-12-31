@@ -722,7 +722,7 @@ $('cancelPlace').onclick=cancelPlace;
 viewport.onpointerdown=e=>{
  if(busy||stage.hidden||e.button!==0||e.target===viewport)return;
  const dropOnMarker=!!markerMovePreview&&!!e.target.closest('#markers .f-marker');if(e.target.closest('button')&&!dropOnMarker)return;
- if(placing){if(e.target!==img&&e.target!==stage&&!dropOnMarker)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(markerMovePreview){e.preventDefault();markerClickBlockedUntil=performance.now()+350;cancelPlace();void operate({...op,position});return;}if(op.type==='animationPath'){appendAnimationPoint(position);return;}if(op.type==='objectPoint'){if(op.kind!=='text'&&!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo';syncPanelPlacement();return;}const a=op.a||position,object={id:op.id,kind:op.kind,x1:a.x,y1:a.y,x2:position.x,y2:position.y,text:op.label};if(!validObject(object)){status('Forma demasiado pequeña o inválida');return;}cancelPlace();operate({type:'objects',action:'add',object});return;}if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();createRecord({...op,position});return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';syncPanelPlacement();return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'||op.type==='lightResize'){
+ if(placing){if(e.target!==img&&e.target!==stage&&!dropOnMarker)return;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY),op=placing;if(markerMovePreview){e.preventDefault();markerClickBlockedUntil=performance.now()+350;cancelPlace();void operate({...op,position});return;}if(op.type==='animationPath'){appendAnimationPoint(position);return;}if(op.type==='objectPoint'){if(op.kind!=='text'&&!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo';syncPanelPlacement();return;}const a=op.a||position,object={id:op.id,kind:op.kind,x1:a.x,y1:a.y,x2:position.x,y2:position.y,text:op.label};if(!validObject(object)){status('Forma demasiado pequeña o inválida');return;}cancelPlace();operate({type:'objects',action:'add',object});return;}if(op.type==='createMarker'||op.type==='duplicateMarker'){cancelPlace();const {sceneFile,...draft}=op;createRecord({...draft,position},sceneFile||null);return;}if(op.type==='fogPoint'){if(fogGesture)return;if((scene.fogStrokes||[]).length>=8000){cancelPlace();status('Límite de trazos alcanzado.');return;}const r=img.getBoundingClientRect();fogGesture={pointerId:e.pointerId,mode:op.mode,radius:op.radius,points:[position],width:r.width,height:r.height,limit:8000-(scene.fogStrokes||[]).length};viewport.setPointerCapture(e.pointerId);queueFogPaint();return;}if(op.type==='fogZonePoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo de la zona';syncPanelPlacement();return;}cancelPlace();operate({type:'fog',action:'zone',id:op.id,name:op.name,a:op.a,b:position});return;}if(op.type==='lightPoint'||op.type==='lightResize'){
   if(lightGesture)return;const origin=op.type==='lightResize'?op.center:position;lightGesture={pointerId:e.pointerId,x:e.clientX,y:e.clientY,origin,light:op.light,resize:op.type==='lightResize',moved:false};viewport.setPointerCapture(e.pointerId);updateLightGesture(e);return;
  }if(op.type==='wallPoint'){if(!op.a){op.a=position;$('placeHint').textContent='Pulsa el segundo extremo del obstáculo';drawLightingHandles();return;}if(Math.hypot(position.x-op.a.x,position.y-op.a.y)<.001){status('Selecciona otro extremo del obstáculo.');return;}cancelPlace();changeLighting(d=>d.walls.push({...op.wall,a:op.a,b:position}));return;}if(op.type==='token')operate({...op,token:{...op.token,...position}});else operate({...op,position});return;}
  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};viewport.setPointerCapture(e.pointerId);viewport.dataset.pan='true';
@@ -885,7 +885,36 @@ function loadAuthor(){
  $('mapReplace').inert=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;$('markerCreate').inert=!scene;$('renameScene').disabled=!scene;$('openDungeon').disabled=!scene||(!scene.mapProject&&scene.sourceType!=='dungeon'&&!!scene.imageId)||!!scene.rotationQuarterTurns;$('duplicateScene').disabled=!scene||scene.sourceType==='dungeon'||!!scene.mapProject;
  for(const id of ['newSceneParent','newMarkerTarget','newMarkerEntry','newMarkerSource'])$(id).disabled=false;
  bindTreePicker($('newSceneParent'),sceneNodes(campaign),{title:'Elegir escena superior'});bindTreePicker($('editSceneParent'),sceneNodes(campaign),{title:'Mover escena dentro del árbol'});bindTreePicker($('editSceneRequirement'),historyNodes(campaign),{title:'Elegir requisito de Historia'});
- bindTreePicker($('newMarkerTarget'),sceneNodes(campaign),{title:'Elegir escena de destino'});bindTreePicker($('newMarkerEntry'),notebookNodes(campaign),{title:'Elegir ficha del Cuaderno'});bindTreePicker($('newMarkerSource'),sources,{title:'Elegir ficha existente',openBook:chooseMarkerBook});if(!sameCampaign){$('newMarkerName').value='';$('atlasNoteBody').value='';$('atlasNoteTitle').value='';}syncMarkerDraft(true);
+ bindTreePicker($('newMarkerTarget'),sceneNodes(campaign),{title:'Elegir escena de destino',newScene:createPortalScene});bindTreePicker($('newMarkerEntry'),notebookNodes(campaign),{title:'Elegir ficha del Cuaderno'});bindTreePicker($('newMarkerSource'),sources,{title:'Elegir ficha existente',openBook:chooseMarkerBook});if(!sameCampaign){$('newMarkerName').value='';$('atlasNoteBody').value='';$('atlasNoteTitle').value='';}syncMarkerDraft(true);
+}
+function createPortalScene(){
+ if(!scene||busy)return;
+ const sid=scene.id,cid=campaign.id,dialog=document.createElement('dialog');
+ dialog.className='atlas-tree-picker';dialog.setAttribute('aria-label','Nueva escena vinculada');
+ const form=$('sceneCreate').cloneNode(true),heading=document.createElement('h2'),cancel=document.createElement('button');
+ const name=form.querySelector('#newSceneName'),parent=form.querySelector('#newSceneParent'),file=form.querySelector('#newSceneFile');
+ for(const n of [form,...form.querySelectorAll('[id]')])n.removeAttribute('id');
+ form.querySelector('.atlas-picker-trigger')?.remove();
+ name.value='';file.value='';parent.value=sid;
+ bindTreePicker(parent,sceneNodes(campaign),{title:'Elegir escena superior'});
+ heading.textContent='Nueva escena vinculada';
+ form.querySelector('button.f-primary').textContent='Continuar y colocar acceso';
+ form.querySelector('p').textContent='Al colocar el marcador se guardarán la escena y los dos accesos. La nueva escena empezará cubierta por niebla.';
+ cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>dialog.close();
+ dialog.append(heading,form,cancel);document.body.append(dialog);
+ dialog.onclose=()=>dialog.remove();dialog.onkeydown=e=>e.stopPropagation();
+ form.onsubmit=e=>{
+  e.preventDefault();
+  if(!name.value.trim()){name.focus();return}
+  if(busy||sid!==scene?.id||cid!==campaign.id)return;
+  const newScene={id:crypto.randomUUID(),name:name.value.trim(),parentId:parent.value};
+  const markerName=$('newMarkerName').value.trim()||newScene.name;
+  const op={type:'createMarker',id:crypto.randomUUID(),sceneId:sid,targetSceneId:newScene.id,newScene,
+   sceneFile:file.files[0]||null,name:markerName,category:$('newMarkerCategory').value,
+   visibility:$('newMarkerVisibility').value,entryId:markerCreateMode==='portal'?'':$('newMarkerEntry').value};
+  dialog.close();beginPlace(op,markerName+' · crear escena y regreso');
+ };
+ dialog.showModal();name.focus();
 }
 async function createRecord(op,file=null){
  if(!campaign||busy)return;playDesk?.pause();const id=campaign.id,sid=scene?.id;rememberView();
@@ -894,7 +923,7 @@ async function createRecord(op,file=null){
   await load(id,result.ref.kind==='scenes'?result.ref.id:sid,result.ref.kind==='markers'?result.ref.id:result.ref.kind==='markerSheets'?op.markerId:null);
   if(op.category==='note'){$('atlasNoteBody').value='';$('atlasNoteTitle').value='';}
   $('newSceneName').value='';$('newSceneFile').value='';$('newMarkerName').value='';if(result.ref.kind==='scenes')$('newScenePanel').open=false;
-  status('Guardado confirmado · revisión '+result.revision);
+  status(result.ref.returnId?'Accesos de ida y vuelta creados':op.targetSceneId?'Acceso creado · Ya había una vuelta':'Guardado confirmado · revisión '+result.revision);
  });
 }
 $('authorToggle').onclick=()=>toggleTool('authorPanel','scene');
@@ -1399,18 +1428,21 @@ function openMarkerMenu(m,x=null,y=null){
    control.setAttribute('aria-label',control.title);control.disabled=score===sign*100;
    control.onclick=async()=>{
     if(busy||!amount.reportValidity())return;
-    const delta=amount.valueAsNumber*sign;
+    const delta=amount.valueAsNumber*sign,why=reason.value;
+    const day=Math.floor(currentAnimationTime()/daySeconds(clockForCampaign(campaign).settings))+1;
     closeMarkerMenu();
     const apply=async()=>{
      if(busy||campaign.id!==cid||markerReputationKey(latestMarker(m))!==repKey)return;
-     const ok=await sessionTransact((database,id,rev)=>writeNarrativeCampaign(database,id,rev,changeReputation(campaign,repKey,delta),'atlas'));
+     const ok=await sessionTransact((database,id,rev)=>writeNarrativeCampaign(database,id,rev,changeReputation(campaign,repKey,delta,why,day),'atlas'));
      if(ok)status('Reputación · '+(m.name||'Jugador')+' · '+signedReputation(reputation(campaign,repKey)));
     };
     if(activeTool==='linkedSheetPanel')await closeLinkedSheet(apply);else await apply();
    };
    row.append(control);
   }
-  actions.prepend(row);
+  const reason=el('input');reason.type='text';reason.maxLength=500;reason.placeholder='Motivo (opcional)';reason.setAttribute('aria-label','Motivo de reputación');
+  reason.style.cssText='width:calc(100% - 14px);margin:0 7px 5px;padding:5px 8px;min-height:28px;box-sizing:border-box;font-size:12px';
+  actions.prepend(row,reason);
  }
  const sourceCampaign=campaign,sourceRevision=snapshot.revision;
  const sources=m.worldCreatureOverrides?.temporary?[]:treasureSources(campaign,m);

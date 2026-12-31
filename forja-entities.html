@@ -56,6 +56,7 @@ import {writeNarrativeCampaign} from './src/forja-db.mjs';
 import {target as scaleTarget} from './src/level-rewards.mjs';
 import {rewardEditor} from './src/reward-editor.mjs';
 import {renderTome} from './src/world-tome.mjs?v=2';
+import {reputationHistory} from './src/reputation.mjs';
 import {showBook,closeBook,volumes,beastRank,beastLabel} from './src/world-book.mjs?v=difficulty-1';
 import {syncCampaignNavigation} from "./src/forja-theme.mjs?v=atlas-sheet-10";
 
@@ -635,6 +636,7 @@ function render(){
    return patch;
   };
  }
+ if(e.ref.kind==='players')$('expandedFields').prepend(reputationHistory(campaignNow(),e.data.id));
  if(expandedRead&&e.ref.kind==='players'){
   const c=campaignNow(),level=$('expandedFields').querySelector('[data-field="stats.level"]');
   if(level){

@@ -1,3 +1,4 @@
+import {clockDate,clockForCampaign} from './campaign-clock.mjs';
 // Private campaign state, separate from the public player sheet and token payload.
 export const reputationKey=(token,player)=>player?.id?'player:'+player.id:'token:'+token.id;
 const clamp=n=>Math.max(-100,Math.min(100,n));
@@ -5,10 +6,13 @@ export function reputation(c,key){
  const n=c.forjaReputation?.[key];
  return Number.isInteger(n)?clamp(n):0;
 }
-export function changeReputation(c,key,delta){
+export function changeReputation(c,key,delta,reason="",day=clockDate(clockForCampaign(c)).day){
  if(!Number.isInteger(delta)||!delta||Math.abs(delta)>200)throw Error('Indica entre 1 y 200 puntos.');
- const value=clamp(reputation(c,key)+delta);
- return {...c,forjaReputation:{...c.forjaReputation,[key]:value}};
+ const before=reputation(c,key),value=clamp(before+delta);
+ if(value===before)return c;
+ if(typeof reason!=='string'||reason.length>500||!Number.isSafeInteger(day)||day<1)throw Error('Registro de reputación inválido.');
+ const log=[...(c.forjaReputationLog?.[key]||[]),{day,delta:value-before,balance:value,reason:reason.trim()}];
+ return {...c,forjaReputationLog:{...c.forjaReputationLog,[key]:log},forjaReputation:{...c.forjaReputation,[key]:value}};
 }
 export const signedReputation=n=>n>0?'+'+n:String(n);
 
@@ -35,4 +39,27 @@ export function reputationRing(button,n){
  button.append(svg);
  const label=button.title+' · Reputación '+signedReputation(n);
  button.title=label;button.setAttribute('aria-label',label);
+}
+
+export function reputationHistory(c,id){
+ const key='player:'+id,log=c.forjaReputationLog?.[key]||[];
+ const box=document.createElement('details'),head=document.createElement('summary'),list=document.createElement('div');
+ box.style.cssText='margin:8px 0;padding:8px 10px;border:1px solid #bd985450;border-radius:8px;min-width:0;grid-column:1/-1';
+ head.style.cssText='cursor:pointer;color:#eac48b;font-size:13px;font-weight:600';
+ head.textContent='Reputación '+signedReputation(reputation(c,key))+' · Historial ('+log.length+')';
+ list.style.cssText='max-height:230px;overflow:auto;font-size:13px;overflow-wrap:anywhere';
+ box.append(head,list);
+ if(!log.length)list.textContent='Aún no hay cambios registrados.';
+ box.ontoggle=()=>{
+  if(!box.open||list.childElementCount)return;
+  for(const entry of [...log].reverse()){
+   const row=document.createElement('div'),delta=document.createElement('strong'),reason=document.createElement('div');
+   row.style.cssText='border-top:1px solid #ffffff20;margin-top:8px;padding-top:7px;line-height:1.55';
+   delta.style.color=entry.delta>0?'#62d999':'#ff9191';
+   delta.textContent=signedReputation(entry.delta);
+   reason.textContent=entry.reason||'Sin motivo indicado';
+   row.append('Día '+entry.day+' · ',delta,' · Saldo '+signedReputation(entry.balance),reason);list.append(row);
+  }
+ };
+ return box;
 }

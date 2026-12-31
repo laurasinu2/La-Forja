@@ -32,13 +32,14 @@ export async function createAtlasRecord(db,campaignId,revision,op,file=null){
  const snapshot=await readCandidateProfile(db);if(snapshot.revision!==revision)throw Error('Revision conflict');
  let media=null;
  if(file){
-  if(op.type!=='createScene'||!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type)||file.size<=0||file.size>50*1024*1024)throw Error('Imagen PNG, JPEG, WebP o AVIF de hasta 50 MB requerida');
+  if((op.type!=='createScene'&&!op.newScene)||!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type)||file.size<=0||file.size>50*1024*1024)throw Error('Imagen PNG, JPEG, WebP o AVIF de hasta 50 MB requerida');
   // Decode before committing; the original binary is stored without conversion.
   const bitmap=await createImageBitmap(file);let width,height;try{width=bitmap.width;height=bitmap.height;if(width*height>100000000)throw Error('Imagen demasiado grande');}finally{bitmap.close();}
   const id=crypto.randomUUID(),name=String(file.name||'Mapa').slice(0,200),blob=new Blob([file],{type:file.type});
   media={id,index:{id,name,type:file.type,path:'media/'+id},blob,sha256:await hashBlob(blob)};
-  op={...op,media:{id,name,type:file.type,width,height}};
- }else if(op.media)throw Error('Selecciona una imagen nueva o deja la escena sin mapa');
+  const image={id,name,type:file.type,width,height};
+  op=op.newScene?{...op,newScene:{...op.newScene,media:image}}:{...op,media:image};
+ }else if(op.media||op.newScene?.media)throw Error('Selecciona una imagen nueva o deja la escena sin mapa');
  const planned=planAtlasCreate(snapshot.profile,campaignId,op,new Date().toISOString());
  const next=await appendAtlasRecord(db,campaignId,revision,planned.profile.campaigns.find(c=>c.id===campaignId),planned.ref,media);
  return {revision:next,ref:planned.ref};

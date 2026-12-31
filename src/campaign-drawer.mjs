@@ -1,7 +1,8 @@
+import {reputationHistory} from './reputation.mjs';
 import {dmChest} from './chest-dm.mjs';
 import {xpProgress,nextLevelXP} from './dnd-encounter.mjs';
 /* Private campaign controls and shortcuts. No campaign writes. */
-import {openForjaDB,readCandidateProfile,candidateRevision,readCandidateMedia,listRecords,updateRecord} from './forja-db.mjs';
+import {openForjaDB,readDMReputation,readCandidateProfile,candidateRevision,readCandidateMedia,listRecords,updateRecord} from './forja-db.mjs';
 import {entityKey} from './entities.mjs';
 const element=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
 export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSelect=null}){
@@ -134,7 +135,7 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
   };
   modal.showModal();
  }
- function drawPlayers(players,id){
+ function drawPlayers(players,id,privateData){
   clearPortrait();list.replaceChildren();let total=0,opened;
   for(const p of players){
    if(typeof p.id!=='string'||!p.id)continue;
@@ -155,7 +156,7 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
     e.preventDefault();openPlayerSheet(link,id,p.id,vm.title);
    };
    identity.append(link);intro.append(face,identity);panel.append(intro);
-   const items=element('button','▣ Objetos');items.type='button';items.onclick=()=>dmChest(id,p.id);panel.append(items);
+   const items=element('button','▣ Objetos');items.type='button';items.onclick=()=>dmChest(id,p.id);panel.append(items,reputationHistory(privateData,p.id));
    for(const rows of [vm.vitals,vm.attributes]){
     const grid=element('div',undefined,'party-stats');
     for(const [label,value] of rows){
@@ -190,12 +191,12 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
    db=await openForjaDB();if(await candidateRevision(db)===null){if(stamp===generation&&d.open){name.textContent='Sin campañas guardadas';list.replaceChildren(element('p','Crea o importa una campaña.','drawer-empty'));drawLinks('');}return;}
    if(id){
     // Query only player records, rather than rebuilding every record in the campaign.
-    const records=await listRecords(db,id,'players');if(stamp!==generation||!d.open)return;
-    drawPlayers(records.sort((a,b)=>(a.position||0)-(b.position||0)).map(r=>r.value),id);return;
+    const [records,privateData]=await Promise.all([listRecords(db,id,'players'),readDMReputation(db,id)]);if(stamp!==generation||!d.open)return;
+    drawPlayers(records.sort((a,b)=>(a.position||0)-(b.position||0)).map(r=>r.value),id,privateData);return;
    }
    const {profile}=await readCandidateProfile(db);if(stamp!==generation||!d.open)return;
    const c=profile.campaigns.find(c=>c.id===profile.activeCampaignId);if(!c){list.replaceChildren(element('p','Sin campaña seleccionada.','drawer-empty'));drawLinks('');return;}
-   name.textContent=c.campaignName||c.id;drawLinks(c.id);drawPlayers(Array.isArray(c.players)?c.players:[],c.id);
+   name.textContent=c.campaignName||c.id;drawLinks(c.id);drawPlayers(Array.isArray(c.players)?c.players:[],c.id,c);
   }catch(e){if(stamp===generation&&d.open){list.replaceChildren(element('p','No se pudieron cargar los jugadores.','drawer-empty'));add.hidden=true;}}finally{db?.close();}
  }
  const trigger=element('button','☰','f-theme drawer-trigger');trigger.id='campaignDrawerOpen';trigger.type='button';trigger.title='Abrir panel lateral';trigger.setAttribute('aria-label','Abrir panel lateral');trigger.setAttribute('aria-controls',d.id);trigger.setAttribute('aria-expanded','false');

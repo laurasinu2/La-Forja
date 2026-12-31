@@ -53,16 +53,17 @@ function updateButton(b){
  b.titleText.textContent=main;b.pathText.textContent=b.select.multiple?'':row?.path||'';b.pathText.hidden=!b.pathText.textContent;
  b.trigger.disabled=b.select.disabled;
 }
-export function bindTreePicker(select,nodes,{title='Elegir',placeholder='Seleccionar…',openBook=null}={}){
+export function bindTreePicker(select,nodes,{title='Elegir',placeholder='Seleccionar…',openBook=null,newScene=null}={}){
  let b=bindings.get(select);
  if(!b){const trigger=makeButton('',e=>{e.preventDefault();open(b);},'atlas-picker-trigger');const content=el('span'),titleText=el('strong'),pathText=el('small');content.append(titleText,pathText);trigger.append(content,el('span','⌄','atlas-picker-chevron'));select.hidden=true;select.dataset.treeSelect='true';select.after(trigger);b={select,trigger,titleText,pathText};bindings.set(select,b);select.addEventListener('change',()=>updateButton(b));}
- b.openBook=openBook;b.nodes=nodes;b.title=title;b.placeholder=placeholder;b.trigger.setAttribute('aria-label',title);updateButton(b);return b.trigger;
+ b.newScene=newScene;b.openBook=openBook;b.nodes=nodes;b.title=title;b.placeholder=placeholder;b.trigger.setAttribute('aria-label',title);updateButton(b);return b.trigger;
 }
 function open(b){if(b.select.disabled)return;ensureModal();current=b;bookButton.hidden=!b.openBook;heading.textContent=b.title;search.value='';done.hidden=!b.select.multiple;render();modal.showModal();search.focus();}
 function render(){
  if(!current)return;const b=current,selected=new Set(selection(b)),allowed=new Map([...b.select.options].map(x=>[x.value,x])),found=new Set(flattenNodes(b.nodes).map(n=>n.value)),extra=[...allowed].filter(([v])=>!found.has(v)).map(([v,o])=>leaf(v,o.textContent));
  const usable=n=>(allowed.has(n.value)&&!allowed.get(n.value).disabled)||(n.children||[]).some(usable);
  const nodes=[...extra,...b.nodes].filter(usable);body.replaceChildren();
+ if(b.newScene)body.append(makeButton('＋ Nueva escena',()=>{modal.close();b.newScene()},'f-primary atlas-full-action'));
  function choose(n,path=''){const opt=allowed.get(n.value);if(!opt||opt.disabled)return null;const pick=makeButton('',()=>{if(b.select.multiple)opt.selected=!opt.selected;else b.select.value=n.value;b.select.dispatchEvent(new Event('change',{bubbles:true}));updateButton(b);if(b.select.multiple){pick.dataset.selected=String(opt.selected);pick.setAttribute('aria-pressed',String(opt.selected));}else modal.close();},'atlas-picker-choice');pick.dataset.selected=String(selected.has(n.value));if(b.select.multiple)pick.setAttribute('aria-pressed',String(selected.has(n.value)));pick.append(el('span',n.label));if(path)pick.append(el('small',path));return pick;}
  function containsSelected(n){return selected.has(n.value)||(n.children||[]).some(containsSelected);}
  function draw(n,host){
