@@ -1,3 +1,4 @@
+import {markerWheel} from './marker-wheel.mjs';
 import {packDialog,packMembers,layoutPack,radius as packRadius} from './variant-pack.mjs';
 import {variantSource,portableLink} from './bestiary-variants.mjs';
 import {cycle,cycleKey,mapVersion,allowedByCycle,moons,seasons,skies} from './world-cycle.mjs';
@@ -1309,15 +1310,15 @@ function openMapNote(m,anchor){
  box.style.top=Math.max(8,Math.min(r.top+(r.height-box.offsetHeight)/2,innerHeight-box.offsetHeight-8))+'px';
  box.focus({preventScroll:true});
 }
-viewport.addEventListener('scroll',()=>{if(markerMenu?.classList.contains('map-note'))closeMarkerMenu();});
-function closeMarkerMenu(){if(!markerMenu)return;markerMenu.remove();markerMenu=null;contextMarkerId=null;for(const b of document.querySelectorAll('[data-context-open=true]'))b.dataset.contextOpen='false';}
+viewport.addEventListener('scroll',()=>{if(markerMenu?.matches('.map-note,.dm-wheel'))closeMarkerMenu();});
+function closeMarkerMenu(){if(!markerMenu)return;markerMenu.dispose?.();markerMenu.remove();markerMenu=null;contextMarkerId=null;for(const b of document.querySelectorAll('[data-context-open=true]'))b.dataset.contextOpen='false';}
 function latestMarker(m){const current=[...visible,...tokens].find(x=>x.id===m.id)||scene?.markers?.find(x=>x.id===m.id);if(current)return current;if(m.appearanceId&&agendaState){const a=appearanceMarkers(campaign,agendaState.document.appearances,scene.id).find(x=>x.id===m.id);if(a)return {...a,name:m.name};}return m;}
 function markerReputationKey(m){
  const player=playerForMarker(campaign,m);
  if(!isPlayerToken(m.token)&&!m.playerId&&m.entityRef?.kind!=='players'&&m.token?.entityRef?.kind!=='players'&&m.appearanceRef?.kind!=='players')return null;
  return reputationKey(m.token||m,player);
 }
-function openMarkerMenu(m,x=null,y=null){
+function openMarkerMenu(m,x=null,y=null,lightsOnly=false){
  if(!m||busy||placing)return;closeMarkerMenu();m=latestMarker(m);contextMarkerId=m.id;
  const anchor=[...$('markers').querySelectorAll('[data-marker-id]')].find(b=>b.dataset.markerId===m.id);if(anchor){anchor.dataset.contextOpen='true';const r=anchor.getBoundingClientRect();x??=r.right+8;y??=r.top;}
  x??=window.innerWidth/2;y??=window.innerHeight/2;
@@ -1325,24 +1326,33 @@ function openMarkerMenu(m,x=null,y=null){
  const el=(tag,label,cls)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;if(cls)n.className=cls;return n;};
  const header=el('header',null,'marker-menu-header'),icon=el('span',m.icon||'●','marker-menu-icon'),identity=el('div',null,'marker-menu-identity'),name=el('strong',m.name||m.alias||'Marcador'),kind=el('small',m.token?(isPlayerToken(m.token)?'Jugador':'Ficha móvil'):m.targetSceneId?'Acceso a escena':m.appearanceId?'Aparición':'Marcador');
  if(m.token)icon.style.background=m.token.color;identity.append(name,kind);const close=el('button','×','marker-menu-close');close.type='button';close.setAttribute('aria-label','Cerrar opciones');close.onclick=closeMarkerMenu;header.append(icon,identity,close);menu.append(header);
- const visibility=el('section',null,'marker-menu-visibility'),copy=el('div'),title=el('strong','Visibilidad para jugadores'),hint=el('small'),choices=el('div',null,'marker-menu-visibility-options');choices.setAttribute('role','group');choices.setAttribute('aria-label','Visibilidad para jugadores');copy.append(title,hint);visibility.append(copy,choices);menu.append(visibility);
- const modeButtons=markerVisibilityOptions.map(([mode,label,symbol])=>{const b=el('button',symbol+' '+label);b.type='button';b.dataset.mode=mode;choices.append(b);b.onclick=async()=>{if(busy||markerVisibilityMode(latestMarker(m))===mode)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>changeMarkerVisibility(latestMarker(m),mode));return;}modeButtons.forEach(x=>x.disabled=true);try{await changeMarkerVisibility(latestMarker(m),mode);}finally{if(markerMenu===menu){paintVisibility();modeButtons.forEach(x=>x.disabled=false);}}};return b;});
- function paintVisibility(){m=latestMarker(m);const mode=markerVisibilityMode(m),effective=markerCanProject(m);modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));visibility.dataset.visible=String(mode!=='dm');hint.textContent=mode==='dm'?'Solo lo ve el DM':!effective?'Autorizado · pendiente de requisitos o presencia':mode==='lit'?'Con más del 40 % de oscuridad, solo aparece donde recibe luz.':'Se proyecta en zonas reveladas e iluminadas';}
- paintVisibility();
- visibility.addEventListener('pointerenter',()=>visibility.title=hint.textContent);
+ const marker=[],bag=[],sheetItems=[],time=[],lights=[],rep={label:'Reputación',icon:'reputation',items:[]};
+ const groups=[{label:'Marcador',icon:'marker',items:marker},rep,{label:'Mochila',icon:'bag',items:bag},
+  {label:'Ficha',icon:'sheet',items:sheetItems},{label:'Iluminación',icon:'light',items:lights},{label:'Agenda',icon:'time',items:time}];
+ function panel(...children){
+  menu.dispose?.();menu.className='atlas-marker-menu';menu.replaceChildren(header,...children);displayAtlasMenu(menu,x,y);
+ }
+ function action(group,icon,label,fn){
+  const item={icon,label,run:()=>{
+   if(busy)return;
+   const current=latestMarker(m);closeMarkerMenu();
+   if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>fn(current));else fn(current);
+  }};
+  group.push(item);return item;
+ }
+ for(const [mode,label] of markerVisibilityOptions){
+  const item=action(marker,({visible:'eye',lit:'sun',dm:'hidden'})[mode],label,current=>{
+   if(markerVisibilityMode(current)!==mode)changeMarkerVisibility(current,mode);
+  });
+  item.active=markerVisibilityMode(m)===mode;item.disabled=markerIsDead(m);
+ }
  const sheet=worldSheet(campaign,m),inBattle=fightingEnemy(campaign,scene.id,lifeTarget(m));
  if(sheet||inBattle||markerIsDead(m)){
   const target=lifeTarget(m),record=lifeRecord(campaign,scene.id,target),dead=!!record?.dead;
-  const section=el('section',null,'life-section'),toggle=el('button',null,'life-switch');
-  toggle.type='button';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Muerto');
-  toggle.setAttribute('aria-checked',String(dead));
-  toggle.append(el('span','Vivo'),el('i'),el('span','Muerto'));
-  section.append(el('strong','Estado'),toggle);visibility.before(section);
-  if(dead){modeButtons.forEach(b=>b.disabled=true);hint.textContent='Muerto · Solo lo ve el DM'}
-  const revision=snapshot.revision,players=campaign.players||[];
+  const players=campaign.players||[];
   async function commit(xp=0,recipients=[]){
    if(busy)return;
-   if(snapshot.revision!==revision||sourceCampaign!==campaign){closeMarkerMenu();status('Vuelve a abrir el marcador para actualizar los datos.');return}
+   if(snapshot.revision!==sourceRevision||sourceCampaign!==campaign){closeMarkerMenu();status('Vuelve a abrir el marcador para actualizar los datos.');return}
    closeMarkerMenu();
    if(activeTool==='linkedSheetPanel'){await closeLinkedSheet(()=>openMarkerMenu(latestMarker(m),x,y));return}
    if(await operate({type:'markerLife',target,dead:!dead,xp,recipients})){
@@ -1350,7 +1360,9 @@ function openMarkerMenu(m,x=null,y=null){
     status(dead?'Marcador vivo · Visibilidad restaurada':'Muerto · Solo DM'+(xp?' · '+Math.floor(xp/recipients.length)+' XP por jugador':inBattle?' · Reparto al finalizar el combate':' · Sin XP'));
    }
   }
-  toggle.onclick=()=>{
+  const toggle={icon:dead?'♥':'☠',label:dead?'Marcar como vivo':'Marcar como muerto',tone:dead?'good':'bad'};
+  marker.push(toggle);
+  toggle.run=()=>{
    if(dead||inBattle){void commit();return}
    const form=el('form',null,'life-award'),amount=el('input'),summary=el('small');
    const label=el('label','¿Cuántos XP quieres otorgar?');
@@ -1379,20 +1391,18 @@ function openMarkerMenu(m,x=null,y=null){
    }
    form.oninput=update;update();
    form.onsubmit=e=>{e.preventDefault();if(!save.disabled)void commit(amount.valueAsNumber,ids())};
-   menu.replaceChildren(header,form);displayAtlasMenu(menu,x,y);
+   panel(form);
    if(!amount.disabled){amount.focus();amount.select()}else save.focus();
   };
  }
- function action(host,glyph,label,fn,extra=''){const b=el('button',null,'marker-menu-action '+extra);b.type='button';const mark=el('span',glyph,'marker-menu-action-icon');mark.setAttribute('aria-hidden','true');b.append(mark,el('span',label));b.onclick=()=>{if(busy)return;const current=latestMarker(m);closeMarkerMenu();if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>fn(current));else fn(current);};host.append(b);return b;}
- const actions=el('section',null,'marker-menu-actions');menu.append(actions);
  if(missionTracker){
   const linked=markerMissions(campaign,m,scene.id).filter(missionTracker.canFollow);
   for(const q of linked){
    const on=missionTracker.isPinned(q.id);
-   action(actions,'⚑',(on?'Dejar de seguir':'Seguir misión')+(linked.length>1?' · '+q.title:''),()=>missionTracker.follow(q.id,!on));
+   action(sheetItems,'⚑',(on?'Dejar de seguir':'Seguir misión')+(linked.length>1?' · '+q.title:''),()=>missionTracker.follow(q.id,!on));
   }
  }
- if(supportsDaily(m))action(actions,'◷','Rutina diaria',current=>editDaily(current));
+ if(supportsDaily(m))action(time,'↝','Rutina diaria',current=>editDaily(current));
  if(!m.token&&agendaState){
   const ref=m.appearanceRef||{campaignId:campaign.id,kind:'markers',owner:scene.id,id:m.id};
   const key=entityKey(ref),rule=markerHours(campaign,scene.id).get(m.id);
@@ -1400,51 +1410,67 @@ function openMarkerMenu(m,x=null,y=null){
   const slots=a?hours(a):rule?.slots.join(' · ');
   if(agendaState.registry.has(key)){
    const rect=anchor?.getBoundingClientRect()||{left:x,right:x,top:y,bottom:y};
-   const option=action(actions,'◷','Horario y planes',current=>{
+   const option=action(time,'time','Horario y planes',current=>{
     const resume=!developerAtlas&&!$('playPause').disabled;
     playDesk?.pause();
     openSchedule({marker:current,ref,rect,onRoutine:supportsDaily(current)?()=>editDaily(current,resume):null,getState:()=>({campaign,scene,agendaState}),
      transact:fn=>sessionTransact(fn,{auto:true}),
      onClose:()=>{if(resume&&!document.hidden&&!$('playStart').disabled)$('playStart').click();}});
    });
-   if(slots){option.title=slots;option.lastElementChild.append(el('small',slots,'ah-preview'));}
+   if(slots)option.label+=' · '+slots;
   }
  }
- action(actions,'▤',m.category==='note'?'Leer nota':m.worldCreatureOverrides?.temporary?'Ficha temporal':m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
- if(variantSource(campaign,m))action(actions,'✦','Duplicar con variante',placeVariant);
+ action(sheetItems,'sheet',m.category==='note'?'Leer nota':m.worldCreatureOverrides?.temporary?'Ficha temporal':m.token&&!m.token.playerId?'Ver ficha móvil':'Abrir ficha',current=>openMarkerCard(current));
+ if(variantSource(campaign,m))action(sheetItems,'✦','Duplicar con variante',placeVariant);
  const owner=playerForMarker(campaign,m);
- if(owner)action(actions,'▣','Objetos',()=>dmChest(campaign.id,owner.id));
- const repKey=markerReputationKey(m);
- if(repKey){
-  const cid=campaign.id,score=reputation(campaign,repKey);
-  const row=el('div',null,'dm-rep-edit'),label=el('label','Reputación '+signedReputation(score)),amount=el('input');
-  amount.id='dmRepPoints';label.htmlFor=amount.id;amount.type='number';amount.min='1';amount.max='200';amount.step='1';amount.required=true;amount.value='10';
-  amount.setAttribute('aria-label','Puntos de reputación');amount.onfocus=()=>amount.select();
-  row.title='Solo DM · De −100 a +100';row.append(label,amount);
-  for(const sign of [-1,1]){
-   const control=el('button',sign<0?'−':'+');
-   control.type='button';control.dataset.sign=String(sign);
-   control.title=sign<0?'Añadir mala reputación':'Añadir buena reputación';
-   control.setAttribute('aria-label',control.title);control.disabled=score===sign*100;
-   control.onclick=async()=>{
-    if(busy||!amount.reportValidity())return;
-    const delta=amount.valueAsNumber*sign,why=reason.value;
-    const day=Math.floor(currentAnimationTime()/daySeconds(clockForCampaign(campaign).settings))+1;
-    closeMarkerMenu();
-    const apply=async()=>{
-     if(busy||campaign.id!==cid||markerReputationKey(latestMarker(m))!==repKey)return;
-     const ok=await sessionTransact((database,id,rev)=>writeNarrativeCampaign(database,id,rev,changeReputation(campaign,repKey,delta,why,day),'atlas'));
-     if(ok)status('Reputación · '+(m.name||'Jugador')+' · '+signedReputation(reputation(campaign,repKey)));
-    };
-    if(activeTool==='linkedSheetPanel')await closeLinkedSheet(apply);else await apply();
-   };
-   row.append(control);
-  }
-  const reason=el('input');reason.type='text';reason.maxLength=500;reason.placeholder='Motivo (opcional)';reason.setAttribute('aria-label','Motivo de reputación');
-  reason.style.cssText='width:calc(100% - 14px);margin:0 7px 5px;padding:5px 8px;min-height:28px;box-sizing:border-box;font-size:12px';
-  actions.prepend(row,reason);
+ if(owner){
+  action(bag,'coins','Monedas',()=>dmChest(campaign.id,owner.id,true));
+  action(bag,'bag','Pertenencias',()=>dmChest(campaign.id,owner.id));
  }
- const sourceCampaign=campaign,sourceRevision=snapshot.revision;
+ const sourceCampaign=campaign,repKey=markerReputationKey(m);
+ let sourceRevision=snapshot.revision;
+ if(repKey){
+  const reason=el('input'),cid=campaign.id,queue=[];
+  reason.type='text';reason.maxLength=500;reason.placeholder='Motivo (opcional)';reason.setAttribute('aria-label','Motivo de reputación');
+  reason.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
+  rep.control=reason;
+  let score=reputation(campaign,repKey),saving=false,refresh=()=>{};
+  rep.summary=()=> 'Reputación  ·  '+signedReputation(score);
+  async function flush(){
+   if(saving||!queue.length)return;
+   if(busy){setTimeout(flush,45);return}
+   saving=true;
+   try{
+    if(activeTool==='linkedSheetPanel'&&!await closeLinkedSheet())throw Error('Cierra la ficha para modificar la reputación.');
+    while(queue.length){
+     if(campaign.id!==cid||markerReputationKey(latestMarker(m))!==repKey)throw Error('El personaje ha cambiado.');
+     const pending=queue.splice(0);
+     const ok=await locked(async()=>{
+      let next=campaign;
+      for(const row of pending)next=changeReputation(next,repKey,row.delta,row.reason,row.day);
+      if(next===campaign)return;
+      const revision=await writeNarrativeCampaign(db,cid,snapshot.revision,next,'atlas');
+      // Keep the wheel and map in place while the DM repeats an adjustment.
+      campaign.forjaReputation=next.forjaReputation;
+      campaign.forjaReputationLog=next.forjaReputationLog;
+      snapshot.revision=sourceRevision=revision;
+      drawMarkers();
+     });
+     if(!ok)throw Error('No se pudo guardar la reputación. Revisa el historial.');
+    }
+    score=reputation(campaign,repKey);refresh();
+   }catch(e){queue.length=0;score=reputation(campaign,repKey);refresh();status(e.message)}
+   finally{saving=false}
+  }
+  for(const delta of [10,1,-1,-10]){
+   rep.items.push({icon:signedReputation(delta),label:(delta>0?'Añadir ':'Restar ')+Math.abs(delta)+' de reputación',
+    tone:delta>0?'good':'bad',available:()=>score!==Math.sign(delta)*100,
+    run:update=>{
+     queue.push({delta,reason:reason.value,day:Math.floor(currentAnimationTime()/daySeconds(clockForCampaign(campaign).settings))+1});
+     score=Math.max(-100,Math.min(100,score+delta));refresh=update;update();void flush();
+    }});
+  }
+ }
  const sources=m.worldCreatureOverrides?.temporary?[]:treasureSources(campaign,m);
  async function deliver(item,row,recipientId){
   if(busy||sourceCampaign!==campaign||snapshot.revision!==sourceRevision)throw Error('Vuelve a abrir el marcador para actualizar los datos.');
@@ -1456,23 +1482,36 @@ function openMarkerMenu(m,x=null,y=null){
   const cid=campaign.id,revision=await saveTreasure(db,[cid,kind,'',item.id],sourceRevision,saved);
   notifyParty(cid,revision);return saved;
  }
- if(sources.length){
-  const treasure=el('button',null,'marker-menu-action');treasure.type='button';
-  treasure.append(el('span','⚄','marker-menu-action-icon'),el('span','Tesoro'));
-  treasure.onclick=()=>showTreasure(menu,header,sources,el,()=>openMarkerMenu(m,x,y),()=>displayAtlasMenu(menu,x,y),campaign.players||[],deliver);
-  actions.append(treasure);
+ if(sources.length)bag.push({icon:'⚄',label:'Tesoro',run:()=>{
+  menu.dispose?.();menu.className='atlas-marker-menu';
+  showTreasure(menu,header,sources,el,()=>openMarkerMenu(m,x,y),()=>displayAtlasMenu(menu,x,y),campaign.players||[],deliver);
+ }});
+ if(m.targetSceneId){const target=markerDestination(m);if(target){const b=action(sheetItems,'↗','Ir a '+(target.name||'escena'),current=>navigate(current.targetSceneId));b.disabled=!!markerRequirements(campaign,m,scene.id).length;}}
+ if(m.token){action(sheetItems,'edit','Editar ficha móvil',current=>editMobileToken(current.token));action(sheetItems,'move','Mover ficha',current=>beginPlace({type:'token',token:current.token},current.name));}
+ else{action(marker,'edit','Propiedades',current=>select(current));action(marker,'move',m.appearanceId?'Colocar aparición':'Mover marcador',current=>beginPlace(current.appearanceId?{type:'place',appearanceId:current.appearanceId}:{type:'place',markerId:current.id},current.name));}
+ const route=animationFor(scene,markerAnimationRef(m));if(route){action(time,route.paused?'▶':'Ⅱ',route.paused?'Reanudar recorrido':'Pausar recorrido',()=>toggleAnimatedRoute(route));action(time,'edit','Editar recorrido',()=>editAnimationRoute(route));}
+ function lightPanel(){
+  const lightSection=el('section',null,'marker-menu-lights'),head=el('div',null,'marker-menu-light-head');
+  head.append(el('strong','Iluminación'));
+  const add=el('button','＋ Nueva','marker-menu-light-add');add.type='button';add.onclick=lights[0].run;
+  head.append(add);lightSection.append(head);
+ for(const l of lighting?.lights.filter(l=>l.tokenId===m.token.id)||[]){const row=el('div',null,'marker-menu-light-row'),swatch=el('span',null,'marker-menu-light-swatch');row.oncontextmenu=e=>openLightMenu(e,l);swatch.style.background=l.color;const label=el('span',l.name);const power=el('button',l.enabled?'Encendida':'Apagada','marker-menu-light-power');power.type='button';power.setAttribute('aria-pressed',String(l.enabled));power.onclick=async()=>{if(busy)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>toggleLightPower(l.id));return;}power.disabled=true;await toggleLightPower(l.id);if(markerMenu===menu){const live=lighting?.lights.find(x=>x.id===l.id);power.textContent=live?.enabled?'Encendida':'Apagada';power.setAttribute('aria-pressed',String(!!live?.enabled));power.disabled=false;}};const edit=el('button','Editar','marker-menu-light-edit');edit.type='button';
+  edit.onclick=()=>{const live=lighting?.lights.find(x=>x.id===l.id);if(!live||busy)return;closeMarkerMenu();if(activeTool==='linkedSheetPanel')closeLinkedSheet(()=>editLight(live,m.token));else editLight(live,m.token)};
+  row.prepend(swatch,label,power);lightSection.append(row);}
+ if(!lighting?.lights.some(l=>l.tokenId===m.token.id))lightSection.append(el('small','Sin luces vinculadas','marker-menu-muted'));panel(lightSection);
  }
- if(m.targetSceneId){const target=markerDestination(m);if(target){const b=action(actions,'↗','Ir a '+(target.name||'escena'),current=>navigate(current.targetSceneId));b.disabled=!!markerRequirements(campaign,m,scene.id).length;}}
- if(m.token){action(actions,'✎','Editar ficha móvil',current=>editMobileToken(current.token));action(actions,'⌖','Mover ficha',current=>beginPlace({type:'token',token:current.token},current.name));}
- else{action(actions,'✎','Propiedades',current=>select(current));action(actions,'⌖',m.appearanceId?'Colocar aparición':'Mover marcador',current=>beginPlace(current.appearanceId?{type:'place',appearanceId:current.appearanceId}:{type:'place',markerId:current.id},current.name));}
- const route=animationFor(scene,markerAnimationRef(m));if(route){action(actions,route.paused?'▶':'Ⅱ',route.paused?'Reanudar recorrido':'Pausar recorrido',()=>toggleAnimatedRoute(route));action(actions,'↝','Editar recorrido',()=>editAnimationRoute(route));}
- if(m.token){const lightSection=el('section',null,'marker-menu-lights'),head=el('div',null,'marker-menu-light-head');head.append(el('strong','Iluminación'));const add=action(head,'+','Añadir',current=>editLight(null,current.token));add.classList.add('marker-menu-light-add');lightSection.append(head);
- for(const l of lighting?.lights.filter(l=>l.tokenId===m.token.id)||[]){const row=el('div',null,'marker-menu-light-row'),swatch=el('span',null,'marker-menu-light-swatch');row.oncontextmenu=e=>openLightMenu(e,l);swatch.style.background=l.color;const label=el('span',l.name);const power=el('button',l.enabled?'Encendida':'Apagada','marker-menu-light-power');power.type='button';power.setAttribute('aria-pressed',String(l.enabled));power.onclick=async()=>{if(busy)return;if(activeTool==='linkedSheetPanel'){closeMarkerMenu();await closeLinkedSheet(()=>toggleLightPower(l.id));return;}power.disabled=true;await toggleLightPower(l.id);if(markerMenu===menu){const live=lighting?.lights.find(x=>x.id===l.id);power.textContent=live?.enabled?'Encendida':'Apagada';power.setAttribute('aria-pressed',String(!!live?.enabled));power.disabled=false;}};const edit=action(row,'✎','Editar',current=>{const live=lighting?.lights.find(x=>x.id===l.id);if(live)editLight(live,current.token);});edit.classList.add('marker-menu-light-edit');row.prepend(swatch,label,power);lightSection.append(row);}
- if(!lighting?.lights.some(l=>l.tokenId===m.token.id))lightSection.append(el('small','Sin luces vinculadas','marker-menu-muted'));menu.append(lightSection);}
- if(!m.token&&!m.appearanceId){const danger=el('section',null,'marker-menu-danger');action(danger,'×','Eliminar del Atlas',removeMapMarker,'marker-menu-remove');menu.append(danger);}
- displayAtlasMenu(menu,x,y);
+ if(m.token){
+  action(lights,'+','Crear luz',current=>editLight(null,current.token));
+  lights.push({icon:'edit',label:'Editar luces existentes',run:lightPanel});
+  if(lightsOnly){lightPanel();return}
+ }
+ if(!m.token&&!m.appearanceId)action(marker,'×','Eliminar del Atlas',removeMapMarker).tone='bad';
+ const rect=anchor?.getBoundingClientRect();
+ const cx=Math.max(0,Math.min(innerWidth,rect?rect.left+rect.width/2:x));
+ const cy=Math.max(0,Math.min(innerHeight,rect?rect.top+rect.height/2:y));
+ markerWheel(menu,cx,cy,groups,closeMarkerMenu);
 }
-function tokenLightMenu(token){openMarkerMenu(tokens.find(m=>m.token.id===token.id)||{id:'token:'+token.id,name:token.name,token,icon:token.name.slice(0,2).toUpperCase()});}
+function tokenLightMenu(token){openMarkerMenu(tokens.find(m=>m.token.id===token.id)||{id:'token:'+token.id,name:token.name,token,icon:token.name.slice(0,2).toUpperCase()},null,null,true);}
 document.addEventListener('pointerdown',e=>{if(markerMenu&&!markerMenu.contains(e.target))closeMarkerMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&markerMenu){e.preventDefault();closeMarkerMenu();}});
 window.addEventListener('resize',closeMarkerMenu);

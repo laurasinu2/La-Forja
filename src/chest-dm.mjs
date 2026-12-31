@@ -4,7 +4,7 @@ import {openChest} from './chest-ui.mjs';
 export function notifyParty(campaignId,revision){
  window.dispatchEvent(new CustomEvent('forja-player-xp-changed',{detail:{campaignId,revision}}));
 }
-export async function dmChest(cid,id){
+export async function dmChest(cid,id,coinsOnly=false){
  let db;
  try{
   db=await openForjaDB();
@@ -16,6 +16,6 @@ export async function dmChest(cid,id){
     const result=await partyAction(connection,cid,id,op,true);
     notifyParty(cid,result.revision);return result.player;
    }finally{connection.close()}
-  },true);
+  },true,coinsOnly);
  }catch(e){alert(e.message)}finally{db?.close()}
 }

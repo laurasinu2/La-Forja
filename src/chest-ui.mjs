@@ -10,10 +10,10 @@ export function money(balance){
  }
  return strip;
 }
-export function openChest(player,perform,dm=false){
+export function openChest(player,perform,dm=false,coinsOnly=false){
  const dialog=node('dialog','','chest-modal'),bar=node('div','','chest-bar'),content=node('div'),status=node('p');
  status.setAttribute('role','status');
- bar.append(node('strong','Objetos · '+player.name),button('Cerrar ×',()=>dialog.close()));
+ bar.append(node('strong',(coinsOnly&&dm?'Monedas · ':'Mochila · ')+player.name),button('Cerrar ×',()=>dialog.close()));
  dialog.append(bar,status,content);dialog.onclose=()=>dialog.remove();document.body.append(dialog);
  let pending=false;
  async function apply(op){
@@ -34,7 +34,7 @@ export function openChest(player,perform,dm=false){
    label.append(input);grid.append(label);inputs[key]=input;
   }
   const submit=node('button',item?'Vender':'Guardar monedas');submit.type='submit';
-  form.append(node('strong',item?'¿Por cuánto quieres venderlo?':'Saldo total de cada moneda'),grid,submit,button('Cancelar',()=>form.remove()));
+  form.append(node('strong',item?'¿Por cuánto quieres venderlo?':'Saldo total de cada moneda'),grid,submit,button('Cancelar',()=>coinsOnly?dialog.close():form.remove()));
   form.onsubmit=e=>{
    e.preventDefault();
    const values=Object.fromEntries(coins.map(([k])=>[k,Number(inputs[k].value)]));
@@ -51,6 +51,7 @@ export function openChest(player,perform,dm=false){
    edit.title='Editar monedas';edit.setAttribute('aria-label',edit.title);
    strip.classList.add('chest-coins-editable');strip.append(edit);
    content.append(editor);
+   if(coinsOnly){coinForm(editor,null,p.coins);return}
    const add=node('details'),form=node('form','','chest-sale'),name=node('input'),note=node('textarea'),save=node('button','Añadir');
    name.placeholder='Nombre del objeto';name.required=true;name.maxLength=120;note.maxLength=500;note.placeholder='Descripción privada del DM';
    form.append(name,note,save);add.append(node('summary','+ Añadir objeto'),form);content.append(add);
@@ -66,6 +67,6 @@ export function openChest(player,perform,dm=false){
    content.append(row);
   }
  }
- render(player);dialog.showModal();
+ dialog.showModal();render(player);
  return {update(p,message=''){render(p);status.textContent=message},close(){dialog.close()},dialog};
 }

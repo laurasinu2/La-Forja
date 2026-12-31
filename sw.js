@@ -1,6 +1,7 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-dm-portals-log-2-23122026";
+const CACHE = "forja-narrador-candidate-dm-wheel-1-23122026";
 const ASSETS = [
+  "./src/marker-wheel.mjs",
   "./src/reputation.mjs",
   "./src/walk-path.mjs",
   "./src/atlas-animations.mjs",
