@@ -614,6 +614,11 @@ dialog.atlas-edit-dialog.light-area-dialog[open]{
 }
 #markers .f-marker > .dm-reputation{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(111.111% + 36px);height:calc(111.111% + 36px);pointer-events:none;overflow:visible;fill:none;stroke-linecap:round}
 
+/* Closed markers use the same SVG so portrait loading preserves the dot. */
+#markers .f-marker:not([data-context-open=true]) > .dm-reputation{width:12px;height:12px;top:0;filter:drop-shadow(0 1px 2px #0009)}
+#markers .f-marker:not([data-context-open=true]) > .dm-reputation path,
+#markers .f-marker[data-context-open=true] > .dm-reputation circle{display:none}
+
 .dm-wheel{position:fixed;inset:0;pointer-events:none;z-index:1010;outline:0;font:500 12px system-ui;color:#fff4db}
 .dm-wheel button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;width:var(--diameter);height:var(--diameter);min-width:0;min-height:0;padding:0;margin:0;display:grid;place-items:center;cursor:pointer;border:1px solid #ac9062;background:radial-gradient(circle at 35% 20%,#3b3b39,#18191b 82%);border-radius:50%;box-shadow:0 2px 6px #000b,inset 0 0 0 2px #151514,inset 0 0 0 3px #ffd79922;color:#ffe4ad;font:600 calc(var(--diameter)*.39) system-ui;transition:background .12s,box-shadow .12s}
 .dm-wheel button svg{width:53%;height:53%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}

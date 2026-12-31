@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {changeReputation,reputation,reputationKey} from '../src/reputation.mjs';
+import {reputationColor,changeReputation,reputation,reputationKey} from '../src/reputation.mjs';
 import {splitProfile,joinProfile} from '../src/forja-db.mjs';
 import {publicTokens} from '../src/projection-model.mjs';
 
@@ -26,4 +26,11 @@ test('reputation follows a character through saves, never projected',()=>{
  assert.deepEqual(restored.players,original.players);
  assert.equal(publicTokens(restored,'s').length,1);
  assert.deepEqual(publicTokens(restored,'s'),publicTokens(original,'s'));
+});
+
+test('reputation dot fades through white and clamps at each end',()=>{
+ assert.deepEqual([-100,-50,0,50,100].map(reputationColor),[
+  'rgb(255,48,48)','rgb(255,152,152)','rgb(255,255,255)','rgb(128,230,170)','rgb(0,205,85)'
+ ]);
+ for(const n of [-100,100])assert.equal(reputationColor(2*n),reputationColor(n));
 });

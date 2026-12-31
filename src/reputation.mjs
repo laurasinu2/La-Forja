@@ -16,6 +16,12 @@ export function changeReputation(c,key,delta,reason="",day=clockDate(clockForCam
 }
 export const signedReputation=n=>n>0?'+'+n:String(n);
 
+export function reputationColor(n){
+ const amount=Math.abs(clamp(n))/100;
+ const end=n<0?[255,48,48]:[0,205,85];
+ return 'rgb('+end.map(channel=>Math.round(255+(channel-255)*amount)).join(',')+')';
+}
+
 export function reputationRing(button,n){
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
  svg.setAttribute('viewBox','0 0 100 100');
@@ -36,6 +42,10 @@ export function reputationRing(button,n){
   path('M50 5 A45 45 0 0 '+(n>0?1:0)+' '+(50+45*Math.sin(angle))+' '+(50-45*Math.cos(angle)),n>0?'#42e487':'#ff5858',2.8);
  }
  path('M50 2 L50 8','#ffedbe',1.8);
+ const dot=document.createElementNS(ns,'circle');
+ dot.setAttribute('cx','50');dot.setAttribute('cy','50');dot.setAttribute('r','36');
+ dot.setAttribute('fill',reputationColor(n));dot.setAttribute('stroke','#101317');
+ dot.setAttribute('stroke-width','12');svg.append(dot);
  button.append(svg);
  const label=button.title+' · Reputación '+signedReputation(n);
  button.title=label;button.setAttribute('aria-label',label);
