@@ -36,6 +36,19 @@ test('world book pagination, private notes, portrait fit and PDF offsets',async 
  lines.length=0;
  await makeBook(c,'all',true);
  for(const value of ['La torre','Lince','Privado','Oculto','Archivado','Alerta','Faro'])assert.ok(lines.join(' ').includes(value));
+ const org={name:'Los Fyrn',bookRelation:'ally',headquarters:'Stonehelm',description:'Una asociación de buscadores de reliquias.',bookLanguages:'Élfico',bookSymbols:'La flor de lis',notes:'Privado',
+  hierarchyLevels:[{id:'b',order:2,name:'Exploradores'},{id:'a',order:1,name:'Consejo'}],
+  members:[{id:'m',levelId:'b',characterId:'1',dependencyMode:'previous-level'},{id:'p',levelId:'a',characterId:'2',role:'Fundador'}],
+  objects:[{notebookEntryId:'r',relationship:'relic',memberIds:['m'],finding:'Escondite'},{notebookEntryId:'s',relationship:'secret'}]};
+ const campaign={world:{organisations:[org],characters:[{id:'1',name:'Gael'},{id:'2',name:'Ivar'}]},entries:[{id:'r',name:'El cuerno'},{id:'s',name:'El secreto'}]};
+ lines.length=0;
+ await makeBook(campaign,'organisations',false);
+ assert.ok(lines.indexOf('Ivar · Fundador')>=0&&lines.indexOf('Ivar · Fundador')<lines.indexOf('Gael'));
+ for(const value of ['Responde a Ivar','Reliquia · El cuerno','Élfico','La flor de lis'])assert.ok(lines.includes(value));
+ assert.doesNotMatch(lines.join(' '),/Privado|Escondite|El secreto/);
+ lines.length=0;
+ await makeBook(campaign,'all',true);
+ for(const value of ['Los Fyrn','Privado','Escondite','El secreto'])assert.ok(lines.join(' ').includes(value));
 });
 
 test('oracle preserves every type, archived results and distinct drafts',()=>{

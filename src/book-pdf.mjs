@@ -1,3 +1,4 @@
+import {orderedLevels,effectiveParents} from './organisation-model.mjs';
 import {TYPES,encounterMeta} from './oracle-model.mjs?v=portrait-10';
 import {readCandidateMedia,readLibraryCampaign} from './forja-db.mjs';
 import {volumes} from './world-book.mjs?v=difficulty-1';
@@ -33,7 +34,7 @@ function bind(pages){
 }
 const tones={snow:'#315a80',forest:'#355842',shade:'#27484c',sand:'#95451e',ember:'#8c3224',peak:'#725443',ruin:'#573d72',marsh:'#50572c',prairie:'#875418',sea:'#13556d'};
 const ink='#27211f',gold='#ad773c',cream='#f8edd3',center=297.5;
-const titles={lore:'Lore',creatures:'Bestiario',both:'Libro del mundo',missions:'Diario de misiones',oracle:'Mesa del Oráculo',all:'Libro de campaña'};
+const titles={organisations:'Organizaciones',lore:'Lore',creatures:'Bestiario',both:'Libro del mundo',missions:'Diario de misiones',oracle:'Mesa del Oráculo',all:'Libro de campaña'};
 const states={active:'En curso',available:'Disponible',info:'Falta información',undiscovered:'Sin descubrir',completed:'Completada',failed:'Fallida',pending:'Pendiente',locked:'Bloqueado',prepared:'Preparado',used:'Utilizado',archived:'Archivado',draft:'Borrador local'};
 const stepStates={...states,completed:'Completado',failed:'Fallido'};
 const typeName=e=>TYPES[e.oracleEncounter.type]?.label||'Oráculo';
@@ -55,10 +56,11 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{},draf
  const g=canvas.getContext('2d',{alpha:false});g.scale(2,2);
  const pages=[],index=[],chapters=['both','lore','all'].includes(kind)?c.forjaLore?.chapters||[]:[];
  const groups=['both','creatures','all'].includes(kind)?volumes(c,'creatures').filter(a=>a.entries.length):[];
+ const organisations=['organisations','all'].includes(kind)?c.world?.organisations||[]:[];
  const missions=['missions','all'].includes(kind)?[...(c.diary?.missions||[])].sort((a,b)=>(a.order??Infinity)-(b.order??Infinity)):[];
  const oracle=['oracle','all'].includes(kind)?oracleRows(c,drafts):[];
  const creatures=new Map((c.world?.creatures||[]).map(x=>[x.id,x]));
- if(!chapters.length&&!groups.length&&!missions.length&&!oracle.length)throw Error('El libro seleccionado está vacío.');
+ if(!chapters.length&&!groups.length&&!missions.length&&!oracle.length&&!organisations.length)throw Error('El libro seleccionado está vacío.');
  let y,accent,header,text,missing=0;
  function font(size,bold){g.font=(bold?'bold ':'')+size+'px Georgia, "Times New Roman", serif'}
  function print(str,x,base,size,color,bold=false,align='left',max=479){
@@ -152,6 +154,7 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{},draf
  print(privateNotes?'EDICIÓN DEL NARRADOR   ·   NOTAS PRIVADAS':'CRÓNICAS DE CAMPAÑA',center,768,11,'#e1bf80',true,'center');
  await finish();
  const sections=[...chapters.map(a=>a.title||'Sin título'),...groups.map(a=>'Bestiario · '+a.name),
+  ...organisations.map(o=>'Organización · '+o.name),
   ...missions.map(m=>(states[m.status]||'Sin estado')+' · '+m.title),
   ...oracle.map(e=>typeName(e)+' · '+(states[e.oracleEncounter.state]||'Preparado')+' · '+e.name)];
  const count=Math.ceil(sections.length/20);
@@ -182,6 +185,58 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{},draf
    }
    await section('Botín',(x.loot||[]).map(a=>[a.quantity,a.name,privateNotes?a.notes:''].filter(Boolean).join(' ')).join('\n'));
    await section('Recompensas · 1d6',rewards(x).map(a=>a.face+' · '+a.name+' — '+a.detail+' ('+a.gold+' po)').join('\n'));
+   await finish();
+  }
+ }
+ if(organisations.length){
+  const people=new Map((c.world?.characters||[]).map(x=>[x.id,x]));
+  const items=new Map((c.entries||[]).map(x=>[x.id,x]));
+  const relations={ally:['Aliada','#236454'],neutral:['Neutral','#76532b'],enemy:['Enemiga','#7a3034']};
+  const roles={symbol:'Insignia',standard:'Equipo estándar',relic:'Reliquia',rank:'Rango',uniform:'Uniforme',document:'Documento',currency:'Moneda',secret:'Secreto',other:'Patrimonio'};
+  for(const o of organisations){
+   const [label,color]=relations[o.bookRelation]||relations.neutral;
+   accent=color;header='Organizaciones   /   '+o.name;
+   index.push(pages.length+1);leaf();
+   await paragraph(o.name,26,true,accent);
+   await paragraph([label,o.headquarters].filter(Boolean).join('   ·   '),14,true,accent);
+   await picture(o.imageId);
+   await section('Fundación y propósito',o.description);
+   await section('Objetivos',o.goals);
+   await section('Relación con el grupo',o.attitude);
+   const levels=orderedLevels(o),members=o.members||[];
+   const names=new Map(members.map(m=>[m.id,people.get(m.characterId)?.name||m.role||'Miembro sin ficha']));
+   const byLevel=new Map(levels.map(l=>[l.id,[]])),other=[];
+   for(const member of members)(byLevel.get(member.levelId)||other).push(member);
+   if(other.length)levels.push({name:'Sin rango'});
+   for(const level of levels){
+    const rows=byLevel.get(level.id)||other;
+    await room(rows[0]&&people.get(rows[0].characterId)?.imageId?245:82);
+    await paragraph('Jerarquía · '+level.name,17,true,accent);
+    for(const member of rows){
+     const person=people.get(member.characterId),name=names.get(member.id);
+     await room(person?.imageId?205:45);
+     await paragraph([name,member.role!==name&&member.role].filter(Boolean).join(' · '),14,true);
+     await picture(person?.imageId);
+     const parents=effectiveParents(o,member).map(id=>names.get(id)).filter(Boolean);
+     if(parents.length)await paragraph('Responde a '+parents.join(', '),12,true,accent);
+     if(person?.description)await paragraph(person.description);
+    }
+   }
+   const objects=(o.objects||[]).filter(x=>privateNotes||x.relationship!=='secret');
+   if(objects.length){await room(84);await paragraph('Objetos y patrimonio',17,true,accent)}
+   for(const link of objects){
+    const item=items.get(link.notebookEntryId);
+    await room(item?.imageId?205:45);
+    await paragraph((roles[link.relationship]||'Objeto')+' · '+(item?.name||'Sin ficha'),14,true);
+    await picture(item?.imageId);
+    if(item?.descriptionMarkdown||item?.description)await paragraph(item.descriptionMarkdown||item.description);
+    await section('Finalidad',link.purpose);
+    await section('Asignado a',(link.memberIds||[]).map(id=>names.get(id)).filter(Boolean).join(', '));
+    if(privateNotes){await section('Cómo encontrarlo',link.finding);await section('Notas del objeto',link.notes)}
+   }
+   await section('Idiomas',o.bookLanguages);
+   await section('Símbolos y emblemas',o.bookSymbols);
+   if(privateNotes)await section('Notas del DM',o.notes);
    await finish();
   }
  }
@@ -246,14 +301,20 @@ export async function makeBook(c,kind,privateNotes,portrait,progress=()=>{},draf
  return {blob:bind(pages.concat(body)),missing};
 }
 
-export function exportBooks(db,id,initial,draft){
+export function exportBooks(db,id,initial,draft,orgs=[]){
  const dialog=document.createElement('dialog');
  dialog.style.cssText='position:fixed;inset:0;margin:auto;padding:24px;width:min(410px,92vw);box-sizing:border-box;border:1px solid #aa8555;border-radius:14px;background:linear-gradient(145deg,#203235,#141719);color:#f5ebd8;box-shadow:0 12px 64px #0009';
- dialog.innerHTML='<h2 style="font: bold 23px Georgia;color:#f5d399;margin:0 0 16px">Exportar a PDF</h2><label>Contenido <select style="width:100%;margin:6px 0 14px;padding:8px"><option value="lore">Lore · Todos los capítulos</option><option value="creatures">Bestiario · Todos los hábitats</option><option value="both">Libro del mundo · Lore y Bestiario</option><option value="missions">Misiones · Todos los estados</option><option value="oracle">Mesa del Oráculo · Todos los tipos</option><option value="all">Campaña · Los cuatro libros</option></select></label><label><input style="width:auto" type="checkbox"> Incluir notas del DM e hitos secretos</label><label style="display:block;margin-top:8px"><input type="checkbox" style="width:auto"> Añadir borradores locales del Oráculo</label><p role="status" style="font-size:13px;color:#d9d4c6">El cuaderno de notas de Lore queda fuera del PDF.</p><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button">Cerrar</button><button type="button" style="background:#e8c486;color:#1c1710;padding:8px 14px;border-radius:6px">Descargar PDF</button></div>';
+ dialog.innerHTML='<h2 style="font: bold 23px Georgia;color:#f5d399;margin:0 0 16px">Exportar a PDF</h2><label>Contenido <select style="width:100%;margin:6px 0 14px;padding:8px"><option value="lore">Lore · Todos los capítulos</option><option value="creatures">Bestiario · Todos los hábitats</option><option value="organisations">Organizaciones de Mundo</option><option value="both">Libro del mundo · Lore y Bestiario</option><option value="missions">Misiones · Todos los estados</option><option value="oracle">Mesa del Oráculo · Todos los tipos</option><option value="all">Campaña · Los cinco libros</option></select></label><label><input style="width:auto" type="checkbox"> Incluir notas del DM, pistas de objetos e hitos y objetos secretos</label><label style="display:block;margin-top:8px"><input type="checkbox" style="width:auto"> Añadir borradores locales del Oráculo</label><p role="status" style="font-size:13px;color:#d9d4c6">El cuaderno de notas de Lore queda fuera del PDF.</p><div style="display:flex;justify-content:flex-end;gap:8px"><button type="button">Cerrar</button><button type="button" style="background:#e8c486;color:#1c1710;padding:8px 14px;border-radius:6px">Descargar PDF</button></div>';
  const [close,save]=dialog.querySelectorAll('button'),select=dialog.querySelector('select'),notes=dialog.querySelector('input'),status=dialog.querySelector('p');
+ const choice=document.createElement('select');
+ choice.setAttribute('aria-label','Organización');choice.style.cssText=select.style.cssText;
+ choice.add(new Option('Todas las organizaciones',''));
+ for(const org of orgs)choice.add(new Option(org.name,org.id));
+ select.parentElement.after(choice);
  select.value=initial;
  const local=dialog.querySelectorAll('input')[1];
  select.onchange=()=>{
+  choice.hidden=select.value!=='organisations'||!orgs.length;
   notes.parentElement.hidden=['lore','oracle'].includes(select.value);
   local.parentElement.style.display=['all','oracle'].includes(select.value)?'block':'none';
   status.textContent=['all','missions','oracle'].includes(select.value)?'Para el DM. Incluye todos los estados, incluso misiones sin descubrir o tiradas archivadas según el libro elegido.':'El cuaderno de notas de Lore queda fuera del PDF.';
@@ -262,12 +323,17 @@ export function exportBooks(db,id,initial,draft){
  dialog.onkeydown=e=>e.stopPropagation();
  document.body.append(dialog);dialog.showModal();
  save.onclick=async()=>{
-  save.disabled=select.disabled=local.disabled=notes.disabled=true;
+  save.disabled=choice.disabled=select.disabled=local.disabled=notes.disabled=true;
   status.textContent='Preparando el libro…';
   try{
    const {profile}=await readLibraryCampaign(db,id);
    const c=profile.campaigns.find(a=>a.id===id);
    if(!c)throw Error('La campaña ya no está disponible.');
+   if(select.value==='organisations'&&choice.value){
+    const org=c.world?.organisations?.find(x=>x.id===choice.value);
+    if(!org)throw Error('Esta organización ya no está disponible.');
+    c.world={...c.world,organisations:[org]};
+   }
    if(draft)c.forjaLore=structuredClone(draft);
    let done=0;
    const drafts=local.checked&&local.parentElement.style.display==='block'?JSON.parse(localStorage.getItem('forja-oracle-drafts-v1:'+id)||'{}')||{}:{};
@@ -282,6 +348,6 @@ export function exportBooks(db,id,initial,draft){
    if(result.missing)status.textContent='PDF generado. Retratos no disponibles en esta copia · '+result.missing;
    else dialog.close();
   }catch(e){status.textContent=e.message}
-  finally{save.disabled=select.disabled=local.disabled=notes.disabled=false}
+  finally{save.disabled=choice.disabled=select.disabled=local.disabled=notes.disabled=false}
  };
 }
