@@ -36,3 +36,76 @@ body[data-page=player] .chest-modal article strong{font-size:.92rem;color:inheri
 body[data-page=player] .chest-modal .chest-bar{background:transparent;position:static;padding:8px 0}
 body[data-page=player] .chest-modal button{padding:4px 7px;font-size:.76rem}
 body[data-page=player] .chest-modal.life-pop{padding-top:12px}
+
+/* Only the six-digit pairing screen uses the welcome artwork. */
+.pin-back{display:none}
+body[data-page=player]:has(#pinPanel:not([hidden])){
+ background:radial-gradient(ellipse at center,#0310178c,transparent 74%),
+ linear-gradient(#030c1673,transparent 42%,#03090f63),url('../assets/forja-valley.webp') center/cover no-repeat,#101d24;
+}
+body[data-page=player]:has(#pinPanel:not([hidden]))::after{
+ content:"";position:fixed;inset:12px;border:1px solid #dfb27273;pointer-events:none
+}
+body[data-page=player]:has(#pinPanel:not([hidden]))>header{
+ justify-content:space-between;background:none;border:0;padding:24px 28px 0
+}
+body:has(#pinPanel:not([hidden]))>header>:not(.pin-back,#playerFull){display:none}
+body:has(#pinPanel:not([hidden]))>header :is(.pin-back,#playerFull){
+ display:inline-flex;align-items:center;padding:8px 14px;min-height:40px;background:#07141dd9;
+ border:1px solid #e4c48778;border-radius:6px;color:#ffe1a6;text-decoration:none;font:600 14px system-ui
+}
+body:has(#pinPanel:not([hidden]))>header :is(.pin-back,#playerFull):hover{background:#30271e;border-color:#ffe1a6}
+body[data-page=player]>main:has(#pinPanel:not([hidden])){
+ display:flex;flex-direction:column;align-items:center;padding:14px 22px 64px
+}
+#pinPanel{
+ flex:none;margin:auto 0;width:min(640px,100%);text-align:center;color:#fff4db
+}
+.pin-brand{
+ font:700 clamp(30px,5vw,56px)/1.1 Georgia,serif;letter-spacing:-.03em;
+ text-shadow:0 3px 14px #000,0 1px 3px #000;margin:4px 0 clamp(20px,4vh,40px);text-wrap:balance
+}
+.pin-card{
+ margin:auto;width:min(478px,100%);padding:clamp(22px,4vw,36px);
+ border:1px solid var(--edge);border-radius:12px;
+ background:radial-gradient(ellipse at 50% 0,var(--wash),transparent 72%),linear-gradient(#101a20ef,#0b1217f7);
+ box-shadow:inset 0 0 0 5px #050b1040,inset 0 0 0 6px #ead19c27,0 15px 40px #0008;
+}
+.pin-role,.pin-actions button{display:flex;align-items:center;justify-content:center;gap:8px}
+.pin-role{color:var(--metal);text-transform:uppercase;font:700 12px Georgia,serif;letter-spacing:.14em}
+.pin-card svg{width:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pinTitle{color:#fff3dc;font:700 clamp(24px,4vw,32px)/1.15 Georgia,serif;margin:12px 0 22px}
+#pinNumber{
+ display:block;margin:auto;width:6em;padding:.18em 0;white-space:nowrap;user-select:all;cursor:text;
+ font:700 clamp(30px,10.8vw,60px)/1.15 ui-monospace,monospace;font-variant-numeric:tabular-nums;
+ letter-spacing:calc(1em - 1ch);text-indent:calc(1em - 1ch);color:#aff7e9;text-shadow:0 0 16px #59b5ac55;
+ background:linear-gradient(to right,transparent 5%,#63baaf88 5% 95%,transparent 95%) bottom/1em 2px repeat-x,
+ linear-gradient(to right,transparent 5%,#041319a8 5% 95%,transparent 95%) left/1em 100% repeat-x
+}
+#pinMessage{color:#e3e7e2;line-height:1.45;margin:18px 0 24px;text-wrap:balance}
+.pin-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pin-actions svg{width:18px;flex:none}
+.pin-actions button{padding:9px 5px;font:650 14px system-ui;border-radius:6px;min-height:46px;transition:filter .2s}
+#renewPin{background:linear-gradient(155deg,var(--shine),var(--base));color:var(--ink);border-color:var(--shine)}
+#testPair{background:#12272d;color:#b8efe6;border-color:var(--edge)}
+.pin-actions button:hover:not(:disabled){filter:brightness(1.17)}
+#testResult:empty{display:none}
+#testResult{margin:16px 0 0;font-size:14px;color:#ffdfaa;overflow-wrap:anywhere}
+.pin-card small{display:block;color:#b6c8c8;line-height:1.55;margin-top:22px;border-top:1px solid #e4c48738;padding-top:16px}
+@media(min-aspect-ratio:3/2) and (max-aspect-ratio:12/5){
+ body[data-page=player]:has(#pinPanel:not([hidden])){background-size:cover,cover,100% 100%}
+}
+@media(max-width:680px){
+ body[data-page=player]:has(#pinPanel:not([hidden])){background-position:50%,50%,18% center}
+ body[data-page=player]:has(#pinPanel:not([hidden]))::after{inset:7px}
+ body[data-page=player]:has(#pinPanel:not([hidden]))>header{padding:17px 17px 0}
+ body[data-page=player]>main:has(#pinPanel:not([hidden])){padding:12px 16px 32px}
+ .pin-card{padding:22px 16px}
+}
+@media(max-width:430px){.pin-actions{grid-template-columns:1fr;gap:8px}}
+@media(max-height:720px){
+ #pinPanel .role-emblem{display:none}
+ .pin-brand{font-size:30px;margin-bottom:16px}
+ .pin-card{padding-block:20px}
+ body[data-page=player]>main:has(#pinPanel:not([hidden])){padding-bottom:24px}
+}

@@ -1,12 +1,23 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="./assets/forja-mark.svg"><title>Jugador · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/player.css"><link rel="stylesheet" href="./src/chest.css"><style>#playerMerchant{width:min(980px,95vw);max-height:90vh;overflow:auto;padding:20px;margin:auto}#playerMerchant[hidden]{display:none}#playerMerchant table{width:100%;border-collapse:collapse;text-align:left}#playerMerchant th,#playerMerchant td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}#playerMerchant td:nth-child(2){white-space:nowrap}#playerMerchant h1{font-size:1.6rem}
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="./assets/forja-mark.svg"><title>Jugador · La Forja</title><link rel="stylesheet" href="./src/forja-ui.css"><link rel="stylesheet" href="./src/player.css?v=player-gate-1"><link rel="stylesheet" href="./src/chest.css"><style>#playerMerchant{width:min(980px,95vw);max-height:90vh;overflow:auto;padding:20px;margin:auto}#playerMerchant[hidden]{display:none}#playerMerchant table{width:100%;border-collapse:collapse;text-align:left}#playerMerchant th,#playerMerchant td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}#playerMerchant td:nth-child(2){white-space:nowrap}#playerMerchant h1{font-size:1.6rem}
 #pieceRing:not([hidden]){display:block;position:fixed;z-index:4;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ffda84;box-shadow:0 0 0 2px #241803ae,0 0 9px #f4cf7899;touch-action:none;cursor:grab;background:transparent;min-width:0;min-height:0;padding:0}
 #pieceRing[data-active=true]:not([hidden]){cursor:grabbing;background:#f6cb5440;outline:2px dashed #fff3cc;outline-offset:3px}
 #pieceNotice:not([hidden]){position:fixed;z-index:6;left:50%;bottom:22px;transform:translateX(-50%);padding:9px 16px;border:1px solid #a68a51;background:#191611ef;color:#ffdf9a;border-radius:20px;pointer-events:none;max-width:90vw;text-align:center}
-</style><link rel="stylesheet" href="./src/marker-life.css"></head><body data-page="player"><header><span class="player-brand"><img src="./assets/icon.svg" alt="">La Forja · Jugador</span><span id="publicTime"></span><button id="playerFit">Ajustar</button><button id="playerFull">Pantalla completa</button><button id="playerMove" hidden>Solicitar movimiento</button></header><main><p id="playerStatus" role="status">Esperando al Director de juego. Abre esta ventana desde Proyección jugador en DM Partida.</p><section id="pinPanel" class="f-panel" hidden style="box-sizing:border-box;width:min(385px,92vw);text-align:center;padding:clamp(16px,4vw,30px);border:1px solid var(--gold);border-radius:16px;background:var(--surface)">
-<div style="color:var(--gold);font:600 .78rem Georgia;letter-spacing:.15em">✦ &nbsp; PANTALLA DE JUGADOR &nbsp; ✦</div>
-<h1 style="font:600 1.3rem Georgia;margin:18px 0 10px">Código para el DM</h1>
-<output id="pinNumber" style="display:block;color:var(--gold);font:700 clamp(2rem,10vw,3rem) monospace;letter-spacing:.12em;padding:12px 0;border-block:1px solid var(--line);user-select:all">······</output>
-<p id="pinMessage" role="status" style="font-size:.9rem;line-height:1.5">Preparando conexión…</p>
-<button type="button" id="renewPin">Nuevo código</button> <button type="button" id="testPair">Probar conexión</button><p role="status" id="testResult" style="font-size:.86rem"></p>
-<small style="display:block;margin-top:16px;opacity:.8;line-height:1.5">Comparte las cifras solo con tu DM. El emparejamiento usa Internet, EMQX y Cloudflare.</small>
+</style><link rel="stylesheet" href="./src/marker-life.css"></head><body data-page="player"><header><a class="pin-back" href="./index.html?roles=1">‹ Volver</a><span class="player-brand"><img src="./assets/icon.svg" alt="">La Forja · Jugador</span><span id="publicTime"></span><button id="playerFit">Ajustar</button><button id="playerFull">Pantalla completa</button><button id="playerMove" hidden>Solicitar movimiento</button></header><main><p id="playerStatus" role="status">Esperando al Director de juego. Abre esta ventana desde Proyección jugador en DM Partida.</p><section id="pinPanel" hidden aria-labelledby="pinTitle">
+ <div class="role-emblem" aria-hidden="true"><img src="./assets/icon.svg" alt=""></div>
+ <div class="pin-brand">La Forja del Narrador</div>
+ <div class="pin-card role-player">
+  <div class="pin-role">
+   <svg aria-hidden="true" viewBox="0 0 48 48"><path d="M24 3Q15 9 6 9v12q0 15 18 24 18-9 18-24V9Q33 9 24 3Z" fill="currentColor" fill-opacity=".12"/><path d="m24 12 3 8 8 3-8 3-3 9-3-9-8-3 8-3Z" fill="currentColor"/></svg>
+   Pantalla de jugador
+  </div>
+  <h1 id="pinTitle">Código para el DM</h1>
+  <output id="pinNumber" aria-labelledby="pinTitle">······</output>
+  <p id="pinMessage" role="status">Preparando conexión…</p>
+  <div class="pin-actions">
+   <button type="button" id="renewPin"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 5"/></svg>Nuevo código</button>
+   <button type="button" id="testPair"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 20v-.2"/></svg>Probar conexión</button>
+  </div>
+  <p role="status" id="testResult"></p>
+  <small>Comparte el código solo con tu DM.<br>La conexión usa Internet, EMQX y Cloudflare.</small>
+ </div>
 </section><section id="playerWifiPair" class="f-panel" hidden style="width:min(520px,92vw);margin:16px auto;padding:18px"><h2>Conectar por Wi-Fi</h2><p id="playerWifiStatus" role="status">Preparando código…</p><label>Código para el DM<textarea id="playerWifiAnswer" rows="4" readonly spellcheck="false" style="width:100%"></textarea></label><button id="playerWifiCopy" type="button" disabled>Copiar código</button></section><section id="playerMerchant" hidden></section><img id="playerMap" hidden alt="Imagen autorizada por el DM"></main><script type="module" src="./src/player-view.mjs?v=marker-life-1"></script></body></html>
