@@ -61,7 +61,7 @@ function openBus(box,{onSignal,onError,onReady}){
   if(type===32&&body[1]!==0)return fail('El servicio de emparejamiento ha rechazado la conexión.');
   if(type===144&&body[2]===128)return fail('El servicio no admite esta sala de emparejamiento.');
   if(type===32&&body[1]===0)ws.send(packet(130,[0,1],field(box.incoming),[0]));
-  if(type===144&&body[2]===0&&!ready){ready=true;clearTimeout(connect);deadline=setTimeout(()=>fail('La sesión de emparejamiento ha caducado. Inténtalo de nuevo.'),box.lifetime||300000);onReady(send)}
+  if(type===144&&body[2]===0&&!ready){ready=true;clearTimeout(connect);if(box.lifetime!==0)deadline=setTimeout(()=>fail('La sesión de emparejamiento ha caducado. Inténtalo de nuevo.'),box.lifetime||300000);onReady(send)}
   if(type!==48||!ready||body.length<2)return;
   const end=2+body[0]*256+body[1];
   if(dec.decode(body.slice(2,end))!==box.incoming)return;
@@ -128,7 +128,7 @@ export async function joinScreen(secret,accept,callbacks,signals=pairSignals){
 
 // Link-free pairing. Only temporary public keys and sealed messages go to
 // discovery topics. The PIN is never a topic, client identifier or payload.
-async function discoveryBox(pin,role){
+async function discoveryBox(pin,role,room=false){
  const resume=/^[a-f0-9]{32}$/.test(pin);
  if(!resume&&!/^\d{6}$/.test(pin))throw Error('Introduce las seis cifras del jugador.');
  if(!globalThis.crypto?.subtle)throw Error('Abre La Forja mediante HTTPS para conectar las pantallas.');
@@ -136,7 +136,7 @@ async function discoveryBox(pin,role){
  const keys=await crypto.subtle.generateKey(algorithm,false,['deriveBits']);
  const own=new Uint8Array(await crypto.subtle.exportKey('raw',keys.publicKey));
  const contexts=new Map(),other=role==='player'?'dm':'player';
- const prefix=resume?'forja/v2/resume/'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(pin))))+'/':'forja/v2/discovery/';
+ const prefix=resume?'forja/v2/resume/'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(pin))))+'/':room?'forja/v3/table/':'forja/v2/discovery/';
  async function context(peer){
   const key=hex(peer);
   if(!contexts.has(key)){
@@ -257,4 +257,63 @@ export async function listenPin(pin,accept,callbacks){
   }
  });
  return {close(){finish();session?.close()}};
+}
+
+
+// The shared code only introduces screens. Each screen supplies a fresh,
+// private invitation for the existing one-to-one pairing and resume flow.
+export async function hostTable(pin,{ready,join,error}){
+ const box=await discoveryBox(pin,'dm',true);
+ box.lifetime=0;
+ const seen=new Set();
+ let interval,closed=false;
+ function close(){closed=true;clearInterval(interval);bus.close()}
+ function fail(reason){if(!closed){close();error(reason)}}
+ const bus=openBus(box,{
+  onError:fail,
+  onReady(send){
+   const announce=()=>send({}).catch(()=>fail('No se pudo anunciar la mesa.'));
+   interval=setInterval(announce,3000);announce();ready();
+  },
+  onSignal({peer,kind,code}){
+   if(closed||kind!=='join'||typeof code!=='string'||!/^[a-f0-9]{32}$/.test(code))return;
+   const id=hex(peer);
+   if(seen.has(id)||seen.has(code))return;
+   seen.add(id);seen.add(code);join(code);
+  }
+ });
+ return {close};
+}
+
+export async function joinTable(pin,accept,callbacks){
+ const box=await discoveryBox(pin,'player',true),invitation=newInvitation();
+ let bus,screen,deadline,closed=false;
+ function leave(){clearTimeout(deadline);bus?.close()}
+ function close(){closed=true;leave();screen?.close()}
+ function fail(reason){if(closed)return;close();callbacks.onClose(reason)}
+ screen=await listenPin(invitation,accept,{
+  ...callbacks,
+  ready(){
+   if(closed)return;
+   try{
+    bus=openBus(box,{
+     onError:fail,
+     onReady(){
+      callbacks.ready();
+      deadline=setTimeout(()=>fail('No se encontró la mesa. Comprueba el código con el DM.'),26000);
+     },
+     async onSignal({peer,kind},send){
+      if(kind!=='hello'||closed)return;
+      // A hello is public. Only a response on the private invitation confirms the DM.
+      try{await send({peer,data:{kind:'join',code:invitation}})}catch{}
+     }
+    });
+   }catch(e){fail(e.message)}
+  },
+  connecting(){leave();callbacks.connecting()},
+  onOpen(port){leave();if(closed)port.close();else callbacks.onOpen(port)},
+  onClose(reason){if(!closed){closed=true;leave();callbacks.onClose(reason)}}
+ });
+ if(closed)screen.close();
+ return {close};
 }

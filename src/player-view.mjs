@@ -1,7 +1,7 @@
 import {playerLobby} from './player-lobby.mjs';
 import {weatherLayer} from './world-weather.mjs';
 import {mountPiece} from './player-piece.mjs?v=drag-resume-1';
-import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=drag-resume-1';
+import {hostTable,joinTable,joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=drag-resume-1';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
 import {mountHud} from './player-hud.mjs?v=lobby-1';
 import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
@@ -59,46 +59,52 @@ if(nonce&&!pairKey&&!wifiCode&&!window.opener&&window.BroadcastChannel){
 }
 if(!nonce){
  const panel=$('pinPanel'),number=$('pinNumber'),message=$('pinMessage'),renew=$('renewPin');
- const storage='forja.projection.v1';
- let generation=0,refresh,active;
+ const storage='forja.table.v1';
+ let generation=0,active,waiting=false,refresh;
  function remember(){
   try{sessionStorage.setItem(storage,JSON.stringify(active))}catch{}
  }
  function recover(){
   try{
    const saved=JSON.parse(sessionStorage.getItem(storage));
-   if(saved?.expires>Date.now()&&/^\d{6}$/.test(saved.pin))return saved;
+   if(saved?.expires>Date.now()&&/^\d{6}$/.test(saved.pin)&&/^[a-f0-9]{32}$/.test(saved.key))return saved;
   }catch{}
  }
+ function promptPin(text){
+  generation++;clearTimeout(refresh);waiting=false;
+  wifiSession?.close();wifiSession=null;active=null;remember();
+  number.disabled=false;renew.textContent='Conectar';renew.disabled=number.value.length!==6;
+  panel.hidden=false;$('playerStatus').hidden=true;message.textContent=text;
+ }
  async function start(saved){
-  const key=/^[a-f0-9]{32}$/.test(saved?.key)?saved.key:'';
+  const key=saved?.key,pin=saved?.pin||number.value;
+  if(!/^\d{6}$/.test(pin)||port)return;
   const current=++generation;
   clearTimeout(refresh);wifiSession?.close();wifiSession=null;
-  active=saved||{pin:newPin(),expires:Date.now()+295000};
-  const {pin}=active;remember();
-  const fallback=()=>{if(current===generation)void start({pin,expires:Date.now()+295000})};
-  panel.hidden=false;$('playerStatus').hidden=true;number.textContent="······";
-  renew.disabled=false;message.textContent='Conectando al servicio de emparejamiento…';
+  active=saved||{pin};waiting=true;
+  panel.hidden=false;$('playerStatus').hidden=true;number.value=pin;number.disabled=true;
+  renew.disabled=false;renew.textContent='Cancelar';
+  message.textContent=key?'Recuperando tu conexión…':'Buscando la mesa…';
   function failed(reason){
    if(current!==generation)return;
-   if(key&&!port){fallback();return}
+   const retry=port&&active?.key;
    generation++;clearTimeout(refresh);port=null;hud.reset();local?.reset();lobby.reset();idle.wake();
-   clear();$('playerStatus').hidden=true;panel.hidden=false;renew.disabled=false;
-   if(active.key){active.expires=Date.now()+295000;void start(active);return}
-   number.textContent='······';message.textContent=reason||'La conexión se ha cerrado. Genera otro código.';
+   clear();
+   if(retry){active.expires=Date.now()+295000;remember();void start(active);return}
+   promptPin(key?'No se pudo recuperar la conexión. Comprueba el código y pulsa Conectar.':reason||'La conexión se ha cerrado.');
   }
   try{
-   const next=await listenPin(key||pin,acceptWifiOffer,{
-    ready(){if(current!==generation)return;
-     if(key){message.textContent='Recuperando la proyección…';refresh=setTimeout(fallback,24000);return}
-     number.textContent=pin;message.textContent='Dile estas seis cifras al DM.';
-     refresh=setTimeout(start,Math.max(0,active.expires-Date.now()));
+   const next=await (key?listenPin:joinTable)(key||pin,acceptWifiOffer,{
+    ready(){
+     if(current!==generation)return;
+     if(key)refresh=setTimeout(()=>failed(),24000);
+     else message.textContent='Buscando al DM…';
     },
-    unavailable(){if(current===generation)message.textContent='Código confirmado. El equipo del DM no ha podido iniciar WebRTC. Puedes volver a usar estas cifras mientras sigan visibles.'},
-    connecting(){if(current!==generation)return;clearTimeout(refresh);renew.disabled=true;message.textContent='DM encontrado. Conectando…'},
+    unavailable(){failed('El equipo del DM no ha podido iniciar la conexión directa.')},
+    connecting(){if(current!==generation)return;clearTimeout(refresh);message.textContent='Mesa encontrada. Conectando…'},
     onOpen(remote){
      if(current!==generation){remote.close();return}
-     clearTimeout(refresh);idle.wake();hud.reset();port=remote;
+     clearTimeout(refresh);waiting=false;idle.wake();hud.reset();port=remote;
      remote.onmessage=e=>{
       if(port!==remote)return;
       if(e.data?.type==='resume-key'&&/^[a-f0-9]{32}$/.test(e.data.key)){
@@ -106,16 +112,22 @@ if(!nonce){
       }
       receive(e.data);
      };
-     number.textContent='';panel.hidden=true;clear('Conectado. Esperando el mapa del DM.');
+     panel.hidden=true;clear('Conectado. Esperando el mapa del DM.');
     },
     onClose:failed
    });
    if(current===generation)wifiSession=next;else next.close();
   }catch(e){failed(e.message)}
  }
- renew.onclick=()=>start();
+ renew.onclick=()=>waiting?promptPin('Introduce el código de mesa del DM.'):start();
+ number.oninput=()=>{
+  number.value=number.value.replace(/\D/g,'').slice(0,6);renew.disabled=number.value.length!==6;
+  if(!renew.disabled&&!waiting)void start();
+ };
+ number.onkeydown=e=>{if(e.key==='Enter'&&!waiting)void start()};
  window.addEventListener('pagehide',()=>{generation++;clearTimeout(refresh);if(port&&active){active.expires=Date.now()+295000;remember()}});
- void start(recover());
+ const saved=recover();
+ if(saved)void start(saved);else promptPin('Introduce las seis cifras que te ha dado el DM.');
 }else if(pairKey){
  const panel=$('playerWifiPair'),info=$('playerWifiStatus'),copy=$('playerWifiCopy'),answer=$('playerWifiAnswer');
  panel.hidden=false;clear('Invitación de La Forja');answer.parentElement.hidden=true;
@@ -155,28 +167,34 @@ window.addEventListener('pagehide',()=>{clear();port?.close();wifiSession?.close
 async function testScreenConnection(){
  const button=$('testPair'),result=$('testResult');
  const pin=newPin();
- let host,screen,finished=false;
+ let host,table,screen,finished=false;
  button.disabled=true;
  const timer=setTimeout(()=>end('Tiempo agotado. Revisa la conexión a Internet.'),75000);
  function end(message){
   if(finished)return;
-  finished=true;clearTimeout(timer);host?.close();screen?.close();
+  finished=true;clearTimeout(timer);table?.close();host?.close();screen?.close();
   result.textContent=message;button.disabled=false;
  }
  const fail=reason=>end(reason||'Prueba interrumpida.');
  result.textContent='1/3 · Contactando con el servicio…';
  try{
-  screen=await listenPin(pin,acceptWifiOffer,{
-   async ready(){
-    result.textContent='2/3 · Comprobando el intercambio de códigos…';
+  table=await hostTable(pin,{
+   ready(){if(!finished)result.textContent='2/3 · Comprobando el código de mesa…'},
+   error:fail,
+   async join(secret){
+    if(finished)return;
     try{
-     host=await startPin(pin,createWifiOffer,{
+     host=await startPin(secret,createWifiOffer,{
       onStatus(message){if(!finished)result.textContent=message},
       onClose:fail,onOpen(remote){remote.postMessage({type:'heartbeat',active:true})}
      });
      if(finished)host.close();
     }catch(e){fail(e.message)}
-   },
+   }
+  });
+  if(finished){table.close();return}
+  screen=await joinTable(pin,acceptWifiOffer,{
+   ready(){},
    connecting(){result.textContent='3/3 · Probando el canal directo…'},
    onOpen(remote){remote.onmessage=({data})=>{if(data.type==='heartbeat')end('Prueba correcta en este navegador. El servicio y el canal de prueba funcionan.')}},onClose:fail
   });

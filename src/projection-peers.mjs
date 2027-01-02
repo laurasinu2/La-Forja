@@ -1,4 +1,4 @@
-import {startPin,newInvitation} from './wifi-pair.mjs?v=drag-resume-1';
+import {startPin,newInvitation,newPin,hostTable} from './wifi-pair.mjs?v=drag-resume-1';
 import {createWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 import {partyChannel} from './party-channel.mjs';
 
@@ -14,7 +14,6 @@ export function projectionPeers({getState,incoming,changed,ready,removed,buttons
   $('projectConnectionLabel').lastChild.textContent=n?' '+n+(n===1?' pantalla conectada':' pantallas conectadas'):all.size?' Conectando…':' Sin conexión';
   $('projectStop').disabled=!all.size;$('projectStop').textContent='Cerrar todas';
   $('projectStart').disabled=!!local;$('wifiManual').disabled=!!manual;
-  $('projectWifiStart').disabled=field.value.length!==6;
   list.replaceChildren();
   for(const p of all){
    const row=document.createElement('div'),label=document.createElement('span'),close=document.createElement('button');
@@ -58,7 +57,7 @@ export function projectionPeers({getState,incoming,changed,ready,removed,buttons
  }
  function attach(p,port){
   const old=p.port;p.port=port;old?.close();
-  endManual(p);p.state='';p.pin='';p.control=null;p.frame='';
+  endManual(p);p.state='';p.control=null;p.frame='';
   port.onmessage=e=>{if(p.port===port)incoming(p,e.data)};
   const pick=p.campaign===getState().campaign?.id?p.player:'';
   p.player=p.campaign='';
@@ -116,15 +115,34 @@ export function projectionPeers({getState,incoming,changed,ready,removed,buttons
    }
   }catch(e){fail(e.message)}
  }
- function add(){
-  const pin=field.value;if(!/^\d{6}$/.test(pin))return;
-  field.value='';$('projectWifiStart').disabled=true;notice('');
-  if([...all].some(p=>p.pin===pin)){notice('Ese código ya se está conectando.');return}
-  const p=create();p.pin=pin;void connect(p,pin);
+ let room,roomPin='',epoch=0,retry,paused=false;
+ const renew=$('projectWifiStart'),access=$('tableAccess');
+ function closeRoom(){
+  epoch++;clearTimeout(retry);room?.close();room=null;roomPin='';
+  field.textContent='······';renew.textContent='Abrir mesa';access.hidden=true;
  }
- field.oninput=()=>{field.value=field.value.replace(/\D/g,'').slice(0,6);if(field.value.length===6)add()};
- field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
- $('projectWifiStart').onclick=add;$('projectStart').onclick=openLocal;
+ async function startRoom(pin=newPin()){
+  closeRoom();paused=false;roomPin=pin;
+  const stamp=epoch;
+  field.textContent=pin;renew.textContent='Nuevo código';access.hidden=false;
+  notice('Abriendo la mesa…');
+  function error(reason){
+   if(stamp!==epoch)return;
+   notice(reason+' Reintentando…');
+   retry=setTimeout(()=>startRoom(pin),6000);
+  }
+  try{
+   const next=await hostTable(pin,{
+    ready(){if(stamp===epoch)notice('Mesa abierta · Comparte el código con tus jugadores.')},
+    join(secret){if(stamp===epoch)void connect(create(),secret)},
+    error
+   });
+   if(stamp!==epoch)next.close();else room=next;
+  }catch(e){error(e.message)}
+ }
+ renew.onclick=()=>startRoom();
+ access.onclick=()=>{paused=true;closeRoom();notice('Entrada cerrada. Los jugadores conectados siguen en la partida.')};
+ $('projectStart').onclick=openLocal;
  $('wifiManual').onclick=()=>{
   if(manual)return;
   manual=create();$('projectWifiPair').hidden=false;$('projectWifiCopy').disabled=$('projectWifiConnect').disabled=true;
@@ -143,6 +161,6 @@ export function projectionPeers({getState,incoming,changed,ready,removed,buttons
   if(local?.popup?.closed)drop(local);
   for(const p of connected()){p.party.exchange();send(p,{type:'heartbeat',active})}
  }
- function stop(){for(const p of [...all])drop(p);notice('')}
- return {connected,send,stop,tick,ensure:()=>all.size>0||openLocal(),empty:()=>!all.size};
+ function stop(){closeRoom();for(const p of [...all])drop(p);notice('')}
+ return {openRoom(){if(!roomPin&&!paused)void startRoom()},connected,send,stop,tick,ensure:()=>all.size>0||openLocal(),empty:()=>!all.size};
 }

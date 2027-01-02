@@ -229,7 +229,7 @@ export function createProjection({liveSeconds=()=>undefined,getState,move,showTo
  };
  $('projectHide').onclick=hide;$('projectStop').onclick=stop;
  $('projectOpen').onclick=()=>{if(showTool)showTool(getTool?.()==='projectPanel'?'':'projectPanel');else $('projectPanel').open=!$('projectPanel').open;};
- $('projectPanel').ontoggle=()=>{$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
+ $('projectPanel').ontoggle=()=>{if($('projectPanel').open)peers.openRoom();$('projectOpen').setAttribute('aria-expanded',String($('projectPanel').open));};
  $('projectPanel').onchange=e=>{if(e.target.id==='projectPicture'||e.target.closest('#projectTokens')||e.target.closest('#projectWifi'))return;if(published==='map'){refreshMap();publish();}};
  setInterval(()=>{peers.tick(interacted);interacted=false;const s=getState();if(online()&&published&&!rendering&&!s.busy&&s.snapshot?.revision!==revision)publish();},2000);
  // Refresh only a published scene with active flickering lights; skip if an

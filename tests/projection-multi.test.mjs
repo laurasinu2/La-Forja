@@ -27,7 +27,7 @@ c.players.push({id:'playerOriginal',characterName:'Gael',stats:{level:2,maxhp:18
 
 globalThis.links=[];
 const hooks=registerHooks({load(url,ctx,next){
- if(url.includes('/wifi-pair.mjs'))return {format:'module',shortCircuit:true,source:'export const newInvitation=()=>crypto.randomUUID();export async function startPin(pin,offer,cb){links.push(cb);return {close(){},cancelPair(){}}}'};
+ if(url.includes('/wifi-pair.mjs'))return {format:'module',shortCircuit:true,source:'export const newPin=()=>"001234";export async function hostTable(pin,opts){globalThis.table=opts;opts.ready();return {close(){}}}export const newInvitation=()=>crypto.randomUUID();export async function startPin(pin,offer,cb){links.push(cb);return {close(){},cancelPair(){}}}'};
  if(url.includes('/projection-render.mjs'))return {format:'module',shortCircuit:true,source:"export const makePresentation=()=>{};export async function makeProjection(){return {frame:new Blob(['ok']),visibleIds:['A','B'],canTravel:(_,p)=>p.y<.8}}"};
  return next(url,ctx)
 }});
@@ -58,14 +58,15 @@ function connect(i){
  const p={log:[],postMessage(m){this.log.push(m)},close(){},send(data){this.onmessage({data})},last(t='frame'){return this.log.findLast(v=>v.type===t)}};
  links[i].onOpen(p);return p
 }
-function add(pin){$('screenPin').value=pin;$('screenPin').oninput();assert.equal($('screenPin').value,'')}
-add('111111');add('222222');const a=connect(0),b=connect(1);await wait();
+$('projectPanel').open=true;$('projectPanel').ontoggle();await wait();
+assert.equal($('screenPin').textContent,'001234');
+table.join('a'.repeat(32));table.join('b'.repeat(32));const a=connect(0),b=connect(1);await wait();
 const choose=(p,id)=>p.send({type:'party-action',action:'pick',id});
 choose(a,'playerOriginal');choose(b,'other');await wait();
 ctrl.showScene();await wait();
 assert.equal(a.last()?.piece?.playerId,'playerOriginal',$('projectStatus').textContent);
 assert.equal(b.last().piece.playerId,'other');assert.equal(a.last().image,b.last().image);
-add('333333');const guest=connect(2);await wait();assert(!guest.last().canMove);
+table.join('c'.repeat(32));const guest=connect(2);await wait();assert(!guest.last().canMove);
 choose(guest,'other');await wait();assert(guest.last('party').denied);
 const move=(p,id=p.last().piece.playerId,y=.4)=>p.send({type:'move',point:{x:.5,y},id:p.last().id,playerId:id});
 move(a,'other');move(b,'other',.9);await wait();assert.equal(results.length,0);
