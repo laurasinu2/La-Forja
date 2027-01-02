@@ -87,6 +87,11 @@ export function syncCampaignNavigation(campaignId,label='',sceneId=''){
  }
 }
 
+if(!document.querySelector('link[rel~="icon"]')){
+ const icon=document.createElement('link');
+ icon.rel='icon';icon.type='image/svg+xml';icon.href='./assets/forja-mark.svg';
+ document.head.append(icon);
+}
 mountRoleGate();
 
 // Resume pending folder backups after navigating between private candidate tools.

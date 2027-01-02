@@ -26,8 +26,27 @@ export function mountRoleGate(){
  if(current&&sessionStorage.getItem(SESSION)===current.token)return;}catch(e){storageError=e.message;}
  document.documentElement.dataset.forjaLocked='true';
  const gate=document.createElement('section');gate.id='roleGate';gate.className='role-gate';gate.setAttribute('aria-labelledby','roleGateTitle');
- gate.innerHTML=`<header class="role-gate__header"><img src="./assets/icon.svg" alt=""><h1 id="roleGateTitle">La Forja del Narrador</h1><p>Forja mundos, criaturas y aventuras</p></header>
- <div class="role-cards" id="roleCards"><article class="role-card"><div class="role-card__crest" aria-hidden="true">♛</div><h2>Director de juego</h2><p>Prepara tu mundo y dirige tus aventuras.</p><button id="chooseDmRole" type="button">Entrar como DM</button></article><article class="role-card"><div class="role-card__crest" aria-hidden="true">⛨</div><h2>Jugador</h2><p>Únete a la pantalla de juego autorizada por el DM.</p><button id="choosePlayerRole" type="button">Entrar como jugador</button></article></div>
+ gate.innerHTML=`<header class="role-gate__header">
+  <div class="role-emblem" aria-hidden="true"><img src="./assets/icon.svg" alt=""></div>
+  <h1 id="roleGateTitle">La Forja del Narrador</h1>
+  <p>Forja mundos, criaturas y aventuras</p>
+ </header>
+ <div class="role-cards" id="roleCards">
+  <article class="role-card">
+   <div class="role-card__crest" aria-hidden="true">
+    <svg viewBox="0 0 48 48"><path d="M8 32 4 13l12 9 8-15 8 15 12-9-4 19Z" fill="currentColor" fill-opacity=".12"/><path d="M9 37h30M12 41h24M24 20l3 5-3 4-3-4Z"/><circle cx="4" cy="12" r="2"/><circle cx="44" cy="12" r="2"/><circle cx="24" cy="6" r="2"/></svg>
+   </div>
+   <h2>Director de juego</h2><p>Prepara tu mundo y dirige tus aventuras.</p>
+   <button id="chooseDmRole" type="button">Entrar como DM</button>
+  </article>
+  <article class="role-card role-player">
+   <div class="role-card__crest" aria-hidden="true">
+    <svg viewBox="0 0 48 48"><path d="M24 3Q15 9 6 9v12q0 15 18 24 18-9 18-24V9Q33 9 24 3Z" fill="currentColor" fill-opacity=".12"/><path d="M24 9q-7 4-13 4v8q0 11 13 18 13-7 13-18v-8q-6 0-13-4Z"/><path d="m24 14 2 7 6 2-6 2-2 8-2-8-6-2 6-2Z" fill="currentColor"/></svg>
+   </div>
+   <h2>Jugador</h2><p>Conecta tu pantalla y únete a la partida.</p>
+   <button id="choosePlayerRole" type="button">Entrar como jugador</button>
+  </article>
+ </div>
  <form id="dmAuthForm" class="dm-auth-card" hidden><button id="backToRoles" type="button">← Volver</button><h2 id="dmAuthTitle">Acceso de DM</h2><p id="dmAuthHint"></p><label>Contraseña<input id="dmPassword" type="password" minlength="8" maxlength="1024" required autocomplete="current-password"></label><label id="dmPasswordConfirmLabel" hidden>Repite la contraseña<input id="dmPasswordConfirm" type="password" minlength="8" maxlength="1024" autocomplete="new-password"></label><label><input id="rememberDmDevice" type="checkbox"> Recordar este dispositivo</label><p id="dmAuthError" role="alert"></p><button class="role-enter" type="submit">Entrar</button><small>Bloqueo local de interfaz. No cifra las campañas ni sustituye una autenticación de servidor.</small></form><p id="roleError" role="alert"></p>`;
  document.body.append(gate);$('roleError').textContent=storageError;
  let legacy=null,busy=false;
@@ -47,7 +66,7 @@ export function mountRoleGate(){
    $('dmPasswordConfirmLabel').hidden=!setup;$('dmPasswordConfirm').required=setup;$('dmPassword').autocomplete=setup?'new-password':'current-password';$('dmAuthError').textContent='';$('dmPassword').focus();
   }catch(e){$('roleError').textContent='No se pudo abrir el acceso: '+e.message;}finally{busy=false;if($('chooseDmRole'))$('chooseDmRole').disabled=false;}
  };
- $('backToRoles').onclick=()=>{if(busy)return;$('dmAuthForm').hidden=true;$('roleCards').hidden=false;$('dmPassword').value='';$('dmPasswordConfirm').value='';};
+ $('backToRoles').onclick=()=>{if(busy)return;$('dmAuthForm').hidden=true;$('roleCards').hidden=false;$('dmPassword').value='';$('dmPasswordConfirm').value='';$('chooseDmRole').focus();};
  $('dmAuthForm').onsubmit=async e=>{
   e.preventDefault();if(busy)return;busy=true;const submit=e.target.querySelector('button[type=submit]');submit.disabled=true;
   const password=$('dmPassword').value,remember=$('rememberDmDevice').checked;

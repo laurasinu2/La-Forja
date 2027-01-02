@@ -1,10 +1,78 @@
-html[data-forja-locked] body{overflow:hidden}html[data-forja-locked] body>:not(#roleGate){visibility:hidden}
-#roleGate[hidden],#roleGate [hidden]{display:none!important}
-.role-gate{position:fixed;inset:0;z-index:500;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px 20px;box-sizing:border-box;color:#f4eee2;background:radial-gradient(ellipse at 50% 20%,#3b2920 0,transparent 55%),#101417;font:15px/1.45 system-ui,sans-serif}
-.role-gate::before{content:"";position:fixed;inset:12px;border:1px solid #986334;pointer-events:none}
-.role-gate__header{text-align:center}.role-gate__header img{width:64px;height:64px}.role-gate__header h1{font:800 clamp(32px,5vw,58px)/1.1 Georgia,serif;color:#f4eee2;margin:8px 0}.role-gate__header p{font:700 19px Georgia,serif;color:#d99b55;margin:10px 0}
-.role-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;width:min(760px,100%);margin-top:22px}
-.role-card{position:relative;padding:38px 22px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(#f7edd7,#ecd9b5);color:#29231d;border:2px solid #9d6534;border-radius:18px;box-shadow:0 12px 35px #0007}
-.role-card__crest{display:grid;place-items:center;width:58px;height:58px;border:2px solid #b97735;border-radius:12px 12px 50% 50%;background:#151719;color:#e1a451;font-size:30px;margin-top:-66px}.role-card h2{color:#29231d;font:800 25px Georgia,serif;margin:12px 0 4px}.role-card p{font:16px/1.4 Georgia,serif;margin:6px 0 18px}.role-card button,.role-enter{width:100%;margin-top:auto;background:linear-gradient(#ca6b2b,#a64b18);color:#fff8ed;border:1px solid #7e3d16;border-radius:7px;min-height:44px;font-weight:650;padding:8px;cursor:pointer}
-.dm-auth-card{width:min(440px,100%);padding:20px;background:#181b1e;border:1px solid #a56833;border-radius:12px}.dm-auth-card h2{font:700 25px Georgia,serif;color:#f4eee2}.dm-auth-card input:not([type=checkbox]){width:100%;background:#22262a;color:#fff;border:1px solid #807364;padding:9px;display:block;margin-top:4px}.dm-auth-card label{display:block;margin:10px 0}.dm-auth-card small{display:block;margin-top:12px;color:#b9b0a1}.dm-auth-card button:not(.role-enter){background:transparent;color:#e4c487;border:0;padding:5px}.role-gate [role=alert]{color:#ffb5a2;margin:6px 0}.role-gate button:focus-visible,.role-gate input:focus-visible{outline:2px solid #d99b55;outline-offset:3px}
-@media(max-height:650px){.role-gate{justify-content:flex-start}.role-gate__header img{width:40px;height:40px}}@media(max-width:580px){.role-gate{justify-content:flex-start;padding:28px 18px}.role-cards{grid-template-columns:1fr;gap:40px}.role-card{padding:28px 16px 16px}}
+html[data-forja-locked] body{overflow:hidden}
+html[data-forja-locked] body>:not(#roleGate){visibility:hidden}
+#roleGate[hidden],#roleGate [hidden],#roleGate [role=alert]:empty{display:none!important}
+#roleGate{
+ --metal:#ffd48b;--edge:#ae854d;--ink:#221708;
+ --wash:#5432169c;--shine:#ffe7af;--base:#d99a46;
+ position:fixed;inset:0;z-index:500;overflow:auto;overscroll-behavior:contain;
+ display:flex;flex-direction:column;align-items:center;gap:clamp(28px,5vh,60px);
+ padding:clamp(28px,5vh,60px) 5vw;color-scheme:dark;
+ background:radial-gradient(ellipse at center,#0310178c 0%,#04101666 35%,transparent 73%),
+ linear-gradient(#030c1673,transparent 42%,#03090f63),url('../assets/forja-valley.webp') center/cover no-repeat,#101d24;
+ color:#f8efdc;font:15px/1.45 system-ui,sans-serif;
+}
+#roleGate>*{flex:none}
+#roleGate::before{content:"";position:fixed;inset:13px;border:1px solid #dfb27273;box-shadow:0 0 0 4px #120f0a38,inset 0 0 0 3px #1c181523;pointer-events:none}
+#roleGate>:last-child{margin-bottom:auto}
+#roleGate .role-gate__header{margin-top:auto;text-align:center;text-shadow:0 3px 14px #000,0 1px 3px #000}
+.role-emblem{display:flex;align-items:center;justify-content:center;gap:14px}
+.role-emblem::before,.role-emblem::after{content:"";width:min(135px,21vw);height:9px;background:linear-gradient(90deg,transparent,#e6b365) left center/calc(100% - 8px) 1px no-repeat,conic-gradient(from 45deg,#fbd389 25%,#ac692a 0 50%,#e0ab58 0 75%,#ffe8ae 0) right center/9px 9px no-repeat;clip-path:polygon(0 40%,calc(100% - 9px) 40%,calc(100% - 4.5px) 0,100% 50%,calc(100% - 4.5px) 100%,calc(100% - 9px) 60%,0 60%)}
+.role-emblem::after{transform:scaleX(-1)}
+.role-emblem img{width:clamp(54px,8vh,84px);aspect-ratio:1;clip-path:polygon(50% 7%,85% 27%,85% 68%,50% 88%,15% 68%,15% 27%)}
+#roleGate h1{font:700 clamp(38px,5.25vw,80px)/1.07 Georgia,serif;letter-spacing:-.03em;color:#fff4db;margin:4px 0 14px;text-wrap:balance}
+#roleGate .role-gate__header p{font:italic clamp(18px,1.6vw,24px)/1.3 Georgia,serif;color:#ffdd9f;margin:0;text-wrap:balance}
+.role-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2vw,32px);width:min(794px,100%)}
+.role-card,.dm-auth-card{
+ position:relative;padding:30px 32px;border:1px solid var(--edge);border-radius:12px;
+ background:radial-gradient(ellipse at 50% 0,var(--wash),transparent 72%),linear-gradient(#101a20ef,#0b1217f7);
+ box-shadow:inset 0 0 0 5px #050b1040,inset 0 0 0 6px #ead19c27,0 15px 40px #0008;
+}
+.role-card{display:flex;flex-direction:column;text-align:center;align-items:center;transition:transform .23s,border-color .23s}
+.role-player{--metal:#8de3d5;--edge:#528f8d;--ink:#052321;--wash:#14494fc4;--shine:#afeee1;--base:#59b5ac}
+.role-card__crest{display:grid;place-items:center;width:68px;height:68px;border:1px solid var(--edge);border-radius:50%;color:var(--metal);background:#09121791;box-shadow:0 0 0 4px #fff1,0 0 32px var(--wash)}
+.role-card__crest svg{width:58%;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#roleGate h2{color:#fff3dc;font:700 clamp(23px,2.1vw,30px)/1.15 Georgia,serif;margin:20px 0 9px}
+#roleGate .role-card p{color:#dedcd4;max-width:28ch;margin:0 0 24px;text-wrap:balance}
+#roleGate .role-card button,#roleGate .role-enter{
+ width:100%;margin:auto 0 0;min-height:46px;color:var(--ink);font-weight:700;
+ border:1px solid var(--shine);border-radius:6px;box-shadow:inset 0 0 0 2px #14131020,0 3px 12px #0005;
+ background:linear-gradient(155deg,var(--shine),var(--base));transition:filter .2s
+}
+.role-card button::after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 1px 13px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+#roleGate button:focus-visible,#roleGate input:focus-visible{outline:2px solid var(--metal);outline-offset:4px}
+@media(hover:hover){
+ .role-card:hover{transform:translateY(-4px);border-color:var(--metal)}
+ #roleGate button:hover{filter:brightness(1.13)}
+}
+#roleGate .dm-auth-card{width:min(456px,100%);padding:22px 30px 26px}
+#roleGate #backToRoles{background:transparent;color:var(--metal);padding:0;margin:0;min-height:34px;border:0;font-size:14px}
+#roleGate .dm-auth-card h2{margin-top:8px;font-size:26px}
+#dmAuthHint,#roleGate .dm-auth-card small{color:#d5cfc4;font-size:14px}
+#roleGate .dm-auth-card label{margin:14px 0;color:#ffedcf;font-size:14px}
+#roleGate .dm-auth-card input[type=password]{display:block;width:100%;margin-top:5px;border:1px solid #967957;background:#081118db;color:white;font-size:16px;padding:10px}
+#rememberDmDevice{accent-color:#e8bc78;vertical-align:middle}
+#roleGate .dm-auth-card small{display:block;font-size:12px;margin-top:14px}
+#roleGate [role=alert]{color:#ffb6a4;background:#2c1113;padding:10px;border-radius:6px;max-width:100%;overflow-wrap:anywhere}
+#roleGate:has(.dm-auth-card:not([hidden])){gap:16px}
+#roleGate:has(.dm-auth-card:not([hidden])) h1{font-size:clamp(26px,4vw,46px)}
+#roleGate:has(.dm-auth-card:not([hidden])) .role-gate__header p{display:none}
+@media(min-aspect-ratio: 3/2) and (max-aspect-ratio: 12/5){#roleGate{background-size:cover,cover,100% 100%}}
+@media(max-width:680px){
+ #roleGate{padding:26px 20px;gap:22px;background-position:50%,50%,18% center}
+ #roleGate::before{inset:8px}
+ #roleGate h1{font-size:clamp(30px,8vw,42px);margin-bottom:8px}
+ .role-cards{width:min(400px,100%);grid-template-columns:1fr;gap:14px}
+ .role-card{padding:20px;display:grid;grid-template-columns:48px 1fr;gap:5px 14px;text-align:left}
+ .role-card__crest{width:48px;height:48px;grid-row:1/3}
+ #roleGate .role-card h2{margin:0;font-size:22px}
+ #roleGate .role-card p{font-size:14px;margin:0;max-width:none;text-wrap:pretty}
+ #roleGate .role-card button{grid-column:1/-1;margin-top:10px}
+ #roleGate .dm-auth-card{padding:16px 21px 22px}
+}
+@media(max-height:650px){
+ #roleGate{padding-block:22px;gap:18px}
+ #roleGate .role-emblem{display:none}
+ #roleGate h1{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+ .role-card{padding-block:18px}
+}
+@media(prefers-reduced-motion:reduce){#roleGate .role-card{transform:none;transition:none}}
