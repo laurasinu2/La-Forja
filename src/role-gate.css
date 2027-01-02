@@ -5,7 +5,7 @@ html[data-forja-locked] body>:not(#roleGate){visibility:hidden}
  --metal:#ffd48b;--edge:#ae854d;--ink:#221708;
  --wash:#5432169c;--shine:#ffe7af;--base:#d99a46;
  position:fixed;inset:0;z-index:500;overflow:auto;overscroll-behavior:contain;
- display:flex;flex-direction:column;align-items:center;gap:clamp(28px,5vh,60px);
+ display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(28px,5vh,60px);
  padding:clamp(28px,5vh,60px) 5vw;color-scheme:dark;
  background:radial-gradient(ellipse at center,#0310178c 0%,#04101666 35%,transparent 73%),
  linear-gradient(#030c1673,transparent 42%,#03090f63),url('../assets/forja-valley.webp') center/cover no-repeat,#101d24;
@@ -13,8 +13,7 @@ html[data-forja-locked] body>:not(#roleGate){visibility:hidden}
 }
 #roleGate>*{flex:none}
 #roleGate::before{content:"";position:fixed;inset:13px;border:1px solid #dfb27273;box-shadow:0 0 0 4px #120f0a38,inset 0 0 0 3px #1c181523;pointer-events:none}
-#roleGate>:last-child{margin-bottom:auto}
-#roleGate .role-gate__header{margin-top:auto;text-align:center;text-shadow:0 3px 14px #000,0 1px 3px #000}
+#roleGate .role-gate__header{text-align:center;text-shadow:0 3px 14px #000,0 1px 3px #000}
 .role-emblem{display:flex;align-items:center;justify-content:center;gap:14px}
 .role-emblem::before,.role-emblem::after{content:"";width:min(135px,21vw);height:9px;background:linear-gradient(90deg,transparent,#e6b365) left center/calc(100% - 8px) 1px no-repeat,conic-gradient(from 45deg,#fbd389 25%,#ac692a 0 50%,#e0ab58 0 75%,#ffe8ae 0) right center/9px 9px no-repeat;clip-path:polygon(0 40%,calc(100% - 9px) 40%,calc(100% - 4.5px) 0,100% 50%,calc(100% - 4.5px) 100%,calc(100% - 9px) 60%,0 60%)}
 .role-emblem::after{transform:scaleX(-1)}
