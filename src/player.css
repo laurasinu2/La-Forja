@@ -78,8 +78,8 @@ body[data-page=player]>main:has(#pinPanel:not([hidden])){
 #pinNumber{
  display:block;margin:auto;width:6em;padding:.18em 0;white-space:nowrap;user-select:all;cursor:text;
  font:700 clamp(30px,10.8vw,60px)/1.15 ui-monospace,monospace;font-variant-numeric:tabular-nums;
- letter-spacing:calc(1em - 1ch);text-indent:calc(1em - 1ch);color:#aff7e9;text-shadow:0 0 16px #59b5ac55;
- background:linear-gradient(to right,transparent 5%,#63baaf88 5% 95%,transparent 95%) bottom/1em 2px repeat-x,
+ letter-spacing:calc(1em - 1ch);text-align:left;text-indent:calc(.5em - .5ch);color:#aff7e9;text-shadow:0 0 16px #59b5ac55;
+ background:linear-gradient(to right,transparent 5%,#63baaf88 5% 95%,transparent 95%) left bottom/1em 2px repeat-x,
  linear-gradient(to right,transparent 5%,#041319a8 5% 95%,transparent 95%) left/1em 100% repeat-x
 }
 #pinMessage{color:#e3e7e2;line-height:1.45;margin:18px 0 24px;text-wrap:balance}
