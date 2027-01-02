@@ -196,7 +196,7 @@ export function createProjection({liveSeconds=()=>undefined,getState,move,showTo
   if(port){port.close();port=null;invalidate()}
   const pick=playerCampaign===getState().campaign?.id?selectedPlayer:'';
   selectedPlayer=playerCampaign="";
-  const channel=new MessageChannel();port=channel.port1;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange(pick?{action:'pick',id:pick}:undefined);}
+  const channel=new MessageChannel();port=channel.port1;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.resume();party.exchange(pick?{action:'pick',id:pick}:undefined);}
   popup.postMessage({type:'forja-player-connect',nonce},location.origin,[channel.port2]);status('Pantalla conectada. Selecciona fichas y pulsa Mostrar escena actual.');buttons();if(published&&(!pick||published!=='map'||$('projectControl').value!==AUTO_PLAYER))publish();
  }
  function openScreen(){if(port||wifiSession||wifiOpening||popup&&!popup.closed)return true;stop();nonce=crypto.randomUUID();popup=window.open('./forja-player-preview.html?v=wifi-1#'+nonce,'_blank','popup');if(!popup){status('Permite ventanas emergentes para abrir la proyección.');return false;}if(window.BroadcastChannel){
@@ -224,13 +224,13 @@ export function createProjection({liveSeconds=()=>undefined,getState,move,showTo
      if(attempt!==wifiAttempt){remote.close();return;}
      const pick=resume?.campaign===getState().campaign?.id?resume?.player:'';
      if(assisted){nextKey=newInvitation();remote.postMessage({type:'resume-key',key:nextKey})}
-     $('screenPin').value='';port=remote;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.reset();party.exchange(pick?{action:"pick",id:pick}:undefined);}wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published&&(!pick||published!=='map'||$('projectControl').value!==AUTO_PLAYER))void publish();
+     $('screenPin').value='';port=remote;{const connected=port;port.onmessage=e=>{if(port===connected)incoming(e.data)};party.resume();party.exchange(pick?{action:"pick",id:pick}:undefined);}wifiOpening=false;$('projectWifiPair').hidden=true;$('projectWifiStatus').textContent='Pantalla Wi-Fi conectada';status('Pantalla remota conectada. Pulsa Mostrar escena actual.');buttons();if(published&&(!pick||published!=='map'||$('projectControl').value!==AUTO_PLAYER))void publish();
     },
     onClose(reason){
      if(attempt!==wifiAttempt)return;
      const retry=nextKey&&port?{key:nextKey,player:selectedPlayer,campaign:playerCampaign}:null;
      nextKey='';
-     selectedPlayer=playerCampaign='';party.reset();wifiSession?.cancelPair?.();wifiOpening=false;wifiSession=null;port=null;
+     selectedPlayer=playerCampaign='';if(retry)party.suspend();else party.reset();wifiSession?.cancelPair?.();wifiOpening=false;wifiSession=null;port=null;
      if(retry){
       invalidate();void openWifi(true,retry);return;
      }

@@ -64,7 +64,11 @@ export function playerLobby(send){
    const b=button('',()=>choose(p.id),'join-face');
    if(p.photo){const img=make('img');img.src=p.photo;img.alt='';b.append(img)}
    else b.append(make('b','',p.name.slice(0,1).toUpperCase()));
-   b.append(make('span','',p.name));b.title=p.name;b.disabled=waiting;
+   b.append(make('span','',p.name));b.title=p.name;b.disabled=waiting||!!p.occupied;
+   if(p.occupied){
+    b.classList.add('is-taken');b.title=p.name+' · Ocupado';
+    b.append(make('small','','Ocupado'));
+   }
    b.setAttribute('aria-pressed',String(choice===p.id));grid.append(b);
   }
   const actions=make('div','join-actions'),guest=button('Invitado',()=>choose(''));
@@ -77,9 +81,11 @@ export function playerLobby(send){
   guest.disabled=plus.disabled=waiting;actions.append(guest,plus);grid.append(actions);
   if(!connected)note.textContent=pending?'Ficha preparada. Se enviará al conectar con el DM.':choice===''?'Entrarás como invitado, sin personaje.':choice?'Personaje elegido. Esperando al DM.':'Al conectar aparecerán los personajes de la campaña del DM.';
  }
+ let localCampaign='';
  function choose(id){
-  if(waiting)return;
+  if(waiting||rows.some(p=>p.id===id&&p.occupied))return;
   choice=id;pending=null;
+  if(!connected&&localCampaign)try{sessionStorage.setItem('forja.seat.v1:'+localCampaign,id)}catch{}
   if(connected){waiting=true;note.textContent='Entrando…';send({type:'party-action',action:'pick',id})}
   draw();
  }
@@ -113,23 +119,43 @@ export function playerLobby(send){
    return;
   }
   const signature=JSON.stringify(data.roster);
-  if(!remote){if(!connected&&signature!==stamp){stamp=signature;rows=data.roster;draw()}return}
+  if(!remote){
+   if(!connected&&(signature!==stamp||localCampaign!==data.cid)){
+    localCampaign=data.cid;stamp=signature;rows=data.roster;
+    if(localCampaign&&!pending&&choice===null)try{
+     const saved=sessionStorage.getItem('forja.seat.v1:'+localCampaign);
+     if(saved===''||rows.some(p=>p.id===saved&&!p.occupied))choice=saved;
+    }catch{}
+    draw();
+   }
+   return;
+  }
+  if(!connected&&localCampaign&&localCampaign!==data.cid&&choice)choice=null;
   const first=!connected;connected=true;rows=data.roster;stamp=signature;
+  const key='forja.seat.v1:'+data.cid;
+  if(data.cid)try{
+   if(data.player||data.picked)sessionStorage.setItem(key,data.player?.id||'');
+   else if(data.denied||joined&&choice)sessionStorage.removeItem(key);
+   else if(first&&!pending&&choice===null&&!editor.open)choice=sessionStorage.getItem(key);
+  }catch{}
+  if(data.denied){waiting=false;choice=null;note.textContent=data.message}
   if(waiting&&choice&&!rows.some(p=>p.id===choice)){
    waiting=false;choice=null;note.textContent='Ese personaje ya no está disponible.';
   }
-  if(data.player||waiting&&choice===''||joined){
+  if(data.player||data.picked||joined){
+   choice=data.player?.id||'';
    if(data.created||data.player?.id===pending?.request&&pending){form.reset();pending=null}
    joined=true;waiting=false;chooser.close();return;
   }
   if(first){
-   chooser.append(picker);note.textContent='Conectado con el DM';
+   chooser.append(picker);note.textContent=data.denied?data.message:'Conectado con el DM';
    const editing=editor.open;
    if(editing)editor.close();
    chooser.showModal();
    if(editing){save.textContent='Crear personaje';editor.showModal();draw();return}
    if(pending){submit();return}
-   if(choice===''||rows.some(p=>p.id===choice)){choose(choice);return}
+   if(choice===''||rows.some(p=>p.id===choice&&!p.occupied)){choose(choice);return}
+   if(choice)note.textContent='Tu personaje ya no está disponible. Elige otro.';
    choice=null;
   }
   draw();

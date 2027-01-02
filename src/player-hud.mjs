@@ -39,7 +39,7 @@ export function mountHud(send){
   const roster=JSON.stringify(data.roster);
   if(roster!==lastRoster){
    lastRoster=roster;picker.replaceChildren(new Option('Invitado',''));
-   for(const p of data.roster)picker.add(new Option(p.name,p.id));
+   for(const p of data.roster){const opt=new Option(p.name+(p.occupied?' · Ocupado':''),p.id);opt.disabled=!!p.occupied;picker.add(opt)}
   }
   if(player?.id!==data.player?.id){chest?.close();opener?.close()}
   player=data.player;picker.value=player?.id||'';box.hidden=!data.roster.length;

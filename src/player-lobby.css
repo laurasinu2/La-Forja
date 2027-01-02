@@ -47,3 +47,5 @@ body:has(#pinPanel:not([hidden])) .player-hud{display:none}
  .join-fields input{font-size:16px}
  .join-actions button{padding:3px}
 }
+.party-grid .join-face.is-taken:disabled{filter:grayscale(1);opacity:.68;cursor:not-allowed;border-color:#aaa}
+.join-face.is-taken small{position:absolute;inset:5px 5px auto;background:#111e;color:#fff;border-radius:4px;padding:3px;font:600 11px system-ui}

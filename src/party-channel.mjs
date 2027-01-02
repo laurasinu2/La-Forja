@@ -1,3 +1,4 @@
+import {partySeats} from './party-seats.mjs';
 import {newCharacter,rosterChanged} from './roster-model.mjs';
 import {appendGenerated,readCandidateProfile,hashBlob,partyAction,partyScreen,readCandidateMedia,candidateRevision} from './forja-db.mjs';
 
@@ -47,9 +48,15 @@ export function playerOperation(data){
  throw Error('Acción no permitida.');
 }
 export function partyChannel(getState,emit){
+ const seats=partySeats();let grace,seatStamp='';
  let last='';const photos=new Map();
  let cid='',selected='',revision=-1,epoch=0,queue=Promise.resolve(),portraitId='',photo='';
- function reset(){photos.clear();epoch++;last='';cid=selected=portraitId=photo='';revision=-1}
+ function suspend(){
+  epoch++;revision=-1;last='';clearTimeout(grace);
+  grace=setTimeout(reset,30000);
+ }
+ function resume(){clearTimeout(grace);epoch++;revision=-1;last=''}
+ function reset(){resume();seats.clear();seatStamp='';photos.clear();last='';cid=selected=portraitId=photo='';revision=-1}
  function exchange(data){
   const token=epoch;
   queue=queue.then(async()=>{
@@ -57,17 +64,20 @@ export function partyChannel(getState,emit){
    const state=getState(),db=state.db;
    if(!db)return;
    if(state.campaign&&cid&&state.campaign.id!==cid){reset();emit({type:'party',roster:[],player:null});return}
-   if(!data&&revision===await candidateRevision(db))return;
+   if(!data&&revision===await candidateRevision(db)){
+    if(JSON.stringify(await seats.occupied(cid))===seatStamp)return;
+   }
+   if(token!==epoch)return;
    const id=state.campaign?.id||cid;
-   let message='';
+   let message='',wanted=selected,denied=false;
    if(data?.action==='create'){
     if(!cid||!state.campaign||!state.scene||state.busy)throw Error('Espera a que el DM tenga el Atlas listo y vuelve a intentarlo.');
     const created=await register(db,cid,state.scene.id,data,()=>token===epoch&&getState().campaign?.id===cid&&getState().scene?.id===state.scene.id&&!getState().busy);
     if(token!==epoch)return;
-    selected=created;photo=portraitId='';message='Personaje creado';
+    wanted=created;message='Personaje creado';
    }else if(data?.action==='pick'){
     if(typeof data.id!=='string')return;
-    if(data.id!==selected){selected=data.id;photo=portraitId=''}
+    wanted=data.id;
    }else if(data){
     if(!selected||data.id!==selected||!cid||state.busy)throw Error('Espera y vuelve a intentarlo.');
     const op=playerOperation(data);
@@ -79,11 +89,23 @@ export function partyChannel(getState,emit){
     }
     message=op.type==='hp'?'Vida actualizada':'Objeto eliminado';
    }
-   const result=await partyScreen(db,id,selected);
+   let result=await partyScreen(db,id,wanted);
+   if(token!==epoch)return;
+   if(result&&(wanted||selected)){
+    if(wanted&&(!result.player||!await seats.take(result.cid,wanted))){
+     denied=true;message='Ese personaje ya no está disponible. Elige otro.';
+     result=await partyScreen(db,id,selected);
+    }else if(!wanted)seats.clear();
+   }
    if(token!==epoch)return;
    if(!result){reset();emit({type:'party',roster:[],player:null});return}
    cid=result.cid;
-   if(!result.player)selected='';
+   selected=result.player?.id||'';
+   if(!selected)seats.clear();
+   const taken=await seats.occupied(cid);
+   if(token!==epoch)return;
+   seatStamp=JSON.stringify(taken);
+   for(const p of result.roster)p.occupied=seats.busy(taken,cid,p.id);
    if(result.portrait!==portraitId){
     const src=photos.get(result.portrait)??await thumbnail(db,result.portrait);
     if(token!==epoch)return;
@@ -103,9 +125,9 @@ export function partyChannel(getState,emit){
      photos.set(portrait,thumb);
     }
     if(token!==epoch)return;
-    roster.push({id,name,photo:photos.get(portrait)||''});
+    roster.push({id,name,occupied:seats.busy(taken,cid,id),photo:photos.get(portrait)||''});
    }
-   emit({type:'party',roster,player:result.player,photo,message,created:data?.action==='create'});
+   emit({type:'party',roster,player:result.player,photo,message,cid,denied,picked:data?.action==='pick'&&!denied,created:data?.action==='create'&&!denied});
   }).catch(e=>{if(token===epoch){
    revision=-1;
    const safe=/^(Espera |El grupo |El DM |Usa dados|Revisa |Retrato inválido)/.test(e.message);
@@ -113,5 +135,5 @@ export function partyChannel(getState,emit){
   }});
   return queue;
  }
- return {exchange,reset};
+ return {exchange,reset,suspend,resume};
 }
