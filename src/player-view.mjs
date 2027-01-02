@@ -1,14 +1,16 @@
+import {playerLobby} from './player-lobby.mjs';
 import {weatherLayer} from './world-weather.mjs';
 import {mountPiece} from './player-piece.mjs?v=drag-resume-1';
 import {joinScreen,listenPin,newPin,startPin} from './wifi-pair.mjs?v=drag-resume-1';
 import {trackActivity,idleCurtain} from './projection-activity.mjs';
-import {mountHud} from './player-hud.mjs?v=marker-life-1';
+import {mountHud} from './player-hud.mjs?v=lobby-1';
 import {createWifiOffer,acceptWifiOffer,copyWifiText} from './projection-wifi.mjs?v=drag-resume-1';
 const $=id=>document.getElementById(id),img=$('playerMap');
 const weather=weatherLayer(img);
 let port=null,url=null,frameId='',pendingURL=null,decodeGeneration=0;
 const nonce=location.hash.slice(1),pairKey=nonce.startsWith('pair=')?nonce.slice(5):'',wifiCode=nonce.startsWith('wifi=')?nonce.slice(5):'';let wifiSession=null;
 let local=null;
+const lobby=nonce?null:playerLobby(data=>port?.postMessage(data));
 const piece=mountPiece(img,$('playerMove'),data=>port?.postMessage(data));
 const hud=mountHud(data=>{if(data.action==='pick')piece.select('');if(port)port.postMessage(data);else local?.exchange(data)});
 const topbar=document.querySelector('header');
@@ -17,7 +19,7 @@ if(!nonce){
  (async()=>{
   const [{partyChannel},{openForjaDB}]=await Promise.all([import('./party-channel.mjs'),import('./forja-db.mjs')]);
   const db=await openForjaDB();
-  local=partyChannel(()=>({db}),data=>{if(!port)hud.receive(data)});
+  local=partyChannel(()=>({db}),data=>{if(!port)lobby.receive(data,false)});
   if(!port)local.exchange();
   const timer=setInterval(()=>{if(!port)local.exchange()},2000);
   window.addEventListener('pagehide',()=>{clearInterval(timer);db.close()});
@@ -31,7 +33,7 @@ document.body.append(curtain);
 const idle=idleCurtain(curtain);
 trackActivity(window,idle.wake);
 function receive(data){
- if(data?.type==='party'){if(!data.error)piece.select(data.player?.id||'');hud.receive(data);return}
+ if(data?.type==='party'){lobby?.receive(data,true);if(!data.error)piece.select(data.player?.id||'');hud.receive(data);return}
  if(data?.type==='move-error'){piece.error(data);return}
  if(data?.type==='heartbeat'){if(data.active===true)idle.wake();return;}
  if(data?.type==='clear'){idle.wake();clear();return;}
@@ -80,7 +82,7 @@ if(!nonce){
   function failed(reason){
    if(current!==generation)return;
    if(key&&!port){fallback();return}
-   generation++;clearTimeout(refresh);port=null;hud.reset();local?.reset();idle.wake();
+   generation++;clearTimeout(refresh);port=null;hud.reset();local?.reset();lobby.reset();idle.wake();
    clear();$('playerStatus').hidden=true;panel.hidden=false;renew.disabled=false;
    if(active.key){active.expires=Date.now()+295000;void start(active);return}
    number.textContent='······';message.textContent=reason||'La conexión se ha cerrado. Genera otro código.';

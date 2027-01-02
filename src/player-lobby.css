@@ -1,0 +1,49 @@
+.party-picker,.join-dialog{
+ color:#fff1d2;background:radial-gradient(ellipse at 50% 0,#15494dc4,transparent 73%),#0a151bf7;
+ border:1px solid #528f8d;border-radius:12px;box-shadow:0 12px 35px #0007,inset 0 0 0 4px #07141899,inset 0 0 0 5px #ffe4a120;
+ padding:20px;text-align:center
+}
+.party-picker{width:min(478px,100%);margin:14px auto 0}
+:is(.party-picker,.join-dialog) h2{color:#fff3dc;font:700 22px/1.2 Georgia,serif;margin:0 0 14px}
+.party-grid{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-height:246px;overflow:auto;padding:5px}
+.party-grid .join-face,.join-actions{flex:0 0 min(96px,28%);height:105px;border-radius:8px}
+.party-grid .join-face{padding:0;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 32%,#376d74,#0d2530);border:1px solid #9cad94}
+.join-face b{font:32px Georgia;color:#f6d395;display:block;margin-bottom:20px}
+.join-face img{width:100%;height:100%;object-fit:cover;display:block}
+.join-face span{position:absolute;inset:auto 0 0;padding:6px 3px;color:white;font:600 13px system-ui;background:#081318bf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.join-actions{display:grid;grid-template-rows:1fr 1fr;gap:7px;min-width:76px}
+.join-actions button,.join-foot button{background:#12272d;border:1px solid #528f8d;color:#b8efe6;font:600 13px system-ui;padding:6px}
+.join-actions .join-plus,.join-foot .join-submit{background:linear-gradient(155deg,#afeee1,#59b5ac);color:#082321}
+.join-actions .join-plus[aria-label="Crear personaje"]{font-size:23px}
+.party-grid button:is(:hover,[aria-pressed=true]){outline:2px solid #ffda84;outline-offset:1px}
+.party-note,.join-error{font:13px/1.45 system-ui;color:#d4dad5;margin:10px 0 0;text-wrap:balance}
+.join-dialog{width:min(580px,94vw);max-height:92dvh;overflow:auto}
+.join-dialog::backdrop{background:#040d14bc;backdrop-filter:blur(4px)}
+.party-chooser{padding:0;border:0;width:min(478px,96vw)}
+.party-chooser .party-picker{margin:0}
+.join-fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;text-align:left}
+.join-fields label{min-width:0;margin:0;color:#e8d5ad;font:600 13px system-ui}
+.join-fields input{display:block;width:100%;min-width:0;border:1px solid #507274;background:#08171d;color:white;padding:8px 7px;margin:4px 0 0;font:15px system-ui}
+.join-fields input::file-selector-button{background:#21474c;border:0;color:#c5f8ee;border-radius:4px;padding:3px}
+.join-foot{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.join-foot button{padding-inline:16px}
+.join-error{color:#ffb6a4}
+.join-error:empty{display:none}
+body:has(#pinPanel:not([hidden])) .player-hud{display:none}
+@media(max-height:980px){
+ #pinPanel:has(.party-picker) .role-emblem{display:none}
+ #pinPanel .pin-brand{font-size:clamp(28px,4vw,40px);margin-bottom:14px}
+ #pinPanel .pin-card{padding-block:18px}
+ #pinPanel #pinMessage{margin:12px 0 16px}
+ #pinPanel .pin-card small{margin-top:12px;padding-top:10px}
+ #pinPanel .party-picker{padding-block:14px}
+ #pinPanel .party-grid{max-height:124px}
+ body[data-page=player]>main:has(#pinPanel:not([hidden])){padding-bottom:22px}
+}
+@media(max-width:500px){
+ .party-picker,.party-editor{padding:16px 10px}
+ .party-grid{gap:7px}
+ .join-fields{gap:8px}
+ .join-fields input{font-size:16px}
+ .join-actions button{padding:3px}
+}

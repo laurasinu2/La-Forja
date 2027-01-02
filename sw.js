@@ -1,6 +1,13 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-drop-life-1-23122026";
+const CACHE = "forja-narrador-candidate-party-lobby-1-23122026";
 const ASSETS = [
+  "./src/roster-model.mjs",
+  "./src/marker-health.mjs",
+  "./src/player-lobby.mjs",
+  "./src/player-lobby.css",
+  "./src/player-view.mjs?v=lobby-1",
+  "./src/player-hud.mjs?v=lobby-1",
+
   "./src/session-preview.mjs?v=drop-life-1",
   "./src/atlas-candidate.css?v=drop-life-1",
   "./src/marker-wheel.mjs?v=drop-life-1",

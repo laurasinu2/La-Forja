@@ -1,5 +1,6 @@
 import {markerWheel} from './marker-wheel.mjs?v=drop-life-1';
 import {packDialog,packMembers,layoutPack,radius as packRadius} from './variant-pack.mjs';
+import {markerHealth} from './marker-health.mjs';
 import {variantSource,portableLink} from './bestiary-variants.mjs';
 import {cycle,cycleKey,mapVersion,allowedByCycle,moons,seasons,skies} from './world-cycle.mjs';
 import {editCycle} from './world-cycle-editor.mjs';
@@ -14,7 +15,7 @@ import {partyFrame,outsideParty} from './party-view.mjs';
 import {lifeRecord,lifeTarget,worldSheet,sheetXP,fightingEnemy} from './marker-life.mjs?v=combat-life-1';
 import {dmChest,notifyParty} from './chest-dm.mjs';
 import {hpColor} from './party-items.mjs';
-import {playerForMarker,participantFromMarker} from './session-battle-model.mjs';
+import {playerForMarker} from './session-battle-model.mjs';
 import {reputationKey,reputation,changeReputation,reputationRing,signedReputation} from './reputation.mjs';
 import {writeNarrativeCampaign,updateRecord as saveTreasure} from './forja-db.mjs';
 import {treasureSources,showTreasure} from './atlas-treasure.mjs';
@@ -1332,14 +1333,9 @@ function markerReputationKey(m){
  return reputationKey(m.token||m,player);
 }
 function markerHealthBar(m){
- const battle=campaign.forjaCombat;
- const profile=participantFromMarker(campaign,m);
- const unit=battle?.active&&battle.sceneId===scene.id?battle.participants.find(p=>
-  (m.token?p.tokenId===m.token.id:p.markerId===m.id)||p.id===profile.id||
-  (profile.playerId&&p.playerId===profile.playerId)):null;
- const row=unit||profile,max=row.maxHp;
- if(!max)return null;
- const dead=markerIsDead(m),hp=dead?0:Math.min(max,Math.max(0,row.hp??max));
+ const dead=markerIsDead(m),health=markerHealth(campaign,scene,m,dead,agendaState);
+ if(!health)return null;
+ const {unit,row,hp,max}=health;
  const editable=unit&&!developerAtlas&&!dead;
  const bar=document.createElement(editable?'button':'div');
  bar.className='wheel-life';
@@ -1622,6 +1618,19 @@ if(!developerAtlas){
   channel.onmessage=({data})=>{if(data?.campaignId===campaign?.id&&data.revision>snapshot?.revision)notifyParty(data.campaignId,data.revision)};
  }
  window.addEventListener('forja-player-xp-changed',async e=>{if(e.detail.campaignId!==campaign?.id||!db)return;try{const next=await readCandidateProfile(db);if(next.revision>=snapshot.revision){snapshot=next;campaign=next.profile.campaigns.find(c=>c.id===campaign.id)||campaign;scene=chooseScene(campaign,scene?.id);playDesk.render();battleDesk.render();}}catch(e){status('Recarga el Atlas: '+e.message);}});
+}
+async function refreshRoster({campaignId,revision}){
+ if(campaignId!==campaign?.id||!db||snapshot?.revision>revision)return;
+ if(busy||draggingMapPoint){setTimeout(()=>refreshRoster({campaignId,revision}),150);return}
+ closeMarkerMenu();rememberView();
+ await load(campaignId,scene?.id,selected);
+ projection?.refreshLighting();
+}
+const rosterChanged=detail=>void refreshRoster(detail).catch(err=>status(err.message));
+window.addEventListener('forja-roster-change',e=>rosterChanged(e.detail));
+if(typeof BroadcastChannel==='function'){
+ const updates=new BroadcastChannel('forja-roster');
+ updates.onmessage=e=>rosterChanged(e.data);
 }
 async function applyProjectedMove(op){
  if(op.type!=='token')return operate(op);

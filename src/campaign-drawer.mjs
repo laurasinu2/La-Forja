@@ -1,8 +1,9 @@
+import {rosterChanged} from './roster-model.mjs';
 import {reputationHistory} from './reputation.mjs';
 import {dmChest} from './chest-dm.mjs';
 import {xpProgress,nextLevelXP} from './dnd-encounter.mjs';
-/* Private campaign controls and shortcuts. No campaign writes. */
-import {openForjaDB,readDMReputation,readCandidateProfile,candidateRevision,readCandidateMedia,listRecords,updateRecord} from './forja-db.mjs';
+/* Private campaign controls and shortcuts. */
+import {writeTrash,openForjaDB,readDMReputation,readCandidateProfile,candidateRevision,readCandidateMedia,listRecords,updateRecord} from './forja-db.mjs';
 import {entityKey} from './entities.mjs';
 const element=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;};
 export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSelect=null}){
@@ -157,6 +158,20 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
    };
    identity.append(link);intro.append(face,identity);panel.append(intro);
    const items=element('button','▣ Objetos');items.type='button';items.onclick=()=>dmChest(id,p.id);panel.append(items,reputationHistory(privateData,p.id));
+   const remove=element('button','Eliminar jugador'),notice=element('small');
+   remove.type='button';remove.style.cssText='color:#ffb1a1;background:#411d1c;border:1px solid #91493c';
+   notice.setAttribute('role','status');
+   remove.onclick=async()=>{
+    if(!confirm('¿Mover a '+vm.title+' a la papelera y retirar su marcador y sus luces? Se ajustará la dificultad del grupo.'))return;
+    remove.disabled=true;let db;
+    try{
+     db=await openForjaDB();
+     const revision=await candidateRevision(db);
+     const result=await writeTrash(db,id,revision,{action:'archive',kind:'players',id:p.id,trashId:crypto.randomUUID()},new Date().toISOString());
+     rosterChanged(id,result.revision);
+    }catch(e){notice.textContent=e.message;remove.disabled=false}finally{db?.close()}
+   };
+   panel.append(remove,notice);
    for(const rows of [vm.vitals,vm.attributes]){
     const grid=element('div',undefined,'party-stats');
     for(const [label,value] of rows){
@@ -199,6 +214,7 @@ export function mountCampaignDrawer({session,lockDM,modeSelect=null,campaignSele
    name.textContent=c.campaignName||c.id;drawLinks(c.id);drawPlayers(Array.isArray(c.players)?c.players:[],c.id,c);
   }catch(e){if(stamp===generation&&d.open){list.replaceChildren(element('p','No se pudieron cargar los jugadores.','drawer-empty'));add.hidden=true;}}finally{db?.close();}
  }
+ window.addEventListener('forja-roster-change',()=>{if(d.open)refresh()});
  const trigger=element('button','☰','f-theme drawer-trigger');trigger.id='campaignDrawerOpen';trigger.type='button';trigger.title='Abrir panel lateral';trigger.setAttribute('aria-label','Abrir panel lateral');trigger.setAttribute('aria-controls',d.id);trigger.setAttribute('aria-expanded','false');
  trigger.onclick=()=>{if(document.documentElement.dataset.forjaLocked==='true'||d.open)return;window.dispatchEvent(new Event('forja-drawer-open'));d.showModal();trigger.setAttribute('aria-expanded','true');refresh();};
  d.addEventListener('close',()=>{generation++;clearPortrait();trigger.setAttribute('aria-expanded','false');list.replaceChildren();});
@@ -213,6 +229,6 @@ export function playerSummary(p){
  const subtitle=[p.characterName&&p.name,p.role,p.active===false&&'Inactivo'].filter(Boolean).join(' · ')||'Sin clase asignada';
  const vitals=[['PG',show(stats.hp)+' / '+show(stats.maxhp)],['CA',show(stats.ac)],['Iniciativa',show(stats.initiative)],['Velocidad',show(stats.speed)]];
  const attributes=['str','dex','con','int','wis','cha'].map((k,i)=>[['FUE','DES','CON','INT','SAB','CAR'][i],show(stats[k])]);
- const text=[['Descripción',p.description||p.descriptionMarkdown],['Equipo',p.equipment],['Objetos personales',p.personalObjects],['Notas del DM',p.notes]].filter(([,v])=>typeof v==='string'&&v.trim());
+ const text=[['Objetivo',p.objective],['Ataque',p.attack?.name&&[p.attack.name,p.attack.damageDice].filter(Boolean).join(' · ')],['Descripción',p.description||p.descriptionMarkdown],['Equipo',p.equipment],['Objetos personales',p.personalObjects],['Notas del DM',p.notes]].filter(([,v])=>typeof v==='string'&&v.trim());
  return {title,subtitle,level,vitals,attributes,text,xp:formatXP(xpProgress(p))};
 }

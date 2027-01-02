@@ -38,14 +38,14 @@ export function mountHud(send){
   if(data.error){message.textContent=data.error;if(player)chest?.update(player,data.error);return}
   const roster=JSON.stringify(data.roster);
   if(roster!==lastRoster){
-   lastRoster=roster;picker.replaceChildren(new Option('Elige tu personaje',''));
+   lastRoster=roster;picker.replaceChildren(new Option('Invitado',''));
    for(const p of data.roster)picker.add(new Option(p.name,p.id));
   }
   if(player?.id!==data.player?.id){chest?.close();opener?.close()}
   player=data.player;picker.value=player?.id||'';box.hidden=!data.roster.length;
   card.hidden=!player;message.textContent=data.message||'';
   if(player){draw(data.photo);chest?.update(player,data.message)}
-  else {box.prepend(picker);picker.title='Elige tu personaje';card.replaceChildren()}
+  else {box.prepend(picker);picker.title='Invitado · Cambiar personaje';card.replaceChildren()}
  }
  return {receive,reset:()=>receive({roster:[],player:null})};
 }

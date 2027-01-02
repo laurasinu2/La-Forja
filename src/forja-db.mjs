@@ -1,5 +1,5 @@
 import {receiveReward,changePlayer,publicPlayer,dmPlayer,playerName} from './party-items.mjs';
-import {partyChanges} from './level-rewards.mjs';
+import {addPiece,detachPieces,adjustRecord} from './roster-model.mjs';
 import {validateLore} from './lore-model.mjs?v=notes-4';
 import {planTrash,planAtlasMarkerRemoval} from './trash-model.mjs';
 import {editGeneratorTable} from './generator-templates.mjs';
@@ -275,7 +275,7 @@ export async function partyScreen(db,cid,id){
   if(!campaign)return null;
   const rows=await req(tx.objectStore('records').index('byKind').getAll([cid,'players']));
   const active=rows.map(r=>r.value).filter(p=>p.active!==false),p=active.find(p=>p.id===id);
-  return {cid,revision:(await req(tx.objectStore('meta').get('head'))).revision,roster:active.map(p=>({id:p.id,name:playerName(p)})),player:p?publicPlayer(campaign.value,p):null,portrait:p?.imageId||''};
+  return {cid,revision:(await req(tx.objectStore('meta').get('head'))).revision,roster:active.map(p=>({id:p.id,name:playerName(p),portrait:p.imageId||''})),player:p?publicPlayer(campaign.value,p):null,portrait:p?.imageId||''};
  });
 }
 export async function updateRecord(db,key,expectedRevision,value,media=null){
@@ -296,9 +296,8 @@ export async function updateRecord(db,key,expectedRevision,value,media=null){
   if(['entries','creatures','markerSheets'].includes(before.kind))await deposit(records,before.campaignId,next,before.value,scaled);
   if(before.kind==='players'&&(before.value.stats?.level!==next.stats?.level||before.value.level!==next.level||before.value.active!==next.active)){
    const rows=await req(records.index('byCampaign').getAll(before.campaignId));
-   for(const {row,value:updated} of partyChanges(rows,before.value,next)){
-    scaled.push(row);records.put({...row,value:updated});
-   }
+   const prior=rows.filter(r=>r.kind==='players').map(r=>r.value);
+   balanceRoster(records,rows,prior.map(v=>v.id===next.id?next:v),prior,scaled);
   }
   records.put({...before,value:next});
   history.add({revision,kind:'edit',campaignId:before.campaignId,key,before,...(scaled.length?{scaled}:{}),...(media?{addedMedia:[media.id]}:{}),at:Date.now()});
@@ -552,7 +551,18 @@ export function validateGeneratedAppend(before,old,next,all,newRefs,mode='genera
  insist(equal(a,b),'Unexpected campaign change');
  return added;
 }
-export async function appendGenerated(db,campaignId,expectedRevision,campaign,newRef,mode='generated',media=null){
+function balanceRoster(records,rows,party,previous,changes){
+ for(const row of rows){
+  const value=adjustRecord(row.kind,row.value,party,previous);
+  if(!equal(value,row.value)){changes.push(row);records.put({...row,value})}
+ }
+}
+function spawnPlayer(next,c,p,sceneId){
+ const scenes=c.atlas?.scenes||[];
+ const scene=scenes.find(s=>s.id===(sceneId||c.atlas?.currentSceneId))||scenes[0];
+ if(scene)addPiece(next.value.forjaAtlas??={version:1,tokens:[]},scene,p,crypto.randomUUID());
+}
+export async function appendGenerated(db,campaignId,expectedRevision,campaign,newRef,mode='generated',media=null,sceneId=''){
  await validateAttachedMedia(media);
  const refs=Array.isArray(newRef)?newRef:[newRef];
  insist(campaign.id===campaignId&&refs.every(r=>r.campaignId===campaignId),'Wrong campaign');
@@ -565,6 +575,12 @@ export async function appendGenerated(db,campaignId,expectedRevision,campaign,ne
   await addAttachedMedia(tx,media,added.map(r=>r.value));
   for(const r of added)for(const imageId of imageRefs(r.value))insist(await req(tx.objectStore('media').get(imageId)),'Missing image');
   const beforeRecords=[];
+  const recruits=added.filter(r=>r.kind==='players');
+  if(recruits.length){
+   insist(!campaign.forjaCombat?.active&&campaign.players.length<=30,'No se puede ampliar el grupo durante un combate ni superar 30 jugadores.');
+   for(const row of recruits)if(row.value.active!==false)spawnPlayer(next,campaign,row.value,sceneId);
+   balanceRoster(records,old,campaign.players,old.filter(r=>r.kind==='players').map(r=>r.value),beforeRecords);
+  }
   for(const r of added)if(['entries','creatures'].includes(r.kind))await deposit(records,campaignId,r.value,null,beforeRecords);
   const revision=head.revision+1;for(const r of added)records.add(r);campaigns.put(next);history.add({revision,kind:mode,campaignId,before,beforeRecords,addedKeys:added.map(r=>r.key),...(media?{addedMedia:[media.id]}:{}),at:Date.now()});meta.put({...head,revision});return revision;
  });
@@ -795,7 +811,25 @@ export async function writeTrash(db,campaignId,revision,op,now){
   const before=await req(campaigns.get(campaignId));insist(before,'Unknown campaign');
   const old=await req(records.index('byCampaign').getAll(campaignId));
   const profile=joinProfile({root:{activeCampaignId:campaignId},campaignIds:[campaignId],campaigns:[before],records:old});
-  const planned=planTrash(profile.campaigns[0],op,now);
+  const original=profile.campaigns[0];
+  const removing=op.action==='archive'&&op.kind==='players';
+  // Keep history and previous awards intact. They are not live dependencies.
+  const source=removing?copy(original):original;
+  if(removing){
+   detachPieces(source,op.id);
+   for(const k of ['forjaReputation','forjaReputationLog','forjaMarkerLives','forjaCombatProfiles'])delete source[k];
+   if(!source.forjaCombat?.active)delete source.forjaCombat;
+   for(const v of [...(source.entries||[]),...(source.world?.creatures||[]),...(source.world?.characters||[]),...(source.atlas?.markerSheets||[])]){
+    if(v.forjaScale?.playerId===op.id)v.forjaScale.playerId='';
+    if(v.forjaScale?.claimed?.recipientId===op.id)delete v.forjaScale.claimed.recipientId;
+   }
+  }
+  const planned=planTrash(source,op,now);
+  if(removing){
+   const {players,trash}=planned.campaign;
+   planned.campaign={...original,players,trash};
+   detachPieces(planned.campaign,op.id);
+  }
   const nextProfile={...profile,campaigns:[planned.campaign]},parts=splitProfile(nextProfile),next=parts.campaigns[0];
   insist(equal(joinProfile(parts),nextProfile),'Trash roundtrip failed');
   const oldMap=new Map(old.map(r=>[JSON.stringify(r.key),r])),nextMap=new Map(parts.records.map(r=>[JSON.stringify(r.key),r]));
@@ -823,10 +857,16 @@ export async function writeTrash(db,campaignId,revision,op,now){
      if(archiving){const index=ids.indexOf(ref.id);insist(index>=0,'Missing child');ids.splice(index,1);}else{insist(!ids.includes(ref.id),'Duplicate child');ids.splice(root.position,0,ref.id);}
      children[field]=ids;permitted.children=children;
     }
+    if(removing&&r.kind==='scenes')permitted.value=r.value;
     insist(equal(permitted,r),'Unexpected record change');changed.push(prior);records.put(r);
    }
   }
-  for(const r of removed)records.delete(r.key);for(const r of added)records.add(r);campaigns.put(next);
+  for(const r of removed)records.delete(r.key);for(const r of added)records.add(r);
+  if(ref.kind==='players'){
+   if(!archiving&&root.value.active!==false)spawnPlayer(next,planned.campaign,root.value);
+   balanceRoster(records,parts.records,planned.campaign.players,original.players,changed);
+  }
+  campaigns.put(next);
   const nextRevision=revision+1;history.add({revision:nextRevision,kind:op.action==='archive'?'trashArchive':'trashRestore',campaignId,before,beforeRecords:[...changed,...removed],addedKeys:added.map(r=>r.key),at:Date.now()});meta.put({...head,revision:nextRevision});
   return {revision:nextRevision,ref:planned.ref,trashId:planned.trashId};
  });

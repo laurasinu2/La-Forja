@@ -75,6 +75,10 @@ export function rescale(value,players,previous=players){
  }else if(hitPattern.test(b.actions)){
   v.actions=b.actions.replace(hitPattern,sign(hit)+' al ataque. Daño '+dice+sign(bonus));
  }
+ if(!pc&&v.attack){
+  Object.assign(v.attack,{hitBonus:hit,damageDice:dice,damageBonus:bonus});
+  if(v.attacks?.length)Object.assign(v.attacks[0],{hitBonus:hit,damageDice:dice,damageBonus:bonus});
+ }
  const coin=scale.coins&&v.loot?.find(x=>x.id===scale.coins&&x.name==='gp');
  if(coin&&coin.quantity===Math.max(1,Math.ceil(scale.xp/25)))coin.quantity=Math.max(1,Math.ceil(t.xp/25));
  Object.assign(scale,t);
