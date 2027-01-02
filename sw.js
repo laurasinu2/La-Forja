@@ -1,6 +1,7 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-party-seats-1-23122026";
+const CACHE = "forja-narrador-candidate-party-multi-1-23122026";
 const ASSETS = [
+  "./src/projection-peers.mjs",
   "./src/roster-model.mjs",
   "./src/marker-health.mjs",
   "./src/player-lobby.mjs",

@@ -143,7 +143,7 @@ $('pointsToggle').onclick=()=>toggleTool('mapLists');$('animationToggle').onclic
 $('ambientToggle').onclick=()=>toggleTool('lightingPanel','ambient');
 for(const b of document.querySelectorAll('[data-light-tab]'))b.onclick=()=>switchLightTab(b.dataset.lightTab);
 for(const b of document.querySelectorAll('[data-author-tab]'))b.onclick=()=>switchAuthorTab(b.dataset.authorTab);
-let projection,playDesk,loadedImageId=null,fogGesture=null,fogFrame=0,lightDraft=null,dragLight=null,dragToken=null,remoteDrag=null,draggingMapPoint=false,lightPlacementPreview=null,lightGesture=null,lightAnimation=0,lightFrame=0;
+let projection,playDesk,loadedImageId=null,fogGesture=null,fogFrame=0,lightDraft=null,dragLight=null,dragToken=null,remoteDrags=new Map(),draggingMapPoint=false,lightPlacementPreview=null,lightGesture=null,lightAnimation=0,lightFrame=0;
 const views=new Map(),viewKey=()=>JSON.stringify([campaign?.id,scene?.id]);
 function button(host,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{if(!busy)fn();};host.append(b);return b;}
 function text(host,value){const p=document.createElement('p');p.textContent=value;host.append(p);}
@@ -417,8 +417,8 @@ function markerButton(m,positioned){
 function paintLight(){
  if(!scene||!lighting||stage.hidden)return;
  const preview=$('visionPreview').checked,doc=lightDraft||lighting,world=developerAtlas?{campaign,scene}:animationWorld(campaign,scene,currentAnimationTime(),currentAnimationPositions());
- const lightToken=dragToken||remoteDrag;
- const renderCampaign=lightToken?{...world.campaign,forjaAtlas:{...world.campaign.forjaAtlas,tokens:(world.campaign.forjaAtlas?.tokens||[]).map(t=>t.id===lightToken.id?{...t,...lightToken.position}:t)}}:world.campaign;
+ const lightToken=dragToken||remoteDrags.size;
+ const renderCampaign=lightToken?{...world.campaign,forjaAtlas:{...world.campaign.forjaAtlas,tokens:(world.campaign.forjaAtlas?.tokens||[]).map(t=>{const d=dragToken?.id===t.id?dragToken:remoteDrags.get(t.id);return d?{...t,...d.position}:t})}}:world.campaign;
  const sourceLights=lightPlacementPreview?[...doc.lights.filter(l=>l.id!==lightPlacementPreview.id),lightPlacementPreview]:doc.lights;
  const renderDoc={...doc,liveSeconds:doc.mode==='clock'?currentAnimationTime():undefined,enabled:doc.enabled||!!lightPlacementPreview,lights:sourceLights.map(l=>({...l,...(!developerAtlas?world.positions?.get(animationKey({kind:'light',id:l.id})):null),...(dragLight?.id===l.id?dragLight.position:null)}))};
  renderLighting($('lightingCanvas'),renderCampaign,scene,{...renderDoc,applyFog:false},preview,performance.now(),$('observer').value||null,null,activeTool==='lightingPanel'&&lightTab==='walls');
@@ -509,9 +509,8 @@ viewport.addEventListener('scroll',queueLocator,{passive:true});
 locator.onclick=()=>{
  if(!busy&&!stage.hidden)resizeMap(false,null,partyPoints());
 };
-function paintPlayerDrag(draft){
- const id=draft?.id??remoteDrag?.id;
- remoteDrag=draft;
+function paintPlayerDrag(draft,id=draft?.id){
+ if(draft)remoteDrags.set(id,draft);else remoteDrags.delete(id);
  if(!id||dragToken?.id===id)return;
  const pos=draft?.position||tokens.find(m=>m.token.id===id);
  const el=Array.from($('markers').querySelectorAll('[data-player-token="true"]')).find(b=>b.dataset.markerId==='token:'+id);
@@ -540,7 +539,7 @@ function drawMarkers(){
   const b=document.createElement('button');b.type='button';b.className='f-marker a-cluster';b.style.left=g.x*100+'%';b.style.top=g.y*100+'%';b.textContent=String(g.items.length);b.dataset.projectionVisible=g.items.every(markerCanProject)?'true':g.items.some(markerCanProject)?'mixed':'false';b.title=g.items.length+' marcadores cercanos · '+g.items.filter(markerCanProject).length+' visibles';b.setAttribute('aria-label',b.title);
   b.onclick=()=>{if(busy||placing)return;setTool('mapLists');const list=$('cluster-list');list.replaceChildren();text(list,'Marcadores agrupados:');for(const m of g.items)list.append(markerButton(m,false));button(list,'Cerrar grupo',()=>list.replaceChildren());list.scrollIntoView({block:'nearest'});};b.oncontextmenu=e=>{e.preventDefault();b.click();};host.append(b);
  }
- for(const m of tokens)host.append(markerButton({...m,...(remoteDrag?.id===m.token.id?remoteDrag.position:!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));applyMarkerMovePreview();drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
+ for(const m of tokens)host.append(markerButton({...m,...(remoteDrags.has(m.token.id)?remoteDrags.get(m.token.id).position:!developerAtlas?positions.get(animationKey(markerAnimationRef(m))):null)},true));applyMarkerMovePreview();drawLightingHandles();drawAnimationRoutes();scheduleAnimationFrame();
 }
 function centerRatio(){return {x:stage.offsetWidth<=viewport.clientWidth ? .5 :Math.min(1,Math.max(0,(viewport.scrollLeft+viewport.clientWidth/2)/stage.offsetWidth)),y:stage.offsetHeight<=viewport.clientHeight ? .5 :Math.min(1,Math.max(0,(viewport.scrollTop+viewport.clientHeight/2)/stage.offsetHeight))};}
 function resizeMap(preserve=false,center=null,party=[]){
@@ -1638,7 +1637,7 @@ async function applyProjectedMove(op){
  const draft={id:op.token.id,position:{x:op.token.x,y:op.token.y}};
  paintPlayerDrag(draft);
  try{return await operate(op,{tokenDrop:true})}
- finally{if(remoteDrag===draft)paintPlayerDrag(null)}
+ finally{if(remoteDrags.get(draft.id)===draft)paintPlayerDrag(null,draft.id)}
 }
 projection=createProjection({liveSeconds:currentAnimationTime,paintPlayerDrag,showTool:setTool,getTool:()=>activeTool,loadPortrait:id=>portraitCache.get(id),getState:()=>({db,campaign,routeTime:routineClock()?.forjaTime?.seconds,scene:scene?{...scene,imageId:mapVersion(campaign,scene)}:null,snapshot,image:img,imageId:loadedImageId,busy}),move:applyProjectedMove});
 const initialParams=new URLSearchParams(location.search);
