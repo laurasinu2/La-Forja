@@ -1,4 +1,4 @@
-import {markerWheel} from './marker-wheel.mjs';
+import {markerWheel} from './marker-wheel.mjs?v=drop-life-1';
 import {packDialog,packMembers,layoutPack,radius as packRadius} from './variant-pack.mjs';
 import {variantSource,portableLink} from './bestiary-variants.mjs';
 import {cycle,cycleKey,mapVersion,allowedByCycle,moons,seasons,skies} from './world-cycle.mjs';
@@ -13,7 +13,8 @@ import {paintArea} from './light-area.mjs';
 import {partyFrame,outsideParty} from './party-view.mjs';
 import {lifeRecord,lifeTarget,worldSheet,sheetXP,fightingEnemy} from './marker-life.mjs?v=combat-life-1';
 import {dmChest,notifyParty} from './chest-dm.mjs';
-import {playerForMarker} from './session-battle-model.mjs';
+import {hpColor} from './party-items.mjs';
+import {playerForMarker,participantFromMarker} from './session-battle-model.mjs';
 import {reputationKey,reputation,changeReputation,reputationRing,signedReputation} from './reputation.mjs';
 import {writeNarrativeCampaign,updateRecord as saveTreasure} from './forja-db.mjs';
 import {treasureSources,showTreasure} from './atlas-treasure.mjs';
@@ -34,7 +35,7 @@ import {saveAtlas,createAtlasRecord,replaceAtlasImage} from './atlas-service.mjs
 import {animationsFor,animationKey,animationTarget,animationFor,animationFrame,animationWorld,animationMoving} from './atlas-animations.mjs';
 import {lightingFor,ambient,lightPosition,lightFalloff,lightReach,DEFAULT_LIGHT_FALLOFF,REFERENCE_DARKNESS,radiusFromPointer,FLICKER_LEVELS,flickerLevel,flickerFactor} from './lighting.mjs?v=live-drag-1';
 import {renderLighting,fogMask} from './lighting-render.mjs?v=light7';
-import {createBattleDesk} from './session-battle.mjs?v=tip-spacing-1';
+import {createBattleDesk} from './session-battle.mjs?v=drop-life-1';
 import {createPlayDesk} from './play-desk.mjs?v=mission-style-1';
 import {lightIcon,icons} from './light-icons.mjs';
 import {createProjection} from './projection-controller.mjs?v=twilight-1';
@@ -382,7 +383,15 @@ function markerButton(m,positioned){
    const p=dragPosition(e,drag);b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';if(m.token){dragToken={id:m.token.id,position:p};queueFogPaint();projection?.previewToken(dragToken);}
   };
   b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const g=drag;drag=null;draggingMapPoint=false;delete b.dataset.pointDragging;
-   if(moved){const p=dragPosition(e,g);if(m.token){dragToken=null;projection?.previewToken({id:m.token.id,position:p});void operate({type:'token',token:{...m.token,...p}},{tokenDrop:true});}else void operate({...markerPlaceOperation(m),position:p});}
+   if(moved){const p=dragPosition(e,g);if(m.token){
+    // loadLighting clears the preview once the saved coordinates are available.
+    const drop=dragToken={id:m.token.id,position:p};
+    b.style.left=p.x*100+'%';b.style.top=p.y*100+'%';
+    queueFogPaint();projection?.previewToken(drop);
+    void operate({type:'token',token:{...m.token,...p}},{tokenDrop:true}).finally(()=>{
+     if(dragToken===drop){dragToken=null;projection?.previewToken(null);drawMarkers()}
+    });
+   }else void operate({...markerPlaceOperation(m),position:p});}
   };
   b.onpointercancel=()=>{drag=null;draggingMapPoint=false;delete b.dataset.pointDragging;moved=false;if(m.token){dragToken=null;projection?.previewToken(null);queueFogPaint();}b.style.left=m.x*100+'%';b.style.top=m.y*100+'%';};
   b.onlostpointercapture=()=>{if(drag)b.onpointercancel();};
@@ -1191,7 +1200,11 @@ function drawLightingHandles(){
    let pointer=null,moved=false;
    b.onpointerdown=e=>{if(e.button!==0||busy||placing||animationSelecting||route||!editingLights)return;e.stopPropagation();pointer={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;b.setPointerCapture(e.pointerId);};
    b.onpointermove=e=>{if(pointer?.id!==e.pointerId)return;if(!moved&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)<4)return;moved=true;const position=normalPoint(img.getBoundingClientRect(),e.clientX,e.clientY);dragLight={id:light.id,position};b.style.left=position.x*100+'%';b.style.top=position.y*100+'%';queueFogPaint();};
-   b.onpointerup=e=>{if(pointer?.id!==e.pointerId)return;pointer=null;if(moved){const position=dragLight.position;dragLight=null;changeLighting(d=>Object.assign(d.lights.find(l=>l.id===light.id),position));}};
+   b.onpointerup=e=>{if(pointer?.id!==e.pointerId)return;pointer=null;if(moved){const drop=dragLight;
+    if(!drop||drop.id!==light.id)return;
+    void Promise.resolve(changeLighting(d=>Object.assign(d.lights.find(l=>l.id===light.id),drop.position))).finally(()=>{
+     if(dragLight===drop){dragLight=null;drawMarkers()}
+    });}};
    const cancel=()=>{pointer=null;dragLight=null;moved=false;b.style.left=light.x*100+'%';b.style.top=light.y*100+'%';queueFogPaint();};b.onpointercancel=cancel;b.onlostpointercapture=()=>{if(pointer)cancel();};
    b.onclick=e=>{if(moved){moved=false;return;}if(busy||placing)return;if(animationSelecting){chooseAnimationTarget(ref,!!(e.ctrlKey||e.metaKey));return;}if(route&&!developerAtlas){status(animationDescription(route));if(route.paused||animationMoving(route,currentAnimationTime(),daySeconds(clockForCampaign(campaign).settings)))toggleAnimatedRoute(route);return;}if(route&&selectingLights){editAnimationRoute(route);return;}editLight(light);};b.oncontextmenu=e=>openLightMenu(e,light);
  }
@@ -1317,6 +1330,27 @@ function markerReputationKey(m){
  const player=playerForMarker(campaign,m);
  if(!isPlayerToken(m.token)&&!m.playerId&&m.entityRef?.kind!=='players'&&m.token?.entityRef?.kind!=='players'&&m.appearanceRef?.kind!=='players')return null;
  return reputationKey(m.token||m,player);
+}
+function markerHealthBar(m){
+ const battle=campaign.forjaCombat;
+ const profile=participantFromMarker(campaign,m);
+ const unit=battle?.active&&battle.sceneId===scene.id?battle.participants.find(p=>
+  (m.token?p.tokenId===m.token.id:p.markerId===m.id)||p.id===profile.id||
+  (profile.playerId&&p.playerId===profile.playerId)):null;
+ const row=unit||profile,max=row.maxHp;
+ if(!max)return null;
+ const dead=markerIsDead(m),hp=dead?0:Math.min(max,Math.max(0,row.hp??max));
+ const editable=unit&&!developerAtlas&&!dead;
+ const bar=document.createElement(editable?'button':'div');
+ bar.className='wheel-life';
+ const track=document.createElement('span'),fill=document.createElement('i'),value=document.createElement('b');
+ fill.style.width=100*hp/max+'%';fill.style.backgroundColor=hpColor({hp,max});
+ value.textContent=hp+'/'+max+' PG';track.append(fill);bar.append(track,value);
+ if(editable){
+  bar.type='button';bar.setAttribute('aria-label','Editar vida de '+row.name+' · '+value.textContent);
+  bar.onclick=()=>{if(!busy){closeMarkerMenu();battleDesk?.editHp(unit.id)}};
+ }
+ return bar;
 }
 function openMarkerMenu(m,x=null,y=null,lightsOnly=false){
  if(!m||busy||placing)return;closeMarkerMenu();m=latestMarker(m);contextMarkerId=m.id;
@@ -1509,7 +1543,8 @@ function openMarkerMenu(m,x=null,y=null,lightsOnly=false){
  const rect=anchor?.getBoundingClientRect();
  const cx=Math.max(0,Math.min(innerWidth,rect?rect.left+rect.width/2:x));
  const cy=Math.max(0,Math.min(innerHeight,rect?rect.top+rect.height/2:y));
- markerWheel(menu,cx,cy,groups,closeMarkerMenu);
+ const reach=anchor?.querySelector('.dm-reputation')?.getBoundingClientRect()||rect;
+ markerWheel(menu,cx,cy,groups,closeMarkerMenu,markerHealthBar(m),Math.max(25,(reach?.width||0)/2));
 }
 function tokenLightMenu(token){openMarkerMenu(tokens.find(m=>m.token.id===token.id)||{id:'token:'+token.id,name:token.name,token,icon:token.name.slice(0,2).toUpperCase()},null,null,true);}
 document.addEventListener('pointerdown',e=>{if(markerMenu&&!markerMenu.contains(e.target))closeMarkerMenu();});

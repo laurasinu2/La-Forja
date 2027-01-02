@@ -1,6 +1,12 @@
 /* Keep legacy and candidate assets available during the compatibility period. */
-const CACHE = "forja-narrador-candidate-player-gate-2-23122026";
+const CACHE = "forja-narrador-candidate-drop-life-1-23122026";
 const ASSETS = [
+  "./src/session-preview.mjs?v=drop-life-1",
+  "./src/atlas-candidate.css?v=drop-life-1",
+  "./src/marker-wheel.mjs?v=drop-life-1",
+  "./src/battle-map.mjs?v=drop-life-1",
+  "./src/session-battle.mjs?v=drop-life-1",
+
   "./assets/forja-mark.svg",
   "./assets/forja-valley.webp",
   "./src/session-preview.mjs?v=rep-tip-1",

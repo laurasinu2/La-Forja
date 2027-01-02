@@ -72,7 +72,14 @@ function icon(b,key){
  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
  p.setAttribute('d',paths[key]);svg.append(p);b.append(svg);
 }
-export function markerWheel(menu,x,y,groups,close){
+export function lifeBox(x,y,r,w,h,width,height,avoid){
+ const left=x>width/2?x+r+10:x-r-10-w,top=y-h/2;
+ const box={left,top,right:left+w,bottom:top+h};
+ if(left>=5&&top>=5&&box.right<=width-5&&box.bottom<=height-5&&
+   !avoid.some(a=>a.left<box.right&&box.left<a.right&&a.top<box.bottom&&box.top<a.bottom))return box;
+ return floatingBox({left:x-r,right:x+r,top:y-r,bottom:y+r},w,h,width,height,avoid,10);
+}
+export function markerWheel(menu,x,y,groups,close,life=null,reach=30){
  groups=groups.filter(g=>g.items.length);
  const g=geometry(x,y,innerWidth,innerHeight,groups.length);
  const outer=document.createElement('div'),caption=document.createElement('div'),label=document.createElement('div');
@@ -86,13 +93,15 @@ export function markerWheel(menu,x,y,groups,close){
  caption.hidden=true;menu.append(caption,tip);
  let current=null,leaveTimer,main=[],options=[],panel=null,hovered=null,radius=g.outer;
  const around=(p,r)=>({left:p.x-r,right:p.x+r,top:p.y-r,bottom:p.y+r});
- const center=around({x,y},30);
+ const center=around({x,y},reach);
+ let healthBox=null;
  const nearby=[...document.querySelectorAll('#markers .f-marker,.combat-tip')].map(n=>n.getBoundingClientRect())
   .filter(r=>r.width&&r.height&&r.right>x-400&&r.left<x+400&&r.bottom>y-400&&r.top<y+400)
   .map(({left,right,top,bottom})=>({left,right,top,bottom,soft:true}));
  function locate(node,anchor,gap){
   const avoid=[center,...main.map(b=>b.bounds),...options.map(b=>b.bounds),...nearby];
   if(panel)avoid.push(panel);
+  if(healthBox)avoid.push(healthBox);
   const box=floatingBox(anchor,node.offsetWidth,node.offsetHeight,innerWidth,innerHeight,avoid,gap);
   node.style.left=box.left+'px';node.style.top=box.top+'px';return box;
  }
@@ -141,6 +150,7 @@ export function markerWheel(menu,x,y,groups,close){
    outer.append(b);
   });
   update();
+  placeLife();
   if(group.control)panel=locate(caption,center,26);
  }
  arc(menu,g.inner,g.point(g.inner,0,groups.length).theta,g.point(g.inner,groups.length-1,groups.length).theta);
@@ -156,6 +166,13 @@ export function markerWheel(menu,x,y,groups,close){
  menu.append(outer);
 
  document.body.append(menu);menu.focus({preventScroll:true});
+ function placeLife(){
+  if(!life)return;
+  healthBox=lifeBox(x,y,reach,life.offsetWidth,life.offsetHeight,innerWidth,innerHeight,
+   [...main.map(b=>b.bounds),...options.map(b=>b.bounds),...nearby]);
+  life.style.left=healthBox.left+'px';life.style.top=healthBox.top+'px';
+ }
+ if(life){menu.append(life);placeLife()}
  function leave(){
   if(!leaveTimer)leaveTimer=setTimeout(()=>{if(!signal.aborted)close()},190);
  }
@@ -163,7 +180,9 @@ export function markerWheel(menu,x,y,groups,close){
   if(e.pointerType!=='mouse')return;
   const toPanel=panel&&e.clientX>=Math.min(x,panel.left)-10&&e.clientX<=Math.max(x,panel.right)+10&&
     e.clientY>=Math.min(y,panel.top)-10&&e.clientY<=Math.max(y,panel.bottom)+10;
-  if(menu.contains(e.target)||toPanel||g.inside(e.clientX,e.clientY,radius)){clearTimeout(leaveTimer);leaveTimer=null}
+  const toLife=healthBox&&e.clientX>=Math.min(x,healthBox.left)-8&&e.clientX<=Math.max(x,healthBox.right)+8&&
+    e.clientY>=Math.min(y,healthBox.top)-8&&e.clientY<=Math.max(y,healthBox.bottom)+8;
+  if(menu.contains(e.target)||toLife||toPanel||g.inside(e.clientX,e.clientY,radius)){clearTimeout(leaveTimer);leaveTimer=null}
   else leave();
  },{signal,capture:true});
  document.documentElement.addEventListener('pointerleave',leave,{signal});

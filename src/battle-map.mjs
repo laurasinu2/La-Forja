@@ -182,5 +182,8 @@ export function createBattleMap({updateHp,choose,details}){
   schedule();
   if(focus)requestAnimationFrame(()=>[...deck.querySelectorAll('input')].find(n=>n.dataset.unit===focus)?.focus({preventScroll:true}));
  }
- return {render};
+ return {render,editHp(id){
+  const row=current?.participants.find(p=>p.id===id);
+  if(row&&!life&&!defeated(row))editHp(row);
+ }};
 }

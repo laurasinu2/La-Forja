@@ -646,3 +646,12 @@ dialog.atlas-edit-dialog.light-area-dialog[open]{
 
 .dm-wheel .wheel-caption[hidden],.dm-wheel .wheel-tip[hidden]{display:none}
 .dm-wheel .wheel-tip{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(178px,90vw);border:1px solid #d5b17091;background:#131618f5;color:#ffedc8;box-shadow:0 2px 7px #0009;border-radius:6px;padding:4px 7px;font:500 11px/1.3 system-ui;overflow-wrap:anywhere}
+
+.dm-wheel .wheel-life{
+ position:absolute;display:flex;align-items:center;gap:6px;transform:none;width:max-content;height:auto;
+ min-height:24px;padding:3px 6px;margin:0;border:0;border-radius:6px;background:#090d1280;
+ font:700 11px/1.2 system-ui;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;box-shadow:none
+}
+.dm-wheel .wheel-life span{display:block;width:76px;height:7px;background:#15191c;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #fff3}
+.dm-wheel .wheel-life i{display:block;height:100%;border-radius:inherit}
+.dm-wheel button.wheel-life:is(:hover:not(:disabled),:focus-visible){color:#fff;background:#141a20cf;box-shadow:0 0 0 1px #ffda84}

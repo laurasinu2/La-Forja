@@ -55,3 +55,20 @@ test('reputation controls and hints avoid the token and both arcs',()=>{
   }
  }
 });
+
+import {lifeBox} from '../src/marker-wheel.mjs';
+test('health is opposite the options and stays onscreen at the corners',()=>{
+ for(const x of [300,700]){
+  const box=lifeBox(x,300,38,140,24,1000,700,[]);
+  assert.equal(x===300?box.right:box.left,x+(x===300?-48:48));
+ }
+ for(const x of [16,344])for(const y of [16,624]){
+  const g=geometry(x,y,360,640,5);
+  const avoid=[g.inner,g.outer].flatMap(radius=>Array.from({length:5},(_,i)=>{
+   const p=g.point(radius,i,5);return {left:p.x-15,right:p.x+15,top:p.y-15,bottom:p.y+15};
+  }));
+  const box=lifeBox(x,y,38,140,24,360,640,avoid);
+  assert.ok(box.left>=5&&box.right<=355&&box.top>=5&&box.bottom<=635);
+  assert.ok(avoid.every(a=>a.right<=box.left||a.left>=box.right||a.bottom<=box.top||a.top>=box.bottom));
+ }
+});
